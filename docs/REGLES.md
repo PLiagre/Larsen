@@ -6854,7 +6854,9 @@ combat atteint.
   est à portée 3,1 temps plus tard (11,07 m du cercle, 2,5 m de portée,
   5,5 m/s), annonce au temps 14 et frappe au temps 15 : son premier coup se
   résout 15,2 temps après l'ouverture (7,6 s à 120 battements par minute), à
-  confirmer par le relevé de `PremierCoupTests`.
+  confirmer par le relevé de `PremierCoupTests`. La première salle de la run, la
+  salle des pillards, a son propre répit, plus court :
+  `tempsAvantLePremierCoupDeLaPremiereSalle` (« Les douze salles de la run »).
 - **Les contraintes de la run** (`ControleDeLaSalle.Contraintes`, que la run
   donne avant de charger chaque salle, et retire à sa clôture) : sous « vagues
   pressées », le délai `apres` de chaque vague sauf la première est pressé par le
@@ -6921,20 +6923,33 @@ pour la graine de la run. Les types sont ceux de l'arène, pris au catalogue
 (contact, tireur, lourd), les entrées celles de l'arène : chaque ennemi nomme la
 sienne.
 
-- **Série 1, elle présente.** 2 vagues, 3 à 5 ennemis. Le contact d'abord, le
-  tireur puis le lourd, chacun seul dans sa salle (salles 1 à 3) ; la salle 4
-  garde un seul type, le contact, en plus grand nombre.
+- **La première salle, celle des pillards.** `serie-1-salle-1.txt` ouvre toute
+  run (« La run », « La première salle ») et sort des bornes de sa série : 3
+  vagues, 10 pillards (3, 3, puis 4), le seul contact. La première vague part 2
+  temps après l'ouverture et n'entre que par le nord ; avec la marque et la
+  sortie de la neige du pillard (1 temps chacune), elle est dehors 4 temps après
+  l'ouverture, 2 s à 120 battements par minute. Les deux suivantes partent dès
+  qu'il ne reste qu'un pillard, au plus tard 16 temps après la précédente. Son
+  répit est le sien, `tempsAvantLePremierCoupDeLaPremiereSalle` (6 temps) : le
+  joueur n'attend pas.
+- **Série 1, elle présente.** 2 vagues, 3 à 5 ennemis, hors la première salle.
+  Le contact d'abord, le tireur puis le lourd, chacun seul dans sa salle (salles
+  1 à 3) ; la salle 4 garde un seul type, le contact, en plus grand nombre.
 - **Série 2, elle mêle.** 3 vagues, 5 à 7 ennemis, deux types mêlés dans chaque
   salle.
 - **Série 3, elle presse.** 3 ou 4 vagues, 7 à 9 ennemis, les trois types, des
   délais plus courts.
 - **Chaque vague a `apres`** : aucune salle ne s'arrête sur un joueur qui fuit.
   La première vague part 8 temps après l'ouverture (4 s à 120 battements par
-  minute) ; la dernière part au plus tard 64 temps après l'ouverture (32 s à 120
+  minute), sauf dans la première salle ; la dernière part au plus tard 64 temps après l'ouverture (32 s à 120
   battements par minute). Une vague peut aussi partir par `restants`, plus tôt.
 - **Le répit.** Un héros immobile à sa place de départ, comme dans le cercle, n'est
   pas touché avant `tempsAvantLePremierCoup` temps après l'ouverture (« Les
-  réglages de la salle »). La première vague n'entre donc que par les entrées du
+  réglages de la salle »), ni avant `tempsAvantLePremierCoupDeLaPremiereSalle`
+  dans la première salle : son premier coup est calculé à 9,2 temps de
+  l'ouverture (le pillard de `nord-est` dehors au temps 4, à portée 3,1 temps
+  plus tard, annonce au temps 8, frappe au temps 9), à confirmer par le relevé
+  de `PremiereSalleTests`. La première vague n'entre donc que par les entrées du
   nord : celles du sud, plus proches du cercle, servent aux vagues suivantes.
 
 Le tableau dit, pour chaque salle, ce que le cœur lit dans son fichier : ses
@@ -6943,7 +6958,7 @@ compté depuis l'ouverture. Un test le garde égal aux fichiers.
 
 | série | rang | fichier | vagues | ennemis | types | départs au plus tard (temps) |
 |---|---|---|---|---|---|---|
-| 1 | 1 | serie-1-salle-1.txt | 2 | 3 | contact | 8, 32 |
+| 1 | 1 | serie-1-salle-1.txt | 3 | 10 | contact | 2, 18, 34 |
 | 1 | 2 | serie-1-salle-2.txt | 2 | 3 | tireur | 8, 32 |
 | 1 | 3 | serie-1-salle-3.txt | 2 | 3 | lourd | 8, 40 |
 | 1 | 4 | serie-1-salle-4.txt | 2 | 5 | contact | 8, 32 |
@@ -7041,6 +7056,7 @@ fichier.
 | épaisseur d'un repère au bord de l'écran | `largeurDUnRepereAuBord` | 18 px |
 | marge des repères au bord de l'écran | `margeDesReperesAuBord` | 12 px |
 | de l'ouverture au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoup` | 12 temps |
+| de l'ouverture de la première salle de la run au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoupDeLaPremiereSalle` | 6 temps |
 | effacement de la porte nettoyée, en s'enfonçant dans le sol | `tempsDOuvertureDeLaPorte` | 1 temps |
 
 ### Ses preuves
@@ -7163,15 +7179,30 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   avec son entrée ; un dossier vide ou absent, onze ou treize fichiers, un type
   ou une entrée inconnus, une vague sans `apres` sont vus. Les bornes de chaque
   série sont lues dans les fichiers (vagues, ennemis, types, première vague à 8,
-  dernière au plus tard à 64) et chaque borne dépassée est vue. Aux mesures de
+  dernière au plus tard à 64) et chaque borne dépassée est vue ; la première salle
+  de la run, celle que le fichier de run du jeu déclare, a les siennes (3 vagues,
+  10 pillards, première vague à 2 et par le nord), et chacune dépassée dans une
+  copie est vue. Aux mesures de
   l'arène, le héros immobile dans le cercle comme à sa place de départ n'est
-  touché qu'après `tempsAvantLePremierCoup` temps ; le même fichier, sa première
-  vague avancée juste au-delà de la marge mesurée (de floor(écart − plancher) + 1
+  touché qu'après `tempsAvantLePremierCoup` temps (la première salle, qu'après
+  `tempsAvantLePremierCoupDeLaPremiereSalle`) ; le même fichier, sauf la première
+  salle, sa première vague avancée juste au-delà de la marge mesurée (de floor(écart − plancher) + 1
   temps, puis d'un temps de plus tant qu'il passe, jusqu'à `apres 0`), tombe sous
   ce plancher, salle par salle ; une salle qui n'y tombe jamais est une faute.
   Le tableau des douze salles est égal à ce que le cœur lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
   chiffre, est vu. Ces contrôles sont ceux d'un dossier de douze salles
   (`DouzeSalles`), que les salles des Orgues partagent.
+- `PremiereSalleTests` (rouge d'abord) : la première salle de la run compte trois
+  vagues de 3, 3 et 4 pillards, lus dans son fichier, et les suivantes partent dès
+  qu'il reste un pillard ; sa première vague est dehors au plus tard 2 s après
+  l'ouverture, calculé du tempo livré puis relevé en la jouant. Jouée en entier,
+  le héros soigné et un pillard abattu tous les deux temps, chaque vague après la
+  première part par les ennemis restants, quand il n'en reste qu'un ; aucun
+  pillard ne marche, ne frappe ni n'est touché pendant sa marque et sa sortie, et
+  la marque n'a jamais la matière ni la couleur du danger. Un héros immobile,
+  dans le cercle comme à sa place de départ, n'est pas touché avant
+  `tempsAvantLePremierCoupDeLaPremiereSalle` temps ; la même salle, sa première
+  vague par le sud et partie un temps plus tôt, frappe sous ce plancher.
 - `SallesDesOrguesTests` juge de même le dossier des douze salles des Orgues :
   douze fichiers aux noms attendus, chacun accepté par le cœur avec les types
   du catalogue et les entrées de la scène ; onze fichiers, un fichier mal nommé,
@@ -10240,8 +10271,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     dit « Contraintes : coups lourds, halte seche » avant le cercle puis pendant
     la run ; la rangée des quatre contraintes tient sur une seule rangée aux
     quatre tailles d'écran.
-- `SallesDeLaRunTests` : le répit de 12 temps tient sur les douze salles avec la
-  contrainte qui presse les vagues, lue dans le fichier de run du jeu.
+- `SallesDeLaRunTests` : le répit de 12 temps tient sur les onze salles après la
+  première, et celui de la première salle sur elle, avec la contrainte qui presse
+  les vagues, lue dans le fichier de run du jeu.
 - `PlaceDesEcransDeLaRunTests`, les pierres des contraintes : aux quatre tailles,
   depuis la place de départ, chaque pierre se voit en entier, sous aucun écran,
   sans couvrir le héros ni, à l'œil, les deux cercles ; au sol, aucune ne coupe
@@ -10546,7 +10578,7 @@ rien ajouter au jeu. Le décor est lu dans
   la porte du boss, pose dans chaque salle le décor de son fichier, ses places
   dans l'ordre de la donnée ; chaque passage tient ses temps, la veilleuse ne se
   voit qu'aux haltes, et le répit de `tempsAvantLePremierCoup` temps tient dans
-  chaque salle, le héros immobile à la place où le jeu le ramène après une porte.
+  chaque salle (celui de `tempsAvantLePremierCoupDeLaPremiereSalle` dans la première), le héros immobile à la place où le jeu le ramène après une porte.
 - **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors et
   `feuxParSalleAuPlus` feux ; les suivants ne se posent pas. Le plafond des feux
   ne dépasse jamais les lumières qu'un objet reçoit dans le pipeline de rendu
@@ -10652,7 +10684,8 @@ ce tableau égal à l'asset.
   chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre
   de la donnée ; le héros, immobile à la place de départ de la première scène du
   build (là où le jeu le ramène après une porte), n'est pas touché avant
-  `tempsAvantLePremierCoup` temps après l'ouverture, puis la salle est nettoyée ;
+  `tempsAvantLePremierCoup` temps après l'ouverture (`tempsAvantLePremierCoupDeLaPremiereSalle`
+  dans la première salle de la run, celle que son lieu déclare), puis la salle est nettoyée ;
   la veilleuse ne s'y voit pas. Elle se voit à chaque halte. Chaque passage, relevé
   image par image, est jugé par le juge de `PassageDUnePorteTests` sur
   `tempsDeFermeture` et `tempsDOuverture`. Les salles traversées sont autant que la
