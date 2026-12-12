@@ -637,10 +637,11 @@ namespace Larsen
         }
 
         // Fait entendre la note de l'attaque, fabriquée une fois à la fréquence de la sortie. Hors du jeu lancé, elle se
-        // compte sans s'entendre.
+        // compte sans s'entendre. Sa source est rangée dans les coups dès la première note.
         void Sonner(AttaqueDuBossEnScene forme)
         {
             SonsJoues++;
+            if (voix == null) voix = SourceDuMixage.Ranger(gameObject, FamilleDuSon.Coups);
             if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(forme.dureeDuSon > 0)) return;
             // Une note par attaque de chaque boss : deux boss peuvent nommer une attaque de la même façon.
             string cle = (Reglages != null ? Reglages.type : "") + "/" + forme.nom;
@@ -651,12 +652,6 @@ namespace Larsen
                 note = AudioClip.Create("Note du boss " + cle, donnees.Length, 1, frequence, false);
                 note.SetData(donnees, 0);
                 notes[cle] = note;
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
             }
             voix.PlayOneShot(note);
         }

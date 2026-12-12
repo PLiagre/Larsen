@@ -145,10 +145,11 @@ namespace Larsen
         }
 
         // La bourse vient de gagner du cuivre : la note sonne tout de suite. Hors du jeu lancé, sans morceau qui joue ou
-        // sans réglage de note, elle se compte sans s'entendre.
+        // sans réglage de note, elle se compte sans s'entendre. Sa source est rangée dans l'interface dès la première note.
         void Sonner(int gain)
         {
             NotesJouees++;
+            if (voix == null) voix = SourceDuMixage.Ranger(gameObject, FamilleDuSon.Interface);
             if (!Application.isPlaying || reglages == null || horloge == null || horloge.Horloge == null) return;
             if (!(reglages.dureeDeLaNote > 0) || !(reglages.frequenceDeLaNote > 0)) return;
             if (note == null)
@@ -163,12 +164,6 @@ namespace Larsen
                 }, sortie);
                 note = AudioClip.Create("Note de la bourse", donnees.Length, 1, sortie, false);
                 note.SetData(donnees, 0);
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
             }
             voix.PlayOneShot(note);
         }

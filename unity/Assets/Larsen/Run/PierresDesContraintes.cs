@@ -274,11 +274,12 @@ namespace Larsen
         }
 
         // La note de la prise ou de l'abandon, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou
-        // hors du jeu lancé, elle se compte sans s'entendre.
+        // hors du jeu lancé, elle se compte sans s'entendre. Sa source est rangée dans l'interface dès la première note.
         void Sonner(bool prise)
         {
             NotesJouees++;
             DerniereNotePrise = prise;
+            if (voix == null) voix = SourceDuMixage.Ranger(gameObject, FamilleDuSon.Interface);
             if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(reglages.dureeDeLaNoteDesPierres > 0)) return;
             var note = prise ? notePrise : noteLaissee;
             if (note == null)
@@ -295,12 +296,6 @@ namespace Larsen
                 note.SetData(donnees, 0);
                 if (prise) notePrise = note;
                 else noteLaissee = note;
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
             }
             voix.PlayOneShot(note);
         }

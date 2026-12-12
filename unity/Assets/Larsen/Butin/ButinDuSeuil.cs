@@ -202,11 +202,13 @@ namespace Larsen
         }
 
         // La note d'une rareté, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou hors du jeu
-        // lancé, elle se compte sans s'entendre. L'étal de la halte la fait sonner aussi : la même note qu'au seuil.
+        // lancé, elle se compte sans s'entendre. L'étal de la halte la fait sonner aussi : la même note qu'au seuil. Sa source
+        // est rangée dans l'interface dès la première note.
         public void Sonner(Rarete rarete)
         {
             NotesJouees++;
             DerniereNote = rarete;
+            if (voix == null) voix = SourceDuMixage.Ranger(gameObject, FamilleDuSon.Interface);
             if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(reglages.dureeDeLaNote > 0)) return;
             var frequences = reglages.frequencesDesRaretes;
             if (frequences == null || (int)rarete >= frequences.Length) return;
@@ -223,12 +225,6 @@ namespace Larsen
                 }, sortie);
                 notes[i] = AudioClip.Create("Note " + Butin.Nom(rarete), donnees.Length, 1, sortie, false);
                 notes[i].SetData(donnees, 0);
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
             }
             voix.PlayOneShot(notes[i]);
         }

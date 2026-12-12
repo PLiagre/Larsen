@@ -173,10 +173,11 @@ namespace Larsen
         }
 
         // Fait entendre la note de ce type, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue,
-        // ou hors du jeu lancé, elle se compte sans s'entendre.
+        // ou hors du jeu lancé, elle se compte sans s'entendre. Sa source est rangée dans les coups dès la première note.
         void Sonner()
         {
             SonsJoues++;
+            if (voix == null) voix = SourceDuMixage.Ranger(gameObject, FamilleDuSon.Coups);
             if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(reglages.dureeDuSon > 0)) return;
             if (note == null)
             {
@@ -184,12 +185,6 @@ namespace Larsen
                 var donnees = SonDeReussite.Fabriquer(reglages.RecetteDuSon(), frequence);
                 note = AudioClip.Create("Note de l'ennemi " + reglages.type, donnees.Length, 1, frequence, false);
                 note.SetData(donnees, 0);
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
             }
             voix.PlayOneShot(note);
         }
