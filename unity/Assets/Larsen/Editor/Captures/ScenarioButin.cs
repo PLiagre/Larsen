@@ -102,10 +102,13 @@ namespace Larsen.Captures
             if (!porte.Ouverte) throw new InvalidOperationException("la salle nettoyée garde sa porte fermée");
             if (!seuil.Pose || seuil.AuSol == null || !seuil.FormeVisible) throw new InvalidOperationException("la salle nettoyée ne pose aucun objet sur le seuil");
             if (seuil.AuSol.Rarete == Rarete.Commun) throw new InvalidOperationException("le premier objet de la tentative est commun : " + seuil.AuSol.Nom);
-            // Une forme montrée est un enfant actif du seuil : habillée, elle porte son modèle et son socle, qui ne comptent pas
-            // pour d'autres objets.
-            int formes = seuil.transform.Cast<Transform>().Count(t => t.gameObject.activeSelf);
-            if (formes != 1) throw new InvalidOperationException(formes + " objets se voient sur le seuil au lieu d'un");
+            // Les objets qui se voient sur le seuil sont ses enfants actifs sans toile : la carte du butin et les cases de
+            // l'équipement, posées sur le même objet que le seuil, y fabriquent chacune leur toile (`Canvas`), un écran et non un
+            // objet au sol. Il en faut un seul, la forme de l'objet posé ; habillée, elle porte son modèle et son socle sous elle,
+            // qui ne comptent pas pour d'autres objets.
+            var formes = seuil.transform.Cast<Transform>().Where(t => t.gameObject.activeSelf && t.GetComponent<Canvas>() == null).ToList();
+            if (formes.Count != 1) throw new InvalidOperationException(formes.Count + " objets se voient sur le seuil au lieu d'un");
+            if (formes[0] != seuil.Forme.transform) throw new InvalidOperationException("« " + formes[0].name + " » se voit sur le seuil à la place de la forme de l'objet posé");
 
             // Le milieu des deux portes, au sol : l'objet attend entre elles.
             var milieu = (porte.transform.position + seconde.transform.position) / 2;

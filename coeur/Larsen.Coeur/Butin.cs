@@ -80,14 +80,15 @@ namespace Larsen.Coeur
     public sealed class Butin
     {
         public const string CleEmplacements = "emplacements";
-        // Les anciens réglages et le mot d'un objet qui parlaient des couches : refusés, pas ignorés.
-        public const string CleCouchesSansObjet = "couches-sans-objet";
-        public const string CleApercu = "apercu";
         public const string ClePoids = "poids";
         public const string ClePlafond = "plafond";
         public const string CleObjet = "objet";
         public const string CleGenre = "genre";
         public const string CleDepart = "depart";
+        // Deux lignes et le mot d'un objet qui disaient les couches du morceau : ils ne servent qu'à refuser un fichier qui
+        // les écrit, avec sa ligne, plutôt que de les ignorer.
+        private const string CleCouchesSansObjet = "couches-sans-objet";
+        private const string CleApercu = "apercu";
         private const string MotCouches = "couches";
         private const string RaisonSansMusique = "le butin ne touche plus la musique : les couches du morceau suivent l'intensité du combat, pas ce que le héros porte";
         public const char Separateur = ':';
