@@ -162,13 +162,16 @@ namespace Larsen.Tests
         void PoserLHorloge(double ecartMs) =>
             source.TempsDsp = horloge.Depart + TEMPS_VISE * DureeDUnTemps + ecartMs / 1000;
 
-        // Le héros attaque le mannequin, avance jusqu'au coup qui le touche, puis jusqu'à être libre ; rend ce qu'a valu le
+        // Le héros attaque le mannequin d'un premier coup de la suite, avance jusqu'au coup qui le touche, puis jusqu'à être
+        // libre et au-delà du délai de la suite, pour que le coup suivant soit encore un premier coup ; rend ce qu'a valu le
         // coup.
         float Frapper(double ecartMs)
         {
             PoserLHorloge(ecartMs);
             var vers = mannequin.transform.position - controle.transform.position;
             Assert.That(controle.Commander(ActionDuHeros.Attaque, new Vector2(vers.x, vers.z)), Is.True);
+            var coup = controle.Automate.AttaqueEnCours;
+            Assert.That(coup.rang == 0 && !coup.duDash, Is.True, "l'attaque n'est pas un premier coup : les chiffres comparés ne sont pas les siens");
             int avant = mannequin.CoupsRecus;
             for (int pas = 0; mannequin.CoupsRecus == avant; pas++)
             {
@@ -176,6 +179,7 @@ namespace Larsen.Tests
                 controle.Avancer(Pas);
             }
             Libre();
+            controle.Avancer(reglages.delaiDeLaSuite + Pas);
             return mannequin.DerniersDegats;
         }
 
@@ -199,6 +203,8 @@ namespace Larsen.Tests
             for (int pas = 0; pas < PAS_MAX && controle.Automate.Etat == EtatDuHeros.Dash; pas++) controle.Avancer(Pas);
             Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
             var arrivee = controle.transform.position;
+            // La fenêtre du coup de dash passe : l'attaque suivante est un premier coup.
+            controle.Avancer(reglages.fenetreDuCoupDeDash + Pas);
             return Vector2.Distance(new Vector2(depart.x, depart.z), new Vector2(arrivee.x, arrivee.z));
         }
 

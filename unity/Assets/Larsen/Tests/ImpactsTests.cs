@@ -325,6 +325,37 @@ namespace Larsen.Tests
             Assert.That(Horizontale(impacts[0].placeDeLEclat, herosAuCentre), Is.LessThan(Horizontale(centre, herosAuCentre)), "l'éclat n'est pas du côté du héros");
         }
 
+        // Chaque coup de la suite, enchaîné sur le précédent, puis le coup de dash rendent leur propre ligne, celle de la
+        // donnée : le troisième coup claque plus fort que le premier.
+        [Test]
+        public void ChaqueCoupDeLaSuiteEtLeCoupDeDashRendentLeurLigne()
+        {
+            var mannequin = PoserLeHerosEtUnMannequin();
+            Assert.That(r.suiteDeLAttaque[2].impact.arret, Is.GreaterThan(r.suiteDeLAttaque[0].impact.arret), "le troisième coup n'arrête pas plus que le premier : le test ne distingue pas les lignes");
+            for (int rang = 0; rang < r.suiteDeLAttaque.Length; rang++)
+            {
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "le coup " + (rang + 1) + " est refusé");
+                Assert.That(controle.Automate.AttaqueEnCours.rang, Is.EqualTo(rang));
+                for (int i = 0; i < 1000 && impacts.Count == rang; i++) controle.Avancer(PAS);
+                Assert.That(impacts, Has.Count.EqualTo(rang + 1), "le coup " + (rang + 1) + " ne rend pas son impact");
+                Assert.That(impacts[rang].coup, Is.EqualTo(CoupRendu.Attaque));
+                Assert.That(impacts[rang].ligne, Is.EqualTo(r.suiteDeLAttaque[rang].impact), "le coup " + (rang + 1) + " ne rend pas sa ligne");
+                for (int i = 0; i < 1000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++) controle.Avancer(PAS);
+            }
+            FinirLeGeste();
+            controle.Avancer(r.delaiDeLaSuite + r.fenetreDuCoupDeDash);
+
+            // Le dash part, et l'attaque pressée à la même image le coupe : le coup de dash, d'où le héros se tient.
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            Assert.That(controle.Automate.AttaqueEnCours.duDash, Is.True, "l'attaque qui coupe le dash n'est pas le coup de dash");
+            int avant = impacts.Count;
+            for (int i = 0; i < 1000 && impacts.Count == avant; i++) controle.Avancer(PAS);
+            Assert.That(impacts, Has.Count.EqualTo(avant + 1), "le coup de dash ne rend pas son impact");
+            Assert.That(impacts[avant].ligne, Is.EqualTo(r.coupDeDash.impact), "le coup de dash ne rend pas sa ligne");
+            Assert.That(mannequin.CoupsRecus, Is.EqualTo(r.suiteDeLAttaque.Length + 1));
+        }
+
         // Le coup bloqué (parade hors du temps) et le coup renvoyé (parade sur le temps) sont résolus par un vrai ennemi, qui
         // frappe : le héros pare à l'écart voulu du temps de la frappe. Rend l'issue du coup, qui doit être la seule.
         IssueDuCoup JouerLaParade(long ecart)

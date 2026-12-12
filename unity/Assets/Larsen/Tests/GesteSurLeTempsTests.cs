@@ -117,6 +117,16 @@ namespace Larsen.Tests
 
         float DegatsSurLeTemps => reglages.suiteDeLAttaque[0].degats * (1 + temps.bonusDeDegats);
 
+        // Mène le héros jusqu'à être libre, puis laisse passer le délai de la suite : l'attaque suivante est le premier
+        // coup, que ces tests comparent d'une pression à l'autre.
+        void LaisserRetomberLaSuite()
+        {
+            for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            controle.Avancer(reglages.delaiDeLaSuite + Pas);
+            Assert.That(controle.Automate.Arme.rang, Is.EqualTo(0), "la suite ne repart pas du premier coup après son délai");
+        }
+
         [Test]
         public void UneAttaqueSurLeTempsPorteLeBonusDesReglages()
         {
@@ -141,8 +151,7 @@ namespace Larsen.Tests
             Assert.That(Attaquer(), Is.True);
             int pasSansMorceau = JusquAuCoup();
             float degatsSansMorceau = mannequin.DerniersDegats;
-            for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
-            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            LaisserRetomberLaSuite();
 
             controle.horloge = horloge;
             PoserLHorloge(DemiTempsMs);
@@ -249,7 +258,7 @@ namespace Larsen.Tests
             JusquAuCoup();
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(DegatsSurLeTemps).Within(1e-4), "pressé sur le temps, touché à côté : le bonus reste");
 
-            for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
+            LaisserRetomberLaSuite();
             PoserLHorloge(DemiTempsMs);
             Assert.That(Attaquer(), Is.True);
             PoserLHorloge(DureeDUnTemps * 1000);
@@ -264,7 +273,7 @@ namespace Larsen.Tests
             Attaquer();
             JusquAuCoup();
             float gain = mannequin.DerniersDegats - reglages.suiteDeLAttaque[0].degats;
-            for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
+            LaisserRetomberLaSuite();
 
             temps.bonusDeDegats *= 2;
             Attaquer();
@@ -318,13 +327,16 @@ namespace Larsen.Tests
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats));
         }
 
+        // Une pression refusée ne s'annonce pas : elle est gardée, et ne s'annoncera, avec le jugement de sa pression, que
+        // si elle part.
         [Test]
         public void UnePressionRefuseeNEstPasJugee()
         {
             PoserLHorloge(0);
             Assert.That(Attaquer(), Is.True);
             Assert.That(Attaquer(), Is.False, "une attaque pendant l'élan est refusée");
-            Assert.That(gestes, Has.Count.EqualTo(1));
+            Assert.That(controle.Appui.Garde, Is.True, "l'attaque refusée n'est pas gardée");
+            Assert.That(gestes, Has.Count.EqualTo(1), "la pression refusée s'annonce");
         }
     }
 
