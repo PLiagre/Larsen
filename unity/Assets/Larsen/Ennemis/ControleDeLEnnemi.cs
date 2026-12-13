@@ -337,7 +337,7 @@ namespace Larsen
                 // Le coup renvoyé n'a pas de force : il ne déplace pas, mais l'ennemi qu'il abat tombe à l'opposé du héros.
                 var depuisLeHeros = transform.position - ou;
                 DernierSens = new Vector2(depuisLeHeros.x, depuisLeHeros.z).normalized;
-                Blesser(reglages.degatsDuRenvoi, h, echantillons);
+                Blesser(reglages.degatsDuRenvoi, h, echantillons, new CoupPorte(ForceDuCoup.SansForce, Vector2.zero, 1, 0));
                 Automate.Etourdir(h, echantillons);
             }
             heros.Defendre(issue, this);
@@ -350,22 +350,27 @@ namespace Larsen
         // la force dans ce sens ; son corps fait le déplacement aux pas suivants, sans traverser un bord. Le jugement du
         // coup est ignoré : le bonus du temps est déjà dans les dégâts, et le tempo ne change pas ce qu'un coup fait à sa
         // place.
-        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
+        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default) =>
+            Encaisser(reglage, degats, surLeTemps, new CoupPorte(force, sens, 1, 0));
+
+        // Le coup du héros avec ce qu'il fait à son corps : son automate le fige le temps de l'arrêt de la ligne et le
+        // repousse de la part du recul de la ligne (« Repoussé »).
+        public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps, CoupPorte coup)
         {
             if (!Touchable) return;
-            DerniereForce = force;
-            DernierSens = sens;
-            Blesser(degats, HorlogeEnCours, Echantillons, force, sens);
+            DerniereForce = coup.force;
+            DernierSens = coup.sens;
+            Blesser(degats, HorlogeEnCours, Echantillons, coup);
             // Un coup fort qui le met à terre efface sa zone à l'image du coup.
             if (Zone != null) Zone.Actualiser();
         }
 
-        void Blesser(float degats, Horloge h, long echantillons, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
+        void Blesser(float degats, Horloge h, long echantillons, CoupPorte coup)
         {
             if (!Touchable) return;
             eclairRestant = reglages.dureeDeLEclair;
             Peindre();
-            if (Automate.Encaisser(degats, h, echantillons, force, sens)) Tomber();
+            if (Automate.Encaisser(degats, h, echantillons, coup.force, coup.sens, coup.partDuRecul, coup.arret)) Tomber();
         }
 
         // À zéro : il n'est plus touchable, sa zone s'efface, et sa chute se signale à l'image du coup. Son corps reste à

@@ -1007,6 +1007,15 @@ les distances, ni le moment où une action part.
 - Il arrête l'image : le temps du héros ne passe plus. Deux coups de suite ne
   s'additionnent pas, et une pression acceptée lève l'arrêt : aucun impact ne
   freine une action.
+- **L'arrêt est partagé.** Le corps de chaque cible touchée se fige l'arrêt de
+  la ligne du coup (sous `arretSurImageMaximal` ; aucun si la ligne n'arrête
+  pas l'image), à partir de l'image du coup : il ne marche pas, ne décide
+  aucune attaque, et son recul ne commence qu'à la fin de l'arrêt. L'arrêt fige
+  le corps, jamais l'horloge de ses attaques : un ennemi en annonce garde son
+  geste d'annonce et sa zone, lus sur l'horloge audio, et frappe sur son temps.
+  Une pression acceptée lève l'arrêt du héros, pas celui de la cible ; un
+  nouveau coup relance l'arrêt de la cible sans l'additionner. Le mannequin et
+  le boss ne bougent pas sous les coups : l'arrêt n'y change rien.
 - Il fait trembler la caméra, sans hasard, jamais au-delà de son amplitude, et
   le tremblement s'éteint jusqu'à zéro.
 - Il allume un éclat blanc atténué au bord du premier corps touché.
@@ -2167,10 +2176,19 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
 - **Étourdi.** Quand son coup lui est renvoyé : son attaque est perdue, et il
   reste planté jusqu'au dernier temps atteint plus `tempsDEtourdissement`.
 - **Repoussé.** Un coup du héros (l'attaque, « Les impacts ») le repousse de
-  `distanceDuRecul` en `dureeDuRecul`, dans le sens du coup : au sol, du héros
-  vers lui, à l'image du coup. Son état ne change pas. Il ne bouge pas s'il est
-  sans recul (`sansRecul`, le lourd et le mortier), ni en annonce : il reste
-  planté, sa zone ne bouge pas, et son coup frappe sur son temps.
+  la part du recul de sa ligne fois `distanceDuRecul`, en `dureeDuRecul`, dans
+  le sens du coup : au sol, du héros vers lui, à l'image du coup. Sur le
+  pillard (0,5 m), le premier coup de la suite le repousse de 0,5 m, le
+  deuxième de 0,6 m, le coup de dash de 0,8 m ; le troisième, un coup fort, le
+  projette (plus bas). Son état ne change pas. Il ne bouge pas s'il est sans
+  recul (`sansRecul`, le lourd et le mortier), ni en annonce : il reste planté,
+  sa zone ne bouge pas, et son coup frappe sur son temps.
+- **La perte d'élan.** Son recul fini, debout, il a perdu son élan : il ne
+  marche ni ne décide d'attaque pendant `dureeDeLaPerteDElan` (0,25 s, sous
+  `dureeMaximaleDeLaPerteDElan`, 0,5 s), en secondes de jeu comptées de la fin
+  du recul, puis repart. En annonce, rien ne change : ni recul, ni perte
+  d'élan. Un type sans recul ne perd pas son élan. Un nouveau coup remplace la
+  perte d'élan en cours par son recul.
 - **Projeté.** Un coup fort (la spéciale, l'ultime) le projette de
   `distanceDuCoupFort` en `dureeDuCoupFort` et le met à terre, même en
   annonce : son annonce est abandonnée, sa zone s'efface, et aucun coup ne se
@@ -2181,8 +2199,9 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   terre.
 - **Le déplacement d'un coup** compte en secondes de jeu, comme sa marche, d'un
   pas constant, et se fait par son corps : il s'arrête contre un bord, sans
-  jamais le traverser. Tant qu'il dure, l'ennemi ne marche pas et ne décide
-  aucune attaque. Un nouveau coup remplace le déplacement en cours. Le tempo
+  jamais le traverser. Il commence à la fin de l'arrêt du coup (« Un coup
+  porté »). Tant qu'il dure, l'ennemi ne marche pas et ne décide aucune
+  attaque. Un nouveau coup remplace le déplacement en cours. Le tempo
   n'y change rien : un coup hors du temps repousse et projette comme un coup sur
   le temps.
 - **À terre.** Projeté, il ne marche ni ne décide ; un coup le blesse sans le
@@ -2211,9 +2230,9 @@ dans le build figé (une sensation ne se prouve pas par une commande) :
 - **Tombé.** Ses points de vie à zéro, il ne marche ni ne frappe. Le coup du
   héros ne le touche plus, sa zone s'efface à l'image du coup, et le héros
   traverse son corps. Il glisse dans le sens du coup qui l'a abattu, comme un
-  coup le déplace : de `distanceDuCoupFort` pour un coup fort, de
-  `distanceDuRecul` pour un coup (sans bouger s'il est sans recul), sans bouger
-  pour un coup renvoyé. Sa glissade finie, son corps ne touche plus rien. Il
+  coup le déplace, après l'arrêt du coup : de `distanceDuCoupFort` pour un coup
+  fort, de la part du recul de la ligne fois `distanceDuRecul` pour un coup
+  (sans bouger s'il est sans recul), sans bouger pour un coup renvoyé. Sa glissade finie, son corps ne touche plus rien. Il
   reste à terre, basculé dans le sens du coup (« Les corps »), jusqu'au dernier
   temps atteint à l'image du coup plus `tempsDuCorpsATerre`, sur l'horloge
   audio, puis disparaît ; sans morceau qui joue, il disparaît tout de suite. Au
@@ -2484,6 +2503,20 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   la salle ne va pas au bout, est une faute. Les places : 8 à 2,5 m, voisines
   à l'écart, et une de plus ne le garderait pas ; le pas autour du héros ne le
   traverse pas et arrive au but.
+- `ArretPartageTests` (rouge d'abord) : en scène, le héros frappe un pillard ;
+  pendant l'arrêt du pillard, sa position est la même à chaque image, à 30, 60
+  et 144 images par seconde, puis il recule dans le sens du coup ; une pression
+  acceptée lève l'arrêt du héros, pas celui du pillard ; deux coups de suite ne
+  s'additionnent pas ; un pillard touché en annonce frappe au même échantillon
+  que son jumeau non touché, sa zone remplie de même, et un pillard projeté
+  d'un coup fort est vu différent. `EnnemiTests` : après son recul, le pillard
+  ne marche pas avant la fin de sa perte d'élan, puis repart, à 30, 60 et 144
+  images par seconde ; une perte réglée au-delà du plafond est ramenée ; en
+  annonce, ni recul ni perte d'élan ; le porte-bouclier ne perd pas son élan.
+  `ImpactsTests` : chaque coup de la suite et le coup de dash donnent au corps
+  touché la part et l'arrêt de leur ligne, sous leurs plafonds, et le pillard
+  recule de cette part fois son recul ; une part réglée au-delà du plafond
+  arrive ramenée.
 - `ReglesDuHerosTests` : les cinq colonnes du tableau ci-dessus, chacune
   contre son asset ; une colonne lue pour un autre type est vue (le tireur pour
   le lourd, le rôdeur pour le contact, le mortier pour le lourd).

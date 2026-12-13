@@ -31,6 +31,9 @@ namespace Larsen
     //     touche pour la première fois, sur la première cible touchée ; chaque cible touchée compte un coup porté. Deux
     //     impacts de suite ne s'additionnent pas. Chaque impact rendu est annoncé (`UnImpactEstRendu`), avec sa ligne. Le
     //     temps n'entre pas dans le choix d'une ligne : un coup hors du temps a la même qu'un coup sur le temps.
+    //   - Chaque cible qu'un coup porté touche reçoit, avec ses dégâts, ce que la ligne du coup fait à son corps (`CoupPorte`) :
+    //     la force, le sens, la part du recul sous son plafond et l'arrêt sous son plafond. L'arrêt est partagé : la cible se
+    //     fige comme le héros, et une pression acceptée ne lève que l'arrêt du héros.
     //   - Chaque cible qu'un coup porté touche est annoncée (`UneCibleEstTouchee`) ; celle qu'un coup porté ou renvoyé
     //     vient de rendre intouchable (un ennemi tombé, le boss vaincu) l'est aussi (`UneCibleEstAbattue`).
     //   - Chaque pression est jugée sur l'horloge du morceau à l'image de la pression, et annoncée (`UnGesteEstJuge`)
@@ -122,6 +125,9 @@ namespace Larsen
         public int CoupsRecus { get; private set; }
         // Le dernier coup qui a rendu son impact ; nul avant le premier et après la relance.
         public CoupRendu? DernierImpact { get; private set; }
+        // Ce que le dernier coup porté a fait au corps de la dernière cible touchée : sa force, son sens, sa part du recul et
+        // son arrêt, sous leurs plafonds ; sans force (`NonReglee`) avant le premier et après la relance.
+        public CoupPorte DernierCoupPorte { get; private set; }
         // Ce qui a porté le dernier coup reçu, tel que l'écran le nomme ; nul si personne ne l'a dit.
         public string DernierCoupRecu { get; private set; }
         public int PointsDeVie => Mathf.Max(0, reglages.pointsDeVie - pointsPerdus);
@@ -414,6 +420,7 @@ namespace Larsen
             CoupsRecus = 0;
             DernierCoupRecu = null;
             DernierImpact = null;
+            DernierCoupPorte = default;
             coupRendu = 0;
             tempsDeLaParade = -1;
             tempsDuDash = -1;
@@ -514,12 +521,15 @@ namespace Larsen
         void Rendre(CoupRendu coup, Cible cible)
         {
             var ligne = LigneDe(coup);
-            if (!ligne.sansArret) arret.Declencher(Mathf.Min(ligne.arret, reglages.arretSurImageMaximal));
+            if (!ligne.sansArret) arret.Declencher(ArretDe(ligne));
             Tremblement.Declencher(Mathf.Min(ligne.amplitudeDeLaSecousse, reglages.amplitudeMaximaleDuTremblement), ligne.dureeDeLaSecousse, reglages.frequenceDuTremblement);
             PoserLEclat(ligne, cible);
             DernierImpact = coup;
             UnImpactEstRendu?.Invoke(coup, ligne);
         }
+
+        // L'arrêt sur image de `ligne`, sous son plafond ; 0 si la ligne n'arrête pas l'image.
+        float ArretDe(ImpactDUnCoup ligne) => ligne.sansArret ? 0 : Mathf.Min(ligne.arret, reglages.arretSurImageMaximal);
 
         // La ligne d'impact de `coup` : celle du coup de l'attaque en cours (un coup de la suite ou le coup de dash, figé à
         // sa pression), celle des réglages pour les autres.
@@ -602,14 +612,18 @@ namespace Larsen
             return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, attaque.portee, attaque.demiAngle);
         }
 
-        // Le coup `coup` touche `cible` : elle encaisse, avec la force de la ligne d'impact du coup et son sens, le coup
-        // l'annonce, puis annonce la cible abattue si elle ne peut plus être touchée, et rend son impact s'il ne l'a pas
-        // déjà rendu.
+        // Le coup `coup` touche `cible` : elle encaisse, avec la force de la ligne d'impact du coup, son sens, sa part du recul
+        // (sous son plafond) et son arrêt sur image (sous son plafond ; aucun si la ligne n'arrête pas l'image) : chaque cible
+        // touchée se fige comme le héros. Le coup l'annonce, puis annonce la cible abattue si elle ne peut plus être touchée,
+        // et rend son impact s'il ne l'a pas déjà rendu.
         void Impact(Cible cible, ActionDuHeros coup)
         {
             CoupsPortes++;
             var rendu = coup == ActionDuHeros.Speciale ? CoupRendu.Speciale : coup == ActionDuHeros.Ultime ? CoupRendu.Ultime : CoupRendu.Attaque;
-            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, LigneDe(rendu).force, SensDuCoup(cible));
+            var ligne = LigneDe(rendu);
+            var porte = new CoupPorte(ligne.force, SensDuCoup(cible), reglages.PartDuReculBornee(ligne), ArretDe(ligne));
+            DernierCoupPorte = porte;
+            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, porte);
             UneCibleEstTouchee?.Invoke(cible);
             if (!cible.Touchable) UneCibleEstAbattue?.Invoke(cible);
             if (coupRendu == Automate.NumeroDAttaque) return;

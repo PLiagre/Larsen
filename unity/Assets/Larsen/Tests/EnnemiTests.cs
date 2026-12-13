@@ -517,6 +517,118 @@ namespace Larsen.Tests
             return ennemi;
         }
 
+        // ------------------------------- la perte d'élan
+
+        // Frappe d'un coup l'ennemi éveillé, loin du héros (il approche sans pouvoir décider), puis le joue à `images` images
+        // par seconde : rend, pour chaque image après la fin du recul, le temps de jeu passé depuis cette fin et son pas.
+        static List<(float depuis, Vector2 pas)> ApresLeRecul(ReglagesDeLEnnemi r, int images, out Vector2 versLeHeros)
+        {
+            var h = HorlogeDEssai();
+            var ennemi = new Ennemi(r);
+            var ici = Vector2.zero;
+            var heros = Vector2.right * (r.porteeDeDeclenchement + 50);
+            versLeHeros = Vector2.right;
+            float dt = 1f / images;
+            long echantillons = Echantillons(h, 2.1);
+            ennemi.Eveiller();
+            ici += ennemi.Avancer(dt, ici, heros, h, echantillons, RETARD_S).Deplacement;
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "l'ennemi n'approche pas : le test ne prouve rien");
+            ennemi.Encaisser(1, h, echantillons, ForceDuCoup.Coup, Vector2.left, 1, 0);
+            Assert.That(ennemi.Repousse, Is.True, "le coup ne repousse pas l'ennemi : le test ne prouve rien");
+            float temps = 0;
+            float finDuRecul = -1;
+            var releve = new List<(float, Vector2)>();
+            for (int i = 0; i < 100000 && temps < r.dureeDuRecul + r.dureeMaximaleDeLaPerteDElan * 4; i++)
+            {
+                echantillons += (long)Math.Round(dt * (double)h.Frequence);
+                bool repoussait = ennemi.Repousse;
+                var pas = ennemi.Avancer(dt, ici, heros, h, echantillons, RETARD_S);
+                ici += pas.Deplacement;
+                temps += dt;
+                if (repoussait && !ennemi.Repousse) finDuRecul = r.dureeDuRecul;
+                else if (finDuRecul >= 0) releve.Add((temps - finDuRecul, pas.Deplacement));
+            }
+            Assert.That(finDuRecul, Is.GreaterThanOrEqualTo(0), "le recul ne finit pas");
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "la perte d'élan change son état");
+            return releve;
+        }
+
+        // Après son recul, il ne marche ni ne décide avant la fin de la perte d'élan, en secondes de jeu, puis repart vers le
+        // héros, à toute cadence.
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(144)]
+        public void ApresLeReculIlNeMarchePasAvantLaFinDeLaPerteDElanPuisRepart(int images)
+        {
+            float perte = r.DureeDeLaPerteDElan;
+            Assert.That(perte, Is.GreaterThan(0), "la perte d'élan du pillard n'est pas réglée : le test ne prouve rien");
+            var releve = ApresLeRecul(r, images, out var versLeHeros);
+            float dt = 1f / images;
+            var pendant = releve.Where(p => p.depuis < perte - 1e-4f).ToList();
+            var apres = releve.Where(p => p.depuis > perte + dt + 1e-4f).ToList();
+            Assert.That(pendant, Is.Not.Empty, "aucune image pendant la perte d'élan : le test ne prouve rien");
+            Assert.That(pendant.Where(p => p.pas != Vector2.zero), Is.Empty, "il marche pendant sa perte d'élan, à " + images + " images/s");
+            Assert.That(apres, Is.Not.Empty, "aucune image après la perte d'élan : le test ne prouve rien");
+            Assert.That(apres.All(p => Vector2.Dot(p.pas, versLeHeros) > 0), Is.True, "il ne repart pas vers le héros après sa perte d'élan, à " + images + " images/s");
+        }
+
+        // Rouge d'abord : une perte d'élan réglée au-delà de son plafond est ramenée au plafond ; réglée à rien, il repart au
+        // pas qui suit son recul.
+        [Test]
+        public void UnePerteDElanAuDelaDuPlafondEstRamenee()
+        {
+            r.dureeDeLaPerteDElan = r.dureeMaximaleDeLaPerteDElan * 3;
+            Assert.That(r.DureeDeLaPerteDElan, Is.EqualTo(r.dureeMaximaleDeLaPerteDElan));
+            var releve = ApresLeRecul(r, 60, out _);
+            float plafond = r.dureeMaximaleDeLaPerteDElan;
+            Assert.That(releve.Where(p => p.depuis < plafond - 1e-4f && p.pas != Vector2.zero), Is.Empty, "il marche avant la fin du plafond");
+            Assert.That(releve.Where(p => p.depuis > plafond + 1f / 60 + 1e-4f).All(p => p.pas != Vector2.zero), Is.True, "il ne repart pas au plafond : la perte réglée au-delà n'est pas ramenée");
+
+            r.dureeDeLaPerteDElan = 0;
+            var sansPerte = ApresLeRecul(r, 60, out _);
+            Assert.That(sansPerte[0].pas, Is.Not.EqualTo(Vector2.zero), "sans perte d'élan, il ne repart pas au pas qui suit son recul");
+        }
+
+        // En annonce, un coup ne le repousse pas et ne lui fait pas perdre son élan : il reste planté et frappe sur son temps.
+        [Test]
+        public void EnAnnonceNiReculNiPerteDElan()
+        {
+            var h = HorlogeDEssai();
+            var ennemi = EnAnnonce(r, h, 2.5);
+            var frappe = ennemi.Attaque.Frappe;
+            ennemi.Encaisser(1, h, Echantillons(h, 2.6), ForceDuCoup.Coup, Vector2.left, 1.6f, 0.05f);
+            Assert.That(ennemi.Repousse, Is.False, "un coup repousse l'ennemi en annonce");
+            Assert.That(ennemi.PerdSonElan, Is.False, "un coup fait perdre son élan à l'ennemi en annonce");
+            Assert.That(ennemi.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "un coup change son annonce");
+            var pas = ennemi.Avancer(0.3f, Vector2.zero, Vector2.right, h, Echantillons(h, 2.8), RETARD_S);
+            Assert.That(pas.Deplacement, Is.EqualTo(Vector2.zero), "l'ennemi bouge en annonce après un coup");
+            Assert.That(ennemi.PerdSonElan, Is.False);
+            Assert.That(ennemi.Attaque.Frappe, Is.EqualTo(frappe), "le coup déplace le temps de sa frappe");
+        }
+
+        // Un type sans recul ne perd pas son élan : frappé en approche, il continue d'approcher au pas suivant.
+        [Test]
+        public void UnTypeSansReculNePerdPasSonElan()
+        {
+            var lourd = Object.Instantiate(TroisEnnemisTests.CatalogueLivre().Trouver("lourd"));
+            try
+            {
+                Assert.That(lourd.sansRecul, Is.True, "le porte-bouclier livré recule : le test ne prouve rien");
+                var h = HorlogeDEssai();
+                var ennemi = new Ennemi(lourd);
+                ennemi.Eveiller();
+                var heros = Vector2.right * (lourd.porteeDeDeclenchement + 50);
+                ennemi.Encaisser(1, h, Echantillons(h, 2.1), ForceDuCoup.Coup, Vector2.left, 1, 0);
+                Assert.That(ennemi.PerdSonElan, Is.False, "le porte-bouclier perd son élan");
+                var pas = ennemi.Avancer(1f / 60, Vector2.zero, heros, h, Echantillons(h, 2.15), RETARD_S);
+                Assert.That(pas.Deplacement.x, Is.GreaterThan(0), "le porte-bouclier n'approche plus après un coup");
+            }
+            finally
+            {
+                Object.DestroyImmediate(lourd);
+            }
+        }
+
         [Test]
         public void ApresSaFrappeLEnnemiRecupereSesTempsPuisRepart()
         {
