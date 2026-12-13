@@ -23,7 +23,7 @@ namespace Larsen
     // L'image d'un décor, prête à mesurer, toutes de `largeur` × `hauteur` pixels, la première ligne en bas :
     //   - `eclairee` : la photo telle que le joueur la voit (sRGB, neige, feux, brume et effets compris) ;
     //   - `visibles` : le code de ce qui se voit à chaque pixel, la scène entière dessinée en masques
-    //     (`LisibiliteDuLieu.RIEN`, `SOL`, `DECOR`, ou `PREMIERE_CIBLE` + le rang de la cible) ;
+    //     (`LisibiliteDuLieu.RIEN`, `SOL`, `DECOR`, `CHAMP`, ou `PREMIERE_CIBLE` + le rang de la cible) ;
     //   - `silhouettes` : le code de chaque pixel quand seules les cibles sont dessinées : ce que le décor pourrait cacher.
     public sealed class ImageDuLieu
     {
@@ -48,9 +48,11 @@ namespace Larsen
         public int recouverts;
     }
 
-    // La mesure d'un décor, à une place de ses cibles : chaque cible, et les pixels hors des zones qui sont de la famille du
-    // danger. `contrasteJuge` dit si le contraste de ses cibles compte : faux, seuls leurs pixels, le recouvrement et la
-    // famille du danger sont jugés.
+    // La mesure d'un décor, à une place de ses cibles : chaque cible, les pixels hors des zones qui sont de la famille du
+    // danger, et l'écart de clarté du sol de la salle sur le champ de neige : la luminance moyenne de chacun, leurs pixels
+    // et leur contraste (-1 : non calculé, faute de pixels). `contrasteJuge` dit si le contraste de ses cibles compte :
+    // faux, seuls leurs pixels, le recouvrement et la famille du danger sont jugés. `contrasteDuSolMinimal`, au-dessus de
+    // 0, est l'écart de clarté que le sol doit tenir sur le champ (celui d'un enclos) ; à 0 ou en dessous, il n'est pas jugé.
     public sealed class MesureDUnDecor
     {
         public string decor;
@@ -58,6 +60,12 @@ namespace Larsen
         public bool contrasteJuge = true;
         public List<MesureDUneCible> cibles = new List<MesureDUneCible>();
         public int pixelsDeLaFamille;
+        public int pixelsDuSolDeLaSalle;
+        public int pixelsDuChamp;
+        public double luminanceDuSolDeLaSalle = -1;
+        public double luminanceDuChamp = -1;
+        public double contrasteDuSol = -1;
+        public float contrasteDuSolMinimal;
 
         public string Nom => string.IsNullOrEmpty(place) ? decor : decor + " (" + place + ")";
     }
@@ -72,6 +80,8 @@ namespace Larsen
     //   - le recouvrement : les pixels de la silhouette d'une cible où l'image entière montre un décor ;
     //   - la famille du danger : les pixels de la photo, à plus de `MARGE_DU_SOL_PX` d'une zone, dont la couleur se lit
     //     comme le danger ;
+    //   - l'écart de clarté du sol : la luminance moyenne des pixels du sol de la salle contre celle des pixels du champ de
+    //     neige, chacun à plus de `MARGE_DU_SOL_PX` de ce qui n'est pas lui, au rapport de contraste ;
     //   - `Fautes` juge un échantillon de mesures contre les minimums de l'ambiance.
     // Les distances sont en échiquier, en pixels. La prise de vue (`Photographier`) rend la photo, puis la scène en masques :
     // chaque rendu y porte un aplat du shader `Hidden/Larsen/Masque`, sans lumière, brume, post-traitement ni anticrénelage,
@@ -83,8 +93,9 @@ namespace Larsen
         static readonly int CODE = Shader.PropertyToID("_CodeDuMasque");
         static readonly int RECUL = Shader.PropertyToID("_Recul");
 
-        // Les codes des masques : rien de lisible (le fond, les bords, le champ), le sol, le décor, puis une cible par code.
-        public const int RIEN = 0, SOL = 1, DECOR = 2, PREMIERE_CIBLE = 3;
+        // Les codes des masques : rien de lisible (le fond, les bords, tout maillage que l'appelant ne nomme pas), le sol, le
+        // décor (les places et les murets que l'appelant y range), le champ de neige, puis une cible par code.
+        public const int RIEN = 0, SOL = 1, DECOR = 2, CHAMP = 3, PREMIERE_CIBLE = 4;
         // Un code s'écrit sur trois canaux de six niveaux, espacés de 51 sur 255 : il se relit à l'arrondi près.
         const int NIVEAUX = 6;
         const int PAS = 51;
@@ -255,6 +266,26 @@ namespace Larsen
                 if (dedans) mesure.pixelsDeLaFamille++;
             }
 
+            // Le sol de la salle et le champ, chacun loin de ce qui n'est pas lui.
+            var horsDuChamp = Distances(image.largeur, tout, i => vis[i] != CHAMP);
+            double sommeDuSolDeLaSalle = 0, sommeDuChamp = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (vis[i] == SOL && horsDuSol[i] > MARGE_DU_SOL_PX)
+                {
+                    sommeDuSolDeLaSalle += Luminance(image.eclairee[i]);
+                    mesure.pixelsDuSolDeLaSalle++;
+                }
+                else if (vis[i] == CHAMP && horsDuChamp[i] > MARGE_DU_SOL_PX)
+                {
+                    sommeDuChamp += Luminance(image.eclairee[i]);
+                    mesure.pixelsDuChamp++;
+                }
+            }
+            if (mesure.pixelsDuSolDeLaSalle > 0) mesure.luminanceDuSolDeLaSalle = sommeDuSolDeLaSalle / mesure.pixelsDuSolDeLaSalle;
+            if (mesure.pixelsDuChamp > 0) mesure.luminanceDuChamp = sommeDuChamp / mesure.pixelsDuChamp;
+            if (mesure.pixelsDuSolDeLaSalle > 0 && mesure.pixelsDuChamp > 0) mesure.contrasteDuSol = Contraste(mesure.luminanceDuSolDeLaSalle, mesure.luminanceDuChamp);
+
             var recouverts = new int[CODES];
             for (int i = 0; i < n; i++)
                 if (vis[i] == DECOR && Code(sil[i])) recouverts[sil[i]]++;
@@ -307,7 +338,8 @@ namespace Larsen
         // attendu absent, un minimum non réglé, un décor sans zone ou sans corps, une cible sans pixel, un pixel de décor sur
         // une cible, un pixel de la famille du danger hors des zones ; et, quand le contraste du décor est jugé, une cible
         // sans sol autour d'elle ou un contraste sous son minimum (`minimumDuDanger` pour une zone, `minimumDesCorps` pour un
-        // corps). Une fonction pure.
+        // corps) ; et, quand l'écart de clarté du sol est jugé (`contrasteDuSolMinimal` au-dessus de 0), un sol ou un champ
+        // sans pixel, ou un écart sous ce minimum. Une fonction pure.
         public static List<string> Fautes(IEnumerable<MesureDUnDecor> mesures, float minimumDuDanger, float minimumDesCorps, IEnumerable<string> decorsAttendus)
         {
             var lues = (mesures ?? new MesureDUnDecor[0]).Where(m => m != null).ToList();
@@ -333,12 +365,20 @@ namespace Larsen
                     if (c.recouverts > 0) fautes.Add(m.Nom + " : " + c.recouverts + " pixel(s) de décor recouvrent " + quoi);
                 }
                 if (m.pixelsDeLaFamille > 0) fautes.Add(m.Nom + " : " + m.pixelsDeLaFamille + " pixel(s) hors des zones sont de la famille du danger");
+                if (m.contrasteDuSolMinimal > 0)
+                {
+                    if (m.pixelsDuSolDeLaSalle == 0 || m.pixelsDuChamp == 0)
+                        fautes.Add(m.Nom + " : " + m.pixelsDuSolDeLaSalle + " px de sol et " + m.pixelsDuChamp + " px de champ dans l'image, l'écart de clarté du sol n'est pas mesuré");
+                    else if (!(m.contrasteDuSol >= m.contrasteDuSolMinimal))
+                        fautes.Add(m.Nom + " : le sol de la salle a un écart de clarté de " + Texte(m.contrasteDuSol) + " sur le champ, sous " + Texte(m.contrasteDuSolMinimal));
+                }
             }
             return fautes;
         }
 
         // Une ligne de relevé : le décor, la zone et le corps au plus faible contraste, leur luminance et celle de leur sol, les
-        // pixels mesurés, ceux du décor sur une cible et ceux de la famille hors des zones.
+        // pixels mesurés, ceux du décor sur une cible et ceux de la famille hors des zones, et l'écart de clarté du sol sur le
+        // champ quand il est mesuré.
         public static string Ligne(MesureDUnDecor m)
         {
             string Plus(GenreDeCible genre)
@@ -348,7 +388,11 @@ namespace Larsen
                     + ", " + c.pixels + " px sur " + c.pixelsDuSol + " px de sol)";
             }
             return m.Nom + " : zone la plus faible " + Plus(GenreDeCible.Zone) + " ; corps le plus faible " + Plus(GenreDeCible.Corps)
-                + " ; décor sur une cible " + m.cibles.Sum(c => c.recouverts) + " px ; famille du danger hors des zones " + m.pixelsDeLaFamille + " px";
+                + " ; décor sur une cible " + m.cibles.Sum(c => c.recouverts) + " px ; famille du danger hors des zones " + m.pixelsDeLaFamille + " px"
+                + (m.contrasteDuSol >= 0
+                    ? " ; sol sur le champ " + Texte(m.contrasteDuSol) + " (luminance " + Texte(m.luminanceDuSolDeLaSalle) + " sur " + Texte(m.luminanceDuChamp)
+                      + ", " + m.pixelsDuSolDeLaSalle + " px sur " + m.pixelsDuChamp + " px)"
+                    : "");
         }
 
         static string Texte(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
@@ -356,12 +400,13 @@ namespace Larsen
         // ----- la prise de vue
 
         // Rend ce que voit `camera` en `largeur` × `hauteur` : la photo, puis la scène en masques, où `sol` porte le code du
-        // sol, `decor` celui du décor, chaque cible le sien, et tout autre maillage le code `RIEN`, qui cache comme il cache
+        // sol, `decor` celui du décor, `champ` celui du champ de neige, chaque cible le sien, et tout autre maillage le code
+        // `RIEN`, qui cache comme il cache
         // dans la photo ; puis les cibles seules. Une cible l'emporte sur le décor, et le décor sur le sol. Les rendus de
         // `seulementSurLaPhoto` (des traces transparentes, qui ne cachent rien) ne sont que dans la photo : éteints dans les
         // masques, ils ne retirent aucun pixel à une cible.
         public static ImageDuLieu Photographier(Camera camera, IEnumerable<Renderer> sol, IEnumerable<Renderer> decor, IList<CibleALire> cibles,
-            int largeur = Capture.LARGEUR, int hauteur = Capture.HAUTEUR, IEnumerable<Renderer> seulementSurLaPhoto = null)
+            int largeur = Capture.LARGEUR, int hauteur = Capture.HAUTEUR, IEnumerable<Renderer> seulementSurLaPhoto = null, IEnumerable<Renderer> champ = null)
         {
             var photo = new HashSet<Renderer>((seulementSurLaPhoto ?? new Renderer[0]).Where(r => r != null));
             if (camera == null) throw new ArgumentNullException(nameof(camera));
@@ -371,6 +416,7 @@ namespace Larsen
             if (shader == null) throw new InvalidOperationException("le shader des masques « " + NOM_DU_SHADER + " » manque au projet");
 
             var codes = new Dictionary<Renderer, int>();
+            foreach (var r in champ ?? new Renderer[0]) if (r != null) codes[r] = CHAMP;
             foreach (var r in sol ?? new Renderer[0]) if (r != null) codes[r] = SOL;
             foreach (var r in decor ?? new Renderer[0]) if (r != null) codes[r] = DECOR;
             for (int k = 0; k < cibles.Count; k++)
@@ -490,8 +536,8 @@ namespace Larsen
 
         // Photographie la scène puis la mesure (`Photographier`, `Mesurer`).
         public static MesureDUnDecor Mesurer(string decor, string place, Camera camera, IEnumerable<Renderer> sol, IEnumerable<Renderer> rendusDuDecor,
-            IList<CibleALire> cibles, Color danger) =>
-            Mesurer(decor, place, Photographier(camera, sol, rendusDuDecor, cibles), cibles, danger);
+            IList<CibleALire> cibles, Color danger, IEnumerable<Renderer> champ = null) =>
+            Mesurer(decor, place, Photographier(camera, sol, rendusDuDecor, cibles, champ: champ), cibles, danger);
 
         static Material Matiere(Dictionary<int, Material> matieres, Shader shader, int code)
         {

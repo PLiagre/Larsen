@@ -3980,10 +3980,13 @@ corps à squelette que la run peut en mettre à l'écran :
   ses fondus jouent pendant le relevé. Il reste où il est, sans stick ; le
   cercle de départ de la salle se retire pour qu'aucun ennemi n'entre.
 - **Le décor est posé.** Avant la chauffe, le poseur de la scène reçoit la salle
-  du décor la plus chargée (le plus de places, puis le plus de feux, puis la
-  première de la donnée ; aujourd'hui le boss) et la pose tout de suite, ses
-  feux et leurs lumières compris (« Le décor des salles »). La mesure échoue sans
-  poseur, sans décor ou sans feu posé, ou si ce décor n'est plus posé à la fin.
+  du décor la plus chargée (celle qui a un enclos d'abord, puis le plus de
+  places, puis le plus de feux, puis la première de la donnée ; aujourd'hui la
+  première salle, `serie-1-salle-1`) et la pose tout de suite, ses feux et leurs
+  lumières, ses murets et le sol de son enclos compris (« Le décor des salles »).
+  La mesure échoue sans poseur, sans décor ou sans feu posé, sans muret pour une
+  salle à enclos, ou si ce décor n'est plus posé à la fin. Le relevé dit les
+  décors, les feux et les murets posés.
 - **La neige tombe.** Avant la chauffe, la scène porte une seule neige
   (`NeigeQuiTombe`), appliquée (elle l'est au réveil de la scène en jeu), dont
   les flocons sont vivants. Sans neige, avec deux, sans flocons ou sans flocon
@@ -6235,7 +6238,9 @@ premières salles, les yeux sur le combat.
 L'arène est une nuit de neige : un sol de neige bleue, des murets de pierre sombre,
 une lumière froide, et la braise des feux funéraires pour seule chaleur. Au-delà
 des murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
-froide (« Le lointain »). La lumière et la lueur des feux battent
+froide (« Le lointain »). La première salle est un enclos funéraire : des murets
+de pierres sèches sur ses bords, et un sol de neige tassée et de dalles gelées,
+plus sombre que le champ (« Le décor des salles »). La lumière et la lueur des feux battent
 doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
 suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
 sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
@@ -6307,6 +6312,13 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **Le sol** (`Rendu/Sol.mat`, neige bleue de nuit (0,42 ; 0,48 ; 0,6), Lit
   opaque) vaut sa couleur fois l'éclairage ambiant plus la lumière (couleur ×
   intensité × cosinus de son angle au sol, lu sur la lumière de la scène).
+- **Le sol de l'enclos** de la première salle (`Rendu/SolDeLEnclos.mat`, Lit
+  opaque, sa couleur de base blanche, sa texture `Rendu/DallesGelees.png` : des
+  dalles d'ardoise (0,22 ; 0,26 ; 0,34) en aplats sur une neige tassée
+  (0,345 ; 0,39 ; 0,5), sans vert) se juge de la même façon, à ses deux texels
+  extrêmes, et le plus faible des deux compte : le plus clair, la neige tassée,
+  est le pire cas d'une zone plus claire que le sol, comme celle du danger ; le
+  plus sombre, la dalle, serait celui d'une zone plus sombre.
 - **La zone** (`Rendu/Danger.mat`, le vert spectral, Unlit transparente) vaut sa
   couleur posée à son alpha sur ce sol : la lumière ne change pas la zone, elle
   change le sol. Le reflet spéculaire est négligé.
@@ -6314,7 +6326,8 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   luminance relative d'environ 0,13 au plus, au sommet de chaque ambiance. Une neige
   blanche serait refusée.
 - Aujourd'hui, le rapport va de 4,86 (la salle, au sommet) à 6,86 (le boss au pont,
-  au creux).
+  au creux) sur la neige du champ, et de 5,87 (la salle, au sommet) à 7,68 (le boss
+  au pont, au creux) sur le sol de l'enclos, plus sombre.
 - **Au boss, le refrain et le final ne sont pas plus clairs que le couplet** : le
   refrain, (0,22 ; 0,55 ; 0,8), est un bleu de glace et non plus un cyan, que la neige
   éclairée faisait virer à la famille du danger ; le final, (0,56 ; 0,58 ; 0,66), est
@@ -6322,7 +6335,8 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   s'en détachait plus sur l'image (« Les corps se détachent du sol »).
 - **Près de chaque feu, au sommet du battement, le contraste tient encore**
   `contrasteMinimalDuDanger` : au point du sol jouable le plus proche de chaque feu
-  de chaque salle, le sol reçoit en plus la lumière de tous les feux de la salle,
+  de chaque salle (le sol de son enclos pour la première salle), le sol reçoit en
+  plus la lumière de tous les feux de la salle,
   de la lueur de son ambiance montée du plafond du battement (au boss, à chaque
   teinte de section). La lumière d'un feu se compte comme le pipeline la rend :
   intensité ÷ d², fois la fenêtre de sa portée (1 − (d² ÷ r²)²)², fois le cosinus
@@ -6336,7 +6350,7 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 #### La mesure sur l'image
 
 La lisibilité se mesure aussi sur l'image que le joueur voit, décor par décor : les
-douze salles de la run, le départ, la halte et le boss, chacun au sommet du
+douze salles de la run (la première est aussi le départ), la halte et le boss, chacun au sommet du
 battement, neige et feux compris.
 
 - **Ce qui est posé** : le décor de la salle, le héros sur son squelette, et un
@@ -6345,7 +6359,14 @@ battement, neige et feux compris.
   autour du héros, sur le sol et dans l'image (`CiblesDuLieu`).
 - **La prise de vue** (`LisibiliteDuLieu.Photographier`) rend la photo telle que le
   joueur la voit (en 1600 × 900, sRGB), puis la scène en masques : un aplat sans
-  lumière par chose (le sol, le décor, chaque cible), et les cibles seules. La neige,
+  lumière par chose (le sol, le décor, le champ de neige, chaque cible), et les
+  cibles seules. Les bords ne sont ni le sol ni le décor : ils cachent comme ils
+  cachent. Les murets d'un enclos sont du décor au centre : aucun pixel de muret
+  ne recouvre une cible. Aux coins, où le héros se tient sur le bord et où une
+  zone peut déborder dessus, ils sont ce que le bord était ; leur géométrie se
+  juge à part : du côté de la caméra, un muret ne sort pas de la boîte du corps
+  du bord qu'il habille, et ne cache donc aucun point du sol jouable que ce bord
+  ne cachait déjà (« Le décor des salles »). La neige,
   les traînées et les particules sont éteintes le temps des masques ; tout est rendu
   tel quel après. Les toiles d'interface ne sont pas dans l'image mesurée.
 - **Le contraste** d'une cible est la luminance moyenne de son intérieur (ses pixels à
@@ -6360,7 +6381,12 @@ battement, neige et feux compris.
   - aucun pixel de décor ne recouvre la silhouette d'une cible, le héros posé au centre
     et aux quatre coins du sol ;
   - aucun pixel de la photo, à plus de 3 pixels d'une zone, n'est de la famille du
-    danger (la neige, les feux, le décor, la lumière sur la neige).
+    danger (la neige, les feux, le décor, la lumière sur la neige) ;
+  - dans une salle qui a un enclos, au centre : l'écart de clarté du sol sur le
+    champ, la luminance moyenne des pixels du sol contre celle des pixels du champ
+    de neige, chacun à plus de 3 pixels de ce qui n'est pas lui, au rapport de
+    contraste, vaut au moins `contrasteDuSol` (« Le décor des salles »). Sans
+    pixel du sol ou du champ, l'écart n'est pas mesuré, et c'est une faute.
 - **Où se juge quoi** : au centre du sol, tout. Aux quatre coins, où la caméra voit peu
   de sol et où le héros se tient sur le muret, un type d'ennemi à la fois, sa zone
   pouvant couvrir le héros et déborder d'un mètre sur les bords : le recouvrement et la
@@ -6391,7 +6417,8 @@ battement, neige et feux compris.
 ### Le lointain
 
 - **Le champ de neige** (« Champ de neige », une racine de la scène, ni le sol ni
-  un bord) porte la matière du sol, sans collisionneur ni ombre portée, 5 cm sous
+  un bord) porte la matière du sol, `Rendu/Sol.mat`, même quand le sol de la salle
+  prend celle de son enclos, sans collisionneur ni ombre portée, 5 cm sous
   le sol : un plan de 260 m de côté qui couvre tout ce que la caméra peut voir
   avant la fin de la brume, où que soit le héros sur le sol.
 - **La brume** est linéaire, de la couleur (0,09 ; 0,12 ; 0,2), de 42 m à 90 m de
@@ -6552,10 +6579,17 @@ lieux en scène »).
     scène pose l'ambiance reliée au jeu, déjà au repos de la salle ;
   - `CouleurDuDangerTests` : les couleurs des trois ambiances et des teintes
     entrent dans le parcours de l'écran, au repos et au sommet, et aucune n'est dans
-    la famille du danger ;
+    la famille du danger ; la matière du sol de l'enclos, chaque couleur de sa
+    texture fois sa couleur de base, et `Lieu/Muret.mat` non plus, et une matière
+    d'enclos forgée verte est vue par sa couleur de base et par ses texels ;
   - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
-    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée,
-    et une neige forgée blanche aussi ;
+    au creux et au sommet, sur la neige du champ et sur le sol de l'enclos (à ses
+    deux texels extrêmes, lus dans le fichier de sa texture, le plus faible
+    comptant : le plus clair avec la zone livrée, le plus sombre avec une zone
+    forgée noire) ; près des feux de la
+    première salle, sur le sol de son enclos ; une ambiance forgée trop proche du
+    danger est refusée, une neige forgée blanche aussi, et un sol d'enclos forgé
+    blanc (son texel le plus clair porté au blanc, puis sans texture) aussi ;
   - `LointainDeLAreneTests` : le champ de neige, sans collisionneur, sous le sol,
     couvre ce que la caméra voit avant la fin de la brume ; la brume, linéaire,
     commence après la plus grande profondeur de l'arène ; le fond de la caméra est
@@ -6581,10 +6615,15 @@ lieux en scène »).
     zone et d'un corps forgés est celui qu'on calcule à la main, une zone sans pixel
     n'a pas de contraste (-1) et sa faute la nomme, un corps terne, un décor sur une
     silhouette et un pixel vert hors des zones sont vus, un échantillon vide ou sans
-    un décor attendu échoue. Sur la première scène, chaque décor de la donnée tient la
+    un décor attendu échoue ; l'écart de clarté d'un sol forgé sur un champ forgé est
+    celui qu'on calcule à la main, et jugé, un écart sous son minimum, un sol de la
+    clarté du champ et une image sans champ sont vus. Sur la première scène, chaque décor de la donnée tient la
     règle, au centre et aux quatre coins ; rouge d'abord, un tertre forgé haut devant
     le héros, un feu forgé vert et une neige forgée opaque sont vus, chacun par sa
-    faute ;
+    faute ; la première salle, au centre, tient `contrasteDuSol` sur le champ, et
+    son sol forgé dans la matière du champ est vu ; ses murets y sont du décor, et
+    un muret sud forgé à 6 m devant le héros, à 2,5 m du bord, le recouvre sur
+    l'image, quand les murets livrés ne le recouvrent pas ;
   - `AmbianceDeLAreneTests` : figée, l'ambiance est au repos du lieu et de la teinte
     imposés, au battement imposé borné à 0 et au plafond ; libérée, elle suit le jeu ;
   - `ReglagesDeLAmbianceTests` : `contrasteMinimalDesCorps` à 1, à 0 ou sans nombre est
@@ -6597,7 +6636,11 @@ lieux en scène »).
   type à mi-annonce avec sa zone, au premier temps d'une mesure, le fondu fini. Chacune
   mesure sa vue (« La mesure sur l'image ») et échoue sur la moindre faute ; elle
   échoue aussi si le décor ou l'ambiance n'est pas celle du lieu, ou si le battement
-  n'est pas au sommet. Chacune écrit sa ligne dans `lieu--lisibilite.txt`, dans le
+  n'est pas au sommet. `a-serie-1-salle-1` échoue aussi si ses murets ne sont pas
+  posés, si un bord reste allumé, si son sol n'a pas la matière de l'enclos, ou si
+  l'écart de clarté de son sol sur le champ est sous `contrasteDuSol` ; une autre
+  photo, si des murets y sont posés. La ligne de chaque photo dit l'écart de clarté
+  du sol sur le champ. Chacune écrit sa ligne dans `lieu--lisibilite.txt`, dans le
   dossier des captures : le décor, la zone et le corps au plus faible contraste, leur
   luminance et celle de leur sol, les pixels comptés. C'est la planche que le
   propriétaire lit avec les photos.
@@ -11366,7 +11409,7 @@ garde sa forme simple. Les chiffres vivent dans
 `unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`.
 
 Le butin du seuil et de l'étal est dit dans « Le seuil » et « L'étal en
-scène ». Le décor se lit au catalogue sous six clés ; chaque modèle est
+scène ». Le décor se lit au catalogue sous sept clés ; chaque modèle est
 posé une fois, ramené pour tenir dans la boîte de sa cible en gardant ses
 proportions, et posé au bas de cette boîte :
 
@@ -11387,6 +11430,10 @@ proportions, et posé au bas de cette boîte :
   fabriquée par le code, dans la palette du lieu : une butte de neige, un foyer
   de braise, une pierre. La pierre dressée a déjà son modèle ; le tertre et le
   feu l'attendent du Studio.
+- **`decor:muret`** habille les tronçons de muret de pierres sèches qui bordent
+  l'enclos d'une salle (« Le décor des salles »). Sans modèle, chaque tronçon
+  est un pavé qui remplit sa boîte, dans `Lieu/Muret.mat`. Il attend son modèle
+  du Studio.
 
 **Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
 portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
@@ -11403,7 +11450,7 @@ ne lit est écrite au journal (`STUDIO : clé sans emploi <clé>`). Une clé est
 quand c'est un type du catalogue des ennemis, boss compris (`ennemi:<type>`), un
 son que le jeu joue (`sfx:impact`, `sfx:parade`, `sfx:dash`,
 `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`), un objet du
-fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des six clés du
+fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des sept clés du
 décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
 n'attend pas en silence.
 
@@ -11411,58 +11458,101 @@ n'attend pas en silence.
 
 Autour du sol de chaque salle, des tertres, des feux funéraires et des pierres
 dressées posent le lieu : le Studio habille ce que le combat laisse nu, sans
-rien ajouter au jeu. Le décor est lu dans
+rien ajouter au jeu. La première salle est un enclos funéraire : des murets de
+pierres sèches sur ses quatre bords, et un sol à elle. Le décor est lu dans
 `unity/Assets/Larsen/Lieu/DecorDesSalles.asset` et posé par `PoseurDuDecor`.
 
 - **Un décor par salle.** Pour chacun des douze fichiers de `Salles/Run/`, pour
-  le départ, la halte et le boss, l'asset porte une liste de places : la clé,
-  x et z depuis le pivot de la salle, l'angle, la taille. Deux salles n'ont
-  jamais le même arrangement, quel que soit l'ordre des places. Au départ, deux
-  feux se tiennent derrière le mannequin. Les places vivent dans l'asset ; elles
-  ne sont pas dans le tableau plus bas.
+  la halte et le boss, l'asset porte une liste de places : la clé, x et z
+  depuis le pivot de la salle, l'angle, la taille. Deux salles n'ont jamais le
+  même arrangement, quel que soit l'ordre des places. Les places vivent dans
+  l'asset ; elles ne sont pas dans le tableau plus bas.
+- **Un seul endroit.** Le départ n'a pas de décor à lui : avant le cercle, c'est
+  celui de la salle du départ (`salleDuDepart`), `serie-1-salle-1`, la première
+  salle de toute run. Il est posé au lancement et à la relance ; entrer dans le
+  cercle, qui charge cette salle, ne le retire ni ne le repose. La salle du
+  départ doit être un fichier de la run.
 - **La salle en cours** : `boss` tant que le combat du boss est là ; sinon
-  `halte` à la halte ; sinon `depart` quand aucune run n'est partie (avant le
-  cercle, après la relance) ; sinon le fichier que la salle a chargé. Le décor
-  de la première salle remplace donc celui du départ dès l'entrée dans le
-  cercle, puisque la run y charge sa première salle : à revoir à la démo.
+  `halte` à la halte ; sinon la salle du départ quand aucune run n'est partie
+  (avant le cercle, après la relance) ; sinon le fichier que la salle a chargé.
 - **La pose et le retrait.** Le décor est posé à l'image où la salle se charge,
   après la salle et la run et avant l'ambiance, et celui d'avant est retiré :
   il n'y a jamais qu'un décor à la fois. Chaque place se pose au sol de la
-  salle, tournée de son angle, dans la boîte de sa clé (côté × hauteur × côté,
-  fois la taille). Elle prend le modèle du catalogue du Studio ramené dans cette
+  salle, tournée de son angle, dans la boîte de sa clé (côté × hauteur ×
+  épaisseur, fois la taille ; l'épaisseur d'une clé posée sur une place est
+  son côté). Elle prend le modèle du catalogue du Studio ramené dans cette
   boîte, ou sinon sa forme simple : une butte de neige (un dôme dont la moitié
   basse est sous le sol), un foyer de braise, une pierre, dans `Lieu/Tertre.mat`,
   `Lieu/Braise.mat` et `Lieu/Pierre.mat`. Une salle sans décor se dit au journal
   (`DÉCOR : la salle n'a pas de décor : <nom>`), et rien ne se pose.
-- **Les clés qui attendent leur modèle** : le tertre et le feu. La pierre
-  dressée a déjà le sien.
-- **Le décor ne change jamais le jeu.** Aucune place n'a de collision, tout est
-  hors du rectangle du sol et de ses bords, et aucun décor ne passe entre la
-  caméra et un point du sol jouable, où que soit le héros (aux quatre coins et
-  au centre, sur une grille de 0,5 m). D'où les pierres et les feux au nord et à
-  l'est, et seulement des tertres bas au sud et à l'ouest, loin des bords, du
-  côté de la caméra.
+- **L'enclos.** Une salle qui a un enclos (aujourd'hui la seule première salle)
+  porte en plus des murets et la matière de son sol :
+  - **les murets** : des tronçons de `decor:muret`, un muret de pierres sèches
+    (gabarit de 2 m de long, 0,5 m d'épaisseur et 0,6 m de haut à taille 1),
+    habillent les quatre bords du sol sur toute leur longueur, sauf devant les
+    deux portes. L'enclos donne la taille des tronçons de chaque bord : 1 au sud
+    et à l'ouest (0,6 m), 1,5 au nord et à l'est (0,9 m). Les tronçons ne sont
+    pas des places : un muret posé sur une place est une faute, ils ne comptent
+    pas dans `decorsParSalleAuPlus`, et ils ont leur plafond, `muretsAuPlus`.
+    Du côté de la caméra (sud et ouest), un muret ne dépasse pas
+    `hauteurDUnMuretCoteCameraAuPlus` ; ailleurs, `hauteurDUnMuretAuPlus`.
+    L'asset est refusé si une taille de bord fait passer ses murets au-dessus.
+    Chaque corps des bords de la scène (« Bords », hors des portes) se découpe
+    le long de son grand axe en ⌈longueur ÷ (2 m × taille)⌉ tronçons égaux, qui
+    le couvrent bout à bout ; le bord (nord, est, sud, ouest) se lit d'après le
+    pivot de la salle. Chaque tronçon est posé au sol, sa face intérieure sur
+    celle du corps, et s'épaissit vers l'extérieur ; il prend le modèle du
+    catalogue dans sa boîte, ou sa forme simple. Aujourd'hui, 34 tronçons :
+    onze au sud, onze à l'ouest, sept à l'est, cinq au nord entre et autour
+    des portes. Au-delà de `muretsAuPlus`, les suivants ne se posent pas et
+    la salle se dit au journal
+    (`DÉCOR : les murets dépassent muretsAuPlus, les suivants ne se posent pas : <nom>`).
+    Les murets ont leur propre racine (« Murets de la salle <nom> »), à côté
+    de celle des places. Tant que l'enclos est posé, la forme simple des bords
+    est éteinte ; leur corps reste, et arrête le héros comme avant. Au
+    retrait de l'enclos, les bords se rallument ;
+  - **le sol** : le sol de la salle prend la matière de l'enclos (neige tassée
+    et dalles gelées, `Rendu/SolDeLEnclos.mat`), distincte du champ de neige, le
+    temps que son décor est posé ; il reprend la sienne au retrait. L'écart de
+    clarté entre les deux, mesuré sur l'image, vaut au moins `contrasteDuSol`.
+- **Les clés qui attendent leur modèle** : le tertre, le feu et le muret. La
+  pierre dressée a déjà le sien.
+- **Le décor ne change jamais le jeu.** Aucune place ni aucun muret n'a de
+  collision, toute place est hors du rectangle du sol et de ses bords, et aucun
+  décor ne passe entre la caméra et un point du sol jouable, où que soit le
+  héros (aux quatre coins et au centre, sur une grille de 0,5 m). D'où les
+  pierres et les feux au nord et à l'est, seulement des tertres bas au sud et à
+  l'ouest, loin des bords, du côté de la caméra, et des murets bas de ce côté.
+  Le rectangle du sol, les corps des bords, les portes, les entrées des
+  ennemis, le cercle, la place de départ, le mannequin et la caméra ne bougent
+  pas.
+- **Le style, tant que la planche manque** : des aplats, des contours sombres,
+  la palette froide (bleus de nuit, gris d'ardoise, neige), la braise pour
+  seule chaleur. Aucun vert, aucune rune qui luit ; aucune couleur du décor, du
+  sol ou de la lumière n'est de la famille du danger.
 - **Le décor se mesure sur l'image** (« La mesure sur l'image », dans « La
   lisibilité du danger ») : dans chaque salle, à la halte et au boss, aucun pixel
   de décor ne recouvre le héros, un ennemi ou une zone, et aucune couleur du
   décor, de ses feux, de la neige ou de la lumière sur la neige n'est de la
-  famille du danger. Aucune place n'a eu à bouger : le décor livré tient la règle.
+  famille du danger.
 - **La traversée.** La run jouée par ses portes, de la première salle au pied de
   la porte du boss, pose dans chaque salle le décor de son fichier, ses places
   dans l'ordre de la donnée ; chaque passage tient ses temps, la veilleuse ne se
   voit qu'aux haltes, et le répit de `tempsAvantLePremierCoup` temps tient dans
   chaque salle (celui de `tempsAvantLePremierCoupDeLaPremiereSalle` dans la première), le héros immobile à la place où le jeu le ramène après une porte.
-- **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors et
-  `feuxParSalleAuPlus` feux ; les suivants ne se posent pas. Le plafond des feux
-  ne dépasse jamais les lumières qu'un objet reçoit dans le pipeline de rendu
-  (4), pour que chaque feu éclaire le sol.
-- **Les feux.** Chacun porte une lumière ponctuelle, sans ombre, à
-  `porteeDUnFeu`, `intensiteDUnFeu` et `hauteurDeLaLumiereDUnFeu`. L'ambiance
-  donne à leur rendu et à leur lumière la lueur du décor, qui bat avec le
-  morceau, plafond compris (« L'ambiance ») ; près de chaque feu, le contraste du
-  danger tient (« La lisibilité du danger »).
+- **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors,
+  `feuxParSalleAuPlus` feux et `muretsAuPlus` tronçons de muret ; les suivants
+  ne se posent pas. Le plafond des feux ne dépasse jamais les lumières qu'un
+  objet reçoit dans le pipeline de rendu (4), pour que chaque feu éclaire le
+  sol.
+- **Les feux.** Trois au plus par salle, chacun avec sa lumière ponctuelle, sans
+  ombre, à `porteeDUnFeu`, `intensiteDUnFeu` et `hauteurDeLaLumiereDUnFeu`.
+  L'ambiance donne à leur rendu et à leur lumière la lueur du décor, qui bat
+  avec le morceau, plafond compris (« L'ambiance ») ; près de chaque feu, le
+  contraste du danger tient (« La lisibilité du danger »). Dans la première
+  salle, ils brûlent juste hors des murets nord et est.
 - **La porte.** La porte nettoyée s'efface en `tempsDOuvertureDeLaPorte` temps
-  (« Les salles »).
+  (« Les salles ») ; dans la première salle, elle s'ouvre dans le muret nord.
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Lieu/DecorDesSalles.asset`, et un
 test garde ce tableau égal à l'asset.
@@ -11471,15 +11561,25 @@ test garde ce tableau égal à l'asset.
 |---|---|---|
 | le plus de décors posés dans une salle | `decorsParSalleAuPlus` | 12 décors |
 | le plus de feux posés dans une salle | `feuxParSalleAuPlus` | 3 feux |
+| le plus de tronçons de muret posés dans une salle | `muretsAuPlus` | 48 tronçons |
+| hauteur d'un muret au plus, du côté de la caméra (sud et ouest) | `hauteurDUnMuretCoteCameraAuPlus` | 0,6 m |
+| hauteur d'un muret au plus, au nord et à l'est | `hauteurDUnMuretAuPlus` | 1,2 m |
+| écart de clarté au moins entre le sol d'un enclos et le champ | `contrasteDuSol` | 1,25 |
 | portée de la lumière d'un feu | `porteeDUnFeu` | 6 m |
 | intensité de la lumière d'un feu | `intensiteDUnFeu` | 4 |
 | hauteur de la lumière d'un feu au-dessus du sol | `hauteurDeLaLumiereDUnFeu` | 0,8 m |
 | côté de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].cote` | 3 m |
 | hauteur de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].hauteur` | 1 m |
+| épaisseur de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].epaisseur` | 3 m |
 | côté de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].cote` | 1 m |
 | hauteur de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].hauteur` | 0,3 m |
+| épaisseur de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].epaisseur` | 1 m |
 | côté de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].cote` | 1,2 m |
 | hauteur de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].hauteur` | 4 m |
+| épaisseur de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].epaisseur` | 1,2 m |
+| longueur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].cote` | 2 m |
+| hauteur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].hauteur` | 0,6 m |
+| épaisseur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].epaisseur` | 0,5 m |
 
 ### Les réglages du décor
 
@@ -11516,8 +11616,14 @@ ce tableau égal à l'asset.
   - le mannequin touché a son modèle blanc, puis l'éclair passé reprend sa
     couleur ;
   - le décor des salles habille chaque place du modèle de sa clé, dans sa
-    boîte, sans collision ; sans modèle, chaque place montre sa forme simple, et
-    les portes et le mannequin gardent la leur.
+    boîte, sans collision ; les clés vues, places et murets compris, sont les
+    quatre clés du décor des salles ; sans modèle, chaque place montre sa forme
+    simple, et les portes et le mannequin gardent la leur ;
+  - rouge d'abord : avec un modèle non cubique sous `decor:muret`, chaque
+    tronçon de muret de la salle du départ porte ce modèle dans sa boîte,
+    tourné avec lui, posé au sol, sans forme simple dessous ni collision ; sans
+    modèle, chaque tronçon montre sa forme simple dans sa boîte, dans
+    `Lieu/Muret.mat`.
 - `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
   sous le bas des objets ; il suit la taille du plateau et se retire avec lui.
 - `SonDeLInterfaceTests` : choisir une autre ligne puis valider sonne deux
@@ -11525,6 +11631,7 @@ ce tableau égal à l'asset.
   mort et de fin sonne une fois. Sans `sfx:ui_clic`, rien ne sonne.
 - `IntegrationStudioTests` : chaque clé du catalogue livré a un emploi, et le
   catalogue en a au moins une ; des clés inventées sont rendues sans emploi,
+  à côté des clés lues du décor (le mannequin, le tertre, le feu, le muret),
   et la phrase se lit au journal. Rouge d'abord : le témoin du Studio
   (`Tests/TemoinDuStudio/`, fabriqué par Blender), intégré, porte sur chaque
   rendu une matière à contours rangée dans `Materiaux/`, sa texture embarquée
@@ -11534,24 +11641,54 @@ ce tableau égal à l'asset.
   arrête l'intégration, qui la nomme et ne laisse rien derrière elle. Chaque
   modèle du catalogue livré se peint à contours.
 - `DecorDesSallesTests` (`unity/Assets/Larsen/Tests/`) :
-  - les données livrées n'ont aucune faute : chaque fichier de la run, le
-    départ, la halte et le boss ont leur décor, le départ ses deux feux. Des
+  - les données livrées n'ont aucune faute : chaque fichier de la run, la
+    halte et le boss ont leur décor, et le départ n'en a plus à lui. La salle du
+    départ est `serie-1-salle-1`, avec son enclos : la matière de son sol, des
+    murets sur ses quatre bords, chacun sous la hauteur permise à son bord. Des
     données forgées sont vues : une salle sans décor, deux salles au même
     arrangement dans un autre ordre, une clé inconnue, une taille à 0, un
-    plafond dépassé ;
+    plafond dépassé, un muret sud forgé à taille 2, un muret posé sur une
+    place, une salle du départ inconnue ou non réglée, un plafond de murets,
+    une hauteur de muret ou une épaisseur à 0, un écart de clarté du sol à 1,
+    un enclos sur une salle sans décor, sans matière du sol, en double ou sans
+    gabarit de muret ;
   - la salle la plus chargée, celle que la mesure de la cadence impose au
-    poseur, a le plus de places, puis le plus de feux, puis vient la première
-    de la donnée ;
-  - sur la scène d'essai de la run : le départ avant le cercle, chaque salle
-    chargée qui pose son décor à l'image où elle se charge et retire
+    poseur, a un enclos, puis le plus de places, puis le plus de feux, puis
+    vient la première de la donnée ; une salle forgée qui a plus de places ne
+    la dépasse pas tant qu'elle garde son enclos, et la dépasse sans lui ;
+  - sur la scène d'essai de la run : la salle du départ avant le cercle ; à
+    l'entrée dans le cercle, la première salle de la run est la salle du
+    départ, et son décor reste celui posé avant, sans être reposé ; chaque
+    salle chargée ensuite pose son décor à l'image où elle se charge et retire
     l'ancien (un seul décor dans la scène), la halte, le boss et la relance
-    qui rend celui du départ ; chaque place au sol, à son angle, chaque feu
+    qui rend celui de la salle du départ ; chaque place au sol, à son angle, chaque feu
     avec sa lumière ; une salle sans décor se dit au journal ; une salle
     imposée garde son décor quand la run part dans le cercle ;
+  - sur la même scène d'essai, avec les bords et le sol de la première scène
+    copiés autour de sa salle : rouge d'abord, entrer dans le cercle garde la
+    racine des places, celle des murets, chaque objet posé, chaque tronçon et
+    la matière du sol, aucun détruit, et un poseur forcé à reposer la salle
+    entre les deux relevés est vu ; avant le cercle, dans le cercle et après la
+    relance, les murets couvrent les bords, les rendus des bords sont éteints
+    et le sol a la matière de l'enclos ; la salle suivante rallume les bords et
+    rend sa matière au sol ; un plafond de murets forgé à un de moins que le
+    compte laisse un bord découvert, et la salle se dit au journal ;
   - sur la première scène du build, pour chaque salle : aucune collision, tout
     hors du sol et de ses bords, rien entre la caméra et un point du sol
     jouable où que soit le héros. Un tertre forgé sur le sol, puis un tertre
-    forgé haut devant la caméra, sont vus.
+    forgé haut devant la caméra, sont vus ;
+  - sur la première scène du build, la salle du départ : ses murets couvrent
+    chaque bord sur toute sa longueur, bout à bout, la face intérieure sur
+    celle du corps, sans mordre sur une porte, sans collision ; du côté de la
+    caméra (lu sur l'écart de la caméra au héros), aucun ne monte au-dessus de
+    `hauteurDUnMuretCoteCameraAuPlus` ; aucun ne passe entre la caméra et le
+    centre du héros, posé en grille de 0,5 m sur le sol réduit aux faces
+    intérieures des bords et à son rayon ; du côté de la caméra, le rendu de
+    chaque muret tient dans la boîte du corps du bord qu'il habille, jusqu'à sa
+    face intérieure. Les rendus des bords s'éteignent,
+    leurs corps restent allumés, le sol prend la matière de l'enclos ; la
+    halte les rend. Un muret sud forgé à 3 m est vu par la hauteur, par la
+    boîte de son bord et par la vue.
 - `TraverseeDuLieuTests`, sur la scène d'essai de la run : la run part du cercle
   et va, par ses portes, jusqu'au pied de la porte du boss sans la passer. Dans
   chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre
@@ -11568,18 +11705,26 @@ ce tableau égal à l'asset.
 - `LisibiliteDuLieuTests` et la capture `-larsenScenario lieu` : le décor de chaque
   salle, de la halte et du boss, mesuré sur l'image (« La lisibilité du danger »).
 - `ReglagesDuDecorTests` : chacun des deux tableaux (« Les réglages du décor »
-  et « Le décor des salles », ce dernier avec le côté et la hauteur de chaque
-  gabarit) est égal à son asset, et une valeur fausse ou sans nombre, une ligne
-  retirée ou de trop, une valeur d'asset changée ou une taille, un plafond ou
-  une lumière à 0 est vu.
+  et « Le décor des salles », ce dernier avec le côté, la hauteur et
+  l'épaisseur de chaque gabarit, muret compris, ses plafonds de murets et
+  l'écart de clarté du sol) est égal à son asset, et une valeur fausse ou sans
+  nombre, une ligne retirée ou de trop, une valeur d'asset changée ou une
+  taille, une épaisseur, un plafond ou une lumière à 0 est vu.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
   modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
   la couleur du danger ; un socle de la couleur du danger est vu. Le parcours
   du décor compte les salles posées et échoue s'il en a lu moins qu'il n'y en a
-  d'attendues (les fichiers de la run, le départ, la halte et le boss), la
+  d'attendues (les fichiers de la run, la halte et le boss), la
   salle manquante nommée ; un parcours privé d'une salle, ou vide, échoue. Il
   lit aussi la neige posée de la même scène : la matière du rendu de ses
   flocons et leur couleur de départ.
+- La capture `-larsenScenario premiere-salle`, regardée à l'œil : « 0-avant-le-cercle »,
+  la salle du départ avant le cercle, de trois quarts, ses murets sur les quatre
+  bords, ses pierres et ses feux dans l'image, les bords éteints et le sol de
+  l'enclos (elle échoue sinon) ; « a-marques », « b-mi-sortie » et
+  « c-a-plusieurs », le combat ; « d-porte-ouverte », la salle nettoyée, la
+  porte ouverte dans le muret nord, dans le cadre de la première photo, le décor
+  objet par objet le même qu'avant le cercle (elle échoue sinon).
 - La capture `-larsenScenario studio-butin`, regardée à l'œil :
   - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
     son socle gris de commun ;
