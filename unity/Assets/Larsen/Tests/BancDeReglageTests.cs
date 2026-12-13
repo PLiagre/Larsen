@@ -758,5 +758,122 @@ namespace Larsen.Tests
                 Assert.That(banc.Toile, Is.Null, "le banc détruit garde sa toile");
             }
         }
+
+        // Rejouer la première salle depuis le banc, dans la scène de la run montée loin de l'arène, horloge audio posée par le
+        // test, clavier simulé par le paquet Input System. En plein combat de la première salle, le héros blessé, déplacé et en
+        // plein coup, un chiffre changé au banc : F5, panneau fermé, ne fait rien ; panneau ouvert, le héros est à sa place
+        // de départ, la vie pleine, libre ; une run neuve est partie ; la salle est en combat, ouverte au temps qui suit celui
+        // de la pression, sans que le héros ait touché le cercle, et ses vagues entrent de nouveau ; le chiffre changé est
+        // resté.
+        public class RejouerLaSalle : RunEnSceneEnEssai
+        {
+            const string CHAMP_DU_DASH = "dureeDuDash";
+            const int CRANS = 2;
+
+            ReglagesDeLEnnemi ennemi;
+            ReglagesDuBanc reglagesDuBanc;
+            BancDeReglage banc;
+            Keyboard clavier;
+            string fichier;
+
+            public override void Setup()
+            {
+                base.Setup();
+                clavier = InputSystem.AddDevice<Keyboard>();
+                ennemi = EnnemiTests.ReglageLivre();
+                reglagesDuBanc = BancSurLesCopies(reglages, ennemi);
+                aDetruire.Add(ennemi);
+                aDetruire.Add(reglagesDuBanc);
+                banc = Poser(new GameObject("Banc d'essai")).AddComponent<BancDeReglage>();
+                banc.heros = controle;
+                banc.relance = relance;
+                banc.reglages = reglagesDuBanc;
+                fichier = Path.Combine(Path.GetTempPath(), "larsen-banc-" + Guid.NewGuid().ToString("N") + ".txt");
+                banc.UtiliserLeFichier(fichier);
+                banc.Brancher();
+                controle.Entrees.Activer();
+            }
+
+            public override void TearDown()
+            {
+                banc.Liberer();
+                controle.Entrees.Dispose();
+                if (File.Exists(fichier)) File.Delete(fichier);
+                base.TearDown();
+            }
+
+            // Presse `touche` pour une image du banc, puis la relâche.
+            void Appuyer(ButtonControl touche)
+            {
+                Press(touche);
+                banc.Actualiser();
+                Release(touche);
+            }
+
+            [Test]
+            public void RejouerRemetLeHerosEtRouvreLaPremiereSalleSansLeCercleEtGardeLesChiffres()
+            {
+                UtiliserUnFichierDuJoueur(null);
+                double entree = TEMPS_DE_L_ENTREE + 0.5;
+                EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+                long premiereOuverture = salle.TempsDOuverture;
+                int departs = run.Departs;
+                for (int i = 0; salle.Ennemis.Count == 0; i++)
+                {
+                    Assert.That(i, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "aucun ennemi n'entre dans la première salle");
+                    Image(atteint + PAS);
+                }
+
+                // Le héros quitte sa place, perd un point et frappe ; un chiffre change au banc.
+                controle.Placer(relance.PlaceDeDepart + new Vector3(2, 0, 2));
+                Physics.SyncTransforms();
+                controle.Recevoir(1);
+                Assert.That(controle.PointsDeVie, Is.LessThan(reglages.pointsDeVie));
+                Assert.That(controle.Commander(ActionDuHeros.Attaque), Is.True);
+                int cible = Array.FindIndex(reglagesDuBanc.lignes, l => l.champ == CHAMP_DU_DASH);
+                Assert.That(cible, Is.GreaterThanOrEqualTo(0), "la liste livrée n'a pas " + CHAMP_DU_DASH);
+                float livre = reglages.dureeDuDash;
+                banc.Choisir(cible - banc.Choisie);
+                banc.Changer(CRANS);
+                float change = reglages.dureeDuDash;
+                Assert.That(change, Is.Not.EqualTo(livre), "le banc n'a pas changé la durée du dash : l'essai ne prouve rien");
+
+                // Panneau fermé, F5 ne relance rien.
+                int relances = relance.Relances;
+                Appuyer(clavier.f5Key);
+                Assert.That(relance.Relances, Is.EqualTo(relances), "panneau fermé, F5 relance la salle");
+                Assert.That(salle.Ennemis.Count, Is.GreaterThan(0));
+
+                // Au milieu d'un temps, F5 panneau ouvert.
+                double pression = Math.Floor(atteint) + 1.5;
+                Image(pression);
+                Appuyer(clavier.f1Key);
+                Assert.That(banc.Ouvert, Is.True, "F1 n'ouvre pas le banc");
+                Appuyer(clavier.f5Key);
+
+                Assert.That(relance.Relances, Is.EqualTo(relances + 1), "F5 ne relance pas la salle");
+                Assert.That(Vector3.Distance(controle.transform.position, relance.PlaceDeDepart), Is.LessThan(1e-3f), "le héros n'est pas à sa place de départ");
+                Assert.That(controle.PointsDeVie, Is.EqualTo(reglages.pointsDeVie), "le héros n'a pas sa vie pleine");
+                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros n'est pas libre");
+                Assert.That(salle.HerosDansLeCercle(), Is.False, "le héros est dans le cercle : l'essai ne prouve pas qu'il n'y passe pas");
+                Assert.That(run.Departs, Is.EqualTo(departs + 1), "aucune run neuve n'est partie");
+                Assert.That(run.Partie, Is.True);
+                Assert.That(run.NumeroDeLaSalle, Is.EqualTo(1), "la run neuve n'est pas dans sa première salle");
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la première salle ne s'est pas rouverte");
+                Assert.That(salle.Ennemis.Count, Is.EqualTo(0), "la salle rejouée garde des ennemis");
+                long attendue = premiereOuverture + (long)Math.Floor(pression) - (long)Math.Floor(entree);
+                Assert.That(salle.TempsDOuverture, Is.EqualTo(attendue), "la salle ne s'ouvre pas sur le temps qui suit la pression");
+                Assert.That(reglages.dureeDuDash, Is.EqualTo(change), "rejouer a rendu le chiffre livré");
+                Assert.That(banc.Chiffres.Change(cible), Is.True);
+
+                for (int i = 0; salle.VaguesParties == 0; i++)
+                {
+                    Assert.That(i, Is.LessThan(TEMPS_MAX_PAR_SALLE / PAS), "la salle rejouée ne fait entrer aucune vague");
+                    Image(atteint + PAS);
+                    Assert.That(salle.HerosDansLeCercle(), Is.False);
+                }
+                Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat));
+            }
+        }
     }
 }

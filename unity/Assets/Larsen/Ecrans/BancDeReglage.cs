@@ -17,8 +17,9 @@ namespace Larsen
     //     est dit au journal et ignoré (`ChiffresDuBanc.Relire`).
     //   - La touche d'ouverture ouvre ou ferme le panneau ; sa toile est fabriquée à la première ouverture. Ouvert, la croix
     //     choisit une ligne (en faisant le tour de la liste) et change son chiffre d'un cran, dans ses bornes ; le chiffre
-    //     est écrit dans la donnée même, et le geste suivant du héros ou de l'ennemi le lit. Écrire et rejouer ne se font que
-    //     panneau ouvert : un clic de stick en plein combat ne fait rien.
+    //     est écrit dans la donnée même, et le geste suivant du héros ou de l'ennemi le lit. Rejouer relance sur place et
+    //     rouvre la première salle sur le temps suivant, sans le cercle (`Relance.Rejouer`). Écrire et rejouer ne se font
+    //     que panneau ouvert : un clic de stick en plein combat ne fait rien.
     //   - Chaque rangée dit « nom : livré → mien » ; le chiffre qui diffère du livré prend sa couleur, la ligne choisie est
     //     en gras. Les rangées montrées suivent la ligne choisie.
     //   - Il ne suspend rien et ne coupe aucune entrée du héros. Il ne lit rien tant que le combat est suspendu (la pause,
@@ -124,6 +125,7 @@ namespace Larsen
                     if (image.moins) Changer(-1);
                     if (image.plus) Changer(1);
                     if (image.ecrire) Ecrire();
+                    if (image.rejouer) Rejouer();
                 }
             }
             Dessiner();
@@ -150,6 +152,13 @@ namespace Larsen
         public void Changer(int crans)
         {
             if (chiffres != null && chiffres.Changer(Choisie, crans)) Ecrit = false;
+        }
+
+        // Rejoue la première salle par la relance (`Relance.Rejouer`) : le héros à sa place, la vie pleine, la salle ouverte
+        // sur le temps suivant sans le cercle ; les chiffres changés restent. Sans relance reliée, rien.
+        public void Rejouer()
+        {
+            if (relance != null) relance.Rejouer();
         }
 
         // Écrit les chiffres qui diffèrent du livré dans le fichier, et dit où au journal.

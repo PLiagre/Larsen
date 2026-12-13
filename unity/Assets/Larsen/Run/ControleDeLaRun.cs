@@ -40,6 +40,8 @@ namespace Larsen
     //   - `Abandonner` : le héros est tombé, dans une salle ou face au boss, ou la run finie repart. La run est close (sa
     //     bourse et ce qu'il porte se vident, sauf l'objet choisi), un passage en cours est oublié et le voile levé à cette
     //     image, et la suivante attendra de nouveau le cercle, sur une graine neuve.
+    //   - `PartirSansLeCercle` : hors d'une run, la run part comme au cercle, et sa première salle s'ouvre sur le temps qui
+    //     suit cette image, sans que le héros entre dans le cercle. Le banc de réglage s'en sert pour rejouer la salle.
     //   - L'état du joueur (`EtatDuJoueur`) : son répertoire, l'objet qu'il garde, ses victoires et les contraintes qu'il a
     //     prises, lus une fois dans le fichier du joueur (`FichierDuJoueur`) à la préparation, et l'objet gardé porté tout
     //     de suite, avant le cercle. La run part de cet état, et sous ses contraintes. Tout ce que le fichier enregistre
@@ -739,6 +741,18 @@ namespace Larsen
             dernierEchantillon = -1;
             DonnerLesChiffres(ChiffresDesContraintes.Aucune);
             return false;
+        }
+
+        // Hors d'une run, la run part sans le cercle : la salle lit le temps de cette image, la run part comme au cercle et
+        // charge sa première salle, qui s'ouvre sur le temps qui suit, quel que soit l'ordre où la salle et la run jouent leur
+        // image. Faux si une run est déjà partie ou si elle ne peut pas partir : la salle reste en attente.
+        public bool PartirSansLeCercle()
+        {
+            if (run != null || salle == null) return false;
+            salle.LireLeTemps();
+            if (!Partir()) return false;
+            salle.Lancer();
+            return true;
         }
 
         // Donne à la salle et au héros les chiffres des contraintes de la run : au départ ceux de la run, à sa clôture

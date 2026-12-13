@@ -78,5 +78,24 @@ namespace Larsen
             Relances++;
             EstRelancee?.Invoke();
         }
+
+        // Rejoue la première salle, comme le banc de réglage le demande : la relance sur place, puis la première salle ouverte
+        // sans passer par le cercle, sur le temps qui suit le dernier lu. La run reliée repart avec elle, comme au cercle ;
+        // sans run, la salle s'ouvre sur son fichier. Aucune donnée n'est relue : les chiffres changés restent. Faux si la
+        // salle ne s'ouvre pas (la run ne peut pas partir) : elle reste en attente, son cercle visible.
+        public bool Rejouer()
+        {
+            Relancer();
+            if (salle == null) return false;
+            if (run != null)
+            {
+                if (run.PartirSansLeCercle()) return true;
+                UnityEngine.Debug.LogWarning("RELANCE : la run ne repart pas sans le cercle ; la salle attend le cercle");
+                return false;
+            }
+            salle.LireLeTemps();
+            salle.Lancer();
+            return salle.Refus == null;
+        }
     }
 }
