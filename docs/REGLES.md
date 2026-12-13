@@ -1017,7 +1017,16 @@ les distances, ni le moment où une action part.
   nouveau coup relance l'arrêt de la cible sans l'additionner. Le mannequin et
   le boss ne bougent pas sous les coups : l'arrêt n'y change rien.
 - Il fait trembler la caméra, sans hasard, jamais au-delà de son amplitude, et
-  le tremblement s'éteint jusqu'à zéro.
+  le tremblement s'éteint jusqu'à zéro. L'image du coup cogne : le premier
+  écart de la caméra est toute l'amplitude, quelle que soit la cadence.
+- **La secousse dirigée.** Un coup porté (un coup de la suite, le coup de
+  dash, la spéciale, l'ultime) fait cogner la caméra dans le sens du coup : son
+  premier écart va dans le sens du héros vers la première cible touchée, vu à
+  l'écran, puis elle oscille sur cet axe et s'éteint. Son amplitude et sa durée
+  restent celles de la ligne, sous leurs plafonds. Le coup bloqué, le coup
+  renvoyé et le coup reçu gardent un tremblement sans sens, qui tourne dans le
+  plan de l'écran. `SecousseDirigeeTests` le prouve avec la caméra de l'arène,
+  dans quatre sens.
 - Il allume un éclat blanc atténué au bord du premier corps touché.
 - Il rend son impact une fois, à l'image où il touche pour la première fois :
   un ultime qui touche trois cibles ne s'arrête pas trois fois. Chaque cible

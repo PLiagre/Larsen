@@ -134,8 +134,38 @@ namespace Larsen.Tests
             foreach (var d in decalages) plusGrand = Mathf.Max(plusGrand, d.magnitude);
             Assert.That(plusGrand, Is.GreaterThan(0), "un tremblement qui ne bouge pas ne se sent pas");
             Assert.That(plusGrand, Is.LessThanOrEqualTo(Amplitude + 1e-6f));
+            // Chaque pas rend l'écart du début de son temps : le pas qui passe la durée rend encore le sien, à peine, et le
+            // suivant est éteint.
+            t.Avancer(DureeDuTremblement / 60);
             Assert.That(t.Avancer(DureeDuTremblement / 60), Is.EqualTo(Vector2.zero), "fini, il est éteint");
             Assert.That(t.EnCours, Is.False);
+        }
+
+        // L'image du coup cogne : le premier pas après un déclenchement rend toute l'amplitude, quelle que soit la cadence ;
+        // dirigé, dans son sens, et sur son seul axe ensuite.
+        [TestCase(1f / 30)]
+        [TestCase(1f / 60)]
+        [TestCase(1f / 144)]
+        public void LePremierPasRendToutelAmplitudeEtUnTremblementDirigeResteSurSonAxe(float dt)
+        {
+            var t = new Tremblement();
+            t.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement);
+            Assert.That(t.Avancer(dt).magnitude, Is.EqualTo(Amplitude).Within(1e-6f), "le premier pas d'un tremblement sans sens ne rend pas son amplitude");
+
+            var sens = new Vector2(1, -2).normalized;
+            var dirige = new Tremblement();
+            dirige.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement, sens * 3);
+            Assert.That(dirige.Sens, Is.EqualTo(sens), "le sens n'est pas ramené à la longueur 1");
+            var premier = dirige.Avancer(dt);
+            Assert.That(premier.magnitude, Is.EqualTo(Amplitude).Within(1e-6f), "le premier pas d'un tremblement dirigé ne rend pas son amplitude");
+            Assert.That(Vector2.Dot(premier.normalized, sens), Is.GreaterThan(0.9999f), "le premier écart ne va pas dans le sens du coup");
+            for (int i = 0; i < 400 && dirige.EnCours; i++)
+            {
+                var d = dirige.Avancer(dt);
+                Assert.That(Mathf.Abs(d.x * sens.y - d.y * sens.x), Is.LessThan(1e-5f), "le tremblement dirigé quitte son axe");
+                Assert.That(d.magnitude, Is.LessThanOrEqualTo(Amplitude + 1e-6f), "le tremblement dirigé passe son amplitude");
+            }
+            Assert.That(dirige.Avancer(dt), Is.EqualTo(Vector2.zero), "le tremblement dirigé ne s'éteint pas");
         }
 
         [Test]

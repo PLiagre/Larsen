@@ -517,12 +517,15 @@ namespace Larsen
         }
 
         // Rend la ligne d'impact de `coup` : l'arrêt sur image et la secousse sous leurs plafonds, l'éclat là où la ligne
-        // le pose, par rapport à `cible`, sous la taille maximale des effets, puis l'annonce.
+        // le pose, par rapport à `cible`, sous la taille maximale des effets, puis l'annonce. La secousse d'un coup porté est
+        // dirigée : son premier écart va dans le sens du coup vers `cible`, vu à l'écran de la caméra du héros.
         void Rendre(CoupRendu coup, Cible cible)
         {
             var ligne = LigneDe(coup);
             if (!ligne.sansArret) arret.Declencher(ArretDe(ligne));
-            Tremblement.Declencher(Mathf.Min(ligne.amplitudeDeLaSecousse, reglages.amplitudeMaximaleDuTremblement), ligne.dureeDeLaSecousse, reglages.frequenceDuTremblement);
+            bool porte = coup == CoupRendu.Attaque || coup == CoupRendu.Speciale || coup == CoupRendu.Ultime;
+            var sens = porte && cible != null ? SensALEcran(SensDuCoup(cible)) : Vector2.zero;
+            Tremblement.Declencher(Mathf.Min(ligne.amplitudeDeLaSecousse, reglages.amplitudeMaximaleDuTremblement), ligne.dureeDeLaSecousse, reglages.frequenceDuTremblement, sens);
             PoserLEclat(ligne, cible);
             DernierImpact = coup;
             UnImpactEstRendu?.Invoke(coup, ligne);
@@ -638,6 +641,17 @@ namespace Larsen
             var vers = cible.transform.position - transform.position;
             var sens = new Vector2(vers.x, vers.z);
             return sens != Vector2.zero ? sens.normalized : Automate.Regard.normalized;
+        }
+
+        // Un sens au sol vu à l'écran : sa part sur la droite et sur le haut de la caméra, de longueur 1 ; nul sans caméra, ou
+        // s'il ne se voit pas à l'écran.
+        Vector2 SensALEcran(Vector2 auSol)
+        {
+            var camera = Vue;
+            if (camera == null) return Vector2.zero;
+            var monde = new Vector3(auSol.x, 0, auSol.y);
+            var ecran = new Vector2(Vector3.Dot(monde, camera.transform.right), Vector3.Dot(monde, camera.transform.up));
+            return ecran.sqrMagnitude > 0 ? ecran.normalized : Vector2.zero;
         }
 
         // L'éclat vit en temps de l'image, pas du héros : il reste visible pendant l'arrêt sur image.
