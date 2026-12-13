@@ -7202,6 +7202,15 @@ fichier.
 | de l'ouverture au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoup` | 12 temps |
 | de l'ouverture de la première salle de la run au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoupDeLaPremiereSalle` | 6 temps |
 | effacement de la porte nettoyée, en s'enfonçant dans le sol | `tempsDOuvertureDeLaPorte` | 1 temps |
+| facteur du temps du jeu pendant le ralenti de fin de salle | `facteurDuRalenti` | 0,3 |
+| plancher du facteur du ralenti | `facteurMinimalDuRalenti` | 0,1 |
+| durée du ralenti de fin de salle, retour compris | `dureeDuRalenti` | 0,5 s réelles |
+| plafond de la durée du ralenti | `dureeMaximaleDuRalenti` | 0,8 s réelles |
+| retour du temps du jeu à 1, à la fin du ralenti | `dureeDuRetourDuRalenti` | 0,15 s réelles |
+| écart de la caméra au héros pendant le ralenti, en part de son écart | `approcheDeLaCamera` | 0,85 |
+| plancher de l'approche de la caméra | `approcheMinimaleDeLaCamera` | 0,6 |
+| sortie de la neige de l'objet du seuil | `tempsDApparitionDeLaRecompense` | 1 temps |
+| plafond de la sortie de l'objet | `tempsMaximalDApparitionDeLaRecompense` | 2 temps |
 
 ### Ses preuves
 
