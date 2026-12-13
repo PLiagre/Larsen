@@ -8,7 +8,7 @@ namespace Larsen
     // ligne d'impact de chaque coup qu'il porte, bloque, renvoie ou reçoit, sous ses plafonds. Aucun n'a de valeur dans le
     // code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ». Chaque chiffre qui a un
     // plafond se lit ramené sous lui (`FenetreDeLAppuiGarde`, `AngleDAimantation`, `DureeDeLaMontee`, `DureeDeLArret`,
-    // `AvanceeBornee`).
+    // `AvanceeBornee`, `PartDuReculBornee`, `TailleDUnEclatBornee`).
     // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés, les dégâts et la vie en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages du héros", fileName = "ReglagesDuHeros")]
     public sealed class ReglagesDuHeros : ScriptableObject
@@ -126,6 +126,8 @@ namespace Larsen
         public float amplitudeMaximaleDuTremblement;
         [Tooltip("tours par seconde, pour toutes les secousses")]
         public float frequenceDuTremblement;
+        [Tooltip("aucune ligne ne donne une plus grande part du recul du type touché ; une part réglée au-delà est ramenée ici")]
+        public float partMaximaleDuRecul;
         [Tooltip("le coup de la spéciale qui touche ; chaque coup de la suite et le coup de dash portent leur propre ligne")]
         public ImpactDUnCoup impactDeLaSpeciale;
         [Tooltip("le coup de l'ultime qui touche")]
@@ -138,6 +140,36 @@ namespace Larsen
         public ImpactDUnCoup impactDuCoupRecu;
         [Tooltip("s : le mannequin touché s'éclaire")]
         public float dureeDeLEclairDuMannequin;
+
+        [Header("La traînée de lame et les éclats")]
+        [Tooltip("s de l'image : la traînée de lame s'éteint en ce temps après la fin de la fenêtre du coup, ou quand le coup est coupé")]
+        public float dureeDeLaTraineeDeLame;
+        [Tooltip("m : au-dessus des pieds du héros, la hauteur de la traînée de lame")]
+        public float hauteurDeLaLame;
+        [Tooltip("m : la largeur du ruban de la traînée de lame")]
+        public float largeurDeLaTraineeDeLame;
+        [Tooltip("couleur de la traînée de lame : l'or du héros, jamais celle du danger ; son opacité est bornée par le plafond des traces")]
+        public Color couleurDeLaLame;
+        [Tooltip("couleur des éclats d'un coup porté : la braise du héros, jamais celle du danger ; son opacité est bornée par le plafond des traces")]
+        public Color couleurDesEclats;
+        [Tooltip("m/s : la vitesse d'un éclat d'un coup porté")]
+        public float vitesseDesEclats;
+        [Tooltip("degrés : de part et d'autre du sens du coup, le cône où partent les éclats")]
+        public float ouvertureDesEclats;
+        [Tooltip("m : le côté d'un éclat d'un coup porté ; jamais plus que la taille maximale d'un éclat")]
+        public float tailleDUnEclat;
+        [Tooltip("m : aucun éclat, d'un coup porté ou d'un ennemi qui éclate, ne se dessine plus grand ; une taille réglée au-delà est ramenée ici")]
+        public float tailleMaximaleDUnEclat;
+        [Tooltip("s de l'image : un éclat d'un coup porté s'éteint en ce temps")]
+        public float dureeDesEclats;
+        [Tooltip("éclats : un coup, toutes cibles comprises, n'en fait jamais partir plus")]
+        public int eclatsMaximauxParCoup;
+        [Tooltip("éclats : jamais plus d'éclats vivants ensemble, coups portés et ennemis qui éclatent compris ; au-delà, le plus vieux laisse sa place")]
+        public int eclatsVivantsMaximaux;
+        [Tooltip("de 0 à 1 : ni la traînée de lame ni un éclat n'est plus opaque ; ils ne masquent jamais une attaque ennemie")]
+        public float opaciteMaximaleDesTraces;
+        [Tooltip("la matière de la traînée de lame et des éclats : transparente, à la couleur de ses sommets, dessinée avant celle du danger")]
+        public Material matiereDesTraces;
 
         [Header("Le mannequin")]
         [Tooltip("points : la taille du texte qui reste écrit au-dessus du mannequin")]
@@ -234,6 +266,10 @@ namespace Larsen
         public float DureeDeLArret => Mathf.Min(dureeDeLArret, dureeMaximaleDeLaMonteeEtDeLArret);
         // Une avancée de coup ramenée sous son plafond.
         public float AvanceeBornee(float avancee) => Mathf.Min(avancee, avanceeMaximale);
+        // La part du recul d'une ligne d'impact, ramenée sous son plafond.
+        public float PartDuReculBornee(ImpactDUnCoup ligne) => Mathf.Min(ligne.partDuRecul, partMaximaleDuRecul);
+        // La taille d'un éclat, ramenée sous son plafond.
+        public float TailleDUnEclatBornee(float taille) => Mathf.Min(taille, tailleMaximaleDUnEclat);
 
         // Ce qui empêche ces réglages de jouer l'attaque : une suite vide, un coup de la suite ou le coup de dash dont un
         // chiffre ou la ligne d'impact n'est pas réglé. Vide si l'attaque peut jouer.

@@ -357,10 +357,13 @@ namespace Larsen
 
         // Rend ce que voit `camera` en `largeur` × `hauteur` : la photo, puis la scène en masques, où `sol` porte le code du
         // sol, `decor` celui du décor, chaque cible le sien, et tout autre maillage le code `RIEN`, qui cache comme il cache
-        // dans la photo ; puis les cibles seules. Une cible l'emporte sur le décor, et le décor sur le sol.
+        // dans la photo ; puis les cibles seules. Une cible l'emporte sur le décor, et le décor sur le sol. Les rendus de
+        // `seulementSurLaPhoto` (des traces transparentes, qui ne cachent rien) ne sont que dans la photo : éteints dans les
+        // masques, ils ne retirent aucun pixel à une cible.
         public static ImageDuLieu Photographier(Camera camera, IEnumerable<Renderer> sol, IEnumerable<Renderer> decor, IList<CibleALire> cibles,
-            int largeur = Capture.LARGEUR, int hauteur = Capture.HAUTEUR)
+            int largeur = Capture.LARGEUR, int hauteur = Capture.HAUTEUR, IEnumerable<Renderer> seulementSurLaPhoto = null)
         {
+            var photo = new HashSet<Renderer>((seulementSurLaPhoto ?? new Renderer[0]).Where(r => r != null));
             if (camera == null) throw new ArgumentNullException(nameof(camera));
             cibles = cibles ?? new CibleALire[0];
             if (PREMIERE_CIBLE + cibles.Count > CODES) throw new ArgumentException(cibles.Count + " cibles : les masques n'en codent que " + (CODES - PREMIERE_CIBLE));
@@ -397,7 +400,7 @@ namespace Larsen
                 foreach (var r in rendus)
                 {
                     bool aUnCode = codes.TryGetValue(r, out int code);
-                    if (!aUnCode && !(r is MeshRenderer) && !(r is SkinnedMeshRenderer))
+                    if (photo.Contains(r) || (!aUnCode && !(r is MeshRenderer) && !(r is SkinnedMeshRenderer)))
                     {
                         r.forceRenderingOff = true;
                         continue;
@@ -424,6 +427,65 @@ namespace Larsen
                 foreach (var m in matieres.Values) Object.DestroyImmediate(m);
             }
             return image;
+        }
+
+        // Un pixel n'est sous les traces que si l'un de ses canaux change d'au moins ceci entre les deux photos : en deçà, la
+        // queue presque transparente d'une traînée ne cache rien, et ne dit rien de l'ordre où la zone et les traces passent.
+        const int CHANGE_MIN = 12;
+        // La plus grande part des pixels de la zone sous les traces dont la teinte peut sortir de la famille du danger : le bord
+        // anticrénelé d'un éclat prête une autre teinte à quelques pixels (vers 0,2 % sur la première salle), quand des traces
+        // dessinées par-dessus la zone en tirent près d'un tiers.
+        public const double PART_HORS_DE_LA_TEINTE_MAX = 0.01;
+
+        // La zone de code `code` sous des traces : ses pixels intérieurs (à plus de la marge de son bord) que les traces
+        // changent, d'une photo `sans` elles à la photo de `avec` ; leur contraste moyen sur `luminanceDuSol` (le sol autour
+        // de la zone, mesuré par `Mesurer`), et l'écart moyen de leur teinte à celle du danger, en part d'un tour (-1 : non
+        // calculés, faute de pixels), et ceux dont la teinte sort de la famille du danger (au-delà de l'écart de teinte qui la
+        // définit). Une zone qui passe par-dessus les traces garde sa teinte en chaque pixel ; des traces qui passent par-dessus
+        // la zone la tirent vers la leur là où elles sont le plus opaques. Une fonction pure.
+        public static (int pixels, double contraste, double ecartDeTeinte, int horsDeLaTeinte) SousLesTraces(ImageDuLieu avec, Color32[] sans, int code, double luminanceDuSol, Color danger)
+        {
+            if (avec == null || sans == null || sans.Length != avec.eclairee.Length) throw new ArgumentException("les deux photos n'ont pas les mêmes pixels");
+            var boites = Boites(avec, avec.visibles);
+            var boite = Boite(avec, boites, code, MARGE_DE_LA_CIBLE_PX + 1);
+            if (boite.width == 0) return (0, -1, -1, 0);
+            var horsDeLaZone = Distances(avec.largeur, boite, i => avec.visibles[i] != code);
+            Color.RGBToHSV(danger, out float teinteDuDanger, out _, out _);
+            int pixels = 0, hors = 0;
+            double luminance = 0, ecart = 0;
+            for (int y = 0; y < boite.height; y++)
+                for (int x = 0; x < boite.width; x++)
+                {
+                    if (horsDeLaZone[y * boite.width + x] <= MARGE_DE_LA_CIBLE_PX) continue;
+                    int i = (boite.y + y) * avec.largeur + boite.x + x;
+                    Color32 a = avec.eclairee[i], b = sans[i];
+                    if (Math.Abs(a.r - b.r) < CHANGE_MIN && Math.Abs(a.g - b.g) < CHANGE_MIN && Math.Abs(a.b - b.b) < CHANGE_MIN) continue;
+                    pixels++;
+                    luminance += Luminance(a);
+                    Color.RGBToHSV(new Color32(a.r, a.g, a.b, 255), out float teinte, out _, out _);
+                    float d = Mathf.Abs(teinte - teinteDuDanger);
+                    ecart += Mathf.Min(d, 1 - d);
+                    if (Mathf.Min(d, 1 - d) > ECART_DE_TEINTE) hors++;
+                }
+            if (pixels == 0 || !(luminanceDuSol >= 0)) return (pixels, -1, pixels == 0 ? -1 : ecart / pixels, hors);
+            return (pixels, Contraste(luminance / pixels, luminanceDuSol), ecart / pixels, hors);
+        }
+
+        // Les fautes de la zone sous les traces : aucun pixel sous les traces, un contraste sous `minimumDuDanger`, une teinte
+        // tirée hors de la famille du danger (au-delà de l'écart de teinte qui la définit), en moyenne ou dans plus de
+        // `PART_HORS_DE_LA_TEINTE_MAX` de ses pixels. Une fonction pure.
+        public static List<string> FautesSousLesTraces((int pixels, double contraste, double ecartDeTeinte, int horsDeLaTeinte) mesure, float minimumDuDanger)
+        {
+            var fautes = new List<string>();
+            if (mesure.pixels == 0)
+            {
+                fautes.Add("aucun pixel de la zone sous les traces : la mesure ne prouve rien");
+                return fautes;
+            }
+            if (!(mesure.contraste >= minimumDuDanger)) fautes.Add("la zone sous les traces a un contraste de " + Texte(mesure.contraste) + " sur le sol, sous " + Texte(minimumDuDanger));
+            if ((double)mesure.horsDeLaTeinte / mesure.pixels > PART_HORS_DE_LA_TEINTE_MAX) fautes.Add(mesure.horsDeLaTeinte + " pixel(s) de la zone sous les traces sur " + mesure.pixels + " sortent de la teinte du danger, au-delà de la part " + Texte(PART_HORS_DE_LA_TEINTE_MAX));
+            if (!(mesure.ecartDeTeinte <= ECART_DE_TEINTE)) fautes.Add("la zone sous les traces s'écarte de " + Texte(mesure.ecartDeTeinte) + " tour de la teinte du danger, au-delà de " + Texte(ECART_DE_TEINTE));
+            return fautes;
         }
 
         // Photographie la scène puis la mesure (`Photographier`, `Mesurer`).

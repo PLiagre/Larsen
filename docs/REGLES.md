@@ -945,6 +945,37 @@ genres, masse de ferraille, peau à clous et croc de fonte font un coup de
   plein : il se voit de loin sans couvrir le sol.
 - La traînée du dash (« Le dash ») se dessine comme eux, à la même hauteur, de la
   même matière et de la même couleur, sous le même plafond d'opacité.
+- **La traînée de lame.** Chaque coup de la suite et le coup de dash laissent
+  un ruban plat à `hauteurDeLaLame` (1 m) au-dessus des pieds du héros, large
+  de `largeurDeLaTraineeDeLame`, le long du chemin de la pointe : pendant la
+  fenêtre du coup, la pointe va de l'angle et du rayon de départ du coup à son
+  angle et son rayon d'arrivée (l'angle compté depuis la droite du héros, 90°
+  devant lui). Le premier coup balaie de la droite vers la gauche, le deuxième
+  en sens inverse, le troisième plus large, le coup de dash droit devant, de
+  près vers loin. Elle est menée par l'automate, le coup figé à la pression,
+  jamais par un os. Son opacité croît de la queue à la pointe ; à la fin de la
+  fenêtre, ou quand le coup est coupé, elle s'éteint en
+  `dureeDeLaTraineeDeLame` (0,12 s), en temps de l'image. Son rayon ne dépasse
+  jamais `tailleMaximaleDesEffets`.
+- **Les éclats.** Chaque cible que touche un coup de la suite ou le coup de
+  dash fait partir ses éclats par cible (6, 6, 12 et 8), de son bord du côté du
+  héros, dans le sens du coup, répartis sans hasard dans `ouvertureDesEclats`
+  de part et d'autre, à `vitesseDesEclats`, de `tailleDUnEclat` (sous
+  `tailleMaximaleDUnEclat`) ; le coup entier n'en fait jamais partir plus de
+  `eclatsMaximauxParCoup` (16), et jamais plus de `eclatsVivantsMaximaux` ne
+  vivent ensemble : au-delà, le plus vieux laisse sa place. Ils s'éteignent en
+  `dureeDesEclats` (0,25 s), en temps de l'image, sans allocation à chaque
+  coup. La spéciale et l'ultime n'en font pas partir.
+- La traînée de lame est à l'or du héros (`couleurDeLaLame`), les éclats à sa
+  braise (`couleurDesEclats`), jamais dans la famille du vert, sous
+  `opaciteMaximaleDesTraces` (0,4). Leur matière (`Rendu/TraineeEtEclats.mat`,
+  `matiereDesTraces`) est transparente et se dessine avant celle du danger :
+  une zone sous une traînée la recouvre et garde sa teinte.
+  `LisibiliteDuLieuTests` le mesure sur la photo de la première salle : la
+  zone pleine d'un pillard, sous la traînée et les éclats au plus fort, garde
+  son contraste au seuil de l'ambiance, et ses pixels sous les traces gardent
+  la teinte du danger ; la matière passée après le danger est vue. Le tempo ne
+  change rien à ces effets.
 - **En taille** : aucun effet ne se dessine au-delà de
   `tailleMaximaleDesEffets`, quelle que soit la portée du coup.
 - **En opacité** : aucun effet n'est plus opaque que
@@ -1007,8 +1038,26 @@ les distances, ni le moment où une action part.
 - Il arrête l'image : le temps du héros ne passe plus. Deux coups de suite ne
   s'additionnent pas, et une pression acceptée lève l'arrêt : aucun impact ne
   freine une action.
+- **L'arrêt est partagé.** Le corps de chaque cible touchée se fige l'arrêt de
+  la ligne du coup (sous `arretSurImageMaximal` ; aucun si la ligne n'arrête
+  pas l'image), à partir de l'image du coup : il ne marche pas, ne décide
+  aucune attaque, et son recul ne commence qu'à la fin de l'arrêt. L'arrêt fige
+  le corps, jamais l'horloge de ses attaques : un ennemi en annonce garde son
+  geste d'annonce et sa zone, lus sur l'horloge audio, et frappe sur son temps.
+  Une pression acceptée lève l'arrêt du héros, pas celui de la cible ; un
+  nouveau coup relance l'arrêt de la cible sans l'additionner. Le mannequin et
+  le boss ne bougent pas sous les coups : l'arrêt n'y change rien.
 - Il fait trembler la caméra, sans hasard, jamais au-delà de son amplitude, et
-  le tremblement s'éteint jusqu'à zéro.
+  le tremblement s'éteint jusqu'à zéro. L'image du coup cogne : le premier
+  écart de la caméra est toute l'amplitude, quelle que soit la cadence.
+- **La secousse dirigée.** Un coup porté (un coup de la suite, le coup de
+  dash, la spéciale, l'ultime) fait cogner la caméra dans le sens du coup : son
+  premier écart va dans le sens du héros vers la première cible touchée, vu à
+  l'écran, puis elle oscille sur cet axe et s'éteint. Son amplitude et sa durée
+  restent celles de la ligne, sous leurs plafonds. Le coup bloqué, le coup
+  renvoyé et le coup reçu gardent un tremblement sans sens, qui tourne dans le
+  plan de l'écran. `SecousseDirigeeTests` le prouve avec la caméra de l'arène,
+  dans quatre sens.
 - Il allume un éclat blanc atténué au bord du premier corps touché.
 - Il rend son impact une fois, à l'image où il touche pour la première fois :
   un ultime qui touche trois cibles ne s'arrête pas trois fois. Chaque cible
@@ -1040,17 +1089,23 @@ renvoyé étourdit l'ennemi, comme il l'a toujours fait (« La défense »). Le
 tempo ne change pas la force : un coup hors du temps porte la même qu'un coup
 sur le temps.
 
-| coup | arrêt sur image | secousse | éclat | son | force |
-|---|---|---|---|---|---|
-| le premier coup de la suite (`suiteDeLAttaque[0].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup |
-| le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1,08 | coup |
-| le troisième coup (`suiteDeLAttaque[2].impact`) | 0,08 s | 0,16 m en 0,18 s | 0,9 m, 0,14 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
-| le coup de dash (`coupDeDash.impact`) | 0,06 s | 0,1 m en 0,14 s | 0,7 m, 0,12 s, sur la cible | `impact`, volume 0,9, hauteur 0,95 | coup |
-| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
-| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort |
-| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune |
-| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement |
-| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune |
+Une ligne de coup (`Coup`) dit aussi sa part du recul (`partDuRecul`) : la part
+du recul du type touché qu'elle lui donne, jamais au-delà de
+`partMaximaleDuRecul` (2) ; une part réglée au-delà est ramenée au plafond. La
+part est sans objet (0) pour un coup fort et un coup sans force. Une ligne de
+coup sans part n'est pas réglée.
+
+| coup | arrêt sur image | secousse | éclat | son | force | part du recul |
+|---|---|---|---|---|---|---|
+| le premier coup de la suite (`suiteDeLAttaque[0].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup | 1 |
+| le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1,08 | coup | 1,2 |
+| le troisième coup (`suiteDeLAttaque[2].impact`) | 0,08 s | 0,16 m en 0,18 s | 0,9 m, 0,14 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort | sans objet |
+| le coup de dash (`coupDeDash.impact`) | 0,06 s | 0,1 m en 0,14 s | 0,7 m, 0,12 s, sur la cible | `impact`, volume 0,9, hauteur 0,95 | coup | 1,6 |
+| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort | sans objet |
+| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort | sans objet |
+| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune | sans objet |
+| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement | sans objet |
+| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune | sans objet |
 
 **Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
 figé, cinq minutes (une sensation ne se prouve pas par une commande) :
@@ -1133,6 +1188,11 @@ un test garde ce tableau égal à l'asset.
 | demi-angle du premier coup de la suite | `suiteDeLAttaque[0].demiAngle` | 60 ° |
 | dégâts du premier coup de la suite | `suiteDeLAttaque[0].degats` | 15 points |
 | avancée du premier coup de la suite | `suiteDeLAttaque[0].avancee` | 0,5 m |
+| éclats par cible touchée du premier coup de la suite | `suiteDeLAttaque[0].eclatsParCible` | 6 |
+| angle de départ de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].angleDeDepartDeLaLame` | 30 °, depuis la droite du héros |
+| angle d'arrivée de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].angleDArriveeDeLaLame` | 150 °, depuis la droite du héros |
+| rayon de départ de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].rayonDeDepartDeLaLame` | 1,4 m du héros |
+| rayon d'arrivée de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].rayonDArriveeDeLaLame` | 1,4 m du héros |
 | durée de l'élan du deuxième coup de la suite | `suiteDeLAttaque[1].elan` | 0,06 s |
 | fenêtre où touche le deuxième coup de la suite | `suiteDeLAttaque[1].coup` | 0,08 s |
 | durée de la récupération du deuxième coup de la suite | `suiteDeLAttaque[1].recuperation` | 0,2 s |
@@ -1140,6 +1200,11 @@ un test garde ce tableau égal à l'asset.
 | demi-angle du deuxième coup de la suite | `suiteDeLAttaque[1].demiAngle` | 60 ° |
 | dégâts du deuxième coup de la suite | `suiteDeLAttaque[1].degats` | 15 points |
 | avancée du deuxième coup de la suite | `suiteDeLAttaque[1].avancee` | 0,5 m |
+| éclats par cible touchée du deuxième coup de la suite | `suiteDeLAttaque[1].eclatsParCible` | 6 |
+| angle de départ de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].angleDeDepartDeLaLame` | 150 °, depuis la droite du héros |
+| angle d'arrivée de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].angleDArriveeDeLaLame` | 30 °, depuis la droite du héros |
+| rayon de départ de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].rayonDeDepartDeLaLame` | 1,4 m du héros |
+| rayon d'arrivée de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].rayonDArriveeDeLaLame` | 1,4 m du héros |
 | durée de l'élan du troisième coup de la suite | `suiteDeLAttaque[2].elan` | 0,12 s |
 | fenêtre où touche le troisième coup de la suite | `suiteDeLAttaque[2].coup` | 0,1 s |
 | durée de la récupération du troisième coup de la suite | `suiteDeLAttaque[2].recuperation` | 0,3 s |
@@ -1147,6 +1212,11 @@ un test garde ce tableau égal à l'asset.
 | demi-angle du troisième coup de la suite | `suiteDeLAttaque[2].demiAngle` | 60 ° |
 | dégâts du troisième coup de la suite | `suiteDeLAttaque[2].degats` | 30 points |
 | avancée du troisième coup de la suite | `suiteDeLAttaque[2].avancee` | 0,9 m |
+| éclats par cible touchée du troisième coup de la suite | `suiteDeLAttaque[2].eclatsParCible` | 12 |
+| angle de départ de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].angleDeDepartDeLaLame` | 5 °, depuis la droite du héros |
+| angle d'arrivée de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].angleDArriveeDeLaLame` | 175 °, depuis la droite du héros |
+| rayon de départ de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].rayonDeDepartDeLaLame` | 1,6 m du héros |
+| rayon d'arrivée de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].rayonDArriveeDeLaLame` | 1,6 m du héros |
 | délai de la suite | `delaiDeLaSuite` | 0,35 s après la récupération d'un coup, pour lancer le suivant |
 | durée de l'élan du coup de dash | `coupDeDash.elan` | 0,04 s |
 | fenêtre où touche le coup de dash | `coupDeDash.coup` | 0,08 s |
@@ -1155,6 +1225,11 @@ un test garde ce tableau égal à l'asset.
 | demi-angle du coup de dash | `coupDeDash.demiAngle` | 60 ° |
 | dégâts du coup de dash | `coupDeDash.degats` | 20 points |
 | avancée du coup de dash | `coupDeDash.avancee` | 1,2 m |
+| éclats par cible touchée du coup de dash | `coupDeDash.eclatsParCible` | 8 |
+| angle de départ de la traînée de lame du coup de dash | `coupDeDash.angleDeDepartDeLaLame` | 90 °, depuis la droite du héros |
+| angle d'arrivée de la traînée de lame du coup de dash | `coupDeDash.angleDArriveeDeLaLame` | 90 °, depuis la droite du héros |
+| rayon de départ de la traînée de lame du coup de dash | `coupDeDash.rayonDeDepartDeLaLame` | 0,4 m du héros |
+| rayon d'arrivée de la traînée de lame du coup de dash | `coupDeDash.rayonDArriveeDeLaLame` | 1,7 m du héros |
 | fenêtre du coup de dash | `fenetreDuCoupDeDash` | 0,15 s après la fin du dash |
 | avancée maximale d'un coup | `avanceeMaximale` | 1,5 m, plafond de l'avancée de chaque coup |
 | fenêtre de l'appui gardé | `fenetreDeLAppuiGarde` | 0,2 s réelles |
@@ -1193,7 +1268,19 @@ un test garde ce tableau égal à l'asset.
 | arrêt sur image maximal | `arretSurImageMaximal` | 0,12 s, plafond de chaque ligne d'impact |
 | amplitude maximale du tremblement | `amplitudeMaximaleDuTremblement` | 0,3 m, plafond de chaque ligne d'impact |
 | fréquence du tremblement | `frequenceDuTremblement` | 30 tours/s, pour toutes les secousses |
+| part maximale du recul | `partMaximaleDuRecul` | 2, plafond de la part du recul de chaque ligne d'impact |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
+| durée de la traînée de lame | `dureeDeLaTraineeDeLame` | 0,12 s après la fin de la fenêtre du coup |
+| hauteur de la lame | `hauteurDeLaLame` | 1 m au-dessus des pieds |
+| largeur de la traînée de lame | `largeurDeLaTraineeDeLame` | 0,35 m |
+| vitesse des éclats | `vitesseDesEclats` | 6 m/s |
+| ouverture des éclats | `ouvertureDesEclats` | 35 °, de part et d'autre du sens du coup |
+| taille d'un éclat | `tailleDUnEclat` | 0,12 m |
+| taille maximale d'un éclat | `tailleMaximaleDUnEclat` | 0,3 m, plafond de chaque éclat |
+| durée des éclats | `dureeDesEclats` | 0,25 s |
+| éclats maximaux par coup | `eclatsMaximauxParCoup` | 16, toutes cibles comprises |
+| éclats vivants maximaux | `eclatsVivantsMaximaux` | 256 ensemble |
+| opacité maximale des traces | `opaciteMaximaleDesTraces` | 0,4, plafond de la traînée de lame et des éclats |
 | taille du texte du mannequin | `tailleDuTexteDuMannequin` | 20 points |
 | hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 2 m au-dessus de son milieu |
 | côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
@@ -2129,10 +2216,19 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
 - **Étourdi.** Quand son coup lui est renvoyé : son attaque est perdue, et il
   reste planté jusqu'au dernier temps atteint plus `tempsDEtourdissement`.
 - **Repoussé.** Un coup du héros (l'attaque, « Les impacts ») le repousse de
-  `distanceDuRecul` en `dureeDuRecul`, dans le sens du coup : au sol, du héros
-  vers lui, à l'image du coup. Son état ne change pas. Il ne bouge pas s'il est
-  sans recul (`sansRecul`, le lourd et le mortier), ni en annonce : il reste
-  planté, sa zone ne bouge pas, et son coup frappe sur son temps.
+  la part du recul de sa ligne fois `distanceDuRecul`, en `dureeDuRecul`, dans
+  le sens du coup : au sol, du héros vers lui, à l'image du coup. Sur le
+  pillard (0,5 m), le premier coup de la suite le repousse de 0,5 m, le
+  deuxième de 0,6 m, le coup de dash de 0,8 m ; le troisième, un coup fort, le
+  projette (plus bas). Son état ne change pas. Il ne bouge pas s'il est sans
+  recul (`sansRecul`, le lourd et le mortier), ni en annonce : il reste planté,
+  sa zone ne bouge pas, et son coup frappe sur son temps.
+- **La perte d'élan.** Son recul fini, debout, il a perdu son élan : il ne
+  marche ni ne décide d'attaque pendant `dureeDeLaPerteDElan` (0,25 s, sous
+  `dureeMaximaleDeLaPerteDElan`, 0,5 s), en secondes de jeu comptées de la fin
+  du recul, puis repart. En annonce, rien ne change : ni recul, ni perte
+  d'élan. Un type sans recul ne perd pas son élan. Un nouveau coup remplace la
+  perte d'élan en cours par son recul.
 - **Projeté.** Un coup fort (la spéciale, l'ultime) le projette de
   `distanceDuCoupFort` en `dureeDuCoupFort` et le met à terre, même en
   annonce : son annonce est abandonnée, sa zone s'efface, et aucun coup ne se
@@ -2143,8 +2239,9 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   terre.
 - **Le déplacement d'un coup** compte en secondes de jeu, comme sa marche, d'un
   pas constant, et se fait par son corps : il s'arrête contre un bord, sans
-  jamais le traverser. Tant qu'il dure, l'ennemi ne marche pas et ne décide
-  aucune attaque. Un nouveau coup remplace le déplacement en cours. Le tempo
+  jamais le traverser. Il commence à la fin de l'arrêt du coup (« Un coup
+  porté »). Tant qu'il dure, l'ennemi ne marche pas et ne décide aucune
+  attaque. Un nouveau coup remplace le déplacement en cours. Le tempo
   n'y change rien : un coup hors du temps repousse et projette comme un coup sur
   le temps.
 - **À terre.** Projeté, il ne marche ni ne décide ; un coup le blesse sans le
@@ -2164,8 +2261,9 @@ dans le build figé (une sensation ne se prouve pas par une commande) :
 - salle des porte-boucliers : frapper, il ne bouge pas ; la spéciale le fait
   reculer d'un pas, et son grand disque continue de se remplir ;
 - sentir la différence entre toucher le pillard et toucher le porte-bouclier ;
-- abattre le dernier ennemi d'une vague : le corps bascule dans le sens du coup,
-  reste à terre deux temps, et la vague suivante n'attend pas ;
+- abattre le dernier ennemi d'une vague : le pillard glisse dans le sens du
+  coup et éclate, l'archer et le porte-bouclier basculent et restent à terre,
+  et la vague suivante n'attend pas ;
 - dire ce qui repousse trop, pas assez, ou casse la pression (un pillard
   projeté trop loin qui laisse souffler, un relevé trop long). Chaque chiffre
   du tableau des réglages des ennemis (« Encaisser les coups ») se retouche en
@@ -2173,9 +2271,20 @@ dans le build figé (une sensation ne se prouve pas par une commande) :
 - **Tombé.** Ses points de vie à zéro, il ne marche ni ne frappe. Le coup du
   héros ne le touche plus, sa zone s'efface à l'image du coup, et le héros
   traverse son corps. Il glisse dans le sens du coup qui l'a abattu, comme un
-  coup le déplace : de `distanceDuCoupFort` pour un coup fort, de
-  `distanceDuRecul` pour un coup (sans bouger s'il est sans recul), sans bouger
-  pour un coup renvoyé. Sa glissade finie, son corps ne touche plus rien. Il
+  coup le déplace, après l'arrêt du coup : de `distanceDuCoupFort` pour un coup
+  fort, de la part du recul de la ligne fois `distanceDuRecul` pour un coup
+  (sans bouger s'il est sans recul), sans bouger pour un coup renvoyé. Sa glissade finie, son corps ne touche plus rien.
+  **Le pillard éclate** (`eclateEnTombant` ; « non » pour les autres types est
+  une valeur réglée) : à la fin de sa glissade, ou dès la fin de l'arrêt du
+  coup quand rien ne le déplace, son corps s'efface et `eclatsDeLEclatement`
+  éclats froids (20, sous `eclatsMaximauxDeLEclatement`, 32) partent du milieu
+  de son corps dans le sens du coup qui l'a abattu, dans
+  `ouvertureDesEclatsDeLEclatement` de part et d'autre, éteints en
+  `dureeDesEclatsDeLEclatement` (0,4 s), sous la taille maximale d'un éclat et
+  l'opacité maximale des traces du héros ; il ne reste plus couché, et la
+  salle retire son corps à l'image suivante. Il compte tombé à l'image du coup,
+  comme avant : ni la vague suivante ni la porte ne l'attendent. Un type réglé
+  « non » reste couché comme suit. Il
   reste à terre, basculé dans le sens du coup (« Les corps »), jusqu'au dernier
   temps atteint à l'image du coup plus `tempsDuCorpsATerre`, sur l'horloge
   audio, puis disparaît ; sans morceau qui joue, il disparaît tout de suite. Au
@@ -2301,6 +2410,15 @@ durée et le volume de la note).
 | durée du coup fort | `dureeDuCoupFort` | 0,25 s | 0,25 s | 0,15 s | 0,25 s | 0,15 s |
 | à terre après un coup fort | `tempsATerre` | 2 temps | 2 temps | 0 (sans objet) | 2 temps | 0 (sans objet) |
 | corps à terre après la chute | `tempsDuCorpsATerre` | 3 temps | 3 temps | 3 temps | 2 temps | 2 temps |
+| perte d'élan après un recul | `dureeDeLaPerteDElan` | 0,25 s | 0,25 s | 0 (sans objet) | 0,25 s | 0 (sans objet) |
+| perte d'élan maximale | `dureeMaximaleDeLaPerteDElan` | 0,5 s | 0,5 s | 0 (sans objet) | 0,5 s | 0 (sans objet) |
+| éclate en tombant | `eclateEnTombant` | oui | non | non | non | non |
+| éclats de l'éclatement | `eclatsDeLEclatement` | 20 | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| éclats maximaux de l'éclatement | `eclatsMaximauxDeLEclatement` | 32 | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| durée des éclats de l'éclatement | `dureeDesEclatsDeLEclatement` | 0,4 s | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| vitesse des éclats de l'éclatement | `vitesseDesEclatsDeLEclatement` | 5 m/s | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| ouverture des éclats de l'éclatement | `ouvertureDesEclatsDeLEclatement` | 60 ° | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| taille des éclats de l'éclatement | `tailleDesEclatsDeLEclatement` | 0,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m | 0,03 m | 0,03 m |
 | épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m | 0,06 m | 0,08 m |
 | segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 | 48 | 64 |
@@ -2437,6 +2555,20 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   la salle ne va pas au bout, est une faute. Les places : 8 à 2,5 m, voisines
   à l'écart, et une de plus ne le garderait pas ; le pas autour du héros ne le
   traverse pas et arrive au but.
+- `ArretPartageTests` (rouge d'abord) : en scène, le héros frappe un pillard ;
+  pendant l'arrêt du pillard, sa position est la même à chaque image, à 30, 60
+  et 144 images par seconde, puis il recule dans le sens du coup ; une pression
+  acceptée lève l'arrêt du héros, pas celui du pillard ; deux coups de suite ne
+  s'additionnent pas ; un pillard touché en annonce frappe au même échantillon
+  que son jumeau non touché, sa zone remplie de même, et un pillard projeté
+  d'un coup fort est vu différent. `EnnemiTests` : après son recul, le pillard
+  ne marche pas avant la fin de sa perte d'élan, puis repart, à 30, 60 et 144
+  images par seconde ; une perte réglée au-delà du plafond est ramenée ; en
+  annonce, ni recul ni perte d'élan ; le porte-bouclier ne perd pas son élan.
+  `ImpactsTests` : chaque coup de la suite et le coup de dash donnent au corps
+  touché la part et l'arrêt de leur ligne, sous leurs plafonds, et le pillard
+  recule de cette part fois son recul ; une part réglée au-delà du plafond
+  arrive ramenée.
 - `ReglesDuHerosTests` : les cinq colonnes du tableau ci-dessus, chacune
   contre son asset ; une colonne lue pour un autre type est vue (le tireur pour
   le lourd, le rôdeur pour le contact, le mortier pour le lourd).

@@ -732,6 +732,308 @@ namespace Larsen.Tests
             Assert.That(sans.RenduDeLEventail, Is.Null);
         }
 
+        // ------------------------------- la traînée de lame et les éclats
+
+        // Le rendu des traces du héros d'essai ; son objet part avec le test.
+        TracesDuCoup Traces()
+        {
+            var traces = controle.Traces;
+            if (!aDetruire.Contains(traces.gameObject)) aDetruire.Add(traces.gameObject);
+            return traces;
+        }
+
+        // Trois pillards sans morceau devant le héros, à portée du premier coup, à -30°, 0° et 30° de son regard : sans
+        // horloge, ils ne décident jamais d'attaque, et le test ne les fait pas avancer.
+        List<ControleDeLEnnemi> PoserTroisPillards()
+        {
+            var pillard = EnnemiTests.ReglageLivre();
+            aDetruire.Add(pillard);
+            var poses = new List<ControleDeLEnnemi>();
+            foreach (float angle in new[] { -30f, 0f, 30f })
+            {
+                var corps = new GameObject("Pillard d'essai " + angle);
+                aDetruire.Add(corps);
+                corps.AddComponent<MeshFilter>();
+                corps.AddComponent<MeshRenderer>();
+                var ennemi = corps.AddComponent<ControleDeLEnnemi>();
+                ennemi.reglages = pillard;
+                ennemi.heros = controle;
+                ennemi.CorpsDeLEnnemi.enabled = false;
+                var sens = new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad));
+                ennemi.transform.position = controle.transform.position + sens * (r.suiteDeLAttaque[0].portee * 0.7f);
+                ennemi.CorpsDeLEnnemi.enabled = true;
+                poses.Add(ennemi);
+            }
+            Physics.SyncTransforms();
+            return poses;
+        }
+
+        // Ce que les traces dessinent à une image, et les éclats de la réserve.
+        struct ImageDesTraces
+        {
+            public bool ruban;
+            public float opaciteDuRuban, rayonDuRuban, largeurDuRuban;
+            public int eclatsDessines, vivants;
+            public float plusGrandEclat, opaciteDesEclats;
+        }
+
+        ImageDesTraces Relever(TracesDuCoup traces)
+        {
+            traces.Dessiner();
+            return new ImageDesTraces
+            {
+                ruban = traces.RubanVisible,
+                opaciteDuRuban = traces.OpaciteDuRuban,
+                rayonDuRuban = traces.RayonDuRuban,
+                largeurDuRuban = traces.LargeurDuRuban,
+                eclatsDessines = traces.EclatsDessines,
+                vivants = controle.Eclats.Vivants,
+                plusGrandEclat = traces.PlusGrandEclat,
+                opaciteDesEclats = traces.OpaciteDesEclats,
+            };
+        }
+
+        // Joue, image par image, la suite entière (ou un dash suivi du coup de dash) sur les trois pillards, et relève les traces
+        // à chaque image et les éclats émis par chaque coup, jusqu'à ce que le héros soit libre et les traces éteintes.
+        (List<ImageDesTraces> images, List<long> parCoup) JouerSurTroisPillards(bool coupDeDash)
+        {
+            PoserTroisPillards();
+            var traces = Traces();
+            var images = new List<ImageDesTraces>();
+            var parCoup = new List<long>();
+            int coups = coupDeDash ? 1 : r.suiteDeLAttaque.Length;
+            for (int rang = 0; rang < coups; rang++)
+            {
+                if (rang > 0)
+                    for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++)
+                    {
+                        controle.Avancer(PAS);
+                        images.Add(Relever(traces));
+                    }
+                if (coupDeDash) Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash est refusé");
+                long avant = controle.Eclats.Emis;
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "l'attaque est refusée");
+                Assert.That(controle.Automate.AttaqueEnCours.duDash, Is.EqualTo(coupDeDash), "le coup lancé n'est pas celui voulu : le test ne prouve rien");
+                for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++)
+                {
+                    controle.Avancer(PAS);
+                    images.Add(Relever(traces));
+                }
+                parCoup.Add(controle.Eclats.Emis - avant);
+            }
+            for (int i = 0; i < 4000 && (controle.Automate.Etat != EtatDuHeros.Libre || controle.Lame.Visible || controle.Eclats.Vivants > 0); i++)
+            {
+                controle.Avancer(PAS);
+                images.Add(Relever(traces));
+            }
+            return (images, parCoup);
+        }
+
+        // Les fautes d'un relevé des traces face aux plafonds : un ruban ou un éclat trop grand ou trop opaque, trop d'éclats
+        // vivants, un coup qui fait partir trop d'éclats. Un relevé où ni le ruban ni un éclat ne se voit ne prouve rien.
+        static List<string> FautesDesTraces(IList<ImageDesTraces> images, IList<long> parCoup, ReglagesDuHeros plafonds)
+        {
+            var fautes = new List<string>();
+            if (!images.Any(i => i.ruban) || !images.Any(i => i.eclatsDessines > 0)) fautes.Add("ni la traînée ni un éclat ne s'est vu : le relevé ne prouve rien");
+            for (int k = 0; k < images.Count; k++)
+            {
+                var i = images[k];
+                if (i.rayonDuRuban > plafonds.tailleMaximaleDesEffets + TOLERANCE) fautes.Add("image " + k + " : la traînée s'étend à " + i.rayonDuRuban + " m");
+                if (i.opaciteDuRuban > plafonds.opaciteMaximaleDesTraces + TOLERANCE) fautes.Add("image " + k + " : la traînée est opaque à " + i.opaciteDuRuban);
+                if (i.plusGrandEclat > plafonds.tailleMaximaleDUnEclat + TOLERANCE) fautes.Add("image " + k + " : un éclat mesure " + i.plusGrandEclat + " m");
+                if (i.opaciteDesEclats > plafonds.opaciteMaximaleDesTraces + TOLERANCE) fautes.Add("image " + k + " : un éclat est opaque à " + i.opaciteDesEclats);
+                if (i.vivants > plafonds.eclatsVivantsMaximaux) fautes.Add("image " + k + " : " + i.vivants + " éclats vivants");
+            }
+            for (int c = 0; c < parCoup.Count; c++)
+                if (parCoup[c] > plafonds.eclatsMaximauxParCoup) fautes.Add("le coup " + (c + 1) + " fait partir " + parCoup[c] + " éclats, au-delà de " + plafonds.eclatsMaximauxParCoup);
+            return fautes;
+        }
+
+        // Rouge d'abord : à chaque image d'une suite entière et d'un coup de dash sur trois pillards, la traînée et les éclats
+        // restent sous leurs plafonds de taille, d'opacité et de nombre ; trois cibles demandent plus d'éclats que le plafond
+        // d'un coup, qui les borne.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ALaSuiteEtAuCoupDeDashLesTracesRestentSousLeursPlafonds(bool coupDeDash)
+        {
+            var (images, parCoup) = JouerSurTroisPillards(coupDeDash);
+            Assert.That(images.Count, Is.GreaterThan(20), "le geste n'a pas été suivi : le relevé ne prouve rien");
+            Assert.That(parCoup.Max(), Is.EqualTo(r.eclatsMaximauxParCoup), "aucun coup n'atteint le plafond d'éclats : trois cibles n'en demandent pas assez, le test ne prouve rien");
+            var fautes = FautesDesTraces(images, parCoup, r);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            Assert.That(images.Last().ruban || images.Last().eclatsDessines > 0, Is.False, "la traînée ou les éclats ne s'éteignent pas");
+        }
+
+        // Le contrôle sait échouer : sans plafond d'éclats par coup (porté très haut), le troisième coup sur trois pillards fait
+        // partir plus d'éclats que le plafond livré, et c'est vu.
+        [Test]
+        public void SansPlafondLesEclatsDUnCoupDepasseraientLeCompteLivre()
+        {
+            var livres = HerosTests.ReglageLivre();
+            aDetruire.Add(livres);
+            r.eclatsMaximauxParCoup = livres.eclatsMaximauxParCoup * 100;
+            var (images, parCoup) = JouerSurTroisPillards(false);
+            Assert.That(parCoup.Max(), Is.GreaterThan(livres.eclatsMaximauxParCoup), "sans plafond, trois cibles ne demandent pas plus que le plafond livré : le test ne prouve rien");
+            Assert.That(FautesDesTraces(images, parCoup, livres), Has.Some.Contain("éclats, au-delà"), "un coup qui fait partir trop d'éclats n'est pas vu");
+        }
+
+        // La réserve ne garde jamais plus d'éclats vivants que sa capacité : pleine, le plus vieux laisse sa place ; ses
+        // directions sont dans le cône, réparties sans hasard ; elle s'éteint en sa durée, en temps de l'image.
+        [Test]
+        public void LaReserveGardeSaCapaciteEtSesEclatsDansLeCone()
+        {
+            var reserve = new EclatsDuCombat(r.eclatsVivantsMaximaux);
+            int deTrop = r.eclatsVivantsMaximaux + r.eclatsMaximauxParCoup;
+            Assert.That(reserve.Emettre(Vector3.zero, Vector2.right, deTrop, r.vitesseDesEclats, r.ouvertureDesEclats, r.tailleDUnEclat, r.dureeDesEclats, r.couleurDesEclats), Is.EqualTo(deTrop));
+            Assert.That(reserve.Emis, Is.EqualTo(deTrop));
+            Assert.That(reserve.Vivants, Is.EqualTo(r.eclatsVivantsMaximaux), "la réserve garde plus d'éclats que sa capacité");
+            var deux = new EclatsDuCombat(r.eclatsVivantsMaximaux);
+            deux.Emettre(Vector3.zero, Vector2.right, r.eclatsMaximauxParCoup, r.vitesseDesEclats, r.ouvertureDesEclats, r.tailleDUnEclat, r.dureeDesEclats, r.couleurDesEclats);
+            var trois = new EclatsDuCombat(r.eclatsVivantsMaximaux);
+            trois.Emettre(Vector3.zero, Vector2.right, r.eclatsMaximauxParCoup, r.vitesseDesEclats, r.ouvertureDesEclats, r.tailleDUnEclat, r.dureeDesEclats, r.couleurDesEclats);
+            for (int i = 0; i < r.eclatsMaximauxParCoup; i++)
+            {
+                var v = deux.Vitesse(i);
+                float angle = Vector2.Angle(Vector2.right, new Vector2(v.x, v.z));
+                Assert.That(angle, Is.LessThanOrEqualTo(r.ouvertureDesEclats + TOLERANCE), "un éclat part hors du cône");
+                Assert.That(v.magnitude, Is.EqualTo(r.vitesseDesEclats).Within(TOLERANCE));
+                Assert.That(v, Is.EqualTo(trois.Vitesse(i)), "deux émissions égales ne partent pas pareil : il y a du hasard");
+            }
+            deux.Avancer(r.dureeDesEclats * 0.99f);
+            Assert.That(deux.Vivants, Is.EqualTo(r.eclatsMaximauxParCoup), "les éclats s'éteignent avant leur durée");
+            Assert.That(deux.Couleur(0).a, Is.LessThan(r.couleurDesEclats.a), "l'éclat ne s'éteint pas en opacité");
+            deux.Avancer(r.dureeDesEclats * 0.02f);
+            Assert.That(deux.Vivants, Is.EqualTo(0), "les éclats vivent au-delà de leur durée");
+        }
+
+        // L'angle au sol, en degrés depuis la droite du héros, de la pointe de la traînée.
+        static float AngleDeLaPointe(TraineeDeLame lame, float tailleMaximale)
+        {
+            var p = TraineeDeLame.Pointe(lame.Coup, lame.Part, tailleMaximale);
+            return Mathf.Atan2(p.z, p.x) * Mathf.Rad2Deg;
+        }
+
+        // Le chemin de la pointe pendant la fenêtre d'un coup : son angle et son rayon à la première et à la dernière image où
+        // la traînée se voit pendant la fenêtre.
+        (float angleDuDebut, float angleDeLaFin, float rayonDuDebut, float rayonDeLaFin) CheminDeLaPointe()
+        {
+            var lame = controle.Lame;
+            float a0 = float.NaN, a1 = float.NaN, r0 = float.NaN, r1 = float.NaN;
+            for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++)
+            {
+                controle.Avancer(PAS);
+                if (controle.Automate.Etat != EtatDuHeros.Coup || !lame.Visible) continue;
+                float a = AngleDeLaPointe(lame, r.tailleMaximaleDesEffets);
+                float d = TraineeDeLame.Pointe(lame.Coup, lame.Part, r.tailleMaximaleDesEffets).magnitude;
+                if (float.IsNaN(a0)) { a0 = a; r0 = d; }
+                a1 = a;
+                r1 = d;
+            }
+            Assert.That(float.IsNaN(a0), Is.False, "la traînée ne se voit pas pendant la fenêtre du coup");
+            return (a0, a1, r0, r1);
+        }
+
+        // Un sens de traînée par coup : le premier balaie de la droite vers la gauche du héros, le deuxième en sens inverse, le
+        // troisième plus large que les deux ; celle du coup de dash va droit devant, de près vers loin.
+        [Test]
+        public void ChaqueCoupASaTraineeEtCelleDuCoupDeDashEstDroite()
+        {
+            var balayages = new List<float>();
+            for (int rang = 0; rang < r.suiteDeLAttaque.Length; rang++)
+            {
+                if (rang > 0)
+                    for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++) controle.Avancer(PAS);
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+                Assert.That(controle.Automate.RangDansLaSuite, Is.EqualTo(rang));
+                var (a0, a1, _, _) = CheminDeLaPointe();
+                balayages.Add(a1 - a0);
+            }
+            Assert.That(balayages[0], Is.GreaterThan(0), "le premier coup ne balaie pas de la droite vers la gauche");
+            Assert.That(balayages[1], Is.LessThan(0), "le deuxième coup ne balaie pas en sens inverse du premier");
+            Assert.That(Mathf.Abs(balayages[2]), Is.GreaterThan(Mathf.Max(Mathf.Abs(balayages[0]), Mathf.Abs(balayages[1]))), "le troisième coup ne balaie pas plus large que les deux premiers");
+
+            for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++) controle.Avancer(PAS);
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            Assert.That(controle.Automate.AttaqueEnCours.duDash, Is.True, "l'attaque au sortir du dash n'est pas le coup de dash");
+            var (d0, d1, r0, r1) = CheminDeLaPointe();
+            Assert.That(d1 - d0, Is.EqualTo(0).Within(TOLERANCE), "la traînée du coup de dash ne va pas droit");
+            Assert.That(d0, Is.EqualTo(90).Within(TOLERANCE), "la traînée du coup de dash ne va pas droit devant le héros");
+            Assert.That(r1, Is.GreaterThan(r0), "la traînée du coup de dash ne va pas de près vers loin");
+        }
+
+        // La traînée suit le coup figé à la pression : un réglage changé en plein coup ne la change pas ; le ruban dessiné va
+        // jusqu'à la pointe du coup figé. Après la fenêtre, elle s'éteint en sa durée, en temps de l'image.
+        [Test]
+        public void LaTraineeSuitLeCoupFigeALaPressionEtSEteintEnSaDuree()
+        {
+            var traces = Traces();
+            var fige = r.suiteDeLAttaque[0];
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            r.suiteDeLAttaque[0].angleDArriveeDeLaLame = fige.angleDeDepartDeLaLame;
+            r.suiteDeLAttaque[0].rayonDArriveeDeLaLame = fige.rayonDeDepartDeLaLame / 2;
+            for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++) controle.Avancer(PAS);
+            traces.Dessiner();
+            var lame = controle.Lame;
+            Assert.That(lame.Part, Is.EqualTo(1), "la pointe n'est pas arrivée à la fin de la fenêtre");
+            Assert.That(lame.Coup.angleDArriveeDeLaLame, Is.EqualTo(fige.angleDArriveeDeLaLame), "la traînée lit le réglage changé en plein coup");
+            Assert.That(traces.RubanVisible, Is.True, "le ruban ne se voit pas à la fin de la fenêtre");
+            var tete = TraineeDeLame.Pointe(lame.Coup, 1, r.tailleMaximaleDesEffets);
+            var regard = Quaternion.LookRotation(new Vector3(lame.Regard.x, 0, lame.Regard.y), Vector3.up);
+            var attendue = lame.Origine + Vector3.up * r.hauteurDeLaLame + regard * tete;
+            var sommets = traces.MaillageDuRuban.vertices;
+            var milieu = (sommets[sommets.Length - 1] + sommets[sommets.Length - 1 - 1]) / 2;
+            Assert.That(Vector3.Distance(milieu, attendue), Is.LessThan(1e-3f), "le ruban ne va pas jusqu'à la pointe du coup figé");
+            Assert.That(milieu.y - lame.Origine.y, Is.EqualTo(r.hauteurDeLaLame).Within(TOLERANCE), "le ruban n'est pas à la hauteur de la lame");
+
+            float eteinte = 0;
+            for (int i = 0; i < 2000 && lame.Visible; i++)
+            {
+                controle.Avancer(PAS);
+                eteinte += PAS;
+            }
+            Assert.That(lame.Visible, Is.False, "la traînée ne s'éteint pas");
+            Assert.That(eteinte, Is.EqualTo(r.dureeDeLaTraineeDeLame).Within(PAS + TOLERANCE), "la traînée ne s'éteint pas en sa durée");
+        }
+
+        // Les traces ne masquent jamais une attaque : leur matière est celle des réglages, transparente, dessinée avant celle
+        // du danger, et aucune couleur qu'elles posent n'est de la famille du danger.
+        [Test]
+        public void LaMatiereDesTracesPasseAvantLeDangerEtSesCouleursNeSontPasDuDanger()
+        {
+            var danger = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DU_DANGER);
+            Assert.That(danger, Is.Not.Null);
+            var (_, _) = JouerSurTroisPillardsJusquALaTouche();
+            var traces = Traces();
+            traces.Dessiner();
+            Assert.That(traces.RubanVisible && traces.EclatsDessines > 0, Is.True, "la traînée et les éclats ne se voient pas : le test ne prouve rien");
+            foreach (var rendu in new[] { traces.RenduDuRuban, traces.RenduDesEclats })
+            {
+                Assert.That(rendu.sharedMaterial, Is.SameAs(r.matiereDesTraces), rendu.name + " n'a pas la matière des traces");
+                Assert.That(rendu.sharedMaterial.renderQueue, Is.LessThan(danger.renderQueue), rendu.name + " se dessine par-dessus le danger");
+                Assert.That(rendu.sharedMaterial.renderQueue, Is.GreaterThan(2500), rendu.name + " n'est pas transparent");
+                Assert.That(rendu.transform.IsChildOf(controle.transform), Is.False, rendu.name + " est posé dans le héros : son éclair le peindrait");
+            }
+            var couleurs = traces.MaillageDuRuban.colors.Concat(traces.MaillageDesEclats.colors).Where(c => c.a > 0).ToList();
+            Assert.That(couleurs, Is.Not.Empty, "aucune couleur posée : le test ne prouve rien");
+            foreach (var c in couleurs)
+            {
+                Assert.That(CouleurDuDangerTests.DansLaFamilleDuDanger(c, danger.GetColor("_BaseColor")), Is.False, "une couleur des traces est de la famille du danger : " + c);
+                Assert.That(c.a, Is.LessThanOrEqualTo(r.opaciteMaximaleDesTraces + TOLERANCE), "une couleur des traces passe le plafond d'opacité");
+            }
+        }
+
+        // Lance le premier coup sur trois pillards et joue jusqu'à l'image qui les touche, quelques images de plus.
+        (int, int) JouerSurTroisPillardsJusquALaTouche()
+        {
+            PoserTroisPillards();
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            for (int i = 0; i < 2000 && controle.CoupsPortes == 0; i++) controle.Avancer(PAS);
+            Assert.That(controle.CoupsPortes, Is.GreaterThan(0), "le coup ne touche aucun pillard : le test ne prouve rien");
+            controle.Avancer(PAS);
+            return (controle.CoupsPortes, controle.Eclats.Vivants);
+        }
+
         // ------------------------------- la jauge de l'ultime
 
         [Test]

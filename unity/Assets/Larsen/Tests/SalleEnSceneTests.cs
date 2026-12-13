@@ -38,6 +38,8 @@ namespace Larsen.Tests
         // Trois vagues qui ne partent que par leurs temps : ouverture + 4, puis 8 temps, puis 8 temps.
         const string TROIS_VAGUES = "vague apres 4 : contact@nord-est contact@nord-ouest\nvague apres 8 : tireur@sud-est\nvague apres 8 : lourd@sud-ouest contact\n";
         static readonly long[] TEMPS_DES_TROIS_VAGUES = { OUVERTURE + 4, OUVERTURE + 12, OUVERTURE + 20 };
+        // Les mêmes temps, avec des archers, qui restent couchés en tombant.
+        const string VAGUES_D_ARCHERS = "vague apres 4 : tireur@nord-est tireur@nord-ouest\nvague apres 8 : tireur@sud-est\n";
 
         sealed class SourceAudioPosee : ISourceAudio
         {
@@ -480,10 +482,14 @@ namespace Larsen.Tests
         [Test]
         public void UnEnnemiTombeNeRevientPas()
         {
-            PoserLaSalle(TROIS_VAGUES);
+            // L'archer, réglé « non » pour l'éclatement : son corps reste couché son temps. Le pillard, qui éclate en tombant,
+            // a ses tests (`PillardEclateTests`).
+            PoserLaSalle(VAGUES_D_ARCHERS);
             Ouvrir();
-            // Le coup tombe au quart du temps où sa sortie de la neige finit : le dernier temps atteint est celui-là.
-            double sorti = TEMPS_DES_TROIS_VAGUES[0] + NeigeDuContact;
+            var archer = TroisEnnemisTests.CatalogueLivre().Trouver("tireur");
+            Assert.That(archer.eclateEnTombant, Is.False, "l'archer livré éclate en tombant : le test ne prouve rien");
+            // Le coup tombe au quart du temps où sa sortie finit : le dernier temps atteint est celui-là.
+            double sorti = TEMPS_DES_TROIS_VAGUES[0] + SalleLivreeEnEssai.TempsDansLaNeige(archer);
             Jouer(OUVERTURE, sorti);
             Image(sorti + 0.25);
             var tombe = salle.Ennemis[0];
@@ -494,9 +500,8 @@ namespace Larsen.Tests
 
             // Son corps reste à terre jusqu'au temps du coup plus son temps à terre, intouchable, sa zone éteinte ; à la
             // première image qui le passe, il est retiré de la salle, sa zone avec lui.
-            var contact = TroisEnnemisTests.CatalogueLivre().Trouver("contact");
-            Assert.That(contact.tempsDuCorpsATerre, Is.GreaterThan(0), "le corps à terre n'est pas réglé : le test ne prouve rien");
-            double retire = sorti + contact.tempsDuCorpsATerre;
+            Assert.That(archer.tempsDuCorpsATerre, Is.GreaterThan(0), "le corps à terre n'est pas réglé : le test ne prouve rien");
+            double retire = sorti + archer.tempsDuCorpsATerre;
             Image(sorti + 0.5);
             Assert.That(tombe != null, Is.True, "le corps de l'ennemi tombé disparaît à l'image suivante");
             Assert.That(tombe.Touchable, Is.False, "l'ennemi tombé se touche encore");
@@ -509,7 +514,7 @@ namespace Larsen.Tests
             Assert.That(zone == null, Is.True, "la zone de l'ennemi tombé reste au sol");
 
             // Il ne revient pas après ses temps de retour.
-            int retour = contact.tempsAvantLeRetour;
+            int retour = archer.tempsAvantLeRetour;
             Jouer(sorti + 1, sorti + retour + 1);
             Assert.That(sorti + retour + 1, Is.LessThan(TEMPS_DES_TROIS_VAGUES[1]), "la deuxième vague entre pendant le relevé : il ne prouve rien");
             Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "un ennemi tombé est revenu");

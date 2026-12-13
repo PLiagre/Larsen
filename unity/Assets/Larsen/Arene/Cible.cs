@@ -48,5 +48,10 @@ namespace Larsen
         // ne l'a jugé. `force` est celle de la ligne d'impact du coup ; `sens`, la direction au sol du héros vers la cible
         // à l'image du coup, de longueur 1 (nulle quand le coup ne vient pas du héros).
         public virtual void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default) { }
+
+        // Le même coup, avec ce qu'il fait au corps de la cible (`coup` : sa force, son sens, la part du recul et l'arrêt sur
+        // image de sa ligne). Une cible qui n'a ni recul ni arrêt (le mannequin, le boss) l'encaisse comme ci-dessus.
+        public virtual void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps, CoupPorte coup) =>
+            Encaisser(reglage, degats, surLeTemps, coup.force, coup.sens);
     }
 }

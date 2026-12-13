@@ -783,6 +783,47 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Count.EqualTo(1), "une couleur de rareté du danger n'est pas vue");
         }
 
+        // La traînée de lame et les éclats du héros (l'or et la braise), les éclats du pillard qui éclate (froids) et la matière
+        // des traces sont lus par le parcours de l'écran, se voient, et aucun ne se lit comme le danger ; une traînée de la
+        // couleur du danger serait vue. La matière des traces passe avant celle du danger.
+        [Test]
+        public void LesCouleursDesTracesEtDeLEclatementSontLuesEtNeSontPasDeLaFamilleDuDanger()
+        {
+            var heros = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            var pillard = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
+            Assert.That(heros, Is.Not.Null, "les réglages du héros ne sont pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(pillard, Is.Not.Null, "les réglages du pillard ne sont pas à " + EnnemiTests.CHEMIN_DU_REGLAGE);
+            Assert.That(heros.matiereDesTraces, Is.Not.Null, "les réglages du héros n'ont pas de matière des traces");
+            string matiere = AssetDatabase.GetAssetPath(heros.matiereDesTraces);
+            var attendues = new[]
+            {
+                (ou: HerosTests.CHEMIN_DU_REGLAGE + " couleurDeLaLame", couleur: heros.couleurDeLaLame),
+                (ou: HerosTests.CHEMIN_DU_REGLAGE + " couleurDesEclats", couleur: heros.couleurDesEclats),
+                (ou: EnnemiTests.CHEMIN_DU_REGLAGE + " couleurDesEclatsDeLEclatement", couleur: pillard.couleurDesEclatsDeLEclatement),
+                (ou: matiere + " _BaseColor", couleur: heros.matiereDesTraces.GetColor("_BaseColor")),
+            };
+            Assert.That(attendues.Select(a => a.couleur.a), Is.All.GreaterThan(0f), "une couleur des traces est transparente : elle ne se voit pas, le contrôle ne prouve rien");
+
+            var ecran = CouleursDeLEcran();
+            var lues = new List<(string ou, Color couleur)>();
+            foreach (var (ou, couleur) in attendues)
+            {
+                var vue = ecran.Where(c => c.ou == ou).ToList();
+                Assert.That(vue, Has.Count.EqualTo(1), "le parcours de l'écran ne lit pas " + ou + " : le contrôle ne prouve rien");
+                Assert.That(vue[0].couleur, Is.EqualTo(couleur), "le parcours de l'écran lit une autre couleur pour " + ou);
+                lues.AddRange(vue);
+            }
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "une couleur des traces se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var duDanger = new List<(string ou, Color couleur)> { (attendues[0].ou, UneCouleurDeLaFamille()), (attendues[1].ou, attendues[1].couleur) };
+            Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(1), "une traînée de lame de la couleur du danger n'est pas vue");
+
+            var danger = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DU_DANGER);
+            Assert.That(danger, Is.Not.Null, "la matière du danger n'est pas à " + CHEMIN_DU_DANGER);
+            Assert.That(heros.matiereDesTraces.renderQueue, Is.LessThan(danger.renderQueue), "la matière des traces ne passe pas avant celle du danger");
+        }
+
         // Le cadre de l'objet choisi sur l'écran de mort et l'écran de fin, et la marque « nouveau » de la carte, sont lus dans
         // les réglages du butin, entrent dans le parcours de l'écran, et aucun ne se lit comme le danger ; un cadre de la couleur
         // du danger serait vu.

@@ -50,13 +50,21 @@ namespace Larsen
     //   - Étourdi (`Etourdir`, quand son coup lui est renvoyé) : son attaque est perdue, il reste planté
     //     `tempsDEtourdissement` temps après le dernier temps atteint.
     //   - Tombé (`Encaisser` jusqu'à zéro) : il ne marche ni ne frappe, et glisse dans le sens du coup qui l'a abattu
-    //     (de sa distance de coup fort, ou de son recul) ; son corps reste à terre `tempsDuCorpsATerre` temps après le
-    //     dernier temps atteint (`CorpsATerre`). `tempsAvantLeRetour` temps après le dernier temps atteint, il revient,
+    //     (de sa distance de coup fort, ou de son recul), après l'arrêt du coup ; son corps reste à terre `tempsDuCorpsATerre`
+    //     temps après le dernier temps atteint (`CorpsATerre`). Un type qui éclate en tombant (`eclateEnTombant`) éclate
+    //     (`Eclate`) au pas où sa glissade finit, ou dès la fin de l'arrêt quand rien ne le déplace : son corps n'est plus à
+    //     terre. Il compte tombé dès le coup, comme un autre. `tempsAvantLeRetour` temps après le dernier temps atteint, il revient,
     //     la vie pleine : sa vie de départ, celle du réglage, endurcie quand la run a pris la contrainte de vie.
     //   - Suspendu (la pause ouverte) : il ne marche pas, ne décide rien, et abandonne l'attaque annoncée sans frapper.
-    //   - Encaisser (`Encaisser` avec la force d'un coup du héros et son sens, du héros vers lui) :
-    //       - un coup le repousse de `distanceDuRecul` en `dureeDuRecul`, sans changer son état ; sauf s'il est sans recul,
-    //         en annonce (il reste planté, sa zone et son coup ne bougent pas) ou à terre ;
+    //   - Encaisser (`Encaisser` avec la force d'un coup du héros, son sens, du héros vers lui, la part du recul et l'arrêt
+    //     de sa ligne) :
+    //       - son corps se fige le temps de l'arrêt (`Arret`) : sa marche, sa décision en approche et le déplacement du coup
+    //         ne lisent que le temps de jeu qui dépasse l'arrêt ; l'annonce, la résolution, la récupération et la chute,
+    //         lues sur l'horloge audio, ne s'arrêtent pas. Un nouveau coup relance l'arrêt sans l'additionner ;
+    //       - un coup le repousse de la part du recul fois `distanceDuRecul`, en `dureeDuRecul`, sans changer son état ; sauf
+    //         s'il est sans recul, en annonce (il reste planté, sa zone et son coup ne bougent pas) ou à terre. Son recul
+    //         fini, il perd son élan (`DureeDeLaPerteDElan`, en secondes de jeu, comptées de la fin du recul) : il ne marche
+    //         ni ne décide ;
     //       - un coup fort le projette de `distanceDuCoupFort` en `dureeDuCoupFort` et le met à terre : son annonce est
     //         abandonnée, sa zone s'efface, aucun coup ne se résout. S'il reste debout au coup fort, il recule de cette
     //         distance sans changer d'état et garde son annonce. À terre, un coup fort ne le déplace plus. Sans horloge,
@@ -79,6 +87,12 @@ namespace Larsen
         float vitesseDuDeplacement;
         float resteDuDeplacement;
         float tempsDuDeplacement;
+        // Le déplacement en cours est le recul d'un coup, l'ennemi debout : sa fin ouvre la perte d'élan.
+        bool reculDUnCoup;
+        // Les secondes de jeu de perte d'élan qui restent ; 0 hors d'elle.
+        float perteDElan;
+        // L'arrêt sur image du dernier coup qui l'a touché : il fige son corps, jamais l'horloge de ses attaques.
+        readonly ArretSurImage arret = new ArretSurImage();
 
         public EtatDeLEnnemi Etat { get; private set; } = EtatDeLEnnemi.Attente;
         // Faux tant qu'il attend à sa place.
@@ -95,8 +109,12 @@ namespace Larsen
         // qu'il a parcourue.
         public bool TirParti { get; private set; }
         public float PartDuTir { get; private set; }
-        // Vrai tant qu'un coup le déplace.
+        // Vrai tant qu'un coup le déplace, arrêt sur image compris.
         public bool Repousse => tempsDuDeplacement > 0;
+        // L'arrêt sur image de son corps : les secondes qui restent se lisent sur lui.
+        public ArretSurImage Arret => arret;
+        // Vrai tant qu'il a perdu son élan, après le recul d'un coup : il ne marche ni ne décide.
+        public bool PerdSonElan => perteDElan > 0;
         // Sa sortie de la neige, telle que le dernier pas l'a lue sur l'horloge audio : vrai pendant la marque seule, puis la
         // part de la sortie, de 0 au début de la sortie à 1 à sa fin ; 0 pendant la marque, 1 hors de l'état Sortie.
         public bool EnMarque { get; private set; }
@@ -109,8 +127,13 @@ namespace Larsen
         // L'instant du morceau où son corps tombé est retiré ; moins l'infini sans morceau qui joue à sa chute.
         public double InstantDuCorpsRetire { get; private set; } = double.NegativeInfinity;
 
-        // Vrai si, tombé, son corps est encore à terre à l'instant `instant` du morceau.
-        public bool CorpsATerre(double instant) => Etat == EtatDeLEnnemi.Tombe && instant < InstantDuCorpsRetire;
+        // Vrai si, tombé, son corps est encore à terre à l'instant `instant` du morceau : jamais une fois éclaté.
+        public bool CorpsATerre(double instant) => Etat == EtatDeLEnnemi.Tombe && !Eclate && instant < InstantDuCorpsRetire;
+        // Vrai depuis le pas où, tombé, un type qui éclate en tombant a éclaté : sa glissade finie, ou son arrêt fini quand
+        // rien ne le déplace. Faux pour un type réglé « non », et de nouveau faux à son retour.
+        public bool Eclate { get; private set; }
+        // Tombé, il éclatera : son type éclate en tombant.
+        bool eclatera;
         // L'instant du morceau où il se relève ; il ne vaut que dans l'état À terre.
         public double InstantDuRelever => finDeLEtat;
 
@@ -185,28 +208,39 @@ namespace Larsen
             var resolue = default(AttaqueDeLEnnemi);
             double instant = horloge != null ? horloge.Instant(echantillons) : double.NegativeInfinity;
             if (Etat == EtatDeLEnnemi.Attente && !suspendu && Vector2.Distance(heros, ici) < reglage.porteeDEveil) Eveiller();
+            // Le corps ne vit que le temps qui dépasse l'arrêt sur image : figé, il ne glisse, ne marche ni ne décide. Ce qui
+            // se lit sur l'horloge audio (l'annonce, la résolution, la récupération, la chute) ne passe pas par l'arrêt.
+            bool figeAvant = arret.EnCours;
+            float dtDuCorps = arret.Filtrer(dt);
+            bool fige = figeAvant && !(dtDuCorps > 0);
+            // La perte d'élan en cours s'use du temps du corps ; le pas qui la finit lui appartient en entier.
+            bool sansElan = PerdSonElan;
+            if (sansElan) perteDElan = Mathf.Max(0, perteDElan - dtDuCorps);
             // Le pas qui finit le déplacement d'un coup lui appartient en entier : la marche reprend au pas suivant. Le
             // déplacement finit avec sa durée, au pas qui l'atteint, et fait alors tout ce qui lui reste de distance : la
-            // somme de ses pas est sa distance, quels que soient les arrondis.
+            // somme de ses pas est sa distance, quels que soient les arrondis. La fin d'un recul debout ouvre la perte d'élan,
+            // diminuée de ce que ce pas a passé au-delà du recul.
             bool repousse = Repousse;
             var encaisse = Vector2.zero;
             if (repousse)
             {
-                bool dernier = dt >= tempsDuDeplacement;
-                float pasDuCoup = dernier ? resteDuDeplacement : Mathf.Min(vitesseDuDeplacement * dt, resteDuDeplacement);
+                bool dernier = dtDuCorps >= tempsDuDeplacement;
+                float pasDuCoup = dernier ? resteDuDeplacement : Mathf.Min(vitesseDuDeplacement * dtDuCorps, resteDuDeplacement);
                 encaisse = sensDuDeplacement * pasDuCoup;
                 resteDuDeplacement -= pasDuCoup;
-                tempsDuDeplacement = dernier ? 0 : tempsDuDeplacement - dt;
+                if (dernier && reculDUnCoup) perteDElan = Mathf.Max(0, reglage.DureeDeLaPerteDElan - (dtDuCorps - tempsDuDeplacement));
+                if (dernier) reculDUnCoup = false;
+                tempsDuDeplacement = dernier ? 0 : tempsDuDeplacement - dtDuCorps;
             }
             switch (Etat)
             {
-                case EtatDeLEnnemi.Approche when suspendu || repousse:
+                case EtatDeLEnnemi.Approche when suspendu || repousse || fige || sansElan:
                     break;
                 case EtatDeLEnnemi.Annonce when suspendu:
                     Etat = EtatDeLEnnemi.Approche;
                     break;
                 case EtatDeLEnnemi.Approche when Meute != null:
-                    deplacement = ApprocherEnMeute(dt, ici, heros, horloge, echantillons, retardDeResolution);
+                    deplacement = ApprocherEnMeute(dtDuCorps, ici, heros, horloge, echantillons, retardDeResolution);
                     break;
                 case EtatDeLEnnemi.Approche:
                     var vers = heros - ici;
@@ -214,7 +248,7 @@ namespace Larsen
                     var direction = distance > 0 ? vers / distance : Vector2.up;
                     if (distance > reglage.porteeDeDeclenchement)
                     {
-                        float pas = reglage.vitesseDApproche * dt;
+                        float pas = reglage.vitesseDApproche * dtDuCorps;
                         float reste = distance - reglage.porteeDeDeclenchement;
                         deplacement = direction * Mathf.Min(pas, reste);
                         if (pas < reste) break;
@@ -251,10 +285,15 @@ namespace Larsen
                         PointsDeVie = VieDeDepart;
                         Etat = EtatDeLEnnemi.Approche;
                         Arreter();
+                        arret.Lever();
+                        Eclate = false;
+                        eclatera = false;
                         revenu = true;
                     }
                     break;
             }
+            // Tombé, un type qui éclate éclate au pas où sa glissade finit, ou dès la fin de son arrêt quand rien ne le déplace.
+            if (Etat == EtatDeLEnnemi.Tombe && eclatera && !Eclate && !Repousse && !arret.EnCours) Eclate = true;
             bool zone = Etat == EtatDeLEnnemi.Annonce && horloge != null;
             ZoneVisible = zone && Attaque.Visible(instant);
             PartRemplie = zone ? Attaque.PartRemplie(instant) : 0;
@@ -301,21 +340,28 @@ namespace Larsen
         // L'ennemi perd `degats` points de vie, et le coup le tire de son attente ; à zéro, il tombe, et revient `tempsAvantLeRetour` temps après le dernier
         // temps atteint. Vrai s'il vient de tomber. Tombé, il ne perd plus rien. Debout, il encaisse la `force` du coup
         // dans son `sens` (du héros vers lui) : un coup du héros le repousse, un coup fort le projette ; sans force (un
-        // coup renvoyé), il ne bouge pas. En tombant, il glisse dans le sens du coup : de sa distance de coup fort pour un
-        // coup fort, de son recul pour un coup, sans bouger sinon ; son corps reste à terre `tempsDuCorpsATerre` temps
-        // après le dernier temps atteint.
-        public bool Encaisser(float degats, Horloge horloge, long echantillons, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
+        // coup renvoyé), il ne bouge pas. Un coup le repousse de `partDuRecul` fois son recul (la part de la ligne du coup,
+        // déjà sous son plafond). En tombant, il glisse dans le sens du coup : de sa distance de coup fort pour un coup fort,
+        // de sa part de recul pour un coup, sans bouger sinon ; son corps reste à terre `tempsDuCorpsATerre` temps après le
+        // dernier temps atteint. Touché, debout ou tombé, son corps se fige `arretDuCoup` secondes de jeu (celui de la ligne,
+        // déjà sous son plafond) : un nouveau coup relance l'arrêt sans l'additionner, et son déplacement ne commence qu'à la
+        // fin de l'arrêt.
+        public bool Encaisser(float degats, Horloge horloge, long echantillons, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default,
+            float partDuRecul = 1, float arretDuCoup = 0)
         {
             // Tombé ou encore dans la neige, il ne perd rien.
             if (Etat == EtatDeLEnnemi.Tombe || Etat == EtatDeLEnnemi.Sortie) return false;
             Eveiller();
+            arret.Declencher(arretDuCoup);
             PointsDeVie = Mathf.Max(0, PointsDeVie - degats);
             if (PointsDeVie > 0)
             {
-                Encaisser(force, sens, horloge, echantillons);
+                Encaisser(force, sens, horloge, echantillons, partDuRecul);
                 return false;
             }
             Etat = EtatDeLEnnemi.Tombe;
+            eclatera = reglage.eclateEnTombant;
+            Eclate = false;
             Meute?.Quitter(this);
             finDeLEtat = horloge != null
                 ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsAvantLeRetour)
@@ -325,19 +371,20 @@ namespace Larsen
                 : double.NegativeInfinity;
             Arreter();
             if (force == ForceDuCoup.CoupFort) Deplacer(sens, reglage.distanceDuCoupFort, reglage.dureeDuCoupFort);
-            else if (force == ForceDuCoup.Coup && !reglage.sansRecul) Deplacer(sens, reglage.distanceDuRecul, reglage.dureeDuRecul);
+            else if (force == ForceDuCoup.Coup && !reglage.sansRecul) Deplacer(sens, partDuRecul * reglage.distanceDuRecul, reglage.dureeDuRecul);
             EffacerLaZone();
             return true;
         }
 
-        // Ce que la force d'un coup fait à sa place et à son état ; le tempo n'y entre pas.
-        void Encaisser(ForceDuCoup force, Vector2 sens, Horloge horloge, long echantillons)
+        // Ce que la force d'un coup fait à sa place et à son état ; le tempo n'y entre pas. Le recul d'un coup, debout, est
+        // suivi de la perte d'élan.
+        void Encaisser(ForceDuCoup force, Vector2 sens, Horloge horloge, long echantillons, float partDuRecul)
         {
             if (Etat == EtatDeLEnnemi.ATerre) return;
             if (force == ForceDuCoup.Coup)
             {
                 if (reglage.sansRecul || Etat == EtatDeLEnnemi.Annonce) return;
-                Deplacer(sens, reglage.distanceDuRecul, reglage.dureeDuRecul);
+                if (Deplacer(sens, partDuRecul * reglage.distanceDuRecul, reglage.dureeDuRecul)) reculDUnCoup = true;
             }
             else if (force == ForceDuCoup.CoupFort)
             {
@@ -349,22 +396,27 @@ namespace Larsen
             }
         }
 
-        // Lance un déplacement de `distance` mètres en `duree` secondes de jeu, dans `sens` ; il remplace celui en cours.
-        // Sans sens, ou sans distance ou durée réglées, rien ne bouge.
-        void Deplacer(Vector2 sens, float distance, float duree)
+        // Lance un déplacement de `distance` mètres en `duree` secondes de jeu, dans `sens` ; il remplace celui en cours, et
+        // la perte d'élan en cours. Sans sens, ou sans distance ou durée réglées, rien ne bouge. Vrai s'il est lancé.
+        bool Deplacer(Vector2 sens, float distance, float duree)
         {
-            if (sens == Vector2.zero || !(distance > 0) || !(duree > 0)) return;
+            if (sens == Vector2.zero || !(distance > 0) || !(duree > 0)) return false;
             sensDuDeplacement = sens.normalized;
             vitesseDuDeplacement = distance / duree;
             resteDuDeplacement = distance;
             tempsDuDeplacement = duree;
+            reculDUnCoup = false;
+            perteDElan = 0;
+            return true;
         }
 
-        // Arrête le déplacement en cours, là où il en est.
+        // Arrête le déplacement en cours, là où il en est, et la perte d'élan.
         void Arreter()
         {
             resteDuDeplacement = 0;
             tempsDuDeplacement = 0;
+            reculDUnCoup = false;
+            perteDElan = 0;
         }
 
         void EffacerLaZone()

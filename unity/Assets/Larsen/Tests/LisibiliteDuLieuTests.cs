@@ -164,6 +164,43 @@ namespace Larsen.Tests
             Assert.That(sansContraste, Has.Count.EqualTo(2), string.Join("\n", sansContraste));
         }
 
+        static readonly Color32 OR = new Color32(255, 204, 89, 255);
+
+        // La zone forgée, une bande de six colonnes de son intérieur tirée vers l'or de la part `part` : peu, la zone mêlée
+        // par-dessus des traces ; beaucoup, des traces mêlées par-dessus la zone.
+        static ImageDuLieu SousUneBandeDOr(float part)
+        {
+            var image = ImageForgee();
+            for (int y = 14; y < 26; y++)
+                for (int x = 13; x < 19; x++)
+                    image.eclairee[y * LARGEUR + x] = Color32.Lerp(ZONE, OR, part);
+            return image;
+        }
+
+        // La zone sous des traces garde sa teinte quand elle passe par-dessus elles, et la perd quand elles passent par-dessus
+        // elle, même si son contraste tient : la mesure des pixels sous les traces le voit. Sans pixel changé, elle ne prouve
+        // rien.
+        [Test]
+        public void LaZoneSousLesTracesGardeSaTeinteSeulementQuandElleLesRecouvre()
+        {
+            var sans = ImageForgee();
+            var danger = CouleurDuDangerTests.CouleurDuDanger();
+            double sol = Mesurer(sans).cibles[0].luminanceDuSol;
+            int code = LisibiliteDuLieu.PREMIERE_CIBLE;
+
+            var recouvertes = LisibiliteDuLieu.SousLesTraces(SousUneBandeDOr(0.15f), sans.eclairee, code, sol, danger);
+            int m = LisibiliteDuLieu.MARGE_DE_LA_CIBLE_PX;
+            Assert.That(recouvertes.pixels, Is.EqualTo(6 * (12 - 2 * m)), "les pixels changés de l'intérieur de la zone ne sont pas ceux de la bande");
+            Assert.That(LisibiliteDuLieu.FautesSousLesTraces(recouvertes, 3), Is.Empty, string.Join("\n", LisibiliteDuLieu.FautesSousLesTraces(recouvertes, 3)));
+
+            var recouvrantes = LisibiliteDuLieu.SousLesTraces(SousUneBandeDOr(0.6f), sans.eclairee, code, sol, danger);
+            Assert.That(recouvrantes.contraste, Is.GreaterThanOrEqualTo(3), "la bande d'or éteint le contraste : l'essai ne montre pas ce que le contraste ne voit pas");
+            Assert.That(LisibiliteDuLieu.FautesSousLesTraces(recouvrantes, 3), Has.Some.Contains("teinte du danger"), "des traces par-dessus la zone ne sont pas vues");
+
+            var rien = LisibiliteDuLieu.SousLesTraces(ImageForgee(), sans.eclairee, code, sol, danger);
+            Assert.That(LisibiliteDuLieu.FautesSousLesTraces(rien, 3), Has.Some.Contains("ne prouve rien"), "une mesure sans trace passe");
+        }
+
         // Un échantillon vide échoue ; un échantillon où manque un décor attendu le nomme ; un décor sans zone ou sans corps
         // ne prouve rien ; un minimum qui n'est pas un rapport est une faute.
         [Test]
@@ -385,6 +422,26 @@ namespace Larsen.Tests
                     return mesure;
                 }
 
+                // Pose le décor `decor` sous l'ambiance de sa salle et photographie ce que voit la caméra, les rendus de
+                // `seulementSurLaPhoto` dans la photo seule ; rend la photo et sa mesure.
+                public (ImageDuLieu image, MesureDUnDecor mesure) Photographier(string decor, string place, IList<CibleALire> cibles, IEnumerable<Renderer> seulementSurLaPhoto)
+                {
+                    if (poseur.SalleEnCours != decor || poseur.Racine == null)
+                        Assert.That(poseur.Poser(decor), Is.True, "le décor de « " + decor + " » ne se pose pas");
+                    ambiance.Figer(Lieu.Salle, -1, ambiance.reglages.amplitudeMaximale);
+                    var rendusDuDecor = poseur.Racine.GetComponentsInChildren<Renderer>(true);
+                    var image = LisibiliteDuLieu.Photographier(camera, rendusDuSol, rendusDuDecor, cibles, Capture.LARGEUR, Capture.HAUTEUR, seulementSurLaPhoto);
+                    return (image, LisibiliteDuLieu.Mesurer(decor, place, image, cibles, danger));
+                }
+
+                // Mène l'horloge audio au temps de la frappe de l'ennemi `ennemi` : sa zone est pleine, son coup pas encore résolu.
+                public void AuTempsDeLaFrappe(ControleDeLEnnemi ennemi)
+                {
+                    PoserLeTemps(ennemi.Automate.Attaque.Frappe);
+                    ennemi.Avancer(0);
+                    if (ennemi.Zone != null) ennemi.Zone.Actualiser();
+                }
+
                 void RetirerLesEnnemis()
                 {
                     poses?.Retirer();
@@ -455,6 +512,91 @@ namespace Larsen.Tests
                 Assert.That(fautes, Is.Empty, "un décor du lieu gêne la lecture :\n" + string.Join("\n", fautes)
                     + "\n\nles mesures :\n" + string.Join("\n", mesures.Select(LisibiliteDuLieu.Ligne)));
             }
+
+            // La zone pleine d'un pillard, sous la traînée de lame et les éclats du premier coup à la fin de sa fenêtre, au plus
+            // fort, dans la première salle de la donnée : son contraste tient le seuil de l'ambiance, et ses pixels sous les
+            // traces gardent leur contraste et la teinte du danger. Rouge d'abord : la matière des traces passée après celle du
+            // danger (une copie à la file 3010), les mêmes pixels perdent la teinte du danger, et c'est vu.
+            [Test]
+            public void LaZoneDUnPillardSousLaTraineeEtLesEclatsResteLisible()
+            {
+                var danger = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DU_DANGER);
+                Assert.That(danger, Is.Not.Null, "la matière du danger n'est pas à " + CHEMIN_DU_DANGER);
+                using (var banc = new Banc())
+                {
+                    var reglages = banc.ambiance.reglages;
+                    var pillard = banc.types.FirstOrDefault(t => t.type == "contact");
+                    Assert.That(pillard, Is.Not.Null, "la run ne fait pas entrer de pillard : le test ne prouve rien");
+                    var (place, ou) = banc.Places()[0];
+                    var cibles = banc.PoserLesCibles(ou, new[] { pillard }, true);
+                    int rang = cibles.FindIndex(c => c.genre == GenreDeCible.Zone);
+                    Assert.That(rang, Is.GreaterThanOrEqualTo(0), "le pillard posé n'a pas de zone à lire");
+                    int code = LisibiliteDuLieu.PREMIERE_CIBLE + rang;
+                    var ennemi = Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsSortMode.None).Single(e => e.gameObject.scene == banc.scene);
+                    banc.AuTempsDeLaFrappe(ennemi);
+                    Assert.That(ennemi.Automate.PartRemplie, Is.EqualTo(1).Within(1e-3f), "la zone du pillard n'est pas pleine");
+
+                    // Le héros, à un coup du pillard, frappe vers lui : à la fin de la fenêtre du premier coup, la traînée est
+                    // au plus long, sa pointe à sa plus forte opacité sur la zone, et les éclats viennent de partir.
+                    var heros = banc.heros;
+                    var vers = ennemi.transform.position - heros.transform.position;
+                    vers.y = 0;
+                    heros.Placer(ennemi.transform.position - vers.normalized * (heros.reglages.suiteDeLAttaque[0].portee * 0.7f) + Vector3.up * (heros.transform.position.y - ennemi.transform.position.y));
+                    Physics.SyncTransforms();
+                    // Les ennemis posés pour la photo ont leur contrôle éteint (`CiblesDuLieu`) : le coup ne toucherait pas une
+                    // cible éteinte. Il se rallume le temps du coup, puis s'éteint de nouveau pour la photo.
+                    ennemi.enabled = true;
+                    Assert.That(heros.Commander(ActionDuHeros.Attaque, new Vector2(vers.x, vers.z)), Is.True, "l'attaque est refusée");
+                    const float pas = 1f / 240;
+                    for (int i = 0; i < 2000 && !(heros.Automate.Etat == EtatDuHeros.Coup && heros.Automate.TempsDansLEtat >= heros.Automate.AttaqueEnCours.coup * FIN_DE_LA_FENETRE); i++)
+                        heros.Avancer(pas);
+                    ennemi.enabled = false;
+                    Assert.That(heros.CoupsPortes, Is.GreaterThan(0), "le coup ne touche pas le pillard : le test ne prouve rien");
+                    var traces = heros.Traces;
+                    traces.Dessiner();
+                    Assert.That(traces.RubanVisible && traces.EclatsDessines > 0, Is.True, "la traînée et les éclats ne se voient pas : le test ne prouve rien");
+                    var rendus = new Renderer[] { traces.RenduDuRuban, traces.RenduDesEclats };
+
+                    string decor = banc.poseur.decor.salles[0].salle;
+                    var (avec, mesure) = banc.Photographier(decor, place, cibles, rendus);
+                    foreach (var r in rendus) r.enabled = false;
+                    var (sans, _) = banc.Photographier(decor, place, cibles, rendus);
+                    foreach (var r in rendus) r.enabled = true;
+                    var zone = mesure.cibles[rang];
+                    var sous = LisibiliteDuLieu.SousLesTraces(avec, sans.eclairee, code, zone.luminanceDuSol, banc.danger);
+                    TestContext.WriteLine(LisibiliteDuLieu.Ligne(mesure) + "\nsous les traces : " + sous.pixels + " px, contraste " + sous.contraste + ", écart de teinte " + sous.ecartDeTeinte + ", hors de la teinte " + sous.horsDeLaTeinte + " px");
+                    // La zone seule est jugée : pleine, elle entoure le corps du pillard, qui n'a plus de sol autour de lui
+                    // pour mesurer son propre contraste ; celui des corps a sa mesure, « ChaqueDecorDuLieuSeLitDUnCoupDOeil ».
+                    var fautes = LisibiliteDuLieu.FautesSousLesTraces(sous, reglages.contrasteMinimalDuDanger);
+                    if (zone.pixels == 0) fautes.Add("aucun pixel de la zone du pillard dans l'image");
+                    else if (!(zone.contraste >= reglages.contrasteMinimalDuDanger)) fautes.Add("la zone du pillard a un contraste de " + zone.contraste + " sur le sol, sous " + reglages.contrasteMinimalDuDanger);
+                    if (zone.recouverts > 0) fautes.Add(zone.recouverts + " pixel(s) de décor recouvrent la zone du pillard");
+                    if (mesure.pixelsDeLaFamille > 0) fautes.Add(mesure.pixelsDeLaFamille + " pixel(s) hors des zones sont de la famille du danger : une trace se lit comme le danger");
+                    // Rouge d'abord : les mêmes traces, leur matière passée après celle du danger, sur la même photo.
+                    var apres = Object.Instantiate(heros.reglages.matiereDesTraces);
+                    (int pixels, double contraste, double ecartDeTeinte, int horsDeLaTeinte) sousDessus;
+                    try
+                    {
+                        apres.SetFloat("_QueueOffset", 10);
+                        apres.renderQueue = danger.renderQueue + 10;
+                        foreach (var r in rendus) r.sharedMaterial = apres;
+                        var (dessus, _) = banc.Photographier(decor, place, cibles, rendus);
+                        sousDessus = LisibiliteDuLieu.SousLesTraces(dessus, sans.eclairee, code, zone.luminanceDuSol, banc.danger);
+                        TestContext.WriteLine("traces après le danger : " + sousDessus.pixels + " px, contraste " + sousDessus.contraste + ", écart de teinte " + sousDessus.ecartDeTeinte + ", hors de la teinte " + sousDessus.horsDeLaTeinte + " px");
+                    }
+                    finally
+                    {
+                        foreach (var r in rendus) r.sharedMaterial = heros.reglages.matiereDesTraces;
+                        Object.DestroyImmediate(apres);
+                    }
+                    Assert.That(fautes, Is.Empty, "la zone du pillard ne se lit plus sous les traces :\n" + string.Join("\n", fautes));
+                    Assert.That(LisibiliteDuLieu.FautesSousLesTraces(sousDessus, reglages.contrasteMinimalDuDanger), Is.Not.Empty, "des traces dessinées après le danger passent la mesure : elle ne sait pas échouer");
+                }
+            }
+
+            const string CHEMIN_DU_DANGER = "Assets/Larsen/Rendu/Danger.mat";
+            // La part de la fenêtre du coup où la photo se prend : la traînée y est au plus long, sa pointe au plus opaque.
+            const float FIN_DE_LA_FENETRE = 0.9f;
 
             // Rouge d'abord : un tertre forgé haut entre la caméra et le héros recouvre le héros, et c'est vu.
             [Test]

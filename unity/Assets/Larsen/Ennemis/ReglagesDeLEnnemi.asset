@@ -48,6 +48,16 @@ MonoBehaviour:
   dureeDuCoupFort: 0.25
   tempsATerre: 2
   tempsDuCorpsATerre: 3
+  dureeDeLaPerteDElan: 0.25
+  dureeMaximaleDeLaPerteDElan: 0.5
+  eclateEnTombant: 1
+  eclatsDeLEclatement: 20
+  eclatsMaximauxDeLEclatement: 32
+  dureeDesEclatsDeLEclatement: 0.4
+  vitesseDesEclatsDeLEclatement: 5
+  ouvertureDesEclatsDeLEclatement: 60
+  tailleDesEclatsDeLEclatement: 0.2
+  couleurDesEclatsDeLEclatement: {r: 0.75, g: 0.88, b: 1, a: 0.4}
   hauteurDeLaZone: 0.03
   epaisseurDuContour: 0.06
   segmentsDeLaZone: 48

@@ -91,6 +91,20 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "a-coup-1", "b-coup-2", "c-coup-3", "d-coup-de-dash", "e-trainee" }));
         }
 
+        // Le coup porté : la traînée de chacun des trois coups de la suite, puis celle du coup de dash, puis les éclats sur un
+        // pillard, le pillard touché en annonce et le pillard qui éclate ; chacun range ce que le précédent a posé et relève
+        // le héros à la place que « a-trainee-coup-1 » a notée.
+        [Test]
+        public void LeGroupeCoupPorteJoueSesScenariosDansLOrdre()
+        {
+            var noms = Capture.ScenariosDuGroupe("coup-porte").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[]
+            {
+                "a-trainee-coup-1", "b-trainee-coup-2", "c-trainee-coup-3", "d-trainee-coup-de-dash", "e-eclats-sur-un-pillard",
+                "f-pillard-en-annonce-touche", "g-pillard-qui-eclate",
+            }));
+        }
+
         // Les scénarios de la pause reprennent la pause que le premier a ouverte, avec ses préférences sans fichier : le
         // battement au sol s'y affiche ; la mesure commence dans « calibrage » et finit dans « mesure-refusee » ; la page des
         // commandes, laissée ouverte pour sa photo, se referme dans « quitter ».
