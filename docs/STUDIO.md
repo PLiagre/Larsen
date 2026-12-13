@@ -166,6 +166,21 @@ intégré avant fusion :
    Neon est rappelé au tour suivant. `python3 -m atelier studio --auditer`
    passe devant cette attente. Sans asset en cours, un refus de quota de
    l'audit se dit au même endroit.
+9. **Une attente du PC qui dure ne retient pas le Studio** — quand le PC
+   répond qu'il attend (un outil absent ou déconnecté, des crédits épuisés,
+   une création Meshy restée sans réponse, un chantier occupé), le passage
+   est renvoyé au bout d'un quart d'heure, puis d'un délai doublé à chaque
+   attente de suite, jamais plus de deux heures (`PiloteStudio`,
+   `DELAI_RENVOI_ATTENTE`, `DELAI_RENVOI_ATTENTE_MAX`). Toute avancée de
+   l'asset remet ce compte à zéro. Au-delà de trois heures sans avancer
+   (`ATTENTE_LONGUE`) :
+   - l'attente se dit une fois sur la PR, avec sa dernière raison (marque
+     `attente_longue`, qui ne change pas l'état de l'asset) ;
+   - le journal du matin la redit au propriétaire tant qu'elle dure, en mots
+     simples, avec le lien vers le détail. Le PC écrit sous son compte : ses
+     commentaires ne lui arrivent pas en notification ;
+   - l'asset ne compte plus dans la capacité du PC : la demande suivante le
+     prend. Il reste en cours et repart seul au premier passage qui aboutit.
 
 ---
 
@@ -271,7 +286,9 @@ Tout se règle dans `[meshy]` de
   `--operation-id` tiré de sa demande : rejouée, le CLI rend la tâche déjà
   créée au lieu d'en payer une autre.
 - **Qui doit agir.** Un outil absent, une connexion expirée, des crédits
-  épuisés ou un réseau coupé font attendre l'asset sans essai compté. Une
+  épuisés ou un réseau coupé font attendre l'asset sans essai compté, de
+  plus en plus loin, et au-delà de trois heures il laisse le PC à la
+  demande suivante (section 1, point 9). Une
   demande refusée par Meshy, une tâche ratée ou un devis trop cher sont des
   fautes de la recette : Neon la corrige.
 - **Sous Windows**, la chaîne lance le binaire natif que le paquet npm
