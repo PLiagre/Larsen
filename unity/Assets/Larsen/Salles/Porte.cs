@@ -133,7 +133,7 @@ namespace Larsen
         // La durée, en secondes, des `temps` temps qui suivent le temps en cours sur la carte des temps du morceau : de
         // l'instant du temps en cours (le premier, avant lui) à celui du temps `temps` plus loin. Une carte à liste qui n'a
         // plus assez de temps s'arrête à son dernier ; 0 si elle n'en a plus aucun après le temps en cours.
-        static double DureeDesTemps(HorlogeDuMorceau horloge, int temps)
+        internal static double DureeDesTemps(HorlogeDuMorceau horloge, int temps)
         {
             var carte = horloge.Horloge.Carte;
             long debut = System.Math.Max(0, horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues));

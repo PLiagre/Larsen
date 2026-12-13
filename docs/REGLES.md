@@ -8576,6 +8576,17 @@ l'adoption ne retire rien et ne fait rien entendre.
   change avec lui. Hors de l'écran ou sous
   l'interface, un losange au bord pointe vers lui (« La salle en scène », les
   repères au bord de l'écran).
+- **Sa forme sort de la neige.** L'objet est posé, repéré et équipable dès
+  l'image du nettoyage, mais sa forme part entièrement sous le sol, son sommet au
+  niveau du seuil (son centre à `tailleDeLObjet` ÷ 2 sous le seuil), et monte en
+  ligne droite jusqu'à son centre, à `hauteurDeLObjet`, en
+  `tempsDApparitionDeLaRecompense` temps (1 temps, « Les réglages de la salle »),
+  comptés depuis le temps en cours sur la carte du morceau, comme l'effacement de
+  la porte. La sortie se lit sur l'horloge audio, jamais sur les images : le
+  ralenti de fin de salle, ou tout autre temps du jeu ralenti, ne la change pas.
+  Un objet rendu au sol par un échange suit la même sortie, sans la recommencer.
+  Sans morceau qui joue, ou avec 0 temps, la forme se montre sortie tout de
+  suite. Elle ne bouge plus ensuite.
 - **Le bouton d'équipement** est le bouton de droite de la manette (B) et F au
   clavier, lu à sa place. Il ne sert à aucune des cinq actions ni à la marche.
   Il part à l'image où il est pressé, n'est pas jugé sur le temps, et ne
@@ -8946,7 +8957,16 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     l'image du nettoyage, un seul, celui que la run du cœur donne à sa première
     salle pour la graine lue au cercle (la salle est jouée par une run de deux
     salles au même fichier), au moins rare, au sol à 2 m devant la porte, dans la
-    salle, repéré au bord de l'écran ; rien de plus aux images suivantes ;
+    salle, repéré au bord de l'écran, sa forme entièrement sous le sol, son sommet
+    au seuil ; sortie à sa hauteur après `tempsDApparitionDeLaRecompense` temps ;
+    rien de plus aux images suivantes ;
+  - `LObjetDuSeuilSortDeLaNeigeEnSonTempsRalentiOuNon`, avec le ralenti de fin de
+    salle parti (le temps du jeu inférieur à 1) puis avec le temps du jeu tenu
+    par un autre (la fin de salle ne part pas) : à l'image du nettoyage, l'objet
+    est posé, au sol, la porte ouverte, la forme visible, repérée, sous le sol ;
+    à la moitié de la durée, à mi-chemin de ses deux centres ; au terme, à
+    `hauteurDeLObjet`, sa part de sortie à 1 ; aux images suivantes, elle ne bouge
+    plus ;
   - hors de portée (le rayon plus 0,1 m), ni B ni F ne font rien, ni note ; en
     deçà (le rayon moins 0,1 m), F équipe ;
   - à portée, B équipe, l'ancien prend la place au sol, une note de la rareté
