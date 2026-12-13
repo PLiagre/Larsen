@@ -1,31 +1,31 @@
 # Larsen — Suivi d'avancement
 
 > **Objectif** : Une tranche du jeu finie comme un jeu vendu : un lieu, un boss et une arme, avec un combat nerveux et fluide, de vraies animations, une vraie musique et une direction artistique à contours. On n'ajoute plus rien au jeu avant qu'elle soit tenue.
-> **Mise à jour** : 12/12/2026 (Jour 14 depuis le lancement le 29/11/2026)
+> **Mise à jour** : 13/12/2026 (Jour 15 depuis le lancement le 29/11/2026)
 
 ## En un coup d'œil
 
-- **Fonctionnalités jouables** : 17 sur 38 (45 % de la démo jouable)
+- **Fonctionnalités jouables** : 22 sur 41 (54 % de la démo jouable)
 - **Étapes validées manette en main** : 1 sur 7
 - **Rythme par rapport à la feuille de route** : Dans les temps
 - **Choix pris par le CTO à revoir en jouant** : 14
 
 ## Avancement de la feuille de route dans le temps
 
-Jour 14 — **17 fonctionnalités jouables sur 38** (45 %) · **Dans les temps**
+Jour 15 — **22 fonctionnalités jouables sur 41** (54 %) · **Dans les temps**
 
-Jour 14 sur une feuille de route de 46 à 70 jours.
+Jour 15 sur une feuille de route de 46 à 70 jours.
 
 | Étape | Avancement | Temps visé | Temps réel | Rythme | État |
 |---|---|---|---|---|---|
 | 0. Le jeu entier en ébauche | ██████████ 11/11 | 5 à 7 jours | 5 jours | Dans les temps | Validée |
-| 1. Le premier combat | ██░░░░░░░░ 3/12 | 2 à 3 semaines | 7 jours | Dans les temps (jour 7 sur 21) | En cours |
+| 1. Le premier combat | █████░░░░░ 8/15 | 2 à 3 semaines | 8 jours | Dans les temps (jour 8 sur 21) | En cours |
 | 2. La première série | ██████░░░░ 3/5 | 5 à 7 jours | — | — | À venir |
 | 3. Le lieu | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
 | 4. Le boss | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
 | 5. Le build se voit | ░░░░░░░░░░ 0/2 | 1 à 2 semaines | — | — | À venir |
 | 6. La run d'un trait | ░░░░░░░░░░ 0/2 | 5 à 7 jours | — | — | À venir |
-| **Total démo jouable** | **████░░░░░░ 17/38** | **46 à 70 jours** | **Jour 14** | **Reste estimé : 38 à 58 jours** | **1/7 validées** |
+| **Total démo jouable** | **█████░░░░░ 22/41** | **46 à 70 jours** | **Jour 15** | **Reste estimé : 34 à 52 jours** | **1/7 validées** |
 
 ## Détail des fonctionnalités par étape
 
@@ -56,15 +56,18 @@ Jour 14 sur une feuille de route de 46 à 70 jours.
 - 🎮 **Un jeu resserré sur sa tranche** (Finition) — Un seul lieu, un seul boss et l'arme qui tranche restent en jeu ; le reste est mis de côté sans être perdu. *(depuis le 05/12/2026)*
 - 🎮 **Le héros obéit toujours** (Combat) — Le dash et la parade coupent n'importe quelle attaque, tout de suite ; une animation ne retarde jamais une action. *(depuis le 06/12/2026)*
 - 🎮 **Le temps en bonus discret** (Combat) — Le geste placé sur le temps se voit et s'entend seulement quand il réussit ; plus de repère permanent sous le héros. *(depuis le 12/12/2026)*
-- ⏳ **Chaque appui compte** (Combat) — Un appui pressé pendant un coup n'est plus perdu : il part dès que le héros le peut, sans jamais rien retarder.
-- ⏳ **Trois coups qui s'enchaînent** (Combat) — L'arme qui tranche frappe en trois coups, le dernier plus lourd ; chaque coup avance d'un pas, et une attaque lancée au sortir du dash devient un coup de dash.
-- ⏳ **On glisse d'un ennemi à l'autre** (Combat) — Une course vive qui s'arrête net, un dash toujours là, et des coups qui partent vers l'ennemi visé, aidés d'une légère aimantation.
+- 🎮 **Chaque appui compte** (Combat) — Un appui pressé pendant un coup n'est plus perdu : il part dès que le héros le peut, sans jamais rien retarder. *(depuis le 13/12/2026)*
+- 🎮 **Trois coups qui s'enchaînent** (Combat) — L'arme qui tranche frappe en trois coups, le dernier plus lourd ; chaque coup avance d'un pas, et une attaque lancée au sortir du dash devient un coup de dash. *(depuis le 13/12/2026)*
+- 🎮 **On glisse d'un ennemi à l'autre** (Combat) — Une course vive qui s'arrête net, un dash toujours là, et des coups qui partent vers l'ennemi visé, aidés d'une légère aimantation. *(depuis le 13/12/2026)*
 - 🔨 **Chaque coup porte** (Combat) — L'arrêt sur image fige le héros et sa cible ; la cible blanchit, recule et perd son élan ; une traînée de lame, des éclats et un son par coup.
-- ⏳ **Des pillards qui donnent la réplique** (Combat) — Les pillards sortent de la neige, viennent à plusieurs, frappent tôt et éclatent en tombant ; la première salle en compte assez pour ne jamais souffler.
-- ⏳ **La fin de la salle** (Finition) — Le dernier coup de la salle ralentit le temps un instant, la caméra s'approche, la musique retombe et la récompense apparaît.
+- 🎮 **Des pillards qui donnent la réplique** (Combat) — Les pillards sortent de la neige, viennent à plusieurs, frappent tôt et éclatent en tombant ; la première salle en compte assez pour ne jamais souffler. *(depuis le 13/12/2026)*
+- 🔨 **La fin de la salle** (Finition) — Le dernier coup de la salle ralentit le temps un instant, la caméra s'approche, la musique retombe et la récompense apparaît.
 - 🔨 **Brandr et le pillard définitifs** (Direction artistique) — Brandr et le pillard ont leur vrai corps, dessiné à contours, et chaque geste son animation, calée sur l'instant du coup.
 - 🔨 **Le son des coups** (Musique) — Chaque coup, le dash, la parade, le coup reçu, le pillard touché et le pillard qui tombe ont leur son définitif, au-dessus de la musique.
-- ⏳ **Régler en jouant** (Confort et lisibilité) — Une touche ouvre, dans le jeu, les chiffres de la main et des coups : je les change en jouant, je rejoue la première salle d'une touche, et je garde les chiffres qui me plaisent.
+- 🎮 **Régler en jouant** (Confort et lisibilité) — Une touche ouvre, dans le jeu, les chiffres de la main et des coups : je les change en jouant, je rejoue la première salle d'une touche, et je garde les chiffres qui me plaisent. *(depuis le 13/12/2026)*
+- ⏳ **Je vois les dégâts** (Confort et lisibilité) — Chaque coup porté écrit ses dégâts un instant à côté de l'ennemi touché, chaque coup reçu les siens à côté de Brandr, sans jamais cacher une attaque ; un réglage les masque.
+- ⏳ **Les enchaînements en icônes** (Confort et lisibilité) — Un panneau montre chaque enchaînement de l'arme en icônes : les boutons de la manette, puis le coup qu'ils donnent. Il remplace les lignes de texte des commandes.
+- ⏳ **Une vraie salle, dans son style** (Direction artistique) — La première salle devient un lieu fermé et dessiné : des murets, des tertres et des pierres dressées pour bords, un sol qui a sa matière, la lumière froide et la braise ; l'arrivée et la salle sont le même endroit.
 
 ### Étape 2 — La première série (À venir)
 

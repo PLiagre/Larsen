@@ -130,22 +130,22 @@
           "titre": "Chaque appui compte",
           "theme": "Combat",
           "description": "Un appui pressé pendant un coup n'est plus perdu : il part dès que le héros le peut, sans jamais rien retarder.",
-          "statut": "a_faire",
-          "date": null
+          "statut": "jouable",
+          "date": "2026-12-13"
         },
         {
           "titre": "Trois coups qui s'enchaînent",
           "theme": "Combat",
           "description": "L'arme qui tranche frappe en trois coups, le dernier plus lourd ; chaque coup avance d'un pas, et une attaque lancée au sortir du dash devient un coup de dash.",
-          "statut": "a_faire",
-          "date": null
+          "statut": "jouable",
+          "date": "2026-12-13"
         },
         {
           "titre": "On glisse d'un ennemi à l'autre",
           "theme": "Combat",
           "description": "Une course vive qui s'arrête net, un dash toujours là, et des coups qui partent vers l'ennemi visé, aidés d'une légère aimantation.",
-          "statut": "a_faire",
-          "date": null
+          "statut": "jouable",
+          "date": "2026-12-13"
         },
         {
           "titre": "Chaque coup porte",
@@ -158,14 +158,14 @@
           "titre": "Des pillards qui donnent la réplique",
           "theme": "Combat",
           "description": "Les pillards sortent de la neige, viennent à plusieurs, frappent tôt et éclatent en tombant ; la première salle en compte assez pour ne jamais souffler.",
-          "statut": "a_faire",
-          "date": null
+          "statut": "jouable",
+          "date": "2026-12-13"
         },
         {
           "titre": "La fin de la salle",
           "theme": "Finition",
           "description": "Le dernier coup de la salle ralentit le temps un instant, la caméra s'approche, la musique retombe et la récompense apparaît.",
-          "statut": "a_faire",
+          "statut": "en_cours",
           "date": null
         },
         {
@@ -186,6 +186,27 @@
           "titre": "Régler en jouant",
           "theme": "Confort et lisibilité",
           "description": "Une touche ouvre, dans le jeu, les chiffres de la main et des coups : je les change en jouant, je rejoue la première salle d'une touche, et je garde les chiffres qui me plaisent.",
+          "statut": "jouable",
+          "date": "2026-12-13"
+        },
+        {
+          "titre": "Je vois les dégâts",
+          "theme": "Confort et lisibilité",
+          "description": "Chaque coup porté écrit ses dégâts un instant à côté de l'ennemi touché, chaque coup reçu les siens à côté de Brandr, sans jamais cacher une attaque ; un réglage les masque.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Les enchaînements en icônes",
+          "theme": "Confort et lisibilité",
+          "description": "Un panneau montre chaque enchaînement de l'arme en icônes : les boutons de la manette, puis le coup qu'ils donnent. Il remplace les lignes de texte des commandes.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Une vraie salle, dans son style",
+          "theme": "Direction artistique",
+          "description": "La première salle devient un lieu fermé et dessiné : des murets, des tertres et des pierres dressées pour bords, un sol qui a sa matière, la lumière froide et la braise ; l'arrivée et la salle sont le même endroit.",
           "statut": "a_faire",
           "date": null
         }
