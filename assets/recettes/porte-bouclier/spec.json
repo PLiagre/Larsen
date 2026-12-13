@@ -12,8 +12,8 @@
   "lods": false,
   "sortie": "unity/Assets/Larsen/Modeles/porte-bouclier",
   "execution_pc": true,
-  "prompt": "Stocky hulking undead Nordic shield-bearer warrior in a neutral upright A-pose, facing forward, arms held clear of torso, legs apart, no cape or long skirt. Very broad shoulders, heavy asymmetrical riveted iron pauldrons, frosted fur collar, thick strapped iron-and-leather brigandine, short wool tunic, heavy iron-shod boots. Battered hornless geometric nasal helmet over pale corpse face. Right hand firmly grips a chunky short bearded war axe held clear of the leg. Left forearm holds a large round split-plank wood shield with riveted iron rim and central boss, clear of torso.",
-  "consigne_texture": "Cold matte hand-painted flats, dark ink lines, no photorealism: slate-blue forged iron, frosted steel, muted grey-brown wood, charcoal leather, faded blue wool, pale corpse skin, snow frost on helm, shoulders, shield top. No green, no teal, no red, no orange, no ember, no gold, no glow.",
+  "prompt": "Undead Nordic warrior carrying a huge round wooden shield with riveted iron rim and central boss strapped to his left forearm and gripping a chunky short bearded war axe in his right fist. Both shield and axe are part of his body, shield held well clear of his left flank, axe angled out clear of his right leg. Stocky, very broad shoulders, riveted iron pauldrons, fur collar, dark iron cuirass, hornless nasal helmet over pale corpse face, short tunic, iron-shod boots. Upright facing forward in A-pose, arms out, legs apart, no cape.",
+  "consigne_texture": "Cel-shaded flat matte color blocks, crisp dark ink outlines, no photorealism: dark slate iron, frosted steel, cold grey plank wood, charcoal-black leather, faded blue wool, pale blue-grey corpse skin, white frost. No brown, no green, no cyan, no red, no orange, no ember, no gold, no glow.",
   "actions_meshy": {
     "repos": 89,
     "marche": 669,
