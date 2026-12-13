@@ -81,6 +81,9 @@ namespace Larsen
         public IReadOnlyList<TronconDeMuret> Murets => murets;
         // L'enclos posé ; nul sans enclos.
         public EnclosDUneSalle EnclosPose { get; private set; }
+        // La matière du sol hors d'un enclos, celle que le champ de neige continue : celle d'avant l'enclos quand un enclos est
+        // posé, sinon celle que le sol porte.
+        public Material MatiereDuSolHorsDeLEnclos => matiereDuSolDOrigine != null ? matiereDuSolDOrigine : (sol != null ? sol.sharedMaterial : null);
 
         void LateUpdate() => Actualiser();
 

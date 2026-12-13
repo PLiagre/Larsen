@@ -24,7 +24,10 @@ namespace Larsen.Captures
     // sous `contrasteMinimalDuDanger` ou un corps sous `contrasteMinimalDesCorps` contre le sol qui l'entoure, si un pixel du
     // décor (et du feu de l'étal à la halte) couvre une cible, ou si un pixel hors des zones est de la famille du danger ; il
     // échoue aussi si le décor posé n'est pas celui du lieu, si l'ambiance n'est pas celle du lieu, son fondu fini, ou si le
-    // battement n'est pas au sommet de la mesure. Il écrit sa ligne de relevé dans `lieu--lisibilite.txt`, dans le dossier des
+    // battement n'est pas au sommet de la mesure. Dans une salle qui a un enclos (la première), il échoue aussi si ses murets
+    // ne sont pas posés, si un bord reste allumé, si le sol n'a pas la matière de l'enclos, ou si l'écart de clarté entre le
+    // sol et le champ de neige, mesuré sur la photo, est sous `contrasteDuSol` ; une autre salle échoue si des murets y sont
+    // posés. Il écrit sa ligne de relevé dans `lieu--lisibilite.txt`, dans le dossier des
     // captures : la planche du propriétaire, une ligne par photo. L'horloge audio est figée sur une sortie muette et le temps
     // du jeu arrêté ; les ennemis posés ne lisent plus l'horloge une fois à mi-annonce. La run enregistre l'état du joueur dans
     // un fichier temporaire, jamais dans celui du jeu.
@@ -49,6 +52,7 @@ namespace Larsen.Captures
         // Le rayon pris par le boss quand son corps n'en dit rien.
         const float RAYON_DU_BOSS_M = 1.5f;
         const float TOLERANCE_DU_BATTEMENT = 1e-4f;
+        const string NOM_DU_CHAMP = "Champ de neige";
 
         static CiblesDuLieu cibles;
         static string dossierDuJoueur;
@@ -305,6 +309,17 @@ namespace Larsen.Captures
             var poseur = Object.FindFirstObjectByType<PoseurDuDecor>();
             if (poseur == null) throw new InvalidOperationException("la scène n'a pas de poseur du décor");
             if (poseur.SalleEnCours != decor || poseur.Racine == null) throw new InvalidOperationException("le décor posé est celui de « " + poseur.SalleEnCours + " » au lieu de « " + decor + " »");
+            // L'enclos de la salle, s'il en a un : ses murets posés, les rendus des bords éteints, le sol dans sa matière.
+            var enclos = poseur.decor.EnclosDe(decor);
+            if (enclos != null)
+            {
+                if (poseur.EnclosPose != enclos) throw new InvalidOperationException("l'enclos de « " + decor + " » n'est pas posé");
+                if (poseur.Murets.Count == 0 || poseur.RacineDesMurets == null) throw new InvalidOperationException("l'enclos de « " + decor + " » n'a aucun muret posé");
+                if (poseur.bords == null || poseur.bords.GetComponentsInChildren<Renderer>().Any(r => r.enabled && r.GetComponentInParent<Porte>() == null))
+                    throw new InvalidOperationException("un bord de « " + decor + " » reste allumé sous les murets");
+                if (poseur.sol == null || poseur.sol.sharedMaterial != enclos.matiereDuSol) throw new InvalidOperationException("le sol de « " + decor + " » n'a pas la matière de son enclos");
+            }
+            else if (poseur.EnclosPose != null || poseur.Murets.Count > 0) throw new InvalidOperationException("« " + decor + " » n'a pas d'enclos, et des murets sont posés");
             ScenarioAmbiance.VerifierLeLieu(s, lieu);
             if (s.ambiance.PartDuFondu != 1f) throw new InvalidOperationException("le fondu n'est pas fini : " + s.ambiance.PartDuFondu);
             long temps = ScenarioAmbiance.TempsEnCours(s);
@@ -338,9 +353,14 @@ namespace Larsen.Captures
 
             var sol = GameObject.Find("Sol");
             if (sol == null) throw new InvalidOperationException("la scène n'a pas de « Sol »");
+            var champ = GameObject.Find(NOM_DU_CHAMP);
+            if (champ == null) throw new InvalidOperationException("la scène n'a pas de « " + NOM_DU_CHAMP + " »");
             var danger = s.salle.catalogue.matiereDuDanger;
             if (danger == null) throw new InvalidOperationException("le catalogue n'a pas la matière du danger");
-            var mesure = LisibiliteDuLieu.Mesurer(decor, null, camera, sol.GetComponentsInChildren<Renderer>(), rendusDuDecor, aLire, danger.GetColor("_BaseColor"));
+            var mesure = LisibiliteDuLieu.Mesurer(decor, null, camera, sol.GetComponentsInChildren<Renderer>(), rendusDuDecor, aLire, danger.GetColor("_BaseColor"),
+                champ.GetComponentsInChildren<Renderer>());
+            // Une salle qui a un enclos : son sol tient l'écart de clarté de la donnée sur le champ.
+            if (poseur.EnclosPose != null) mesure.contrasteDuSolMinimal = poseur.decor.contrasteDuSol;
             string ligne = LisibiliteDuLieu.Ligne(mesure);
             File.AppendAllText(Path.Combine(Capture.DossierDesCaptures, PLANCHE), ligne + "\n");
             Debug.Log("LIEU : " + ligne);

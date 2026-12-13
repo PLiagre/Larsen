@@ -6178,7 +6178,9 @@ premières salles, les yeux sur le combat.
 L'arène est une nuit de neige : un sol de neige bleue, des murets de pierre sombre,
 une lumière froide, et la braise des feux funéraires pour seule chaleur. Au-delà
 des murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
-froide (« Le lointain »). La lumière et la lueur des feux battent
+froide (« Le lointain »). La première salle est un enclos funéraire : des murets
+de pierres sèches sur ses bords, et un sol de neige tassée et de dalles gelées,
+plus sombre que le champ (« Le décor des salles »). La lumière et la lueur des feux battent
 doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
 suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
 sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
@@ -6250,6 +6252,11 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **Le sol** (`Rendu/Sol.mat`, neige bleue de nuit (0,42 ; 0,48 ; 0,6), Lit
   opaque) vaut sa couleur fois l'éclairage ambiant plus la lumière (couleur ×
   intensité × cosinus de son angle au sol, lu sur la lumière de la scène).
+- **Le sol de l'enclos** de la première salle (`Rendu/SolDeLEnclos.mat`, Lit
+  opaque, sa couleur de base blanche, sa texture `Rendu/DallesGelees.png` : des
+  dalles d'ardoise (0,22 ; 0,26 ; 0,34) en aplats sur une neige tassée
+  (0,345 ; 0,39 ; 0,5), sans vert) se juge de la même façon, à son texel le plus
+  clair, la neige tassée : le cas le plus dur pour le contraste.
 - **La zone** (`Rendu/Danger.mat`, le vert spectral, Unlit transparente) vaut sa
   couleur posée à son alpha sur ce sol : la lumière ne change pas la zone, elle
   change le sol. Le reflet spéculaire est négligé.
@@ -6257,7 +6264,8 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   luminance relative d'environ 0,13 au plus, au sommet de chaque ambiance. Une neige
   blanche serait refusée.
 - Aujourd'hui, le rapport va de 4,86 (la salle, au sommet) à 6,86 (le boss au pont,
-  au creux).
+  au creux) sur la neige du champ, et de 5,87 (la salle, au sommet) à 7,68 (le boss
+  au pont, au creux) sur le sol de l'enclos, plus sombre.
 - **Au boss, le refrain et le final ne sont pas plus clairs que le couplet** : le
   refrain, (0,22 ; 0,55 ; 0,8), est un bleu de glace et non plus un cyan, que la neige
   éclairée faisait virer à la famille du danger ; le final, (0,56 ; 0,58 ; 0,66), est
@@ -6265,7 +6273,8 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   s'en détachait plus sur l'image (« Les corps se détachent du sol »).
 - **Près de chaque feu, au sommet du battement, le contraste tient encore**
   `contrasteMinimalDuDanger` : au point du sol jouable le plus proche de chaque feu
-  de chaque salle, le sol reçoit en plus la lumière de tous les feux de la salle,
+  de chaque salle (le sol de son enclos pour la première salle), le sol reçoit en
+  plus la lumière de tous les feux de la salle,
   de la lueur de son ambiance montée du plafond du battement (au boss, à chaque
   teinte de section). La lumière d'un feu se compte comme le pipeline la rend :
   intensité ÷ d², fois la fenêtre de sa portée (1 − (d² ÷ r²)²)², fois le cosinus
@@ -6288,7 +6297,9 @@ battement, neige et feux compris.
   autour du héros, sur le sol et dans l'image (`CiblesDuLieu`).
 - **La prise de vue** (`LisibiliteDuLieu.Photographier`) rend la photo telle que le
   joueur la voit (en 1600 × 900, sRGB), puis la scène en masques : un aplat sans
-  lumière par chose (le sol, le décor, chaque cible), et les cibles seules. La neige,
+  lumière par chose (le sol, le décor, le champ de neige, chaque cible), et les
+  cibles seules. Les bords et les murets ne sont ni le sol ni le décor : ils
+  cachent comme ils cachent. La neige,
   les traînées et les particules sont éteintes le temps des masques ; tout est rendu
   tel quel après. Les toiles d'interface ne sont pas dans l'image mesurée.
 - **Le contraste** d'une cible est la luminance moyenne de son intérieur (ses pixels à
@@ -6303,7 +6314,12 @@ battement, neige et feux compris.
   - aucun pixel de décor ne recouvre la silhouette d'une cible, le héros posé au centre
     et aux quatre coins du sol ;
   - aucun pixel de la photo, à plus de 3 pixels d'une zone, n'est de la famille du
-    danger (la neige, les feux, le décor, la lumière sur la neige).
+    danger (la neige, les feux, le décor, la lumière sur la neige) ;
+  - dans une salle qui a un enclos, au centre : l'écart de clarté du sol sur le
+    champ, la luminance moyenne des pixels du sol contre celle des pixels du champ
+    de neige, chacun à plus de 3 pixels de ce qui n'est pas lui, au rapport de
+    contraste, vaut au moins `contrasteDuSol` (« Le décor des salles »). Sans
+    pixel du sol ou du champ, l'écart n'est pas mesuré, et c'est une faute.
 - **Où se juge quoi** : au centre du sol, tout. Aux quatre coins, où la caméra voit peu
   de sol et où le héros se tient sur le muret, un type d'ennemi à la fois, sa zone
   pouvant couvrir le héros et déborder d'un mètre sur les bords : le recouvrement et la
@@ -6334,7 +6350,8 @@ battement, neige et feux compris.
 ### Le lointain
 
 - **Le champ de neige** (« Champ de neige », une racine de la scène, ni le sol ni
-  un bord) porte la matière du sol, sans collisionneur ni ombre portée, 5 cm sous
+  un bord) porte la matière du sol, `Rendu/Sol.mat`, même quand le sol de la salle
+  prend celle de son enclos, sans collisionneur ni ombre portée, 5 cm sous
   le sol : un plan de 260 m de côté qui couvre tout ce que la caméra peut voir
   avant la fin de la brume, où que soit le héros sur le sol.
 - **La brume** est linéaire, de la couleur (0,09 ; 0,12 ; 0,2), de 42 m à 90 m de
@@ -6495,10 +6512,15 @@ lieux en scène »).
     scène pose l'ambiance reliée au jeu, déjà au repos de la salle ;
   - `CouleurDuDangerTests` : les couleurs des trois ambiances et des teintes
     entrent dans le parcours de l'écran, au repos et au sommet, et aucune n'est dans
-    la famille du danger ;
+    la famille du danger ; la matière du sol de l'enclos, chaque couleur de sa
+    texture fois sa couleur de base, et `Lieu/Muret.mat` non plus, et une matière
+    d'enclos forgée verte est vue par sa couleur de base et par ses texels ;
   - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
-    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée,
-    et une neige forgée blanche aussi ;
+    au creux et au sommet, sur la neige du champ et sur le sol de l'enclos (à son
+    texel le plus clair, lu dans le fichier de sa texture) ; près des feux de la
+    première salle, sur le sol de son enclos ; une ambiance forgée trop proche du
+    danger est refusée, une neige forgée blanche aussi, et un sol d'enclos forgé
+    blanc (son texel le plus clair porté au blanc, puis sans texture) aussi ;
   - `LointainDeLAreneTests` : le champ de neige, sans collisionneur, sous le sol,
     couvre ce que la caméra voit avant la fin de la brume ; la brume, linéaire,
     commence après la plus grande profondeur de l'arène ; le fond de la caméra est
@@ -6524,10 +6546,13 @@ lieux en scène »).
     zone et d'un corps forgés est celui qu'on calcule à la main, une zone sans pixel
     n'a pas de contraste (-1) et sa faute la nomme, un corps terne, un décor sur une
     silhouette et un pixel vert hors des zones sont vus, un échantillon vide ou sans
-    un décor attendu échoue. Sur la première scène, chaque décor de la donnée tient la
+    un décor attendu échoue ; l'écart de clarté d'un sol forgé sur un champ forgé est
+    celui qu'on calcule à la main, et jugé, un écart sous son minimum, un sol de la
+    clarté du champ et une image sans champ sont vus. Sur la première scène, chaque décor de la donnée tient la
     règle, au centre et aux quatre coins ; rouge d'abord, un tertre forgé haut devant
     le héros, un feu forgé vert et une neige forgée opaque sont vus, chacun par sa
-    faute ;
+    faute ; la première salle, au centre, tient `contrasteDuSol` sur le champ, et
+    son sol forgé dans la matière du champ est vu ;
   - `AmbianceDeLAreneTests` : figée, l'ambiance est au repos du lieu et de la teinte
     imposés, au battement imposé borné à 0 et au plafond ; libérée, elle suit le jeu ;
   - `ReglagesDeLAmbianceTests` : `contrasteMinimalDesCorps` à 1, à 0 ou sans nombre est
@@ -6540,7 +6565,11 @@ lieux en scène »).
   type à mi-annonce avec sa zone, au premier temps d'une mesure, le fondu fini. Chacune
   mesure sa vue (« La mesure sur l'image ») et échoue sur la moindre faute ; elle
   échoue aussi si le décor ou l'ambiance n'est pas celle du lieu, ou si le battement
-  n'est pas au sommet. Chacune écrit sa ligne dans `lieu--lisibilite.txt`, dans le
+  n'est pas au sommet. `a-serie-1-salle-1` échoue aussi si ses murets ne sont pas
+  posés, si un bord reste allumé, si son sol n'a pas la matière de l'enclos, ou si
+  l'écart de clarté de son sol sur le champ est sous `contrasteDuSol` ; une autre
+  photo, si des murets y sont posés. La ligne de chaque photo dit l'écart de clarté
+  du sol sur le champ. Chacune écrit sa ligne dans `lieu--lisibilite.txt`, dans le
   dossier des captures : le décor, la zone et le corps au plus faible contraste, leur
   luminance et celle de leur sol, les pixels comptés. C'est la planche que le
   propriétaire lit avec les photos.

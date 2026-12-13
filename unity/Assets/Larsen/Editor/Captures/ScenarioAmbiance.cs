@@ -617,7 +617,10 @@ namespace Larsen.Captures
             if (champ == null) throw new InvalidOperationException("la scène n'a pas de « " + NOM_DU_CHAMP + " » à sa racine");
             var rendu = champ.GetComponent<Renderer>();
             if (rendu == null || !rendu.enabled || !champ.activeInHierarchy) throw new InvalidOperationException("le champ de neige n'est pas rendu");
-            if (rendu.sharedMaterial != solDeLaScene.sharedMaterial) throw new InvalidOperationException("le champ de neige ne porte pas la matière du sol");
+            // Un enclos posé donne au sol sa matière à lui : le champ continue la neige d'hors de l'enclos.
+            var poseur = Object.FindFirstObjectByType<PoseurDuDecor>();
+            var matiereDuSol = poseur != null && poseur.sol == solDeLaScene ? poseur.MatiereDuSolHorsDeLEnclos : solDeLaScene.sharedMaterial;
+            if (rendu.sharedMaterial != matiereDuSol) throw new InvalidOperationException("le champ de neige ne porte pas la matière du sol hors de l'enclos");
 
             // Le rayon du milieu du bord haut de l'image : l'axe de la caméra, relevé de la moitié du champ de vision.
             var depart = camera.transform.position;
