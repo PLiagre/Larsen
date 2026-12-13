@@ -17,8 +17,10 @@ namespace Larsen.Captures
     //   - « b-coup-recu-sur-le-heros » : le héros reçoit le coup d'un pillard, sans en porter : « −10 », en rouge clair,
     //     au-dessus de lui, hors de l'interface, et la jauge de vie a un carré éteint.
     //   - « c-pillards-et-leurs-zones » : la première salle de la run lancée, ses pillards sortis de la neige, plusieurs
-    //     d'entre eux annoncent leur coup : leur zone se voit au sol. Un chiffre se pose sur chaque pillard, et un coup reçu
-    //     au-dessus du héros : aucun chiffre montré ne coupe une zone qui se voit ni un rectangle de l'interface.
+    //     d'entre eux annoncent leur coup : leur zone se voit au sol. La salle compte dix pillards en trois vagues (3, 3 et
+    //     4) : la photo montre ceux qui vivent ensemble, quatre au plus. Un chiffre se pose sur chaque pillard, et un coup
+    //     reçu au-dessus du héros : aucun chiffre montré ne coupe une zone qui se voit ni un rectangle de l'interface. Les
+    //     dix pillards de la salle jouée en entier, image par image, sont la preuve de `ChiffresDesDegatsTests`.
     //   - « d-pause-sur-les-chiffres » : la pause ouverte sur sa ligne « Chiffres des dégâts : affichés ».
     // Chaque scénario échoue s'il ne voit pas ce qu'il montre : un chiffre manquant, faux, hors de la photo ou sur une zone
     // ou l'interface, une cible hors de la photo, un état de la salle ou de la pause qui n'est pas celui de la photo.
