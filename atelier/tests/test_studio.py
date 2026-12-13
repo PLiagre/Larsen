@@ -1012,6 +1012,35 @@ def _passage_du_pc(projet, gh, depot, numero):
         tests_unity=lambda chantier, sortie, filtre="": (12, 0, ""), capturer_fn=None, publier=lambda *_: [])
 
 
+def test_une_creation_meshy_en_suspens_depuis_longtemps_s_annonce_au_proprietaire(projet_production, tmp_path):
+    """Une attente que la chaîne ne lèvera pas seule, et qui dure, prend son propre titre sur la PR et y passe
+    entière, avec la commande qui tranche à la main ; une attente ordinaire garde le sien. Le passage attend
+    dans les deux cas : la marque reste `attente`, et le pilote le renverra."""
+    from outils.assets.connecteurs import OperationMeshyEnSuspens
+    gh, depot, _ = _studio(projet_production, tmp_path, AgentsMixtes())
+    _asset_valide(gh, 95, 96)
+    commande = "`meshy operations resolve larsen-brandr-ultime-238 --task-id <tâche>`"
+
+    def passage(alerte: bool) -> str:
+        def recette(dossier, racine, **_):
+            raise OperationMeshyEnSuspens(("🚨 " if alerte else "") + "création Meshy en suspens : "
+                                          + "deux tâches possibles, " * 12 + commande,
+                                          operation="larsen-brandr-ultime-238", depuis_s=0, alerte=alerte)
+
+        with pytest.raises(OperationMeshyEnSuspens):
+            studio_pc.travailler(projet_production, gh, depot, issue=95, recette="assets/recettes/sfx-95",
+                                 maintenant=lambda: MAINTENANT, executer_fn=recette, verifier_fn=lambda _: [],
+                                 integrer_fn=None, tests_unity=None, capturer_fn=None, publier=lambda *_: [])
+        assert studio.marques_studio(gh.pr(96)["comments"])[-1]["etat"] == studio.ATTENTE_PC
+        return gh.pr(96)["comments"][-1]["body"]
+
+    ordinaire = passage(alerte=False)
+    assert ordinaire.startswith("⏳ **PC Studio** — passage en attente : OperationMeshyEnSuspens: ")
+    longue = passage(alerte=True)
+    assert longue.startswith("🚨 **PC Studio** — attente longue, à toi de trancher : 🚨 création Meshy")
+    assert commande in longue and studio.marques_studio(gh.pr(96)["comments"])[-1].get("alerte") is True
+
+
 def test_un_asset_valide_dont_la_pr_est_en_conflit_sort_seul(projet_production, tmp_path):
     """Deux assets validés sur la même base : le premier fusionné met l'autre en conflit sur les
     registres. Le pilote renvoie la PR au PC, qui reprend la base, y prend les registres tels
