@@ -13,7 +13,10 @@ namespace Larsen
     // indice hors du tableau, un entier) n'est pas résolu : `Resoudre` rend nul et dit pourquoi.
     public sealed class ChampDuBanc
     {
-        static readonly Regex UN_PAS = new Regex(@"^([A-Za-z_][A-Za-z0-9_]*)(?:\[(\d+)\])?$");
+        // Les groupes nommés d'un pas : le nom du champ, puis l'indice dans le tableau, s'il y en a un.
+        const string CHAMP = "champ";
+        const string INDICE = "indice";
+        static readonly Regex UN_PAS = new Regex(@"^(?<champ>[A-Za-z_][A-Za-z0-9_]*)(?:\[(?<indice>\d+)\])?$");
 
         // Un pas du chemin : le champ, puis l'indice dans le tableau qu'il porte ; -1 sans indice.
         readonly struct Pas
@@ -65,22 +68,22 @@ namespace Larsen
                     faute = "le chemin « " + chemin + " » de " + asset.name + " est mal formé à « " + morceau + " »";
                     return null;
                 }
-                var champ = type.GetField(lu.Groups[1].Value, BindingFlags.Instance | BindingFlags.Public);
+                var champ = type.GetField(lu.Groups[CHAMP].Value, BindingFlags.Instance | BindingFlags.Public);
                 if (champ == null)
                 {
-                    faute = asset.name + " n'a pas de champ « " + chemin + " » : « " + lu.Groups[1].Value + " » n'existe pas";
+                    faute = asset.name + " n'a pas de champ « " + chemin + " » : « " + lu.Groups[CHAMP].Value + " » n'existe pas";
                     return null;
                 }
                 type = champ.FieldType;
                 courant = courant != null ? champ.GetValue(courant) : null;
                 int indice = -1;
-                if (lu.Groups[2].Success)
+                if (lu.Groups[INDICE].Success)
                 {
-                    indice = int.Parse(lu.Groups[2].Value);
+                    indice = int.Parse(lu.Groups[INDICE].Value);
                     var tableau = courant as Array;
                     if (!type.IsArray || tableau == null || indice >= tableau.Length)
                     {
-                        faute = asset.name + " n'a pas de case " + indice + " à « " + lu.Groups[1].Value + " » (chemin « " + chemin + " »)";
+                        faute = asset.name + " n'a pas de case " + indice + " à « " + lu.Groups[CHAMP].Value + " » (chemin « " + chemin + " »)";
                         return null;
                     }
                     type = type.GetElementType();

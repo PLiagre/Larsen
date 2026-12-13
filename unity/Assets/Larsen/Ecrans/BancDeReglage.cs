@@ -37,6 +37,10 @@ namespace Larsen
         public const string SANS_MARQUE = "   ";
         public const string FORMAT_DE_L_AIDE = "{0} : fermer · {1} : choisir · {2} : changer · {3} : rejouer · {4} : écrire";
 
+        // L'ordre de la toile : un cran sous l'écran de mort et l'écran de fin, eux-mêmes un cran sous la pause ; au-dessus du
+        // bandeau et du panneau des commandes.
+        public const int ORDRE_DE_LA_TOILE = EcranDuTemps.ORDRE_DE_LA_TOILE - 1 - 1;
+
         // Le coin haut droit de l'écran : là où le panneau s'ancre et pivote.
         static readonly Vector2 HAUT_A_DROITE = Vector2.one;
 
@@ -202,11 +206,12 @@ namespace Larsen
 
         static string Lisible(float valeur) => ChiffresDuBanc.Ecrire(valeur).Replace('.', ',');
 
-        // La première ligne montrée : la fenêtre des rangées garde la ligne choisie vers son milieu, sans sortir de la liste.
+        // La première ligne montrée : la fenêtre des rangées garde `rangeesAuDessusDuChoix` rangées au-dessus de la ligne
+        // choisie (ramenées dans la fenêtre), sans sortir de la liste.
         public int PremiereMontree()
         {
             if (chiffres == null || reglages.rangeesMontrees <= 0) return 0;
-            int debut = Choisie - reglages.rangeesMontrees / 2;
+            int debut = Choisie - Mathf.Clamp(reglages.rangeesAuDessusDuChoix, 0, reglages.rangeesMontrees - 1);
             return Mathf.Clamp(debut, 0, Mathf.Max(0, chiffres.Nombre - reglages.rangeesMontrees));
         }
 
@@ -235,7 +240,7 @@ namespace Larsen
             toile.transform.SetParent(transform, false);
             var canvas = toile.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = EcranDuTemps.ORDRE_DE_LA_TOILE - 2;
+            canvas.sortingOrder = ORDRE_DE_LA_TOILE;
 
             var bandeau = BandeauDeLArene.Taille(heros.reglages);
             var taille = Taille(r);
@@ -262,13 +267,13 @@ namespace Larsen
             var texte = new GameObject(nom, typeof(Text)).GetComponent<Text>();
             texte.transform.SetParent(fond.transform, false);
             var rect = texte.rectTransform;
+            // Ancré au haut du fond sur toute sa largeur : ses bords se posent par leurs écarts aux ancres, le rembourrage
+            // sur les côtés, sa rangée de départ et sa hauteur depuis le haut.
             rect.anchorMin = new Vector2(0, 1);
             rect.anchorMax = Vector2.one;
-            rect.pivot = new Vector2(0.5f, 1);
-            rect.offsetMin = new Vector2(r.rembourrageDuBanc, 0);
-            rect.offsetMax = new Vector2(-r.rembourrageDuBanc, 0);
-            rect.anchoredPosition = new Vector2(0, -(r.rembourrageDuBanc + rang * r.hauteurDUneRangee));
-            rect.sizeDelta = new Vector2(rect.sizeDelta.x, hauteur * r.hauteurDUneRangee);
+            float haut = r.rembourrageDuBanc + rang * r.hauteurDUneRangee;
+            rect.offsetMax = new Vector2(-r.rembourrageDuBanc, -haut);
+            rect.offsetMin = new Vector2(r.rembourrageDuBanc, -(haut + hauteur * r.hauteurDUneRangee));
             texte.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             texte.fontSize = r.tailleDuTexte;
             texte.alignment = TextAnchor.UpperLeft;

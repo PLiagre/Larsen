@@ -7715,8 +7715,8 @@ bandeau de l'arène :
 - un titre, « Banc de réglage · 7 sur 46 » (la ligne choisie sur le nombre de
   lignes), qui ajoute « · écrit » après une écriture, tant qu'aucun chiffre n'a
   changé depuis ;
-- 12 rangées (`rangeesMontrees`), qui suivent la ligne choisie : la fenêtre la
-  garde vers son milieu, sans sortir de la liste. Chaque rangée dit
+- 12 rangées (`rangeesMontrees`), qui suivent la ligne choisie : la fenêtre en
+  garde 6 au-dessus d'elle (`rangeesAuDessusDuChoix`), sans sortir de la liste. Chaque rangée dit
   « nom : livré → mien », la virgule pour décimale, par exemple « dash, durée :
   0,14 → 0,13 ». La ligne choisie est en gras, et le chiffre qui diffère du
   livré prend sa couleur (`couleurDuChiffreChange`) ;
@@ -7849,6 +7849,7 @@ couleurs sont froides, jamais celle du danger.
 | largeur du panneau | `largeurDuBanc` | 340 |
 | rembourrage | `rembourrageDuBanc` | 10 |
 | rangées de lignes montrées | `rangeesMontrees` | 12 |
+| rangées montrées au-dessus de la ligne choisie | `rangeesAuDessusDuChoix` | 6 |
 | rangées de la ligne des touches | `rangeesDeLAide` | 3 |
 | taille du texte, en points | `tailleDuTexte` | 14 |
 | hauteur d'une rangée | `hauteurDUneRangee` | 18 |

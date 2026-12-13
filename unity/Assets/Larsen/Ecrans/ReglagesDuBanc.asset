@@ -341,6 +341,7 @@ MonoBehaviour:
   largeurDuBanc: 340
   rembourrageDuBanc: 10
   rangeesMontrees: 12
+  rangeesAuDessusDuChoix: 6
   rangeesDeLAide: 3
   tailleDuTexte: 14
   hauteurDUneRangee: 18
