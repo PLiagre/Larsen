@@ -6,31 +6,7 @@ using Object = UnityEngine.Object;
 
 namespace Larsen
 {
-    // Le panneau des commandes : un petit panneau plein dans le coin bas gauche de l'écran, sur une toile posée par-dessus
-    // le jeu, fabriquée par script au démarrage et jamais posée dans la scène.
-    //   - Une ligne par action du héros et une pour la pause, dérivées des liaisons réelles (`LegendesDesCommandes`), et rien
-    //     d'autre : les règles (la zone de l'ennemi, le hors-temps, la vie, le combo, l'ultime) se disent à la
-    //     page de la pause, qui lit `PhrasesDuPanneau`. Sans elles, le panneau s'arrête sous les cases de l'équipement.
-    //   - Le fond est opaque, dans des couleurs froides, hors de la famille du danger. Il ne reçoit aucune entrée : ni
-    //     EventSystem, ni lanceur de rayons, ni élément qui se laisse viser.
-    //   - Sa toile passe sous celle de la pause, sous celles de la jauge et du compteur. Tant qu'un écran a pris la main
-    //     (la pause ouverte coupe les entrées du héros), le panneau est caché : la pause ne le coupe pas en plein mot.
-    //   - Une fois la run partie, ou pendant le combat du boss relié, le panneau se cache (son fond et tous ses textes) : le joueur l'a lu avant de partir, et
-    //     rien ne couvre plus le sol où les zones du danger se dessinent. Il ne reste qu'un rappel : un petit fond plein
-    //     dans le coin bas gauche, avec une ligne qui dit comment ouvrir la pause, la manette et le clavier tirés de la
-    //     ligne `Ouvrir` des légendes. Le rappel a la marge, la largeur, la taille de texte et les couleurs du panneau, et
-    //     une seule rangée de hauteur ; il n'est pas dans `Textes`. Il reste, salle nettoyée et à la halte comprises, jusqu'à
-    //     la mort du héros : la run n'est plus partie, le panneau revient entier et le rappel se cache. Sans run reliée, le
-    //     panneau se cache pendant le combat de sa salle et revient salle nettoyée. Tant qu'un écran a pris la main, tout est
-    //     caché : la pause ouverte, l'écran de fin, qu'une run reliée et finie ouvre, et l'écran de la défaite du boss, que
-    //     le boss relié tombé ouvre ; le boss remis, le panneau revient entier.
-    //   - Chaque texte a une hauteur fixe : les rangées de sa ligne (deux quand le temps lui donne quelque chose, une sinon)
-    //     fois la hauteur d'une rangée. Le rectangle du panneau se calcule de ces réglages et du nombre de lignes, jamais de
-    //     l'écran ni du texte mesuré.
-    //   - Il reste hors du disque de danger autour du héros : `BorneDuSol` dit son rayon, `Fautes` liste les points
-    //     d'écran qui passeraient dessous.
-    // Tailles, marges, couleurs viennent des réglages du héros ; le bonus du temps, des réglages du temps de son morceau.
-    // Une phrase de règle, et les rangées de texte qu'elle se réserve.
+    // Une phrase de règle, et les rangées de texte qu'elle se réserve sur la page de la pause.
     public readonly struct PhraseDuPanneau
     {
         public readonly string texte;
@@ -43,26 +19,66 @@ namespace Larsen
         }
     }
 
+    // Le panneau des commandes, en icônes et sans aucune phrase : dans le coin bas gauche de l'écran, sur une toile posée
+    // par-dessus le jeu, fabriquée par script au démarrage et jamais posée dans la scène.
+    //   - Entier, il montre une ligne par enchaînement (`LegendesDesCommandes.Rangees`) : les boutons, une pointe, puis les
+    //     coups qu'ils donnent ; marcher, dasher, équiper et la pause, qui ne donnent pas de coup, deux par ligne.
+    //     Un signe trop long pour sa boîte à la taille du texte du panneau élargit son bouton, jamais ne rapetisse. Replié, une seule rangée (`LegendesDesCommandes.RangeeRepliee`) : les coups de la suite, le
+    //     coup de dash, la parade, la spéciale, l'ultime et le bouton de la pause, sur son fond à lui (`FondDuRappel`).
+    //   - Les boutons sont ceux du dernier appareil qui a donné une entrée (`AppareilDuJoueur`). Les rangées se dérivent de
+    //     nouveau à chaque fois que le panneau se montre, entier ou replié, et quand l'appareil ou le nombre de coups de
+    //     l'arme portée change pendant qu'il se montre : une liaison changée, un autre appareil, une autre arme s'y lisent.
+    //   - Les icônes sont tracées par `DessinDesIcones` : un bouton de la couleur des boutons, la partie pressée allumée,
+    //     son signe dessus (de la couleur des signes, ou du fond sur la partie allumée) ; un pictogramme de la couleur des
+    //     pictogrammes. Le pictogramme du coup que le héros lance (`UnGesteEstJuge` : le coup de l'attaque partie, figé à sa
+    //     pression, la parade, la spéciale, l'ultime) s'allume de `couleurDeLAllumage` pendant `DureeDeLAllumage`, en
+    //     secondes de jeu, lui seul, entier comme replié ; un coup suivant prend sa place.
+    //   - Ce qui se voit se décide en une fonction pure (`CeQuiSeVoit`) : un écran qui a pris la main (la pause, l'écran de
+    //     fin d'une run reliée et finie, l'écran du boss vaincu) cache tout ; la run partie (ou, sans run, le combat de la
+    //     salle), et le combat du boss relié, ne laissent que la rangée repliée ; sinon le panneau se montre entier.
+    //   - Son rectangle se calcule de ses réglages et du nombre de ses rangées, jamais de l'écran ni de ce qu'il montre ;
+    //     entier, il ne passe pas `hauteurMaximaleDuPanneau`, replié `hauteurMaximaleDuPanneauReplie`, et ses icônes
+    //     tiennent dans sa largeur. Il reste hors du disque de danger autour du héros : `BorneDuSol` dit son rayon,
+    //     `Fautes` liste les points d'écran qui passeraient dessous.
+    //   - Le fond est opaque, dans des couleurs froides, hors de la famille du danger. Il ne reçoit aucune entrée. Sa toile
+    //     passe sous celle de la pause, sous celles de la jauge et du compteur.
+    // Tailles, marges, couleurs et dessins viennent des réglages du héros.
     public sealed class PanneauDesCommandes : MonoBehaviour
     {
         public ControleDuHeros heros;
-        [Tooltip("la salle que le héros joue : sans run reliée, le panneau se cache pendant son combat et ne laisse que le rappel de la pause ; sans salle, il reste")]
+        [Tooltip("la salle que le héros joue : sans run reliée, le panneau se replie pendant son combat ; sans salle, il reste entier")]
         public ControleDeLaSalle salle;
-        [Tooltip("la run du héros : le panneau se cache dès qu'elle est partie et ne laisse que le rappel de la pause, jusqu'à sa fin")]
+        [Tooltip("la run du héros : le panneau se replie dès qu'elle est partie, jusqu'à sa fin")]
         public ControleDeLaRun run;
         [Tooltip("le boss : son combat engagé compte comme une run partie, et le boss tombé a son écran")]
         public ControleDuBoss boss;
 
-        // Ce que dit le rappel avant les boutons de la pause.
-        public const string RAPPEL = "Pause, commandes et règles : ";
+        // Le milieu d'une taille.
+        static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
+
+        // Une icône posée sur la toile : ce qu'elle montre, son image, son signe et sa forme (nuls si elle n'en a pas).
+        public sealed class IconeALEcran
+        {
+            public IconeDuPanneau donnee;
+            public RawImage image;
+            public Text signe;
+            public RawImage forme;
+        }
 
         GameObject toile;
         Image fond;
         Image fondDuRappel;
-        Text rappel;
         EntreesDuTemps entreesDuTemps;
-        readonly List<Text> textes = new List<Text>();
-        readonly List<LigneDeCommande> lignes = new List<LigneDeCommande>();
+        DessinDesIcones dessins;
+        readonly List<RangeeDuPanneau> rangees = new List<RangeeDuPanneau>();
+        readonly List<IconeDuPanneau> rangeeRepliee = new List<IconeDuPanneau>();
+        readonly List<IconeALEcran> icones = new List<IconeALEcran>();
+        readonly List<IconeALEcran> iconesDuRappel = new List<IconeALEcran>();
+        readonly List<GameObject> poses = new List<GameObject>();
+        FamilleDAppareil familleDerivee;
+        int coupsDerives;
+        bool montre;
+        float allumageRestant;
 
         // Les phrases de règles que dit la page de la pause, de haut en bas, chacune avec les rangées que les réglages du
         // héros lui réservent. Celle du combo n'y est que si le morceau a ses couches : sans elles, le combo n'a pas de
@@ -82,70 +98,78 @@ namespace Larsen
 
         // Le nom d'une touche de lettre dans la disposition du joueur ; nul : celle du clavier courant.
         public Func<string, string> NomDeLaTouche { get; set; }
+        // La famille des boutons à montrer quoi que dise l'appareil du joueur ; nulle : celle d'`AppareilDuJoueur`.
+        public FamilleDAppareil? FamilleImposee { get; set; }
+        FamilleDAppareil Famille => FamilleImposee ?? AppareilDuJoueur.Famille;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         public Image Fond => fond;
-        // Le fond et le texte du rappel de la pause ; nuls avant la fabrication. Le texte n'est pas dans `Textes`.
+        // Le fond de la rangée repliée ; nul avant la fabrication.
         public Image FondDuRappel => fondDuRappel;
-        public Text Rappel => rappel;
-        public IReadOnlyList<LigneDeCommande> Lignes => lignes;
+        // Les rangées du panneau entier et la rangée repliée, telles que la dernière dérivation les a posées.
+        public IReadOnlyList<RangeeDuPanneau> Rangees => rangees;
+        public IReadOnlyList<IconeDuPanneau> RangeeRepliee => rangeeRepliee;
+        // Les icônes posées : celles du panneau entier, rangée par rangée et pointes comprises, puis celles de la rangée
+        // repliée.
+        public IReadOnlyList<IconeALEcran> Icones => icones;
+        public IReadOnlyList<IconeALEcran> IconesDuRappel => iconesDuRappel;
+        // La famille des boutons de la dernière dérivation.
+        public FamilleDAppareil FamilleDerivee => familleDerivee;
+        // Le coup dont le pictogramme est allumé ; nul quand aucun ne l'est.
+        public string CoupAllume { get; private set; }
+        // Les dessins des icônes ; nuls avant la fabrication.
+        public DessinDesIcones Dessins => dessins;
         // Les entrées de la pause, dont le panneau ne lit que les liaisons : créées à la demande, jamais activées.
         public EntreesDuTemps EntreesDeLaPause => entreesDuTemps ?? (entreesDuTemps = new EntreesDuTemps());
-        // Le panneau entier se voit : faux tant qu'un écran a pris la main, une fois la run partie, et avant la
-        // fabrication.
+        // Le panneau entier se voit : faux tant qu'un écran a pris la main, une fois la run partie, et avant la fabrication.
         public bool Visible => Toile != null && Toile.enabled && fond != null && fond.enabled;
-        // Le rappel seul se voit : vrai une fois la run partie, faux ailleurs.
-        public bool RappelVisible => Toile != null && Toile.enabled && fondDuRappel != null && fondDuRappel.enabled && rappel != null && rappel.enabled;
-        // Un texte par ligne, dans l'ordre des lignes.
-        public IReadOnlyList<Text> Textes => textes;
+        // La rangée repliée seule se voit : vrai une fois la run partie, faux ailleurs.
+        public bool RappelVisible => Toile != null && Toile.enabled && fondDuRappel != null && fondDuRappel.enabled;
 
-        // Ce qui se voit : la toile, le panneau entier, le rappel. Un écran qui a pris la main cache tout ; la run partie
-        // ne laisse que le rappel ; sinon le panneau se voit seul.
+        // Ce qui se voit : la toile, le panneau entier, la rangée repliée. Un écran qui a pris la main cache tout ; la run
+        // partie ne laisse que la rangée repliée ; sinon le panneau se voit entier.
         public static (bool toile, bool panneau, bool rappel) CeQuiSeVoit(bool ecranOuvert, bool runPartie)
         {
             if (ecranOuvert) return (false, false, false);
             return runPartie ? (true, false, true) : (true, true, false);
         }
 
-        // Le rectangle du panneau en pixels d'écran depuis le coin bas gauche ; nul tant que le panneau n'est pas fabriqué.
-        public Rect RectangleALEcran
+        // Le rectangle du panneau entier en pixels d'écran depuis le coin bas gauche ; nul tant qu'il n'est pas fabriqué.
+        public Rect RectangleALEcran => toile == null ? Rect.zero : AEchelle(Rectangle(heros.reglages, rangees));
+
+        // Le rectangle de la rangée repliée en pixels d'écran depuis le coin bas gauche, comme `RectangleALEcran`.
+        public Rect RectangleDuRappelALEcran => toile == null ? Rect.zero : AEchelle(RectangleDuRappel(heros.reglages));
+
+        Rect AEchelle(Rect rect)
         {
-            get
-            {
-                if (toile == null) return Rect.zero;
-                var rect = Rectangle(heros.reglages, lignes);
-                float echelle = Toile.scaleFactor > 0 ? Toile.scaleFactor : 1;
-                return new Rect(rect.x * echelle, rect.y * echelle, rect.width * echelle, rect.height * echelle);
-            }
+            float echelle = Toile.scaleFactor > 0 ? Toile.scaleFactor : 1;
+            return new Rect(rect.x * echelle, rect.y * echelle, rect.width * echelle, rect.height * echelle);
         }
 
-        // Le rectangle du rappel en pixels d'écran depuis le coin bas gauche, comme `RectangleALEcran`.
-        public Rect RectangleDuRappelALEcran
-        {
-            get
-            {
-                if (toile == null) return Rect.zero;
-                var rect = RectangleDuRappel(heros.reglages);
-                float echelle = Toile.scaleFactor > 0 ? Toile.scaleFactor : 1;
-                return new Rect(rect.x * echelle, rect.y * echelle, rect.width * echelle, rect.height * echelle);
-            }
-        }
+        // Le nombre de coups de la suite de l'arme portée : un seul coup pour un genre d'arme, sinon ceux de la suite des
+        // réglages.
+        int CoupsDeLaSuite => heros.Genre != null ? 1 : AttaqueDuHeros.CoupsDeLaSuite(heros.reglages);
 
-        bool Pret => heros != null && heros.reglages != null && heros.horloge != null && heros.horloge.reglages != null;
+        bool Pret => heros != null && heros.reglages != null && heros.reglages.dessinsDesIcones != null;
 
         void Awake()
         {
             if (Pret) return;
-            Debug.LogError("PANNEAU DES COMMANDES : aucun héros, aucun réglage sur le héros, ou aucun réglage du temps sur son morceau, pour " + name);
+            Debug.LogError("PANNEAU DES COMMANDES : aucun héros, aucun réglage sur le héros, ou aucun dessin d'icônes dans ses réglages, pour " + name);
             enabled = false;
         }
 
         void Start() => Fabriquer();
 
-        void Update() => Actualiser();
+        void Update()
+        {
+            Avancer(Time.deltaTime);
+            Actualiser();
+        }
 
-        // Applique `CeQuiSeVoit` : la toile, le fond et les textes du panneau, le fond et le texte du rappel. La run partie
-        // vient de la run reliée ; sans elle, du combat de la salle.
+        // Applique `CeQuiSeVoit` ; quand le panneau se montre de nouveau, ou que l'appareil du joueur ou l'arme portée ont
+        // changé pendant qu'il se montre, ses rangées se dérivent de nouveau. La run partie vient de la run reliée ; sans
+        // elle, du combat de la salle.
         public void Actualiser()
         {
             var canvas = Toile;
@@ -155,127 +179,292 @@ namespace Larsen
             if (boss != null && boss.Engage) partie = true;
             // La run finie et le boss tombé ont leur écran : il couvre le panneau comme une pause ouverte.
             var (toileAllumee, panneauMontre, rappelMontre) = CeQuiSeVoit(heros.EntreesCoupees || (run != null && run.Finie) || (boss != null && boss.Vaincu), partie);
+            bool seMontre = panneauMontre || rappelMontre;
+            var famille = Famille;
+            if (seMontre && (!montre || famille != familleDerivee || CoupsDeLaSuite != coupsDerives)) Deriver(famille);
+            montre = seMontre;
             canvas.enabled = toileAllumee;
             if (fond != null) fond.enabled = panneauMontre;
-            foreach (var texte in textes) texte.enabled = panneauMontre;
+            foreach (var icone in icones) Montrer(icone, panneauMontre);
             if (fondDuRappel != null) fondDuRappel.enabled = rappelMontre;
-            if (rappel != null) rappel.enabled = rappelMontre;
+            foreach (var icone in iconesDuRappel) Montrer(icone, rappelMontre);
+        }
+
+        static void Montrer(IconeALEcran icone, bool montree)
+        {
+            icone.image.enabled = montree;
+            if (icone.signe != null) icone.signe.enabled = montree;
+            if (icone.forme != null) icone.forme.enabled = montree;
+        }
+
+        // Fait passer `secondes` de jeu sur l'allumage : à sa fin, le pictogramme reprend sa couleur.
+        public void Avancer(float secondes)
+        {
+            if (allumageRestant <= 0) return;
+            allumageRestant -= secondes;
+            if (allumageRestant > 0) return;
+            CoupAllume = null;
+            Colorer();
+        }
+
+        // Le coup que le geste `geste` lance, tel que les pictogrammes le disent ; nul pour un geste qui n'est pas un coup.
+        string CoupDe(GesteDuHeros geste)
+        {
+            switch (geste.Action)
+            {
+                case ActionDuHeros.Attaque:
+                    var attaque = heros.Automate.AttaqueEnCours;
+                    return attaque.duDash ? LegendesDesCommandes.COUP_DE_DASH : LegendesDesCommandes.CoupDeLaSuite(attaque.rang);
+                case ActionDuHeros.Parade: return LegendesDesCommandes.PARADE;
+                case ActionDuHeros.Speciale: return LegendesDesCommandes.SPECIALE;
+                case ActionDuHeros.Ultime: return LegendesDesCommandes.ULTIME;
+                default: return null;
+            }
+        }
+
+        void Allumer(GesteDuHeros geste)
+        {
+            string coup = CoupDe(geste);
+            if (coup == null) return;
+            CoupAllume = coup;
+            allumageRestant = heros.reglages.DureeDeLAllumage;
+            Colorer();
+        }
+
+        // Chaque pictogramme de la couleur des pictogrammes, celui du coup allumé de la couleur de l'allumage.
+        void Colorer()
+        {
+            if (heros == null || heros.reglages == null) return;
+            var r = heros.reglages;
+            foreach (var liste in new[] { icones, iconesDuRappel })
+                foreach (var icone in liste)
+                    if (!icone.donnee.EstUnBouton)
+                        icone.image.color = icone.donnee.coup != null && icone.donnee.coup == CoupAllume ? r.couleurDeLAllumage : r.couleurDesPictogrammes;
         }
 
         void OnDestroy()
         {
+            if (heros != null) heros.UnGesteEstJuge -= Allumer;
             Detruire(toile);
             toile = null;
             fond = null;
             fondDuRappel = null;
-            rappel = null;
-            textes.Clear();
-            lignes.Clear();
+            icones.Clear();
+            iconesDuRappel.Clear();
+            poses.Clear();
+            rangees.Clear();
+            rangeeRepliee.Clear();
+            dessins?.Detruire();
+            dessins = null;
             entreesDuTemps?.Dispose();
             entreesDuTemps = null;
         }
 
-        // Fabrique la toile une seule fois : le fond, un texte par ligne de haut en bas, puis le rappel de la pause. Les entrées de l'écran du temps ne sont créées que pour lire leurs liaisons : jamais activées.
+        // Fabrique la toile une seule fois : le fond du panneau entier et celui de la rangée repliée, puis ses icônes, pour
+        // l'appareil du joueur. Les entrées de l'écran du temps ne sont créées que pour lire leurs liaisons : jamais activées.
         public void Fabriquer()
         {
             if (toile != null || !Pret) return;
             var reglages = heros.reglages;
-            lignes.AddRange(LegendesDesCommandes.Lignes(heros.Entrees, EntreesDeLaPause, heros.horloge.reglages, NomDeLaTouche));
-            string rappelDeLaPause = TexteDuRappel();
+            dessins = DessinDesIcones.Lire(reglages.dessinsDesIcones.text);
+            AppareilDuJoueur.Ecouter();
 
             toile = new GameObject("Toile des commandes", typeof(Canvas), typeof(CanvasScaler));
             toile.transform.SetParent(transform, false);
             var canvas = toile.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = -1;
-
-            var rect = Rectangle(reglages, lignes);
-            fond = new GameObject("Fond", typeof(Image)).GetComponent<Image>();
-            fond.transform.SetParent(toile.transform, false);
-            var rectDuFond = fond.rectTransform;
-            rectDuFond.anchorMin = rectDuFond.anchorMax = rectDuFond.pivot = Vector2.zero;
-            rectDuFond.anchoredPosition = rect.position;
-            rectDuFond.sizeDelta = rect.size;
-            fond.color = reglages.couleurDuFondDuPanneau;
-            fond.raycastTarget = false;
-
-            float haut = rect.yMax - reglages.rembourrageDuPanneau;
-            float gauche = rect.x + reglages.rembourrageDuPanneau;
-            float largeur = rect.width - reglages.rembourrageDuPanneau - reglages.rembourrageDuPanneau;
-            foreach (var ligne in lignes)
-                haut = Ecrire("Ligne " + ligne.action, ligne.Rangees, ligne.NombreDeRangees, gauche, haut, largeur);
-
-            var rectDuRappel = RectangleDuRappel(reglages);
-            fondDuRappel = new GameObject("Fond du rappel", typeof(Image)).GetComponent<Image>();
-            fondDuRappel.transform.SetParent(toile.transform, false);
-            var rectDuFondDuRappel = fondDuRappel.rectTransform;
-            rectDuFondDuRappel.anchorMin = rectDuFondDuRappel.anchorMax = rectDuFondDuRappel.pivot = Vector2.zero;
-            rectDuFondDuRappel.anchoredPosition = rectDuRappel.position;
-            rectDuFondDuRappel.sizeDelta = rectDuRappel.size;
-            fondDuRappel.color = reglages.couleurDuFondDuPanneau;
-            fondDuRappel.raycastTarget = false;
-            rappel = NouveauTexte("Rappel de la pause", rappelDeLaPause, 1, rectDuRappel.x + reglages.rembourrageDuPanneau,
-                rectDuRappel.yMax - reglages.rembourrageDuPanneau, rectDuRappel.width - reglages.rembourrageDuPanneau - reglages.rembourrageDuPanneau);
+            fond = NouveauFond("Fond", reglages.couleurDuFondDuPanneau);
+            fondDuRappel = NouveauFond("Fond du rappel", reglages.couleurDuFondDuPanneau);
+            heros.UnGesteEstJuge -= Allumer;
+            heros.UnGesteEstJuge += Allumer;
+            Deriver(Famille);
             Actualiser();
         }
 
-        // Le rappel : la phrase fixe, puis la manette et le clavier de la ligne `Ouvrir` des légendes.
-        string TexteDuRappel()
+        Image NouveauFond(string nom, Color couleur)
         {
-            foreach (var ligne in lignes)
-                if (ligne.action == "Ouvrir") return RAPPEL + ligne.manette + " | " + ligne.clavier;
-            throw new InvalidOperationException("PANNEAU DES COMMANDES : aucune ligne Ouvrir dans les légendes, le rappel de la pause n'aurait rien à dire");
+            var image = new GameObject(nom, typeof(Image)).GetComponent<Image>();
+            image.transform.SetParent(toile.transform, false);
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+            image.color = couleur;
+            image.raycastTarget = false;
+            return image;
         }
 
-        // Pose un texte dont le coin haut gauche est en (`gauche`, `haut`), sur `rangees` rangées ; rend le haut du texte
-        // suivant.
-        float Ecrire(string nom, string contenu, int rangees, float gauche, float haut, float largeur)
+        // Dérive les rangées pour la famille `famille`, l'arme portée et les liaisons du moment, et repose leurs icônes : le
+        // panneau entier dans son rectangle, la rangée repliée dans le sien.
+        public void Deriver(FamilleDAppareil famille)
         {
-            var texte = NouveauTexte(nom, contenu, rangees, gauche, haut, largeur);
-            textes.Add(texte);
-            return haut - texte.rectTransform.sizeDelta.y - heros.reglages.espaceEntreLesLignesDuPanneau;
+            if (toile == null) return;
+            var r = heros.reglages;
+            int coups = CoupsDeLaSuite;
+            rangees.Clear();
+            rangees.AddRange(LegendesDesCommandes.Rangees(heros.Entrees, EntreesDeLaPause, coups, famille, NomDeLaTouche, dessins.Connait));
+            rangeeRepliee.Clear();
+            rangeeRepliee.AddRange(LegendesDesCommandes.RangeeRepliee(heros.Entrees, EntreesDeLaPause, coups, famille, NomDeLaTouche, dessins.Connait));
+            familleDerivee = famille;
+            coupsDerives = coups;
+            montre = true;
+
+            foreach (var objet in poses) Detruire(objet);
+            poses.Clear();
+            icones.Clear();
+            iconesDuRappel.Clear();
+
+            var rect = Rectangle(r, rangees);
+            Poser(fond.rectTransform, rect);
+            float taille = r.tailleDUneIcone;
+            float haut = rect.yMax - r.rembourrageDuPanneau;
+            foreach (var ligne in LignesDuPanneau(rangees))
+            {
+                float x = rect.x + r.rembourrageDuPanneau;
+                for (int i = 0; i < ligne.Count; i++)
+                {
+                    // Deux enchaînements sur une ligne s'écartent d'une demi-icône de plus.
+                    if (i > 0) x += taille * MOITIE;
+                    foreach (var bouton in ligne[i].boutons) x = PoserLIcone(icones, bouton, x, haut, taille);
+                    x = PoserLIcone(icones, IconeDuPanneau.Pictogramme(LegendesDesCommandes.PUIS), x, haut, taille);
+                    foreach (var coup in ligne[i].coups) x = PoserLIcone(icones, coup, x, haut, taille);
+                }
+                haut -= taille + r.espaceEntreLesRangeesDIcones;
+            }
+
+            var repli = RectangleDuRappel(r);
+            Poser(fondDuRappel.rectTransform, repli);
+            float tailleRepliee = r.tailleDUneIconeRepliee;
+            float xRepli = repli.x + r.rembourrageDuPanneauReplie;
+            foreach (var icone in rangeeRepliee) xRepli = PoserLIcone(iconesDuRappel, icone, xRepli, repli.yMax - r.rembourrageDuPanneauReplie, tailleRepliee);
+            Colorer();
         }
 
-        // Fabrique un texte sous la toile avec la taille et la couleur des réglages, sans l'ajouter à `Textes`.
-        Text NouveauTexte(string nom, string contenu, int rangees, float gauche, float haut, float largeur)
+        // Les lignes du panneau entier : une par enchaînement, sauf les enchaînements simples (un bouton, et un pictogramme
+        // qui n'est pas un coup : marcher, dasher, équiper, la pause), qui se suivent deux par deux sur une ligne.
+        public static List<List<RangeeDuPanneau>> LignesDuPanneau(IReadOnlyList<RangeeDuPanneau> rangees)
         {
-            var reglages = heros.reglages;
-            var texte = new GameObject(nom, typeof(Text)).GetComponent<Text>();
-            texte.transform.SetParent(toile.transform, false);
-            var rect = texte.rectTransform;
+            var lignes = new List<List<RangeeDuPanneau>>();
+            List<RangeeDuPanneau> enAttente = null;
+            foreach (var rangee in rangees)
+            {
+                bool simple = rangee.boutons.Count == 1 && rangee.coups.Count == 1 && rangee.coups[0].coup == null;
+                if (!simple)
+                {
+                    lignes.Add(new List<RangeeDuPanneau> { rangee });
+                    enAttente = null;
+                    continue;
+                }
+                if (enAttente != null)
+                {
+                    enAttente.Add(rangee);
+                    enAttente = null;
+                    continue;
+                }
+                enAttente = new List<RangeeDuPanneau> { rangee };
+                lignes.Add(enAttente);
+            }
+            return lignes;
+        }
+
+        static void Poser(RectTransform rect, Rect ou)
+        {
+            rect.anchoredPosition = ou.position;
+            rect.sizeDelta = ou.size;
+        }
+
+        // Pose l'icône `donnee` dont le coin haut gauche est en (`gauche`, `haut`), de `taille` de haut, et de large aussi,
+        // sauf un bouton dont le signe ne tient pas dans sa boîte à la taille du texte du panneau : l'icône s'élargit jusqu'à
+        // ce qu'il y tienne (« Espace », « Options »). Rend la gauche de l'icône suivante.
+        float PoserLIcone(List<IconeALEcran> liste, IconeDuPanneau donnee, float gauche, float haut, float taille)
+        {
+            var r = heros.reglages;
+            var image = new GameObject("Icône " + donnee.dessin, typeof(RawImage)).GetComponent<RawImage>();
+            image.transform.SetParent(toile.transform, false);
+            poses.Add(image.gameObject);
+            var rect = image.rectTransform;
             rect.anchorMin = rect.anchorMax = Vector2.zero;
             rect.pivot = new Vector2(0, 1);
             rect.anchoredPosition = new Vector2(gauche, haut);
-            rect.sizeDelta = new Vector2(largeur, rangees * reglages.hauteurDUneRangeeDuPanneau);
+            rect.sizeDelta = Vector2.one * taille;
+            image.raycastTarget = false;
+            if (donnee.EstUnBouton)
+            {
+                image.texture = dessins.Texture(donnee.dessin, r.resolutionDesIcones, r.couleurDesBoutons, donnee.allume, r.couleurDuBoutonAllume);
+                image.color = Color.white;
+            }
+            else
+            {
+                image.texture = dessins.Texture(donnee.dessin, r.resolutionDesIcones, Color.white);
+                image.color = r.couleurDesPictogrammes;
+            }
+            var icone = new IconeALEcran { donnee = donnee, image = image };
+            var surLAllume = dessins.Boite(donnee.dessin, donnee.allume);
+            var boite = surLAllume ?? dessins.Boite(donnee.dessin, "signe");
+            if (donnee.signe != null)
+            {
+                if (!boite.HasValue) throw new InvalidOperationException("PANNEAU DES COMMANDES : le dessin « " + donnee.dessin + " » n'a pas où poser le signe « " + donnee.signe + " »");
+                icone.signe = NouveauSigne(image.transform, boite.Value, donnee.signe, surLAllume.HasValue ? r.couleurDuFondDuPanneau : r.couleurDesSignes);
+                float largeur = Mathf.Max(taille, icone.signe.preferredWidth / boite.Value.width);
+                rect.sizeDelta = new Vector2(largeur, taille);
+            }
+            if (donnee.forme != null)
+            {
+                if (!surLAllume.HasValue) throw new InvalidOperationException("PANNEAU DES COMMANDES : le dessin « " + donnee.dessin + " » n'a pas où poser la forme « " + donnee.forme + " »");
+                var forme = new GameObject("Forme " + donnee.forme, typeof(RawImage)).GetComponent<RawImage>();
+                forme.transform.SetParent(image.transform, false);
+                Ancrer(forme.rectTransform, surLAllume.Value);
+                forme.texture = dessins.Texture(donnee.forme, r.resolutionDesIcones, Color.white);
+                forme.color = r.couleurDuFondDuPanneau;
+                forme.raycastTarget = false;
+                icone.forme = forme;
+            }
+            liste.Add(icone);
+            return gauche + rect.sizeDelta.x + r.ecartEntreLesIcones;
+        }
+
+        Text NouveauSigne(Transform icone, Rect boite, string contenu, Color couleur)
+        {
+            var texte = new GameObject("Signe " + contenu, typeof(Text)).GetComponent<Text>();
+            texte.transform.SetParent(icone, false);
+            Ancrer(texte.rectTransform, boite);
             texte.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            texte.fontSize = reglages.tailleDuTexteDuPanneau;
-            texte.alignment = TextAnchor.UpperLeft;
-            texte.horizontalOverflow = HorizontalWrapMode.Wrap;
+            texte.fontStyle = FontStyle.Bold;
+            texte.fontSize = heros.reglages.tailleDuTexteDuPanneau;
+            texte.alignment = TextAnchor.MiddleCenter;
+            texte.horizontalOverflow = HorizontalWrapMode.Overflow;
             texte.verticalOverflow = VerticalWrapMode.Overflow;
             texte.text = contenu;
-            texte.color = reglages.couleurDuTexteDuPanneau;
+            texte.color = couleur;
             texte.raycastTarget = false;
             return texte;
         }
 
-        // Le rectangle du rappel en pixels de référence de la toile, du coin bas gauche : la marge au coin, la largeur du
-        // réglage, et le rembourrage en haut et en bas d'une seule rangée.
+        // Pose un élément sur la boîte `boite` de son icône, de 0 à 1 dans le carré de l'icône.
+        static void Ancrer(RectTransform rect, Rect boite)
+        {
+            rect.anchorMin = boite.min;
+            rect.anchorMax = boite.max;
+            rect.pivot = Vector2.one * MOITIE;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        // Le rectangle de la rangée repliée en pixels de référence de la toile, du coin bas gauche : la marge au coin, la
+        // largeur du panneau, le rembourrage replié en haut et en bas d'une icône repliée.
         public static Rect RectangleDuRappel(ReglagesDuHeros reglages)
         {
-            float hauteur = reglages.rembourrageDuPanneau + reglages.rembourrageDuPanneau + reglages.hauteurDUneRangeeDuPanneau;
+            float hauteur = reglages.rembourrageDuPanneauReplie + reglages.rembourrageDuPanneauReplie + reglages.tailleDUneIconeRepliee;
             return new Rect(reglages.margeDuPanneau, reglages.margeDuPanneau, reglages.largeurDuPanneau, hauteur);
         }
 
-        // Le rectangle du panneau en pixels de référence de la toile, du coin bas gauche : la marge au coin, la largeur du
-        // réglage, et une hauteur faite du rembourrage en haut et en bas, des rangées de chaque ligne, et de l'espace entre
-        // deux lignes.
-        public static Rect Rectangle(ReglagesDuHeros reglages, IReadOnlyList<LigneDeCommande> lignes)
+        // Le rectangle du panneau entier de `rangees` en pixels de référence de la toile, du coin bas gauche : la marge au
+        // coin, la largeur du réglage, et une hauteur faite du rembourrage en haut et en bas, d'une icône par ligne
+        // (`LignesDuPanneau`) et de l'espace entre deux lignes.
+        public static Rect Rectangle(ReglagesDuHeros reglages, IReadOnlyList<RangeeDuPanneau> rangees)
         {
-            int rangees = 0;
-            foreach (var ligne in lignes) rangees += ligne.NombreDeRangees;
+            int lignes = LignesDuPanneau(rangees ?? new List<RangeeDuPanneau>()).Count;
             float hauteur = reglages.rembourrageDuPanneau + reglages.rembourrageDuPanneau
-                + rangees * reglages.hauteurDUneRangeeDuPanneau
-                + (lignes.Count - 1) * reglages.espaceEntreLesLignesDuPanneau;
+                + lignes * reglages.tailleDUneIcone
+                + Mathf.Max(0, lignes - 1) * reglages.espaceEntreLesRangeesDIcones;
             return new Rect(reglages.margeDuPanneau, reglages.margeDuPanneau, reglages.largeurDuPanneau, hauteur);
         }
 

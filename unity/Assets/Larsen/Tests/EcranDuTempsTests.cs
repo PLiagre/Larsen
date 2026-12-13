@@ -2138,7 +2138,7 @@ namespace Larsen.Tests
             Assert.That(ecran.PageOuverte, Is.True, "un clic sur « Commandes et règles » n'ouvre pas sa page");
         }
 
-        // La page porte, à gauche, les lignes du panneau des commandes (les mêmes textes, dans le même ordre) et, à droite,
+        // La page porte, à gauche, les lignes des légendes (les mêmes textes, dans le même ordre) et, à droite,
         // exactement les cinq phrases de règles, avec leurs rangées : la zone, le hors-temps, la vie, le combo,
         // l'ultime ; puis le retour tiré des liaisons. Le panneau n'a plus les phrases : la page est seule à les dire.
         [Test]
@@ -2150,13 +2150,8 @@ namespace Larsen.Tests
             ecran.NomDeLaTouche = touche => touche;
             OuvrirLaPage();
 
-            var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
-            panneau.heros = controle;
-            panneau.NomDeLaTouche = touche => touche;
-            panneau.Fabriquer();
-            Assert.That(panneau.Textes, Is.Not.Empty, "le panneau n'a pas de texte : la comparaison ne prouve rien");
-
             var attendues = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps, touche => touche);
+            Assert.That(attendues, Is.Not.Empty, "aucune ligne des légendes : la comparaison ne prouve rien");
             var phrasesAttendues = new (string texte, int rangees)[]
             {
                 (LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
@@ -2176,7 +2171,7 @@ namespace Larsen.Tests
             Assert.That(textes.Count, Is.EqualTo(attendues.Count + phrasesAttendues.Length), "la page n'a pas un texte par ligne et par phrase");
             var colonneDeGauche = textes.Take(attendues.Count).ToList();
             var colonneDeDroite = textes.Skip(attendues.Count).ToList();
-            Assert.That(colonneDeGauche.Select(t => t.text), Is.EqualTo(panneau.Textes.Select(t => t.text)), "la colonne de gauche ne dit pas ce que dit le panneau");
+            Assert.That(colonneDeGauche.Select(t => t.text), Is.EqualTo(attendues.Select(l => l.Rangees)), "la colonne de gauche ne dit pas les lignes des légendes");
             Assert.That(colonneDeDroite.Select(t => t.text), Is.EqualTo(phrasesAttendues.Select(p => p.texte)), "la colonne de droite ne dit pas les cinq phrases");
             for (int i = 0; i < colonneDeDroite.Count; i++)
                 Assert.That(colonneDeDroite[i].rectTransform.sizeDelta.y, Is.EqualTo(phrasesAttendues[i].rangees * temps.hauteurDUneRangeeDeLaPage).Within(JEU_DE_LA_TOILE),
@@ -2298,7 +2293,7 @@ namespace Larsen.Tests
         // Une liaison du héros changée change la ligne de la page comme celle du panneau ; une liaison de la pause changée
         // change la ligne du retour. La page se refait à chaque ouverture.
         [Test]
-        public void UneLiaisonChangeeChangeLaPageEtLePanneau()
+        public void UneLiaisonChangeeChangeLaPageEtLesLegendes()
         {
             OuvrirLaPage();
             Assert.That(ecran.TextesDeLaPage.Single(t => t.text.StartsWith("parer")).text, Does.Contain("LB"));
@@ -2313,10 +2308,8 @@ namespace Larsen.Tests
 
             var page = ecran.TextesDeLaPage.Single(t => t.text.StartsWith("parer")).text;
             Assert.That(page, Does.Contain("RB (bouton de tranche droit)").And.Not.Contain("LB"), "la page ne suit pas la liaison changée");
-            var panneau = Poser(new GameObject("Panneau d'essai")).AddComponent<PanneauDesCommandes>();
-            panneau.heros = controle;
-            panneau.Fabriquer();
-            Assert.That(panneau.Textes.Single(t => t.text.StartsWith("parer")).text, Is.EqualTo(page), "la page et le panneau ne disent pas la même ligne");
+            var legende = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps).Single(l => l.verbe == "parer");
+            Assert.That(legende.Rangees, Is.EqualTo(page), "la page et les légendes ne disent pas la même ligne");
             Assert.That(ecran.RetourDeLaPage.text, Does.Not.Contain("Espace").And.Contain(EntreesDuTemps.NomDuControle("<Keyboard>/tab")),
                 "la ligne du retour ne suit pas la liaison changée");
         }

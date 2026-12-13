@@ -436,7 +436,7 @@ namespace Larsen.Tests
         List<Rect> Interface(int largeur, int hauteur)
         {
             var liste = InterfaceSansLePanneau(largeur, hauteur);
-            if (panneau.Visible) liste.Add(PanneauDesCommandes.Rectangle(essai.Heros.reglages, panneau.Lignes));
+            if (panneau.Visible) liste.Add(PanneauDesCommandes.Rectangle(essai.Heros.reglages, panneau.Rangees));
             foreach (var rectangle in liste)
                 Assert.That(rectangle.width > 0 && rectangle.height > 0, Is.True, "un rectangle de l'interface est vide : " + rectangle);
             return liste;

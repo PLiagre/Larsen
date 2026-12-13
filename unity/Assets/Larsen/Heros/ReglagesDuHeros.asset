@@ -291,8 +291,6 @@ MonoBehaviour:
   largeurDuPanneau: 380
   rembourrageDuPanneau: 10
   tailleDuTexteDuPanneau: 14
-  hauteurDUneRangeeDuPanneau: 18
-  espaceEntreLesLignesDuPanneau: 6
   rangeesDeLaPhraseDeLaZone: 2
   rangeesDeLaPhraseHorsDuTemps: 2
   rangeesDeLaPhraseDeLaVie: 2
@@ -300,8 +298,9 @@ MonoBehaviour:
   rangeesDeLaPhraseDeLUltime: 2
   couleurDuFondDuPanneau: {r: 0.09, g: 0.12, b: 0.18, a: 1}
   couleurDuTexteDuPanneau: {r: 0.82, g: 0.9, b: 1, a: 1}
-  tailleDUneIcone: 28
-  tailleDUneIconeRepliee: 24
+  tailleDUneIcone: 36
+  tailleDUneIconeRepliee: 36
+  rembourrageDuPanneauReplie: 4
   ecartEntreLesIcones: 4
   espaceEntreLesRangeesDIcones: 4
   hauteurMaximaleDuPanneau: 312
@@ -313,6 +312,8 @@ MonoBehaviour:
   couleurDesBoutons: {r: 0.24, g: 0.31, b: 0.43, a: 1}
   couleurDuBoutonAllume: {r: 0.85, g: 0.93, b: 1, a: 1}
   couleurDesSignes: {r: 0.93, g: 0.97, b: 1, a: 1}
+  resolutionDesIcones: 64
+  dessinsDesIcones: {fileID: 4900000, guid: 8b6004bf20504425b34bdb11460e42bb, type: 3}
   margeDuBandeau: 16
   largeurDuBandeau: 560
   rembourrageDuBandeau: 10

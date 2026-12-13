@@ -1156,7 +1156,7 @@ retrait reste éteint. En salle, il reste où il est.
 
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
 du mannequin), dans l'écran et hors des rectangles de l'interface qui se montrent :
-le panneau des commandes entier quand il est affiché, son seul rappel de la pause
+le panneau des commandes entier quand il est affiché, sa seule rangée repliée
 quand il est replié (pendant le combat de la salle), les deux jauges, la rangée du
 combo, les cases de l'équipement quand la scène en a, la carte du butin quand elle se
 montre (`CarteDuButin.Rectangle`) et le bandeau, chacun calculé par la
@@ -1321,23 +1321,23 @@ un test garde ce tableau égal à l'asset.
 | écart entre la jauge de vie et celle de l'ultime | `ecartDeLaJaugeDeLUltime` | 12 pixels |
 | marge du panneau des commandes | `margeDuPanneau` | 16 pixels du coin bas gauche |
 | largeur du panneau des commandes | `largeurDuPanneau` | 380 pixels |
-| rembourrage du panneau | `rembourrageDuPanneau` | 10 pixels |
-| taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
-| hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
-| espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
+| rembourrage du panneau entier | `rembourrageDuPanneau` | 10 pixels |
+| taille d'un signe sur un bouton | `tailleDuTexteDuPanneau` | 14 points |
 | rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
-| côté d'une icône du panneau | `tailleDUneIcone` | 28 pixels, la hauteur d'une rangée d'icônes |
-| côté d'une icône du panneau replié | `tailleDUneIconeRepliee` | 24 pixels |
+| côté d'une icône du panneau | `tailleDUneIcone` | 36 pixels, la hauteur d'une ligne d'icônes |
+| côté d'une icône du panneau replié | `tailleDUneIconeRepliee` | 36 pixels |
+| rembourrage du panneau replié | `rembourrageDuPanneauReplie` | 4 pixels autour de ses icônes |
 | écart entre deux icônes | `ecartEntreLesIcones` | 4 pixels |
 | espace entre deux rangées d'icônes | `espaceEntreLesRangeesDIcones` | 4 pixels |
 | hauteur maximale du panneau entier | `hauteurMaximaleDuPanneau` | 312 pixels |
 | hauteur maximale du panneau replié | `hauteurMaximaleDuPanneauReplie` | 44 pixels |
 | durée de l'allumage d'une icône | `dureeDeLAllumage` | 0,35 s de jeu |
 | durée maximale de l'allumage | `dureeMaximaleDeLAllumage` | 0,6 s, plafond de l'allumage |
+| résolution des icônes | `resolutionDesIcones` | 64 pixels de côté par texture |
 | marge du bandeau | `margeDuBandeau` | 16 pixels du coin haut droit |
 | largeur du bandeau | `largeurDuBandeau` | 560 pixels |
 | rembourrage du bandeau | `rembourrageDuBandeau` | 10 pixels |
@@ -1747,7 +1747,7 @@ revoir manette en main.
 | taille des millisecondes | `tailleDesMillisecondes` | 24 points |
 | taille de la ligne des touches | `tailleDeLAide` | 24 points |
 | largeur du panneau | `largeurDuPanneau` | 1200 unités de la toile |
-| marge du panneau | `margeDuPanneau` | 48 unités |
+| marge du panneau | `margeDuPanneau` | 34 unités |
 | écart entre deux lignes | `ecartEntreLesLignes` | 4 unités |
 | largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
 | hauteur d'une rangée de phrase | `hauteurDUneRangeeDePhrase` | 30 unités |
@@ -1767,8 +1767,9 @@ revoir manette en main.
 | hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
 
 **À revoir à la démo** : l'écart entre deux lignes est passé de 18 à 10, puis à 4 unités
-pour que la pause tienne dans la toile de 1080 unités, équipement relié (elle y tient
-encore à huit lignes, « Chiffres des dégâts » comprise) ;
+pour que la pause tienne dans la toile de 1080 unités, équipement relié ; la marge du panneau est passée
+de 48 à 34 unités pour que la pause à huit lignes, « Chiffres des dégâts » comprise, y tienne avec la
+rangée des quatre contraintes ;
 il resserre aussi les lignes de l'écran de mort et de l'écran de fin. Les rangées des
 phrases ne peuvent pas servir de levier : la phrase du retard remplit ses cinq rangées au
 repos. « Battement au sol » est placée juste sous « Retard du son », avec les autres
@@ -2051,7 +2052,7 @@ Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   de manette de l'attaque remplacé par une touche, une action hors de tout
   geste, une liste vide.
 - `TrancheEn1280x800Tests` : en 1280 × 800, l'interface du départ (le panneau
-  des commandes entier), celle du combat (son rappel replié), celle du seuil (les
+  des commandes entier), celle du combat (sa rangée repliée), celle du seuil (les
   mots des deux portes, la carte de l'objet), celle de la halte (l'étal et sa
   carte) et celle du boss (la barre, le mot de sa porte) : aucun rectangle n'en
   coupe un autre ni ne sort de l'écran, chacun tiré de la fonction de son écran ;
@@ -4506,7 +4507,7 @@ attaque, ni un temps, ni une phase.
   froide. Le mot « boss » se tient au-dessus, comme un mot de porte (« Les mots
   des portes ») : même fond, mêmes tailles, placé hors de l'interface. Il évite
   aussi le panneau des commandes entier tant que celui-ci se montre, comme le nom
-  du mannequin, et plus seulement son rappel ; sans place, il se cache. Le cercle
+  du mannequin, et plus seulement sa rangée repliée ; sans place, il se cache. Le cercle
   et son mot se voient tant que la run n'est pas partie (sans run lue, tant que la
   salle attend), que le héros est debout et qu'aucun combat n'est engagé.
 - **L'entrée.** Le héros qui entre dans le cercle, à plat, engage le combat avec le
@@ -4603,7 +4604,7 @@ attaque, ni un temps, ni une phase.
     le déclare aux repères au bord et aux mots pendant le combat ;
   - le boss hors de l'écran a son repère au bord.
 - **Les écrans pendant le combat.** Le bandeau dit « Boss » seul, et le panneau
-  des commandes ne laisse que son rappel, comme pendant une run (« Les légendes
+  des commandes se replie en sa rangée, comme pendant une run (« Les légendes
   de l'arène »). Le héros tombé, l'écran de mort dit « Au boss » à la place de la
   salle (« La mort et la relance »).
 - **La chute.** La dernière part vidée, le boss tombe :
@@ -4732,7 +4733,7 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
   - le héros promené sur tout le sol de l'arène de départ, la caméra posée comme
     celle de la scène, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
     1920 × 1080, 1280 × 800) : le mot « boss » ne coupe jamais le panneau des
-    commandes entier ; la liste d'avant, qui ne portait que le rappel, l'y pose à
+    commandes entier ; la liste d'avant, qui ne portait que la rangée repliée, l'y pose à
     chaque taille ;
   - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
 - `MannequinFaceAuBossTests`, dans la scène de la run (sur le fichier de run
@@ -6687,7 +6688,7 @@ sa place. Chacun a un contour sombre de `epaisseurDuContourDuChiffre` (2 pixels)
 chiffre ne coupe ni la zone à l'écran d'une attaque qui n'est pas tombée (le
 contour de chaque zone visible d'un ennemi ou du boss, projeté sur l'écran), ni
 un rectangle de l'interface (les jauges, la rangée du combo, les cases, la
-bourse, le bandeau, le rappel de la pause, la barre du boss, chacun de la
+bourse, le bandeau, la rangée repliée du panneau, la barre du boss, chacun de la
 fonction de son écran ; le panneau des commandes entier quand il se montre ; la
 carte du butin quand elle se montre). Sinon il va à la place libre la plus
 proche, à `deplacementMaximalDuChiffre` (80 pixels) au plus ; s'il n'y en a pas,
@@ -6756,12 +6757,26 @@ L'arène dit au joueur ce qu'il peut faire et ce qu'il regarde, sans qu'il ait r
 à deviner. Elle affiche ce que le jeu fait déjà : rien de ce qu'un geste fait ne
 change, aucune liaison non plus.
 
-**Ce que le panneau affiche.** Un panneau sombre et plein, toujours là, dans le coin
-bas gauche de l'écran. Il ne porte que les commandes : une ligne par action, avec
-le bouton de la manette et la touche du clavier ou de la souris côte à côte :
-marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper (l'objet du seuil,
-« Le butin »), puis la pause en dernier. Ses lignes se tirent des liaisons ; ses
-règles, non : elles se disent à la pause.
+**Ce que le panneau affiche.** Un panneau sombre et plein, dans le coin bas gauche
+de l'écran, en icônes et sans aucune phrase : une rangée par enchaînement de l'arme
+portée, ses boutons, une pointe, puis le coup qu'ils donnent.
+
+- La suite : autant d'appuis d'attaque que la suite de l'arme a de coups (trois
+  aujourd'hui ; une arme qui n'enchaîne pas en montre un), puis les trois coups, le
+  dernier plus gros ;
+- le dash puis l'attaque, puis le coup de dash ;
+- la parade ; la spéciale ; l'ultime ;
+- puis marcher, dasher, équiper (l'objet du seuil, « Le butin ») et la pause, qui ne
+  donnent pas de coup, deux par ligne.
+
+Les boutons sont dessinés par le jeu : le losange des quatre boutons, celui qu'on
+presse allumé avec son signe (une lettre sur une manette Xbox ou un Steam Deck, une
+forme sur une manette PlayStation), un bouton de tranche, une gâchette, un stick,
+Start ; au clavier, une touche et son nom, la souris et son bouton allumé. Ce sont
+ceux du dernier appareil qui a donné une entrée (« L'appareil du joueur », plus
+bas). Les pictogrammes des coups sont dessinés par le jeu aussi, originaux, en
+teinte froide. Ce que le temps donne à chaque geste a quitté le panneau : les règles
+se disent à la pause.
 
 **Ce que dit la pause.** Les cinq phrases de règles sont à droite de la page
 « Commandes et règles » de la pause (« Le jugement du temps »), refaites à chaque
@@ -6789,31 +6804,37 @@ ouverture :
   pleine (`chargeMaximaleDeLUltime`), il peut partir, et elle se vide. Ses chiffres
   se lisent dans les réglages du héros.
 
-**Où il s'arrête.** Sans ses phrases, le panneau fait 312 pixels de haut depuis le
-bas de l'écran avec les réglages livrés (16 de marge, 20 de rembourrage, 13 rangées
-de 18 pour ses huit lignes, 7 espaces de 6) ; avec ses cinq phrases, il en ferait 558.
-Son rectangle ne coupe ni les cases de l'équipement, ni la rangée du combo, ni les
-jauges de la Vie et de l'Ultime, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
-1920 × 1080 et 1280 × 800). Sur un écran de 720 de haut, il s'arrête sous les trois
-cases, qui se voient avant le cercle.
+**Où il s'arrête.** Entier, le panneau fait 296 pixels de haut depuis la marge
+avec les réglages livrés (20 de rembourrage, sept lignes d'icônes de 36, six espaces
+de 4), sous sa hauteur maximale de 312 ; replié, 44 (une icône de 36 et 4 de
+rembourrage en haut et en bas), sa hauteur maximale. Les deux font 380 pixels de
+large, et leurs icônes tiennent dedans dans chaque famille de boutons. Son
+rectangle ne coupe ni les cases de l'équipement, ni la rangée du combo, ni les
+jauges de la Vie et de l'Ultime, aux quatre tailles d'écran (1280 × 720,
+1600 × 900, 1920 × 1080 et 1280 × 800). Sur un écran de 720 de haut, il s'arrête
+sous les trois cases, qui se voient avant le cercle.
 
 Le panneau se cache tant qu'un écran a pris la main (la pause ouverte) : tout est
 alors caché. **Il ne se montre entier qu'avant le départ de la run** (« La run en
-scène ») : dès que le héros entre dans le cercle de la première salle, il laisse
-l'écran au jeu et ne garde qu'une seule ligne, le rappel « Pause, commandes et
-règles : Start | Échap » : la manette et le clavier de la ligne de la pause, tirés
-des liaisons (une liaison changée change le rappel). Le rappel reste, salle
-nettoyée et halte comprises, jusqu'à la relance après une mort : la run n'est
-plus partie, le panneau revient entier et le rappel se cache. La run finie,
-l'écran de fin a la parole : tout est caché. Le rappel est posé sur un petit fond
-plein au coin bas gauche, avec les réglages du panneau (la marge, la largeur,
-une rangée de hauteur, la taille et les couleurs du texte), sans aucun réglage
-nouveau, et il reste hors du disque de sol comme le panneau. Un panneau sans run
-reliée (une scène d'essai qui joue une salle seule) garde la règle de la salle :
-il se replie sur son rappel pendant le combat et revient entier salle nettoyée.
-**Le combat du boss compte comme une run partie** : le panneau se replie sur son
-rappel dès l'entrée dans le cercle du boss, et revient entier à la relance. Le
-boss tombé, l'écran « Boss vaincu » a la parole : tout est caché.
+scène ») : dès que le héros entre dans le cercle de la première salle, il se replie
+en une seule rangée d'icônes, sur son petit fond plein au coin bas gauche : les coups
+de la suite, le coup de dash, la parade, la spéciale, l'ultime, puis le bouton de la
+pause, tiré de ses liaisons (une liaison changée change le bouton). La rangée
+repliée reste, salle nettoyée et halte comprises, jusqu'à la relance après une
+mort : la run n'est plus partie, le panneau revient entier. La run finie, l'écran
+de fin a la parole : tout est caché. La rangée repliée reste hors du disque de sol
+comme le panneau. Un panneau sans run reliée (une scène d'essai qui joue une salle
+seule) garde la règle de la salle : il se replie pendant le combat et revient entier
+salle nettoyée. **Le combat du boss compte comme une run partie** : le panneau se
+replie dès l'entrée dans le cercle du boss, et revient entier à la relance. Le boss
+tombé, l'écran « Boss vaincu » a la parole : tout est caché.
+
+**L'allumage.** À l'image où le héros lance un coup, le pictogramme de ce coup
+s'allume en doré (`couleurDeLAllumage`), entier comme replié, pendant
+`dureeDeLAllumage` (0,35 s de jeu, plafond `dureeMaximaleDeLAllumage`, 0,6 s), et lui
+seul : le coup de la suite qui part (celui de son rang, figé à la pression), le coup
+de dash, la parade, la spéciale, l'ultime. Un coup suivant prend sa place ; un dash,
+qui n'est pas un coup, n'allume rien.
 
 **Ce que le bandeau affiche.** Où l'on en est, sans phrase de règle : les règles
 se disent à la pause. Une phrase courte sur un fond plein, dans le coin haut droit
@@ -6848,61 +6869,59 @@ départ du héros.
 Les carrés du haut de l'écran portent le mot « Vie », et le nombre au-dessus du
 héros le mot « combo » (« Le héros », « Le combo »).
 
-**D'où vient chaque ligne.** Jamais d'un texte écrit à la main : de ce que le jeu
-lie vraiment.
+**D'où vient chaque rangée.** Jamais d'une icône posée à la main : de ce que le jeu
+lie vraiment (`LegendesDesCommandes.Rangees` et `RangeeRepliee`).
 
-- Une ligne par action publique des entrées du héros (marche, attaque, dash,
-  parade, spéciale, ultime, équiper), lues par réflexion, et une pour l'ouverture de la
-  pause. Une action
-  ajoutée plus tard a sa ligne, ou fait échouer le panneau et ses tests : elle ne
-  reste jamais sans légende.
-- Chaque ligne se lit dans les liaisons de l'action : celles de la manette d'un côté,
-  celles du clavier et de la souris de l'autre. Une action sans manette, sans
-  clavier ni souris, sans verbe, ou une liaison sans nom en français est une erreur,
-  jamais une ligne vide. Un jeu sans ligne aussi.
-- Un composite se dit en un nom, ses parties dans l'ordre haut, gauche, bas, droite :
-  « ZQSD » sur un AZERTY, « WASD » sur un QWERTY ; quatre flèches se disent
-  « flèches ».
-- Les lignes se dérivent à la fabrication du panneau, au démarrage : une liaison
-  changée ensuite ne s'y voit qu'au lancement suivant.
+- Chaque action publique des entrées du héros (marche, attaque, dash, parade,
+  spéciale, ultime, équiper), lue par réflexion, et l'ouverture de la pause ont leur
+  rangée. Une action ajoutée plus tard sans icône fait échouer le panneau et ses
+  tests : elle ne reste jamais sans légende.
+- Un bouton est la première liaison de l'action dans la famille de l'appareil : la
+  manette, ou le clavier et la souris. Une action sans liaison de la famille, une
+  liaison sans dessin, ou une icône dont le dessin manque est une erreur, jamais une
+  case vide.
+- Le nombre d'appuis de la suite suit l'arme portée : un genre d'arme a un seul coup.
+- Les rangées se dérivent de nouveau à chaque fois que le panneau se montre, entier
+  ou replié, et quand l'appareil du joueur ou l'arme portée changent pendant qu'il se
+  montre : une liaison changée sous la pause se lit à sa fermeture.
 
-**Les noms.**
+**L'appareil du joueur** (`AppareilDuJoueur`). Le dernier appareil qui a donné une
+entrée : un bouton, une touche, un clic, ou un stick poussé au-delà du seuil d'appui
+du paquet Input System. La souris qui bouge, la molette et ce qui ne fait que bruire
+ne comptent pas. Avant toute entrée, la manette branchée, sinon le clavier. Une
+manette PlayStation (DualShock ou DualSense) a ses formes, toute autre manette ses
+lettres.
 
-- Une touche de lettre porte le nom que lui donne la disposition du clavier du joueur :
-  les touches de la marche sont placées comme sur un QWERTY et se lisent à leur
-  place (`<Keyboard>/w`), donc la ligne dit Z, Q, S, D sur un AZERTY. Sans clavier, la
-  touche garde son propre nom.
-- Les autres touches ont un nom français fixe : Espace, Échap, Entrée, Tab, les
-  flèches.
-- Un bouton de la manette porte sa lettre sur une manette Xbox ou un Steam Deck, et sa
-  place : X (bouton de gauche), A (bouton du bas), B (bouton de droite), Y (bouton du
-  haut), LB (bouton de tranche gauche), RB (bouton de tranche droit), LT (gâchette
-  gauche), RT (gâchette droite), Start, Select, stick gauche, stick droit.
-- La souris : clic gauche, clic droit, clic molette.
+**Les boutons et leurs signes.**
 
-| action | manette | clavier ou souris |
-|---|---|---|
-| marcher | stick gauche | ZQSD ou flèches (sur un AZERTY) |
-| frapper | X (bouton de gauche) | clic gauche |
-| dasher | A (bouton du bas) | Espace |
-| parer | LB (bouton de tranche gauche) | clic droit |
-| spéciale | Y (bouton du haut) | E |
-| ultime | RB (bouton de tranche droit) | R |
-| pause | Start | Échap |
+| action | manette à lettres | PlayStation | clavier ou souris |
+|---|---|---|---|
+| frapper | X, le bouton de gauche du losange | le carré | la souris, bouton gauche |
+| dasher | A, le bouton du bas | la croix | Espace |
+| parer | LB, la tranche gauche | L1 | la souris, bouton droit |
+| spéciale | Y, le bouton du haut | le triangle | E |
+| ultime | RB, la tranche droite | R1 | R |
+| équiper | B, le bouton de droite | le rond | F |
+| marcher | LS, le stick gauche | L | ZQSD (sur un AZERTY) |
+| pause | Start | Options | Échap |
 
-**Ce que le temps donne.** Dit sur la ligne de l'action, tel que « Le jugement du
-temps » l'écrit :
+- Une touche de lettre porte le nom que lui donne la disposition du clavier du
+  joueur : les touches de la marche sont placées comme sur un QWERTY et se lisent à
+  leur place (`<Keyboard>/w`), donc la touche dit ZQSD sur un AZERTY, WASD sur un
+  QWERTY. Les autres touches ont un nom français fixe : Espace, Échap, Entrée, Tab,
+  les flèches.
+- Un signe garde la taille du texte du panneau (`tailleDuTexteDuPanneau`, 14 points,
+  au-dessus de la taille minimale du texte au Steam Deck) : un signe trop long pour
+  sa boîte (« Espace », « Options ») élargit son bouton, jamais ne rapetisse. Il est
+  de `couleurDesSignes`, et de la couleur du fond du panneau sur la partie allumée.
 
-- frapper, sur le temps : plus fort, de `bonusDeDegats` des réglages du temps (+50 %
-  aujourd'hui) ; le pourcentage se lit dans ces réglages, il change avec eux ;
-- parer, sur le temps : le coup est renvoyé ;
-- dasher, sur le temps : le coup est traversé ;
-- la spéciale : plus large ; sur le temps, plus forte, du même bonus ;
-- l'ultime : il part jauge pleine ; sur le temps, plus fort, du même bonus ;
-- marcher et la pause ne reçoivent rien du temps.
-
-Hors du temps, le geste part quand même, sans malus : la page des règles de la
-pause le dit.
+**Les dessins** (`DessinDesIcones`). Les boutons, la touche, la souris, les formes et
+les pictogrammes sont une donnée, `Ecrans/DessinsDesIcones.txt` (`dessinsDesIcones`
+des réglages du héros) : des disques, des anneaux, des traits, des pavés arrondis et
+des polygones en coordonnées de 0 à 1, dont certains creusent ce qui est peint avant
+eux, et dont l'étiquette dit la partie qui s'allume ou qui porte le signe. Le jeu les
+trace une fois, à `resolutionDesIcones` (64) pixels de côté, les bords adoucis. Un
+texte qui ne se lit pas est refusé en nommant sa ligne.
 
 **La lisibilité du combat.**
 
@@ -6922,11 +6941,9 @@ pause le dit.
   le héros se voit dans le tiers central de l'écran, et le disque tient à peu près
   entre le tiers et les deux tiers de sa largeur. Les coins sont libres, c'est là
   que vit le panneau.
-- Le rectangle du panneau se calcule de ses réglages et du nombre de lignes : sa marge
-  au coin, sa largeur, le rembourrage, et une hauteur faite des rangées de chaque
-  ligne (deux quand le temps lui donne quelque chose, une sinon) et des espaces.
-  Il ne se mesure jamais à l'écran. Un test mesure chaque texte : aucun ne déborde
-  ses rangées, aucun n'en laisse une vide.
+- Le rectangle du panneau se calcule de ses réglages et de ses rangées : sa marge au
+  coin, sa largeur, le rembourrage, et une hauteur d'une icône par ligne et des
+  espaces. Il ne se mesure jamais à l'écran, et ses icônes tiennent dedans.
 - **Ce qu'il ne couvre pas.** Son rectangle s'arrête sous les cases de l'équipement
   et ne coupe ni la rangée du combo, ni les jauges, aux quatre tailles d'écran :
   un panneau rallongé jusqu'aux cases est vu fautif.
@@ -6941,23 +6958,23 @@ tableau égal à l'asset. Ils sont à revoir manette en main.
 |---|---|---|
 | marge du panneau des commandes | `margeDuPanneau` | 16 pixels du coin bas gauche |
 | largeur du panneau des commandes | `largeurDuPanneau` | 380 pixels |
-| rembourrage du panneau | `rembourrageDuPanneau` | 10 pixels |
-| taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
-| hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
-| espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
+| rembourrage du panneau entier | `rembourrageDuPanneau` | 10 pixels |
+| taille d'un signe sur un bouton | `tailleDuTexteDuPanneau` | 14 points |
 | rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
-| côté d'une icône du panneau | `tailleDUneIcone` | 28 pixels, la hauteur d'une rangée d'icônes |
-| côté d'une icône du panneau replié | `tailleDUneIconeRepliee` | 24 pixels |
+| côté d'une icône du panneau | `tailleDUneIcone` | 36 pixels, la hauteur d'une ligne d'icônes |
+| côté d'une icône du panneau replié | `tailleDUneIconeRepliee` | 36 pixels |
+| rembourrage du panneau replié | `rembourrageDuPanneauReplie` | 4 pixels autour de ses icônes |
 | écart entre deux icônes | `ecartEntreLesIcones` | 4 pixels |
 | espace entre deux rangées d'icônes | `espaceEntreLesRangeesDIcones` | 4 pixels |
 | hauteur maximale du panneau entier | `hauteurMaximaleDuPanneau` | 312 pixels |
 | hauteur maximale du panneau replié | `hauteurMaximaleDuPanneauReplie` | 44 pixels |
 | durée de l'allumage d'une icône | `dureeDeLAllumage` | 0,35 s de jeu |
 | durée maximale de l'allumage | `dureeMaximaleDeLAllumage` | 0,6 s, plafond de l'allumage |
+| résolution des icônes | `resolutionDesIcones` | 64 pixels de côté par texture |
 
 Les cinq lignes des phrases sont les rangées que la page « Commandes et
 règles » de la pause réserve à ses phrases : le panneau ne les lit plus, sa hauteur
@@ -6973,47 +6990,57 @@ De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
 ### Ses preuves
 
 - Des tests EditMode (`Larsen.Tests`) :
-  - `LegendesDesCommandesTests` : une ligne par action des entrées du héros et une
-    pour la pause, chacune avec un nom de manette et un nom de clavier ou de
-    souris ; une liaison changée change le texte ; une action sans verbe, une
-    liaison sans nom français, une action sans manette ou sans clavier, un jeu sans
-    ligne échouent ; la parade nomme LB et le clic droit et dit ce que le temps lui
-    donne, de même frapper (avec le bonus des réglages) et dasher ; la marche dit
-    ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
-    droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
-    liaison changée ; les phrases de règles (la zone, le hors-temps, la vie) sont
-    écrites ; aucune des cinq phrases de la page ne dit « anneau » (le contrôle voit
-    l'ancienne phrase, en capitales aussi) ; la phrase de la vie dit que chaque coup éteint des carrés (et
-    jamais « un carré » tant qu'un dégât livré diffère de 1 : le contrôle échoue sur
-    l'ancienne phrase et sur une liste vide), le dernier coup et la
-    relance, la phrase du combo dit les chiffres des réglages des couches, change
-    avec eux, ne nomme aucune couche ni le morceau, reste la même quels que soient
-    les seuils (réglés plus haut, ou plus nombreux) et échoue sans ces réglages, la
-    phrase de l'ultime suit la charge du réglage ;
+- Des tests EditMode (`Larsen.Tests`) :
+  - `LegendesDesCommandesTests`, les rangées : de la suite (trois appuis, trois
+    coups) à la pause, chaque action du héros avec sa rangée ; une arme qui n'enchaîne
+    pas montre un seul appui et un seul coup, entier comme replié ; chaque bouton dans
+    chaque famille (lettres, formes, touches et souris, ZQSD et WASD) ; changer une
+    liaison change son icône et rien d'autre ; une liaison sans icône, une action sans
+    liaison de la famille, un dessin manquant, un quatrième coup sans pictogramme
+    échouent ; les dessins livrés se lisent et portent leurs étiquettes, un dessin se
+    trace de ses couleurs et un texte fautif est refusé en nommant sa ligne ;
+    l'appareil du joueur (`InputTestFixture`) : sans manette le clavier, une manette
+    branchée prend la main, une DualShock donne ses formes, le dernier appareil
+    utilisé change les boutons, un stick à peine poussé et la souris qui bouge ne
+    changent rien, et le panneau montré prend les boutons d'une touche pressée ;
+  - `LegendesDesCommandesTests`, les lignes en texte de la page de la pause et les
+    phrases de règles : une ligne par action et une pour la pause ; une liaison
+    changée change le texte ; une action sans verbe, une liaison sans nom français,
+    une action sans manette ou sans clavier, un jeu sans ligne échouent ; les touches
+    courtes d'équiper (« B | F ») ; aucune des cinq phrases de la page ne dit
+    « anneau » ; la phrase de la vie dit que chaque coup éteint des carrés (et jamais
+    « un carré » tant qu'un dégât livré diffère de 1), le dernier coup et la relance ;
+    la phrase du combo dit les chiffres des réglages des couches, change avec eux, ne
+    nomme aucune couche ni le morceau, et échoue sans ces réglages ; la phrase de
+    l'ultime suit la charge du réglage ;
   - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
-    sans entrée ; un texte par ligne et aucun autre (aucune des cinq phrases de règles
-    n'y est) ; un fond opaque ; le rectangle égal
-    à la formule des réglages, qui ne compte que les lignes ; chaque texte tient dans
-    sa hauteur (un panneau trop étroit est vu fautif) et n'y laisse aucune rangée vide
-    (des rangées de trop sont vues) ; sans ses phrases, le haut du panneau est sous les
-    cases à 720 de haut, et un panneau rallongé jusque dans les cases est vu
-    fautif ; le panneau se cache tant qu'un écran a pris la main, rappel
-    compris ; ce qui se voit se décide en une fonction pure (écran ouvert : rien ;
-    combat : la toile et le rappel ; sinon la toile et le panneau) ; le rappel dit
-    « Pause, commandes et règles : Start | Échap » tiré de la ligne de la pause, n'est
-    pas dans les textes du panneau, ne reçoit aucune entrée, a les couleurs et la
-    taille des réglages, tient sur sa rangée et se pose en bas à gauche à la marge, et
-    une liaison de la pause changée (Échap pour Tab) le change ; et la géométrie : à
-    1280 × 720, 1600 × 900, 1920 × 1080 et
-    1280 × 800 (Steam Deck), avec la caméra de la scène, ni le héros ni aucun de 32
-    points du cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne
-    tombent sous le panneau, ni sous le rappel. Un panneau ou un rappel agrandi
-    jusqu'au centre est vu fautif, et un
-    `rayonDeLaZone` doublé dans la donnée déplace la borne et fait couvrir le disque ;
-    et, aux mêmes quatre tailles, le rectangle du panneau ne coupe ni les cases de
-    l'équipement de la scène, ni la rangée du combo, ni la Vie, ni l'Ultime, chacun
-    tiré de la fonction de son écran (un rectangle vide est une faute) : un panneau
-    rallongé jusqu'aux cases est vu fautif ;
+    sans entrée ; les rangées des légendes posées en icônes dans chaque famille (une
+    icône par bouton, par pointe et par coup, chacune sa texture, son signe et sa
+    forme) ; aucune phrase (les seuls textes sont des signes d'un mot) ; les boutons de
+    la famille ; une arme qui n'enchaîne pas (la masse de ferraille) montre un seul
+    coup dès que le panneau la voit ; les boutons se dérivent de nouveau quand le
+    panneau se remontre (une liaison changée sous la pause), et quand l'appareil
+    change pendant qu'il se montre ; une liaison de la pause changée change la rangée
+    repliée ; un signe trop long élargit son bouton sans rapetisser ; l'allumage :
+    rien avant le premier coup, puis chaque coup (les trois de la suite, le coup de
+    dash, la parade, la spéciale, l'ultime) allume son pictogramme, lui seul, entier
+    et replié, pendant sa durée, et plus rien après ; un dash n'allume rien ; le fond
+    opaque, les couleurs des icônes et des signes ; le rectangle égal à la formule des
+    réglages sur sept lignes ; les rectangles entier et replié tiennent 380 × 312 et
+    380 × 44, leurs icônes dedans, dans chaque famille (un panneau trop haut, une
+    icône hors du panneau, un panneau sans icône sont vus) ; le haut du panneau est
+    sous les cases à 720 de haut ; le panneau se cache tant qu'un écran a pris la
+    main ; ce qui se voit se décide en une fonction pure ; sans héros, sans réglage ou
+    sans dessins, il ne fabrique rien ; avec une run, entier avant le départ, replié
+    une fois partie, caché sous la pause et la run finie, entier après la mort ;
+    face au boss, replié pendant le combat, caché le boss tombé, entier après la
+    remise ; et la géométrie : à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800
+    (Steam Deck), avec la caméra de la scène, ni le héros ni aucun de 32 points du
+    cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne tombent sous
+    le panneau, ni sous la rangée repliée ; un panneau ou une rangée agrandis jusqu'au
+    centre sont vus fautifs, et un `rayonDeLaZone` doublé dans la donnée déplace la
+    borne et fait couvrir le disque ; aux mêmes quatre tailles, le rectangle ne coupe
+    ni les cases, ni la rangée du combo, ni la Vie, ni l'Ultime ;
   - `BandeauDeLAreneTests` : la phrase exacte de chaque état de la salle, dans une
     run (le rang, le point médian, l'état, « Halte ») et sans run (l'état seul, la
     majuscule, rien en attente) ; rien sans salle, avec une salle éteinte ou
@@ -7024,63 +7051,61 @@ De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
     borne, ni la jauge, ni le cercle de départ, qui tient à l'écran (un bandeau
     douze fois plus haut, ou étendu à tout l'écran, est vu fautif) ;
   - `JaugeDeVieTests`, `CompteurDuComboTests` : les mots « Vie » et « combo » ;
-  - `CouleurDuDangerTests` : les couleurs du panneau et des deux mots ;
+  - `CouleurDuDangerTests` : les couleurs du panneau fabriqué dans chaque famille (le
+    fond, chaque icône, chaque couleur de sa texture, chaque signe, le pictogramme
+    allumé), celles des chiffres des dégâts et des deux mots ; un allumage ou un
+    chiffre forgé dans la famille du danger est vu ;
   - `AreneTests` : l'arène porte un seul panneau, relié au héros et à ses réglages, un
     seul bandeau, relié au héros ; l'un et l'autre suivent la salle et la run de la
     scène ; et aucune toile n'est posée dans la scène ;
-  - `PanneauDesCommandesTests` : avec une run, le panneau entier avant le départ, le
-    rappel seul une fois la run partie (en combat, salle nettoyée, après la pause),
-    tout caché sous la pause et la run finie, entier après la mort et la relance ;
-    face au boss (`FaceAuBoss`), le panneau entier avant l'entrée, le rappel seul
-    pendant le combat sans que la run parte, tout caché le boss tombé, entier
-    après la remise ;
   - `BandeauDeLAreneTests` face au boss : « Boss » seul pendant le combat, quel que
     soit l'état de la salle (la phrase tient dans le bandeau) ; caché sous la pause
     et le boss tombé ; après la remise, la phrase d'avant l'entrée ;
   - `SalleEnSceneTests` : sans run, le bandeau suit la salle de l'attente à la porte
-    ouverte, et pendant le combat le panneau ne laisse que le rappel de la pause
-    (fond et textes éteints, rappel allumé), puis revient entier la salle nettoyée ;
+    ouverte, et pendant le combat le panneau se replie en sa rangée d'icônes
+    (fond et icônes du panneau entier éteints, rangée repliée allumée), puis revient
+    entier la salle nettoyée ;
   - `RunEnSceneTests` : sur la run du jeu, le bandeau dit « Salle 1 sur 12 », le
-    compte, la vague, « Salle n sur 12 · nettoyée » et « Halte », et le panneau ne
-    garde que son rappel dès le départ ;
+    compte, la vague, « Salle n sur 12 · nettoyée » et « Halte », et le panneau se
+    replie dès le départ ;
   - `ReglesDuHerosTests` : les deux tableaux de réglages du panneau (celui de
     « Le héros » et celui-ci).
 - La capture `-larsenScenario mannequin`, regardée à l'œil : le héros placé là où
   le texte du mannequin, au point du monde, passerait sous le panneau des commandes,
   le nom « Mannequin : frappez-le pour essayer vos gestes » entier à côté du panneau ;
   puis le coup hors du temps, le nom tu et le chiffre « 15 » entier au-dessus du
-  mannequin ; puis la salle lancée, le panneau replié sur son rappel, le héros au
+  mannequin ; puis la salle lancée, le panneau replié, le héros au
   même endroit : le nom reste à son point, au-dessus du mannequin, et ne monte pas sur
   la ligne « Vie ». Chaque scénario échoue si le rectangle du texte sort de la photo ou
   coupe un rectangle de l'interface ; le dernier, aussi si le panneau reste entier, si
-  le rappel ne se voit pas, si le texte n'est pas à son point du monde ou touche la
+  la rangée repliée ne se voit pas, si le texte n'est pas à son point du monde ou touche la
   ligne « Vie ».
 - La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
   ennemi, le cercle de départ à droite du héros, le bandeau qui dit « Salle 1 sur
   12 », le mannequin qui
-  porte son nom, le panneau réduit à ses lignes de commandes et arrêté sous les trois
+  porte son nom, le panneau entier en icônes et arrêté sous les trois
   cases de l'équipement, « Vie » et les cinq carrés lisibles, la rangée
   fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
   mannequin d'un coup hors du temps, son nom tu et le chiffre « 15 » écrit au-dessus de lui ;
   puis la salle lancée, un ennemi à
-  portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
+  portée qui annonce son coup sur le héros, le panneau replié en une rangée d'icônes, le
   bandeau qui dit « Salle 1 sur 12 · vague 1 dans N temps », combo affiché (le nombre flottant et la rangée
   « Combo 6 » aux marques allumées), la zone entière visible et rien qui passe sur le
-  héros ; enfin la salle en combat sans l'ennemi, seule la ligne de rappel de la pause
-  au coin bas gauche. La chute se photographie avec la mort (`-larsenScenario mort`).
+  héros ; enfin la salle en combat sans l'ennemi, seule la rangée repliée au coin bas
+  gauche. La chute se photographie avec la mort (`-larsenScenario mort`).
 
 ### Ce que le propriétaire essaie manette en main
 
-Il lance le build sans rien savoir et lit les commandes à l'écran, sans être frappé :
-la salle attend. Il essaie ses cinq gestes sur le mannequin, entre dans le cercle,
-puis joue la salle d'un trait. Il dit si chaque geste juste se sent, la parade
-comprise (LB, ou le clic droit) ;
-si le panneau lui manque une fois réduit à son rappel par le départ de la run, si le bandeau lui
-suffit sans phrase de règle, et s'il le gêne :
-leur taille, leur place, la lisibilité du texte au
-canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du son à
-l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et le
-retouche à la main.
+Il lance le build sans rien savoir et lit le panneau à l'écran, sans être frappé :
+la salle attend. Il touche le clavier, puis reprend la manette, et dit si les
+boutons suivent. Il essaie ses gestes sur le mannequin, retrouve le coup de dash
+dans le panneau sans lire un mot, entre dans le cercle, puis joue la salle d'un
+trait. Il dit si l'icône qui s'allume quand un coup part l'aide ou le distrait, si
+le panneau replié lui suffit pendant le combat, si le bandeau lui suffit sans phrase
+de règle, et s'ils le gênent : leur taille, leur place, la lisibilité des icônes et
+des signes au canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du
+son à l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et
+le retouche à la main.
 
 ## Les salles
 
@@ -7327,7 +7352,7 @@ combat atteint.
   objet en jeu). Un point se voit s'il tombe à l'écran, devant la caméra, hors
   des rectangles de l'interface : la jauge de vie, la jauge de l'ultime, la
   rangée du combo, les cases de l'équipement, le compteur de la bourse, le
-  bandeau et le rappel de la pause, chacun calculé de ses réglages par la
+  bandeau et la rangée repliée du panneau, chacun calculé de ses réglages par la
   fonction de son écran (`JaugeDeVie.Rectangle`, `JaugeDeLUltime.Rectangle`,
   `CompteurDuCombo.RectangleDeLaRangee`, `EmplacementsDuHeros.Rectangle`,
   `BourseDuHeros.Rectangle`, `BandeauDeLArene.Rectangle`,
@@ -10615,7 +10640,7 @@ centré sur le centre de la porte relevé de `hauteurDesMots` et projeté par la
 caméra ; ramené dans l'écran à `margeDesMots`, et descendu sous chaque rectangle
 de l'interface qu'il toucherait : ceux des repères au bord, plus le panneau des
 commandes entier tant qu'il se montre (avant la run, quand seul le mot « boss »
-se voit ; replié, il ne laisse que son rappel). Sans place, il se cache, et sa porte garde son
+se voit ; replié, il ne laisse que sa rangée). Sans place, il se cache, et sa porte garde son
 losange au bord. Les mots se taisent en combat, sous la pause, le héros tombé et
 la run finie. Leur toile ne reçoit aucune entrée, sous la pause et l'écran de
 mort.
@@ -10915,7 +10940,7 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     entre les deux le délai du départ du morceau du boss, où rien ne joue ; une
     mesure qui garderait ce délai, ou l'une des pauses, est vue fausse ;
   - le bandeau dit chaque phrase de la run, halte comprise ; le panneau ne garde
-    que son rappel dès le départ ; le compteur de la bourse monte avec une note à
+    que sa rangée repliée dès le départ ; le compteur de la bourse monte avec une note à
     chaque gain et revient à zéro à la mort ; les mots disent, à chaque salle
     nettoyée et à chaque halte, le mot de chaque porte proposée, « halte » compris,
     et « boss » seul à la troisième halte, jamais « fin »

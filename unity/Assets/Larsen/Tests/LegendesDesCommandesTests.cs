@@ -4,7 +4,9 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.DualShock;
 using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
@@ -558,5 +560,316 @@ namespace Larsen.Tests
             if (Keyboard.current == null) Assert.That(nom, Is.Null, "aucun clavier, et pourtant un nom : " + nom);
             else Assert.That(nom, Is.Not.Empty, "un clavier existe et la touche w n'a pas de nom");
         }
-    }
+
+        // ------------------------------- les rangées du panneau en icônes
+
+        List<RangeeDuPanneau> Rangees(FamilleDAppareil famille, int coups = 3) => LegendesDesCommandes.Rangees(heros, temps, coups, famille, Azerty, DessinsLivres().Connait);
+
+        // Les dessins livrés des icônes, lus une fois par test.
+        DessinDesIcones dessins;
+        DessinDesIcones DessinsLivres()
+        {
+            if (dessins != null) return dessins;
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(reglages, Is.Not.Null, "les réglages du héros ne sont pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(reglages.dessinsDesIcones, Is.Not.Null, "les réglages du héros n'ont pas les dessins des icônes");
+            return dessins = DessinDesIcones.Lire(reglages.dessinsDesIcones.text);
+        }
+
+        [TearDown]
+        public void RangerLesDessins()
+        {
+            dessins?.Detruire();
+            dessins = null;
+        }
+
+        static IconeDuPanneau BoutonDe(List<RangeeDuPanneau> rangees, string action) => rangees.SelectMany(r => r.boutons).First(b => b.action == action);
+
+        // Rouge d'abord : autant d'appuis d'attaque que la suite a de coups, puis ses coups ; le dash puis l'attaque, puis le
+        // coup de dash ; la parade, la spéciale, l'ultime ; puis marcher, dasher, équiper, la pause, chacun son bouton puis
+        // son pictogramme. Chaque action du héros a sa rangée.
+        [Test]
+        public void LesRangeesVontDeLaSuiteALaPauseEtChaqueActionASaRangee()
+        {
+            var rangees = Rangees(FamilleDAppareil.Lettres);
+            Assert.That(rangees.Select(r => r.nom), Is.EqualTo(new[] { "suite", "coup-de-dash", "parade", "speciale", "ultime", "marcher", "dasher", "equiper", "pause" }));
+            Assert.That(rangees[0].boutons.Select(b => b.action), Is.EqualTo(new[] { "Attaque", "Attaque", "Attaque" }));
+            Assert.That(rangees[0].coups.Select(c => c.dessin), Is.EqualTo(new[] { "coup-1", "coup-2", "coup-3" }));
+            Assert.That(rangees[1].boutons.Select(b => b.action), Is.EqualTo(new[] { "Dash", "Attaque" }));
+            Assert.That(rangees[1].coups.Single().coup, Is.EqualTo(LegendesDesCommandes.COUP_DE_DASH));
+            Assert.That(rangees.Skip(5).Select(r => r.boutons.Single().action), Is.EqualTo(new[] { "Marche", "Dash", "Equiper", "Ouvrir" }));
+            Assert.That(rangees.Skip(5).Select(r => r.coups.Single().coup), Has.All.Null, "marcher, dasher, équiper ou la pause s'allumeraient comme un coup");
+            var montrees = rangees.SelectMany(r => r.boutons).Select(b => b.action).Distinct();
+            Assert.That(montrees, Is.SupersetOf(LegendesDesCommandes.ActionsPubliques(heros).Select(a => a.name)), "une action du héros n'a pas de rangée");
+        }
+
+        // Une arme qui n'enchaîne pas (un seul coup) montre un seul appui et un seul coup, entier comme replié.
+        [Test]
+        public void UneArmeQuiNEnchainePasMontreUnSeulCoup()
+        {
+            var rangees = Rangees(FamilleDAppareil.Lettres, 1);
+            Assert.That(rangees[0].boutons, Has.Count.EqualTo(1));
+            Assert.That(rangees[0].coups.Select(c => c.coup), Is.EqualTo(new[] { "coup-1" }));
+            var repliee = LegendesDesCommandes.RangeeRepliee(heros, temps, 1, FamilleDAppareil.Lettres, Azerty, DessinsLivres().Connait);
+            Assert.That(repliee.Where(i => i.coup != null).Select(i => i.coup), Is.EqualTo(new[] { "coup-1", "coup-de-dash", "parade", "speciale", "ultime" }));
+            Assert.That(repliee.Last().action, Is.EqualTo("Ouvrir"));
+            Assert.Throws<InvalidOperationException>(() => Rangees(FamilleDAppareil.Lettres, 0), "une suite sans coup donne une rangée vide");
+        }
+
+        // Un bouton se lit dans les liaisons de la famille : la lettre et sa partie allumée sur une manette à lettres, la forme
+        // sur une PlayStation, la touche et son nom dans la disposition du joueur, ou la souris et son bouton.
+        [Test]
+        public void LesBoutonsSeLisentDansLesLiaisonsDeLaFamille()
+        {
+            var lettres = Rangees(FamilleDAppareil.Lettres);
+            Assert.That(BoutonDe(lettres, "Attaque"), Is.EqualTo(new IconeDuPanneau("Attaque", "losange", "ouest", "X", null, null)));
+            Assert.That(BoutonDe(lettres, "Dash"), Is.EqualTo(new IconeDuPanneau("Dash", "losange", "sud", "A", null, null)));
+            Assert.That(BoutonDe(lettres, "Parade"), Is.EqualTo(new IconeDuPanneau("Parade", "tranche", "presse", "LB", null, null)));
+            Assert.That(BoutonDe(lettres, "Speciale").signe, Is.EqualTo("Y"));
+            Assert.That(BoutonDe(lettres, "Ultime").signe, Is.EqualTo("RB"));
+            Assert.That(BoutonDe(lettres, "Equiper").signe, Is.EqualTo("B"));
+            Assert.That(BoutonDe(lettres, "Marche").dessin, Is.EqualTo("stick"));
+            Assert.That(BoutonDe(lettres, "Ouvrir"), Is.EqualTo(new IconeDuPanneau("Ouvrir", "menu", "presse", "Start", null, null)));
+
+            var formes = Rangees(FamilleDAppareil.PlayStation);
+            Assert.That(BoutonDe(formes, "Attaque"), Is.EqualTo(new IconeDuPanneau("Attaque", "losange", "ouest", null, "forme-carre", null)));
+            Assert.That(BoutonDe(formes, "Dash").forme, Is.EqualTo("forme-croix"));
+            Assert.That(BoutonDe(formes, "Speciale").forme, Is.EqualTo("forme-triangle"));
+            Assert.That(BoutonDe(formes, "Equiper").forme, Is.EqualTo("forme-rond"));
+            Assert.That(BoutonDe(formes, "Parade").signe, Is.EqualTo("L1"));
+            Assert.That(BoutonDe(formes, "Ultime").signe, Is.EqualTo("R1"));
+
+            var clavier = Rangees(FamilleDAppareil.Clavier);
+            Assert.That(BoutonDe(clavier, "Attaque"), Is.EqualTo(new IconeDuPanneau("Attaque", "souris", "gauche", null, null, null)));
+            Assert.That(BoutonDe(clavier, "Parade").allume, Is.EqualTo("droite"));
+            Assert.That(BoutonDe(clavier, "Dash"), Is.EqualTo(new IconeDuPanneau("Dash", "touche", null, "Espace", null, null)));
+            Assert.That(BoutonDe(clavier, "Marche").signe, Is.EqualTo("ZQSD"), "sur un AZERTY, marcher n'est pas ZQSD");
+            Assert.That(BoutonDe(clavier, "Ouvrir").signe, Is.EqualTo("Échap"));
+            Assert.That(LegendesDesCommandes.Rangees(heros, temps, 3, FamilleDAppareil.Clavier, Qwerty).SelectMany(r => r.boutons).First(b => b.action == "Marche").signe, Is.EqualTo("WASD"));
+        }
+
+        // Rouge d'abord : changer une liaison change son icône, et rien d'autre ; le reste du panneau ne bouge pas.
+        [Test]
+        public void ChangerUneLiaisonChangeSonIconeSansToucherAuPanneau()
+        {
+            var avant = Rangees(FamilleDAppareil.Lettres);
+            heros.Parade.ApplyBindingOverride(heros.Parade.bindings.ToList().FindIndex(l => l.path == "<Gamepad>/leftShoulder"), "<Gamepad>/rightTrigger");
+            var apres = Rangees(FamilleDAppareil.Lettres);
+            Assert.That(BoutonDe(apres, "Parade"), Is.EqualTo(new IconeDuPanneau("Parade", "gachette", "presse", "RT", null, null)), "la parade ne suit pas sa liaison");
+            Assert.That(apres.Select(r => r.nom), Is.EqualTo(avant.Select(r => r.nom)));
+            for (int i = 0; i < avant.Count; i++)
+            {
+                if (avant[i].nom == "parade") continue;
+                Assert.That(apres[i].boutons, Is.EqualTo(avant[i].boutons), "la rangée « " + avant[i].nom + " » a changé avec la liaison de la parade");
+                Assert.That(apres[i].coups, Is.EqualTo(avant[i].coups));
+            }
+        }
+
+        // Une action sans icône est une erreur, jamais une case vide : une action ajoutée aux entrées sans rangée, une liaison
+        // sans dessin, une action sans liaison de la famille, un dessin manquant.
+        [Test]
+        public void UneActionSansIconeEchoue()
+        {
+            heros.Parade.ApplyBindingOverride(heros.Parade.bindings.ToList().FindIndex(l => l.path == "<Gamepad>/leftShoulder"), "<Gamepad>/rightStickPress");
+            var liaison = Assert.Throws<InvalidOperationException>(() => Rangees(FamilleDAppareil.Lettres));
+            Assert.That(liaison.Message, Does.Contain("Parade").And.Contain("rightStickPress").And.Contain("icône"));
+            heros.Parade.RemoveAllBindingOverrides();
+
+            var sansManette = ActionDEssai("Marche", null, "<Keyboard>/w");
+            var aucune = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Bouton(sansManette, FamilleDAppareil.Lettres, Azerty));
+            Assert.That(aucune.Message, Does.Contain("Marche").And.Contain("manette"));
+            sansManette.Dispose();
+
+            var manquant = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Rangees(heros, temps, 3, FamilleDAppareil.Lettres, Azerty, nom => nom != "parade"));
+            Assert.That(manquant.Message, Does.Contain("parade").And.Contain("dessinée"));
+            var sansCoup = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Rangees(heros, temps, 4, FamilleDAppareil.Lettres, Azerty, DessinsLivres().Connait));
+            Assert.That(sansCoup.Message, Does.Contain("coup-4"), "un quatrième coup sans pictogramme passe");
+        }
+
+        // Une action ajoutée aux entrées du héros, lue par réflexion, sans rangée, échoue en se nommant.
+        [Test]
+        public void UneActionAjouteeSansRangeeEchoue()
+        {
+            var entrees = new EntreesDEssai();
+            Assert.That(LegendesDesCommandes.ActionsPubliques(entrees).Select(a => a.name), Does.Contain("Saut"));
+            Assert.That(typeof(EntreesDuHeros).GetFields(BindingFlags.Public | BindingFlags.Instance).Where(f => f.FieldType == typeof(InputAction)).Select(f => ((InputAction)f.GetValue(heros)).name),
+                Is.EquivalentTo(new[] { "Marche", "Attaque", "Dash", "Parade", "Speciale", "Ultime", "Equiper" }),
+                "les actions du héros ont changé : une action nouvelle doit avoir sa rangée, et ce test aussi");
+            var dessinsLivres = DessinsLivres();
+            Assert.That(new[] { "marcher", "dasher", "equiper", "pause", "coup-1", "coup-2", "coup-3", "coup-de-dash", "parade", "speciale", "ultime", "puis" }, Has.All.Matches<string>(dessinsLivres.Connait),
+                "un pictogramme n'est pas dessiné");
+        }
+
+        // ------------------------------- les dessins
+
+        // Chaque dessin dont le panneau se sert existe ; les formes d'une PlayStation, les quatre parties du losange et les
+        // trois boutons de la souris ont leur étiquette.
+        [Test]
+        public void LesDessinsLivresSeLisentEtPortentLeursEtiquettes()
+        {
+            var lus = DessinsLivres();
+            foreach (var nom in new[] { "losange", "tranche", "gachette", "stick", "menu", "touche", "souris", "forme-triangle", "forme-rond", "forme-carre", "forme-croix" })
+                Assert.That(lus.Connait(nom), Is.True, "le dessin « " + nom + " » manque");
+            foreach (var etiquette in new[] { "nord", "est", "sud", "ouest" }) Assert.That(lus.Boite("losange", etiquette), Is.Not.Null, "le losange n'a pas « " + etiquette + " »");
+            foreach (var etiquette in new[] { "gauche", "droite", "milieu" }) Assert.That(lus.Boite("souris", etiquette), Is.Not.Null, "la souris n'a pas « " + etiquette + " »");
+            Assert.That(lus.Boite("touche", "signe"), Is.Not.Null, "la touche n'a pas où poser son nom");
+            Assert.That(lus.Boite("losange", "rien"), Is.Null);
+        }
+
+        // Rouge d'abord : un dessin se trace à la résolution demandée, la partie allumée de la couleur allumée et le reste de
+        // la couleur du dessin ; hors des formes, rien ; un texte qui ne se lit pas est refusé en nommant sa ligne.
+        [Test]
+        public void UnDessinSeTraceEtUnTexteFautifEstRefuse()
+        {
+            var dessin = DessinDesIcones.Lire("dessin essai\npave 0 0 0.5 1 0 @allume\npave 0.5 0 0.5 0.5 0\n");
+            try
+            {
+                var texture = dessin.Texture("essai", 8, Color.blue, "allume", Color.white);
+                Assert.That(texture.width, Is.EqualTo(8));
+                Assert.That(texture.GetPixel(1, 6), Is.EqualTo(Color.white), "la partie allumée n'est pas de la couleur allumée");
+                Assert.That(texture.GetPixel(6, 1), Is.EqualTo(Color.blue), "la partie éteinte n'est pas de la couleur du dessin");
+                Assert.That(texture.GetPixel(6, 6).a, Is.EqualTo(0), "hors des formes, l'icône n'est pas transparente");
+                Assert.That(dessin.Texture("essai", 8, Color.blue, "allume", Color.white), Is.SameAs(texture), "le dessin est tracé deux fois");
+                var eteinte = dessin.Texture("essai", 8, Color.blue);
+                Assert.That(eteinte.GetPixel(1, 6), Is.EqualTo(Color.blue), "sans étiquette allumée, la partie s'allume quand même");
+            }
+            finally
+            {
+                dessin.Detruire();
+            }
+            foreach (var (texte, ligne) in new[]
+            {
+                ("dessin a\nspirale 0 0 1\n", "ligne 2"),
+                ("dessin a\ndisque 0 0\n", "ligne 2"),
+                ("dessin a\ndisque 0 0 x\n", "ligne 2"),
+                ("disque 0 0 1\n", "ligne 1"),
+                ("dessin a\ndisque 0 0 1\ndessin a\ndisque 0 0 1\n", "ligne 3"),
+                ("dessin a\nforme 0 0 1 1 2 2\n", "ligne 2"),
+                ("dessin a\ndessin b\ndisque 0 0 1\n", "ligne 2"),
+            })
+            {
+                var erreur = Assert.Throws<FormatException>(() => DessinDesIcones.Lire(texte), "le texte « " + texte.Replace("\n", " / ") + " » passe");
+                Assert.That(erreur.Message, Does.Contain(ligne), "l'erreur ne nomme pas la ligne fautive : " + erreur.Message);
+            }
+            Assert.Throws<FormatException>(() => DessinDesIcones.Lire(""));
+            Assert.Throws<FormatException>(() => DessinDesIcones.Lire("dessin vide\n"));
+        }
+
+        // ------------------------------- l'appareil du joueur
+
+        // Le dernier appareil qui a donné une entrée choisit les boutons : une DualShock donne ses formes, une manette à
+        // lettres ses lettres, une touche ou un clic le clavier ; une manette qui ne fait que bruire ne change rien. Avant
+        // toute entrée, la manette branchée, sinon le clavier.
+        public class LAppareilDuJoueur : InputTestFixture
+        {
+            Keyboard clavier;
+            Mouse souris;
+
+            public override void Setup()
+            {
+                base.Setup();
+                AppareilDuJoueur.Remettre();
+                clavier = InputSystem.AddDevice<Keyboard>();
+                souris = InputSystem.AddDevice<Mouse>();
+                AppareilDuJoueur.Ecouter();
+            }
+
+            public override void TearDown()
+            {
+                AppareilDuJoueur.Remettre();
+                base.TearDown();
+            }
+
+            [Test]
+            public void SansManetteLeClavierEtUneManetteBrancheeLaPrend()
+            {
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Clavier), "sans manette, les boutons ne sont pas ceux du clavier");
+                var manette = InputSystem.AddDevice<Gamepad>();
+                manette.MakeCurrent();
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Lettres), "une manette branchée avant toute entrée ne prend pas la main");
+            }
+
+            [Test]
+            public void UneDualShockDonneSesFormes()
+            {
+                var dualShock = InputSystem.AddDevice<DualShock4GamepadHID>();
+                Press(dualShock.buttonSouth);
+                Release(dualShock.buttonSouth);
+                Assert.That(AppareilDuJoueur.Dernier, Is.SameAs(dualShock));
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.PlayStation), "une DualShock ne donne pas ses formes");
+                using (var heros = new EntreesDuHeros())
+                using (var temps = new EntreesDuTemps())
+                {
+                    var rangees = LegendesDesCommandes.Rangees(heros, temps, 3, AppareilDuJoueur.Famille, touche => touche);
+                    var attaque = rangees.SelectMany(r => r.boutons).First(b => b.action == "Attaque");
+                    Assert.That(attaque.forme, Is.EqualTo("forme-carre"));
+                    Assert.That(attaque.signe, Is.Null, "une DualShock porte une lettre");
+                }
+            }
+
+            [Test]
+            public void LeDernierAppareilUtiliseChangeLesBoutons()
+            {
+                var manette = InputSystem.AddDevice<Gamepad>();
+                Press(manette.buttonWest);
+                Release(manette.buttonWest);
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Lettres), "un bouton de manette ne donne pas ses lettres");
+                Press(clavier.spaceKey);
+                Release(clavier.spaceKey);
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Clavier), "une touche ne donne pas le clavier");
+                Press(manette.leftShoulder);
+                Release(manette.leftShoulder);
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Lettres), "la manette reprise ne rend pas ses lettres");
+                Press(souris.rightButton);
+                Release(souris.rightButton);
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Clavier), "un clic ne donne pas le clavier");
+            }
+
+            [Test]
+            public void UneManetteQuiBruitOuUneSourisQuiBougeNeChangeRien()
+            {
+                var manette = InputSystem.AddDevice<Gamepad>();
+                Press(clavier.spaceKey);
+                Release(clavier.spaceKey);
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Clavier));
+                Set(manette.leftStick, new UnityEngine.Vector2(0.1f, 0));
+                Move(souris.position, new UnityEngine.Vector2(300, 200));
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Clavier), "un stick à peine poussé ou la souris qui bouge prend la main");
+                Set(manette.leftStick, new UnityEngine.Vector2(1, 0));
+                Assert.That(AppareilDuJoueur.Famille, Is.EqualTo(FamilleDAppareil.Lettres), "un stick poussé à fond ne prend pas la main");
+            }
+
+            // Le panneau montré prend les boutons du dernier appareil : une touche pressée change ses boutons.
+            [Test]
+            public void LePanneauMontrePrendLesBoutonsDuDernierAppareil()
+            {
+                var manette = InputSystem.AddDevice<Gamepad>();
+                Press(manette.buttonSouth);
+                Release(manette.buttonSouth);
+                var reglages = HerosTests.ReglageLivre();
+                var objet = new GameObject("Héros d'essai");
+                var panneauObjet = new GameObject("Panneau d'essai");
+                try
+                {
+                    var controle = objet.AddComponent<ControleDuHeros>();
+                    controle.reglages = reglages;
+                    var panneau = panneauObjet.AddComponent<PanneauDesCommandes>();
+                    panneau.heros = controle;
+                    panneau.NomDeLaTouche = touche => touche.ToUpperInvariant();
+                    panneau.Fabriquer();
+                    Assert.That(panneau.FamilleDerivee, Is.EqualTo(FamilleDAppareil.Lettres));
+                    Press(clavier.escapeKey);
+                    Release(clavier.escapeKey);
+                    panneau.Actualiser();
+                    Assert.That(panneau.FamilleDerivee, Is.EqualTo(FamilleDAppareil.Clavier), "une touche pressée ne change pas les boutons du panneau montré");
+                    Assert.That(panneau.Icones.First(i => i.donnee.action == "Dash").signe.text, Is.EqualTo("Espace"));
+                }
+                finally
+                {
+                    Object.DestroyImmediate(panneauObjet);
+                    Object.DestroyImmediate(objet);
+                    Object.DestroyImmediate(reglages);
+                }
+            }
+        }    }
 }

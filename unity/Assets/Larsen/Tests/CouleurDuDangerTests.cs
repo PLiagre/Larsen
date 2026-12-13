@@ -262,9 +262,25 @@ namespace Larsen.Tests
             return lues;
         }
 
-        // Le panneau des commandes fabriqué pour un héros d'essai et son morceau : son fond et chaque texte, tels que le
-        // joueur les voit.
+        // Le panneau des commandes fabriqué pour un héros d'essai et son morceau, dans chaque famille de boutons : son fond,
+        // chaque icône (sa teinte et chaque couleur de sa texture), chaque signe, tels que le joueur les voit, puis le
+        // pictogramme d'un coup allumé.
         static IEnumerable<(string ou, Color couleur)> CouleursDuPanneau()
+        {
+            var lues = new List<(string ou, Color couleur)>();
+            foreach (FamilleDAppareil famille in Enum.GetValues(typeof(FamilleDAppareil))) lues.AddRange(CouleursDuPanneau(famille));
+            return lues;
+        }
+
+        // Les couleurs opaques d'une texture d'icône, chacune une fois.
+        static IEnumerable<Color> CouleursDeLaTexture(Texture texture)
+        {
+            var lisible = texture as Texture2D;
+            Assert.That(lisible, Is.Not.Null, "une icône n'a pas de texture lisible : sa couleur ne serait pas lue");
+            return lisible.GetPixels().Where(p => p.a > 0).Select(p => new Color(p.r, p.g, p.b, 1)).Distinct();
+        }
+
+        static IEnumerable<(string ou, Color couleur)> CouleursDuPanneau(FamilleDAppareil famille)
         {
             var lues = new List<(string ou, Color couleur)>();
             var reglages = HerosTests.ReglageLivre();
@@ -279,12 +295,22 @@ namespace Larsen.Tests
             controle.horloge = horloge;
             var panneau = new GameObject("Panneau d'essai").AddComponent<PanneauDesCommandes>();
             panneau.heros = controle;
+            panneau.FamilleImposee = famille;
+            string ou = "panneau des commandes fabriqué (" + famille + "), ";
             try
             {
                 panneau.Fabriquer();
                 Assert.That(panneau.Fond, Is.Not.Null, "le panneau n'a pas de fond : sa couleur ne serait pas lue");
-                Assert.That(panneau.Textes, Is.Not.Empty, "le panneau n'a aucun texte : sa couleur ne serait pas lue");
-                foreach (var graphique in panneau.Toile.GetComponentsInChildren<Graphic>(true)) lues.Add(("panneau des commandes fabriqué, " + graphique.name, graphique.color));
+                Assert.That(panneau.Icones, Is.Not.Empty, "le panneau n'a aucune icône : sa couleur ne serait pas lue");
+                foreach (var graphique in panneau.Toile.GetComponentsInChildren<Graphic>(true)) lues.Add((ou + graphique.name, graphique.color));
+                foreach (var image in panneau.Toile.GetComponentsInChildren<RawImage>(true))
+                    foreach (var couleur in CouleursDeLaTexture(image.texture))
+                        lues.Add((ou + image.name + ", sa texture teintée", couleur * image.color));
+                // Le coup qui part allume son pictogramme : sa couleur se lit aussi.
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.right), Is.True, "l'attaque d'essai ne part pas");
+                var allumee = panneau.Icones.Where(i => !i.donnee.EstUnBouton && i.donnee.coup == panneau.CoupAllume).ToList();
+                Assert.That(allumee, Is.Not.Empty, "aucun pictogramme ne s'allume : sa couleur ne serait pas lue");
+                foreach (var icone in allumee) lues.Add((ou + icone.image.name + ", allumé", icone.image.color));
             }
             finally
             {
@@ -761,6 +787,46 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "des couleurs de l'écran se lisent comme le danger :\n" + string.Join("\n", fautes));
         }
 
+        // Les teintes des chiffres des dégâts (le blanc chaud, l'or, le rouge clair d'un coup reçu, le contour), des
+        // pictogrammes, des boutons, du bouton allumé, des signes et de l'allumage d'une icône sont lues par le parcours de
+        // l'écran, et aucune ne se lit comme le danger ; le panneau fabriqué montre l'allumage. Un allumage ou un chiffre
+        // forgé dans la famille du danger est vu.
+        [Test]
+        public void LesTeintesDesChiffresEtDesIconesSontLuesEtNeSontPasDeLaFamilleDuDanger()
+        {
+            var heros = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(heros, Is.Not.Null, "les réglages du héros ne sont pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            var attendues = new (string champ, Color couleur)[]
+            {
+                ("couleurDuChiffre", heros.couleurDuChiffre),
+                ("couleurDuChiffreDore", heros.couleurDuChiffreDore),
+                ("couleurDuChiffreRecu", heros.couleurDuChiffreRecu),
+                ("couleurDuContourDuChiffre", heros.couleurDuContourDuChiffre),
+                ("couleurDesPictogrammes", heros.couleurDesPictogrammes),
+                ("couleurDeLAllumage", heros.couleurDeLAllumage),
+                ("couleurDesBoutons", heros.couleurDesBoutons),
+                ("couleurDuBoutonAllume", heros.couleurDuBoutonAllume),
+                ("couleurDesSignes", heros.couleurDesSignes),
+            };
+            var danger = CouleurDuDanger();
+            var lues = CouleursDeLEcran();
+            foreach (var (champ, couleur) in attendues)
+            {
+                Assert.That(lues.Any(l => l.ou.EndsWith(champ, StringComparison.Ordinal) && l.couleur == couleur), Is.True, champ + " n'est pas lue par le parcours de l'écran");
+                Assert.That(DansLaFamilleDuDanger(couleur, danger), Is.False, champ + " " + Texte(couleur) + " se lit comme le danger");
+            }
+            var duPanneau = CouleursDuPanneau().ToList();
+            Assert.That(duPanneau.Any(l => l.ou.EndsWith(", allumé", StringComparison.Ordinal) && l.couleur == heros.couleurDeLAllumage), Is.True, "l'allumage du panneau fabriqué n'est pas lu");
+            Assert.That(Fautes(duPanneau, danger), Is.Empty, "une couleur du panneau fabriqué se lit comme le danger");
+
+            var forgees = new List<(string ou, Color couleur)>
+            {
+                ("allumage forgé", UneCouleurDeLaFamille()),
+                ("chiffre reçu forgé", UneCouleurDeLaFamille()),
+                ("chiffre livré", heros.couleurDuChiffre),
+            };
+            Assert.That(Fautes(forgees, danger), Has.Count.EqualTo(2), "un allumage ou un chiffre de la famille du danger n'est pas vu");
+        }
         // Un tableau de couleurs d'un réglage est lu élément par élément : les couleurs des raretes entrent dans le parcours,
         // et une rareté de la couleur du danger serait vue.
         [Test]

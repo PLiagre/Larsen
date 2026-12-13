@@ -231,8 +231,8 @@ namespace Larsen.Captures
             if (!salle.EnCombat) manque.Add("la salle n'est pas en combat : " + salle.Etat);
             if (panneau.Visible) manque.Add("le panneau entier reste sur le combat");
             if (!panneau.RappelVisible) manque.Add("le rappel de la pause ne se voit pas");
-            if (panneau.Rappel == null || !panneau.Rappel.text.StartsWith(PanneauDesCommandes.RAPPEL, StringComparison.Ordinal))
-                manque.Add("le rappel ne commence pas par « " + PanneauDesCommandes.RAPPEL + " » : « " + (panneau.Rappel != null ? panneau.Rappel.text : "") + " »");
+            if (panneau.IconesDuRappel.Count == 0 || panneau.IconesDuRappel.Count != panneau.RangeeRepliee.Count || panneau.IconesDuRappel.Any(i => !i.image.enabled))
+                manque.Add("la rangée repliée n'a pas toutes ses icônes allumées : " + panneau.IconesDuRappel.Count + " sur " + panneau.RangeeRepliee.Count);
             if (manque.Count > 0) throw new InvalidOperationException("la salle en combat ne montre pas son rappel :\n" + string.Join("\n", manque));
 
             // Le héros, ses pieds et sa tête sont dans la photo, et le rappel, au coin bas gauche, y tient sans les couvrir.
@@ -253,21 +253,17 @@ namespace Larsen.Captures
             if (fautes.Count > 0) throw new InvalidOperationException("le rappel couvre le héros :\n" + string.Join("\n", fautes));
         }
 
-        // Le panneau est fabriqué, a une ligne pour chaque action (les légendes, relues des liaisons du héros) et un texte
-        // non vide par ligne, et aucun autre.
+        // Le panneau est fabriqué, a ses rangées en icônes (les légendes, relues des liaisons du héros) et une icône posée par
+        // bouton, par pointe et par coup, et aucune phrase.
         static void VerifierLePanneau(PanneauDesCommandes panneau, ControleDuHeros controle)
         {
             if (panneau.Toile == null) throw new InvalidOperationException("le panneau des commandes n'est pas fabriqué");
-            using (var entreesDuTemps = new EntreesDuTemps())
-            {
-                var attendues = LegendesDesCommandes.Lignes(controle.Entrees, entreesDuTemps, controle.horloge.reglages, panneau.NomDeLaTouche);
-                if (panneau.Lignes.Count != attendues.Count)
-                    throw new InvalidOperationException("le panneau a " + panneau.Lignes.Count + " lignes au lieu de " + attendues.Count);
-            }
-            if (panneau.Textes.Count != panneau.Lignes.Count)
-                throw new InvalidOperationException("le panneau a " + panneau.Textes.Count + " textes pour " + panneau.Lignes.Count + " lignes");
-            foreach (var texte in panneau.Textes)
-                if (string.IsNullOrWhiteSpace(texte.text)) throw new InvalidOperationException("un texte du panneau est vide : " + texte.name);
+            if (panneau.Rangees.Count == 0) throw new InvalidOperationException("le panneau n'a aucune rangée");
+            int attendues = panneau.Rangees.Sum(r => r.boutons.Count + 1 + r.coups.Count);
+            if (panneau.Icones.Count != attendues)
+                throw new InvalidOperationException("le panneau a " + panneau.Icones.Count + " icônes au lieu de " + attendues);
+            foreach (var texte in panneau.Toile.GetComponentsInChildren<UnityEngine.UI.Text>(true))
+                if (texte.text.Contains(" ")) throw new InvalidOperationException("le panneau porte une phrase : « " + texte.text + " »");
         }
 
         // Ni le héros (pivot, pieds, tête) ni aucun point de chaque cercle ne sort de l'écran ou ne tombe sous le panneau.

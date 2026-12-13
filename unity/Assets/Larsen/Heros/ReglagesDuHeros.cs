@@ -265,14 +265,10 @@ namespace Larsen
         public float margeDuPanneau;
         [Tooltip("pixels : la largeur du panneau ; assez étroit pour que le disque du danger autour du héros, vu par la caméra, reste hors de lui")]
         public float largeurDuPanneau;
-        [Tooltip("pixels : l'espace entre le bord du panneau et son texte, sur les quatre côtés")]
+        [Tooltip("pixels : l'espace entre le bord du panneau et ses icônes, sur les quatre côtés")]
         public float rembourrageDuPanneau;
-        [Tooltip("points : la taille du texte du panneau")]
+        [Tooltip("points : la taille la plus grande d'un signe posé sur un bouton (une lettre, le nom d'une touche) ; un signe plus long se resserre")]
         public int tailleDuTexteDuPanneau;
-        [Tooltip("pixels : la hauteur d'une rangée de texte")]
-        public float hauteurDUneRangeeDuPanneau;
-        [Tooltip("pixels : l'espace entre deux lignes du panneau")]
-        public float espaceEntreLesLignesDuPanneau;
         [Tooltip("rangées de texte que la phrase de la zone de l'ennemi se réserve")]
         public int rangeesDeLaPhraseDeLaZone;
         [Tooltip("rangées de texte que la phrase du hors-temps se réserve")]
@@ -291,6 +287,8 @@ namespace Larsen
         public float tailleDUneIcone;
         [Tooltip("pixels : le côté d'une icône du panneau replié")]
         public float tailleDUneIconeRepliee;
+        [Tooltip("pixels : l'espace entre le bord du panneau replié et ses icônes, sur les quatre côtés")]
+        public float rembourrageDuPanneauReplie;
         [Tooltip("pixels : l'espace entre deux icônes d'une rangée")]
         public float ecartEntreLesIcones;
         [Tooltip("pixels : l'espace entre deux rangées d'icônes du panneau entier")]
@@ -311,8 +309,12 @@ namespace Larsen
         public Color couleurDesBoutons;
         [Tooltip("couleur du bouton qu'on presse, dans le losange ou sur la souris : claire et froide")]
         public Color couleurDuBoutonAllume;
-        [Tooltip("couleur des signes posés sur les boutons : lettres, formes, noms des touches")]
+        [Tooltip("couleur des signes posés sur les boutons : lettres, formes, noms des touches ; sur le bouton allumé, ils prennent la couleur du fond du panneau")]
         public Color couleurDesSignes;
+        [Tooltip("pixels : le côté d'une texture d'icône, que le jeu trace une fois au démarrage")]
+        public int resolutionDesIcones;
+        [Tooltip("les dessins des icônes : boutons, touche, souris, formes PlayStation et pictogrammes des coups, en formes simples (`DessinDesIcones`)")]
+        public TextAsset dessinsDesIcones;
 
         [Header("Le bandeau de l'arène")]
         [Tooltip("pixels de référence de la toile : la distance du bandeau au coin haut droit de l'écran, sur les deux côtés")]

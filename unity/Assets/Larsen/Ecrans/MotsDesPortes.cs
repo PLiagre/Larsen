@@ -21,8 +21,8 @@ namespace Larsen
     //     repère au bord de l'écran si elle n'est pas à l'écran. Un point derrière la caméra cache aussi le mot.
     //   - Les rectangles de l'interface sont ceux des repères au bord (`ReperesAuBord.RectanglesDeLInterface`), avec les
     //     mêmes entrées que la salle leur donne, plus le panneau des commandes entier tant qu'il se montre
-    //     (`PanneauDesCommandes.RectangleALEcran`), comme pour le nom du mannequin. Replié sur son rappel (la run partie, un
-    //     combat), il ne retient que ce rappel, déjà dans la liste. Le panneau se retrouve dans la scène des mots, ou se pose
+    //     (`PanneauDesCommandes.RectangleALEcran`), comme pour le nom du mannequin. Replié en sa rangée (la run partie, un
+    //     combat), il ne retient que cette rangée, déjà dans la liste. Le panneau se retrouve dans la scène des mots, ou se pose
     //     par `PanneauDeLaScene` ; sans panneau, il ne retient rien.
     //   - Tout est caché quand aucune run n'est partie ou qu'elle est finie (l'écran de fin a la parole), tant que la salle
     //     n'est pas nettoyée, quand aucune porte n'est ouverte, pendant le passage d'une porte (`ControleDeLaRun.EnPassage`),

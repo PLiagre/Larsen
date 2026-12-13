@@ -1075,17 +1075,19 @@ namespace Larsen.Tests
             Assert.That(panneau.Visible, Is.True, "la salle nettoyée, le panneau ne revient pas");
             Assert.That(panneau.RappelVisible, Is.False, "la salle nettoyée, le rappel reste");
             Assert.That(panneau.Fond.enabled, Is.True, "la salle nettoyée, le fond du panneau ne revient pas");
-            Assert.That(panneau.Textes, Has.All.Matches<UnityEngine.UI.Text>(t => t.enabled), "la salle nettoyée, un texte du panneau reste caché");
+            Assert.That(panneau.Icones.Select(i => i.image.enabled), Has.All.True, "la salle nettoyée, une icône du panneau reste cachée");
         }
 
-        // Pendant le combat : le rappel se voit, le fond et chaque texte du panneau sont éteints.
+        // Pendant le combat : la rangée repliée se voit, ses icônes allumées ; le fond et chaque icône du panneau entier sont
+        // éteints.
         static void VoirLeRappelSeul(PanneauDesCommandes panneau)
         {
-            Assert.That(panneau.RappelVisible, Is.True, "pendant le combat, le rappel de la pause ne se voit pas");
-            Assert.That(panneau.Rappel.text, Does.StartWith(PanneauDesCommandes.RAPPEL));
+            Assert.That(panneau.RappelVisible, Is.True, "pendant le combat, la rangée repliée ne se voit pas");
+            Assert.That(panneau.IconesDuRappel, Is.Not.Empty);
+            Assert.That(panneau.IconesDuRappel.Select(i => i.image.enabled), Has.All.True, "pendant le combat, une icône de la rangée repliée est cachée");
             Assert.That(panneau.Fond.enabled, Is.False, "pendant le combat, le fond du panneau reste allumé");
-            Assert.That(panneau.Textes, Is.Not.Empty);
-            Assert.That(panneau.Textes, Has.All.Matches<UnityEngine.UI.Text>(t => !t.enabled), "pendant le combat, un texte du panneau reste allumé");
+            Assert.That(panneau.Icones, Is.Not.Empty);
+            Assert.That(panneau.Icones.Select(i => i.image.enabled), Has.All.False, "pendant le combat, une icône du panneau entier reste allumée");
         }
 
         // ------------------------------- un fichier refusé

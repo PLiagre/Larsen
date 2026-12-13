@@ -15,10 +15,10 @@ namespace Larsen
     // temps. Le texte est sur une toile posée par-dessus le jeu, fabriquée au démarrage du jeu, et jamais posée dans la
     // scène : en édition, la scène ne reçoit aucune toile. Le texte suit le mannequin à l'écran, au plus près du point situé à
     // `hauteurDuTexteDuMannequin` au-dessus de son milieu, jamais hors de l'écran ni sous un rectangle de l'interface
-    // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, les cases de l'équipement, le bandeau, le rappel
-    // de la pause, plus le panneau des commandes entier quand il se montre et la carte du butin quand elle se montre),
-    // chacun calculé par la fonction de son écran. Le panneau replié, pendant le combat de la salle, ne laisse que son
-    // rappel : le texte reste alors près du mannequin, là où le panneau entier se trouvait. Sa toile passe sous celle de la pause et ne reçoit
+    // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, les cases de l'équipement, le bandeau, la rangée
+    // repliée du panneau, plus le panneau des commandes entier quand il se montre et la carte du butin quand elle se montre),
+    // chacun calculé par la fonction de son écran. Le panneau replié, pendant le combat de la salle, ne laisse que sa
+    // rangée repliée : le texte reste alors près du mannequin, là où le panneau entier se trouvait. Sa toile passe sous celle de la pause et ne reçoit
     // aucune entrée. La relance de la salle remet les compteurs à zéro et réécrit le nom.
     //   - `AuPlusPres` dit où va un rectangle de la taille du texte : au point voulu s'il y tient, sinon à la position la
     //     plus proche, dans l'écran, qui ne coupe aucun rectangle (un côté peut toucher un rectangle, jamais le couper).
@@ -359,7 +359,7 @@ namespace Larsen
         }
 
         // Les rectangles de l'interface du héros de la scène sur un écran de `largeur` × `hauteur` pixels, de la fonction de
-        // chaque écran (le rappel de la pause y est toujours), puis le panneau des commandes entier quand il se montre : replié,
+        // chaque écran (la rangée repliée du panneau y est toujours), puis le panneau des commandes entier quand il se montre : replié,
         // il ne retient plus rien.
         void RemplirLInterface(int largeur, int hauteur)
         {

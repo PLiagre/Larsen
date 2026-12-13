@@ -202,14 +202,12 @@ namespace Larsen.Tests
             return zones;
         }
 
-        // Le rectangle du panneau des commandes entier, tiré des lignes des liaisons livrées et des réglages du héros.
+        // Le rectangle du panneau des commandes entier, tiré des rangées des liaisons livrées et des réglages du héros.
         Rect PanneauEntier()
         {
-            var temps = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
-            Assert.That(temps, Is.Not.Null, "les réglages du temps ne sont pas à " + HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
             using (var heros = new EntreesDuHeros())
             using (var pause = new EntreesDuTemps())
-                return PanneauDesCommandes.Rectangle(reglagesDuHeros, LegendesDesCommandes.Lignes(heros, pause, temps, touche => touche));
+                return PanneauDesCommandes.Rectangle(reglagesDuHeros, LegendesDesCommandes.Rangees(heros, pause, AttaqueDuHeros.CoupsDeLaSuite(reglagesDuHeros), FamilleDAppareil.Lettres, touche => touche));
         }
 
         // L'interface que le mot du boss évite avant la run : celle des repères au bord, plus le panneau entier.

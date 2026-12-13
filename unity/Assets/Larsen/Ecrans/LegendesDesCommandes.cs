@@ -35,9 +35,63 @@ namespace Larsen
         public int NombreDeRangees => 1 + (string.IsNullOrEmpty(effetDuTemps) ? 0 : 1);
     }
 
+    // Une icône du panneau des commandes : un bouton (la liaison d'une action, dans la famille de l'appareil du joueur) ou
+    // un pictogramme. Elle dit le dessin à tracer (`DessinDesIcones`), l'étiquette du dessin qui s'allume (le bouton
+    // pressé), le signe qui se pose dessus (une lettre, le nom d'une touche), la forme qui s'y pose (sur une manette
+    // PlayStation) et, pour un pictogramme de coup, le coup qu'il dit : il s'allume quand ce coup part.
+    public readonly struct IconeDuPanneau
+    {
+        public readonly string action;
+        public readonly string dessin;
+        public readonly string allume;
+        public readonly string signe;
+        public readonly string forme;
+        public readonly string coup;
+
+        public IconeDuPanneau(string action, string dessin, string allume, string signe, string forme, string coup)
+        {
+            this.action = action;
+            this.dessin = dessin;
+            this.allume = allume;
+            this.signe = signe;
+            this.forme = forme;
+            this.coup = coup;
+        }
+
+        // Un bouton : l'icône a une action.
+        public bool EstUnBouton => action != null;
+
+        public static IconeDuPanneau Pictogramme(string dessin, string coup = null) => new IconeDuPanneau(null, dessin, null, null, null, coup);
+    }
+
+    // Une rangée du panneau : un enchaînement, ses boutons puis les coups qu'ils donnent.
+    public sealed class RangeeDuPanneau
+    {
+        public readonly string nom;
+        public readonly IReadOnlyList<IconeDuPanneau> boutons;
+        public readonly IReadOnlyList<IconeDuPanneau> coups;
+
+        public RangeeDuPanneau(string nom, IReadOnlyList<IconeDuPanneau> boutons, IReadOnlyList<IconeDuPanneau> coups)
+        {
+            this.nom = nom;
+            this.boutons = boutons;
+            this.coups = coups;
+        }
+    }
+
     // Les légendes de l'arène, dérivées des liaisons réelles : jamais une ligne écrite à la main.
-    //   - Une ligne par action publique d'`EntreesDuHeros` (lues par réflexion : une action ajoutée a sa ligne ou fait
-    //     échouer) et une pour l'ouverture de la pause (`EntreesDuTemps.Ouvrir`).
+    //   - Les rangées du panneau (`Rangees`) : autant d'appuis d'attaque que la suite de l'arme portée a de coups, puis ses
+    //     coups ; le dash puis l'attaque, puis le coup de dash ; la parade ; la spéciale ; l'ultime ; puis marcher, dasher,
+    //     équiper et la pause, chacun son bouton puis son pictogramme. La rangée repliée (`RangeeRepliee`) : les coups de la
+    //     suite, le coup de dash, la parade, la spéciale, l'ultime, puis le bouton de la pause. Chaque action publique
+    //     d'`EntreesDuHeros` a sa rangée : une action ajoutée sans icône, une liaison sans icône, ou une icône sans dessin
+    //     lève une erreur qui la nomme, jamais une case vide.
+    //   - Un bouton est la première liaison de l'action dans la famille de l'appareil du joueur (`FamilleDAppareil`) : la
+    //     manette (lettres sur une Xbox ou un Steam Deck, formes sur une PlayStation, noms des tranches et des gâchettes de
+    //     chacune), ou le clavier et la souris (une touche et son nom dans la disposition du joueur, la souris et son bouton).
+    //   - Les lignes en texte (`Lignes`) servent la page « Commandes et règles » de la pause : une ligne par action publique
+    //     d'`EntreesDuHeros` (lues par réflexion : une action ajoutée a sa ligne ou fait échouer) et une pour l'ouverture de
+    //     la pause (`EntreesDuTemps.Ouvrir`).
     //   - Une action se lit dans `bindings` : les liaisons de la manette d'un côté, celles du clavier et de la souris de
     //     l'autre. Un composite est regroupé en un nom, ses parties dans l'ordre haut, gauche, bas, droite : « ZQSD » ; quatre
     //     flèches se disent « flèches ».
@@ -294,6 +348,191 @@ namespace Larsen
             }
             if (peripherique == CLAVIER && parties.All(p => FLECHES.Contains(p.touche))) return (peripherique, "flèches");
             return (peripherique, noms.All(n => n.Length == 1) ? string.Concat(noms) : string.Join(" ", noms));
+        }
+
+        // ------------------------------- les rangées du panneau en icônes
+
+        // Les coups que les pictogrammes disent, et qui s'allument quand ils partent.
+        public const string COUP_DE_DASH = "coup-de-dash";
+        public const string PARADE = "parade";
+        public const string SPECIALE = "speciale";
+        public const string ULTIME = "ultime";
+        // Le pictogramme posé entre les boutons d'une rangée et les coups qu'ils donnent.
+        public const string PUIS = "puis";
+
+        // Le coup de rang `rang` de la suite : « coup-1 » pour le premier.
+        public static string CoupDeLaSuite(int rang) => "coup-" + (rang + 1);
+
+        // Le pictogramme des actions qui ne sont pas des coups : ce qu'elles font.
+        static readonly Dictionary<string, string> PICTOGRAMMES = new Dictionary<string, string>
+        {
+            { "Marche", "marcher" },
+            { "Dash", "dasher" },
+            { "Equiper", "equiper" },
+            { "Ouvrir", "pause" },
+        };
+
+        // Un bouton de manette dessiné : le dessin, l'étiquette qui s'allume, son signe sur une manette à lettres, son signe
+        // et sa forme sur une manette PlayStation.
+        static readonly Dictionary<string, (string dessin, string allume, string lettre, string signe, string forme)> BOUTONS_DESSINES =
+            new Dictionary<string, (string, string, string, string, string)>
+            {
+                { "buttonSouth", ("losange", "sud", "A", null, "forme-croix") },
+                { "buttonEast", ("losange", "est", "B", null, "forme-rond") },
+                { "buttonWest", ("losange", "ouest", "X", null, "forme-carre") },
+                { "buttonNorth", ("losange", "nord", "Y", null, "forme-triangle") },
+                { "leftShoulder", ("tranche", "presse", "LB", "L1", null) },
+                { "rightShoulder", ("tranche", "presse", "RB", "R1", null) },
+                { "leftTrigger", ("gachette", "presse", "LT", "L2", null) },
+                { "rightTrigger", ("gachette", "presse", "RT", "R2", null) },
+                { "leftStick", ("stick", "presse", "LS", "L", null) },
+                { "rightStick", ("stick", "presse", "RS", "R", null) },
+                { "start", ("menu", "presse", "Start", "Options", null) },
+                { "select", ("menu", "presse", "Select", "Share", null) },
+            };
+
+        // Les boutons de la souris dessinés : l'étiquette de la souris qui s'allume.
+        static readonly Dictionary<string, string> CLICS_DESSINES = new Dictionary<string, string>
+        {
+            { "leftButton", "gauche" },
+            { "rightButton", "droite" },
+            { "middleButton", "milieu" },
+        };
+
+        const string TOUCHE = "touche";
+        const string SOURIS_DESSINEE = "souris";
+
+        // Les rangées du panneau entier pour la famille `famille`, la suite de l'arme portée comptant `coupsDeLaSuite` coups.
+        // `nomDeLaTouche` donne le nom d'une touche de lettre dans la disposition du joueur (sans lui, celle du clavier
+        // courant) ; `dessinConnu`, s'il est donné, dit si un dessin existe : une icône sans dessin est une erreur.
+        public static List<RangeeDuPanneau> Rangees(EntreesDuHeros heros, EntreesDuTemps temps, int coupsDeLaSuite, FamilleDAppareil famille,
+            Func<string, string> nomDeLaTouche = null, Func<string, bool> dessinConnu = null)
+        {
+            var actions = ActionsParNom(heros, temps);
+            if (coupsDeLaSuite <= 0) throw new InvalidOperationException(PREFIXE + "la suite de l'arme n'a aucun coup : la rangée de l'attaque serait vide");
+            var nom = nomDeLaTouche ?? NomDeLaToucheDuJoueur;
+            IconeDuPanneau B(string action) => Bouton(Trouver(actions, action), famille, nom);
+
+            var attaques = new List<IconeDuPanneau>();
+            var coups = new List<IconeDuPanneau>();
+            for (int rang = 0; rang < coupsDeLaSuite; rang++)
+            {
+                attaques.Add(B("Attaque"));
+                coups.Add(IconeDuPanneau.Pictogramme(CoupDeLaSuite(rang), CoupDeLaSuite(rang)));
+            }
+            var rangees = new List<RangeeDuPanneau>
+            {
+                new RangeeDuPanneau("suite", attaques, coups),
+                new RangeeDuPanneau(COUP_DE_DASH, new[] { B("Dash"), B("Attaque") }, new[] { IconeDuPanneau.Pictogramme(COUP_DE_DASH, COUP_DE_DASH) }),
+                new RangeeDuPanneau(PARADE, new[] { B("Parade") }, new[] { IconeDuPanneau.Pictogramme(PARADE, PARADE) }),
+                new RangeeDuPanneau(SPECIALE, new[] { B("Speciale") }, new[] { IconeDuPanneau.Pictogramme(SPECIALE, SPECIALE) }),
+                new RangeeDuPanneau(ULTIME, new[] { B("Ultime") }, new[] { IconeDuPanneau.Pictogramme(ULTIME, ULTIME) }),
+            };
+            foreach (string action in new[] { "Marche", "Dash", "Equiper", "Ouvrir" })
+                rangees.Add(new RangeeDuPanneau(PICTOGRAMMES[action], new[] { B(action) }, new[] { IconeDuPanneau.Pictogramme(PICTOGRAMMES[action]) }));
+
+            var montrees = new HashSet<string>(rangees.SelectMany(r => r.boutons).Select(b => b.action));
+            foreach (var action in actions.Keys)
+                if (!montrees.Contains(action))
+                    throw new InvalidOperationException(PREFIXE + "l'action " + action + " n'a pas d'icône : elle n'aurait pas de rangée");
+            Verifier(rangees.SelectMany(r => r.boutons.Concat(r.coups)), dessinConnu);
+            if (dessinConnu != null && !dessinConnu(PUIS)) throw new InvalidOperationException(PREFIXE + "l'icône « " + PUIS + " » n'est pas dessinée");
+            return rangees;
+        }
+
+        // La rangée du panneau replié : les coups de la suite, le coup de dash, la parade, la spéciale, l'ultime, puis le
+        // bouton de la pause dans la famille `famille`.
+        public static List<IconeDuPanneau> RangeeRepliee(EntreesDuHeros heros, EntreesDuTemps temps, int coupsDeLaSuite, FamilleDAppareil famille,
+            Func<string, string> nomDeLaTouche = null, Func<string, bool> dessinConnu = null)
+        {
+            var actions = ActionsParNom(heros, temps);
+            if (coupsDeLaSuite <= 0) throw new InvalidOperationException(PREFIXE + "la suite de l'arme n'a aucun coup : la rangée repliée serait vide");
+            var icones = new List<IconeDuPanneau>();
+            for (int rang = 0; rang < coupsDeLaSuite; rang++) icones.Add(IconeDuPanneau.Pictogramme(CoupDeLaSuite(rang), CoupDeLaSuite(rang)));
+            foreach (string coup in new[] { COUP_DE_DASH, PARADE, SPECIALE, ULTIME }) icones.Add(IconeDuPanneau.Pictogramme(coup, coup));
+            icones.Add(Bouton(Trouver(actions, "Ouvrir"), famille, nomDeLaTouche ?? NomDeLaToucheDuJoueur));
+            Verifier(icones, dessinConnu);
+            return icones;
+        }
+
+        // Les actions publiques du héros et l'ouverture de la pause, par leur nom.
+        static Dictionary<string, InputAction> ActionsParNom(EntreesDuHeros heros, EntreesDuTemps temps)
+        {
+            if (temps == null) throw new InvalidOperationException(PREFIXE + "aucune entrée de l'écran du temps : la pause n'aurait pas de bouton");
+            var actions = ActionsPubliques(heros).ToDictionary(a => a.name);
+            actions[temps.Ouvrir.name] = temps.Ouvrir;
+            return actions;
+        }
+
+        static InputAction Trouver(Dictionary<string, InputAction> actions, string nom)
+        {
+            if (!actions.TryGetValue(nom, out var action)) throw new InvalidOperationException(PREFIXE + "aucune action " + nom + " : sa rangée n'aurait pas de bouton");
+            return action;
+        }
+
+        // Chaque dessin et chaque forme des icônes existe, si `dessinConnu` est donné.
+        static void Verifier(IEnumerable<IconeDuPanneau> icones, Func<string, bool> dessinConnu)
+        {
+            if (dessinConnu == null) return;
+            foreach (var icone in icones)
+            {
+                string quoi = icone.EstUnBouton ? "du bouton de l'action " + icone.action : "du pictogramme";
+                if (!dessinConnu(icone.dessin)) throw new InvalidOperationException(PREFIXE + "l'icône « " + icone.dessin + " » " + quoi + " n'est pas dessinée");
+                if (icone.forme != null && !dessinConnu(icone.forme)) throw new InvalidOperationException(PREFIXE + "la forme « " + icone.forme + " » " + quoi + " n'est pas dessinée");
+            }
+        }
+
+        // Le bouton de `action` dans la famille `famille` : sa première liaison de la manette, ou du clavier et de la souris.
+        // Une action sans liaison de cette famille, ou une liaison sans icône, lève une erreur.
+        public static IconeDuPanneau Bouton(InputAction action, FamilleDAppareil famille, Func<string, string> nomDeLaTouche = null)
+        {
+            if (action == null) throw new InvalidOperationException(PREFIXE + "aucune action dont dessiner le bouton");
+            var nom = nomDeLaTouche ?? NomDeLaToucheDuJoueur;
+            bool manette = famille != FamilleDAppareil.Clavier;
+            var liaisons = action.bindings;
+            for (int i = 0; i < liaisons.Count; i++)
+            {
+                if (liaisons[i].isPartOfComposite) continue;
+                if (liaisons[i].isComposite)
+                {
+                    var parties = new List<(string place, string peripherique, string touche)>();
+                    for (int j = i + 1; j < liaisons.Count && liaisons[j].isPartOfComposite; j++)
+                    {
+                        var (p, t) = Decouper(action, liaisons[j].effectivePath);
+                        parties.Add((liaisons[j].name, p, t));
+                    }
+                    if (parties.Count == 0 || (parties[0].peripherique == MANETTE) != manette) continue;
+                    var groupe = Grouper(action, parties.OrderBy(p => Rang(p.place)).ToList(), nom);
+                    if (groupe.peripherique != CLAVIER)
+                        throw new InvalidOperationException(PREFIXE + "un composite de l'action " + action.name + " sur " + groupe.peripherique + " n'a pas d'icône");
+                    return new IconeDuPanneau(action.name, TOUCHE, null, groupe.nom, null, null);
+                }
+                var (peripherique, controle) = Decouper(action, liaisons[i].effectivePath);
+                if ((peripherique == MANETTE) != manette) continue;
+                return IconeDe(action, peripherique, controle, famille, nom);
+            }
+            throw new InvalidOperationException(PREFIXE + "l'action " + action.name + " n'a aucune liaison " + (manette ? "de manette" : "de clavier ni de souris") + " : elle n'aurait pas de bouton");
+        }
+
+        static IconeDuPanneau IconeDe(InputAction action, string peripherique, string controle, FamilleDAppareil famille, Func<string, string> nomDeLaTouche)
+        {
+            string sansIcone = PREFIXE + "la liaison <" + peripherique + ">/" + controle + " de l'action " + action.name + " n'a pas d'icône";
+            if (peripherique == MANETTE)
+            {
+                if (!BOUTONS_DESSINES.TryGetValue(controle, out var b)) throw new InvalidOperationException(sansIcone);
+                bool formes = famille == FamilleDAppareil.PlayStation;
+                string signe = formes ? b.signe : b.lettre;
+                string forme = formes ? b.forme : null;
+                return new IconeDuPanneau(action.name, b.dessin, b.allume, signe, forme, null);
+            }
+            if (peripherique == SOURIS)
+            {
+                if (!CLICS_DESSINES.TryGetValue(controle, out string clic)) throw new InvalidOperationException(sansIcone);
+                return new IconeDuPanneau(action.name, SOURIS_DESSINEE, clic, null, null, null);
+            }
+            string touche = NomDuControle(peripherique, controle, nomDeLaTouche);
+            if (touche == null) throw new InvalidOperationException(sansIcone);
+            return new IconeDuPanneau(action.name, TOUCHE, null, touche, null, null);
         }
     }
 }
