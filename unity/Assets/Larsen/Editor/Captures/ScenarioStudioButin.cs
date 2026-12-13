@@ -53,6 +53,10 @@ namespace Larsen.Captures
 
             s.seuil.Poser(gilet);
             if (!s.seuil.Pose || s.seuil.AuSol != gilet || !s.seuil.FormeVisible) throw new InvalidOperationException("le gilet posé ne se montre pas sur le seuil");
+            // Le gilet sort de la neige en `TempsDApparitionDeLaRecompense` temps de l'horloge audio : ils passent, puis une image,
+            // avant d'habiller la forme et de cadrer sur elle.
+            ScenarioHalte.source.TempsDsp += s.salle.reglages.TempsDApparitionDeLaRecompense * 60.0 / s.horloge.reglages.tempo;
+            yield return null;
             habilleur.AppliquerAuButin();
 
             var forme = s.seuil.Forme;

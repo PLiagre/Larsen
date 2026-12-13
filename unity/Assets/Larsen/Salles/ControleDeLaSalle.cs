@@ -31,6 +31,10 @@ namespace Larsen
     //     une ou deux) et y pose l'objet du seuil. Le héros qui franchit une porte ouverte sort de la salle (`Sortir`),
     //     une fois, et la salle dit laquelle (`PorteFranchie`) : la run de l'arène s'y branche ; sans elle, la scène se
     //     recharge. Une porte ouverte est repérée au bord de l'écran.
+    //   - La fin de salle (`Fin`, fabriquée en jeu sur son objet) part à l'image où elle est nettoyée par la chute d'un
+    //     ennemi, avant que le nettoyage soit signalé : le temps du jeu ralentit un instant et la caméra s'approche. Une salle
+    //     nettoyée sans qu'aucun ennemi soit tombé depuis son ouverture (la halte) ne ralentit rien. La remise et la porte
+    //     franchie, juste avant la sortie, lèvent le ralenti.
     //   - `Remettre` la ramène à son état de départ, sans relire son fichier : la relance s'en sert.
     //   - Le boss engagé retire le cercle de départ (`RetirerLeCercle`) : il ne se voit plus et n'ouvre plus la salle
     //     jusqu'à la remise.
@@ -105,6 +109,9 @@ namespace Larsen
         readonly List<Transform> autresPoints = new List<Transform>();
         // Une meute par type qui va à plusieurs, vidée à la remise.
         readonly Dictionary<ReglagesDeLEnnemi, MeuteDesEnnemis> meutes = new Dictionary<ReglagesDeLEnnemi, MeuteDesEnnemis>();
+        // Vrai quand un ennemi de la salle est tombé depuis son ouverture : seule cette chute fait partir la fin de salle.
+        bool unEnnemiEstTombe;
+        FinDeSalle fin;
 
         public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
         // Vrai quand le boss a retiré le cercle de départ : il ne se voit plus et n'ouvre plus la salle, jusqu'à la remise.
@@ -130,6 +137,18 @@ namespace Larsen
         public MeshRenderer Cercle => cercle;
         // Les repères au bord de l'écran de ses ennemis et de ses entrées allumées, ajoutés à son objet en jeu.
         public ReperesAuBord Reperes { get; private set; }
+        // La fin de la salle nettoyée : le ralenti et l'approche de la caméra, ajoutés à son objet en jeu à la première demande.
+        public FinDeSalle Fin
+        {
+            get
+            {
+                if (fin != null) return fin;
+                fin = GetComponent<FinDeSalle>();
+                if (fin == null) fin = gameObject.AddComponent<FinDeSalle>();
+                fin.salle = this;
+                return fin;
+            }
+        }
         // Les réglages du butin du seuil ; nuls sans butin du seuil relié.
         public ReglagesDuButin ReglagesDuButin => seuil != null ? seuil.reglages : null;
         // Les réglages de la run à l'écran, que la run donne à la salle qu'elle joue : les repères au bord laissent la place
@@ -253,6 +272,7 @@ namespace Larsen
             if (!Preparer()) return;
             Balayer();
             Decorer();
+            Fin.Avancer();
             OublierLAncienMorceau();
             if (porte != null) porte.Avancer();
             if (secondePorte != null) secondePorte.Avancer();
@@ -281,6 +301,7 @@ namespace Larsen
                     if (!deroulement.Finie(vivants.Count)) break;
                     Etat = EtatDeLaSalle.Nettoyee;
                     OuvrirLesPortes(1);
+                    if (unEnnemiEstTombe) Fin.Partir();
                     EstNettoyee?.Invoke();
                     break;
                 case EtatDeLaSalle.Nettoyee:
@@ -289,6 +310,7 @@ namespace Larsen
                     if (franchie < 0) break;
                     sortie = true;
                     PorteFranchie = franchie;
+                    Fin.Lever();
                     Sortir?.Invoke();
                     break;
             }
@@ -298,9 +320,11 @@ namespace Larsen
         }
 
         // Remet la salle à son état de départ : plus aucun ennemi ni zone, aucune vague partie, les portes fermées, le
-        // cercle de départ visible, en attente, hors d'une halte. Son fichier n'est pas relu.
+        // cercle de départ visible, en attente, hors d'une halte, le ralenti de la fin levé. Son fichier n'est pas relu.
         public void Remettre()
         {
+            Fin.Lever();
+            unEnnemiEstTombe = false;
             foreach (var ennemi in vivants)
             {
                 if (ennemi == null) continue;
@@ -435,6 +459,7 @@ namespace Larsen
         void Ouvrir(long combat)
         {
             lancementDemande = false;
+            unEnnemiEstTombe = false;
             combatLu = combat;
             deroulement.Ouvrir(combat + 1);
             Etat = EtatDeLaSalle.Combat;
@@ -546,6 +571,7 @@ namespace Larsen
         void Retirer(ControleDeLEnnemi ennemi)
         {
             if (!vivants.Remove(ennemi)) return;
+            unEnnemiEstTombe = true;
             ennemi.EstTombe -= Retirer;
             tombes.Add(ennemi);
         }

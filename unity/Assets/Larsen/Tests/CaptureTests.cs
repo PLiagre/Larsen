@@ -163,6 +163,15 @@ namespace Larsen.Tests
 
         // Le butin habillé par le Studio : le gilet sur le seuil, puis sur l'étal à côté d'un objet sans modèle ; l'étal reprend
         // la run et le gilet que le seuil a laissés.
+        // La fin de salle : le dernier coup au plus fort du ralenti, puis l'objet à mi-sortie de la neige, puis la salle rendue ;
+        // chacun reprend la salle nettoyée et l'horloge que le précédent a laissées.
+        [Test]
+        public void LeGroupeFinDeSalleJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("fin-de-salle").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[] { "a-dernier-coup", "b-objet-mi-sortie", "c-salle-rendue" }));
+        }
+
         [Test]
         public void LeGroupeStudioButinJoueSesScenariosDansLOrdreOuIlsSEnchainent()
         {

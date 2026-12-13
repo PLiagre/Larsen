@@ -26,6 +26,8 @@ namespace Larsen
     //   - Quand les couches que l'intensité ouvre ne sont plus celles que le plan attend, il les demande au plan du
     //     morceau, qui les fait entendre au début de la mesure suivante.
     //   - Le héros tombé, le morceau retombe à sa première couche, quelle que soit l'intensité : la chute s'entend.
+    //   - La salle nettoyée ramène l'intensité à 0 (`Retomber`) : le morceau retombe à sa première couche au début de la
+    //     mesure suivante.
     //   - Il retient le meilleur combo : le plus haut qu'il soit monté depuis le départ ou la dernière remise. `Remettre`
     //     ramène le combo à zéro, son meilleur aussi, et l'intensité à zéro.
     //   - Il dit les temps qui restent avant l'érosion (`TempsAvantLErosion`), lus par le cœur au dernier temps de combat
@@ -183,6 +185,14 @@ namespace Larsen
             Lire();
             Combo.Avancer(tempsLu);
             Intensite.Avancer(tempsDeLIntensiteLu);
+            Demander();
+        }
+
+        // La salle est nettoyée : l'intensité retombe à 0 d'un coup, et le plan reçoit la première couche, qui s'entend au
+        // premier début de mesure qui suit. Le combo ne change pas.
+        public void Retomber()
+        {
+            Intensite.Retomber();
             Demander();
         }
 

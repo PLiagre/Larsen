@@ -24,6 +24,17 @@ namespace Larsen.Coeur.Tests
             int delai = Delai, int pas = Pas) =>
             new ReglesDeLIntensite(seuils ?? Seuils, maximum, cible, bloque, renvoye, tombe, recu, delai, pas);
 
+        private const int Couches = 4;
+        private const int TempsParMesure = 4;
+        // Au moins le plus long tampon mixé : ce que le fil audio a peut-être déjà joué après l'échantillon lu.
+        private const long MargeDuPlan = 1024;
+
+        private static Horloge HorlogeA(double tempo, int frequence) =>
+            new Horloge(CarteDesTemps.ATempoConstant(tempo, 0), frequence);
+
+        private static CouchesDuMorceau Plan(Horloge horloge, int couchesDeDepart) =>
+            new CouchesDuMorceau(horloge, TempsParMesure, Couches, couchesDeDepart, MargeDuPlan, 0);
+
         private static readonly EvenementDuCombat[] Evenements = (EvenementDuCombat[])Enum.GetValues(typeof(EvenementDuCombat));
 
         // Une intensité montée de `n` cibles touchées, toutes au temps `temps`.
@@ -264,6 +275,103 @@ namespace Larsen.Coeur.Tests
 
             Assert.Throws<InvalidOperationException>(() => Ecarts(Modele(vide, 50), releve));
             Assert.Throws<InvalidOperationException>(() => Ecarts(releve, releve));
+        }
+
+        // ------------------------------- la retombée de la salle nettoyée
+
+        [Test]
+        public void RetomberRameneLIntensiteAZeroEtNeLaisseQueLaPremiereCouche()
+        {
+            var intensite = Montee(Maximum, temps: 10);
+            Assert.That(intensite.Valeur, Is.EqualTo(Maximum), "l'intensité n'était pas au maximum : le test ne prouve rien");
+            Assert.That(intensite.CouchesOuvertes(4), Is.EqualTo(4), "aucune couche à refermer : le test ne prouve rien");
+
+            intensite.Retomber();
+
+            Assert.That(intensite.Valeur, Is.EqualTo(0));
+            Assert.That(intensite.CouchesOuvertes(4), Is.EqualTo(1), "il ne reste que la première couche");
+        }
+
+        [Test]
+        public void ApresRetomberLIntensiteNeDescendPasSousZeroQuelleQueSoitLaLecture()
+        {
+            var intensite = Montee(Maximum, temps: 10);
+            intensite.Retomber();
+
+            foreach (long t in new long[] { 10, 10 + Delai + 1, 10 + Delai + 100, 10_000, 20_000 })
+            {
+                Assert.That(() => intensite.Avancer(t), Throws.Nothing, $"lecture du temps {t}");
+                Assert.That(intensite.Valeur, Is.EqualTo(0), $"après la lecture du temps {t}");
+            }
+            intensite.Avancer(5);
+            Assert.That(intensite.Valeur, Is.EqualTo(0), "une lecture qui recule ne change rien");
+        }
+
+        [Test]
+        public void ApresRetomberUnEvenementRemonteDeSonGainEtLeDelaiRepartDeSonTemps()
+        {
+            const int gain = 5;
+            var regles = Regles(cible: gain);
+            var intensite = new Intensite(regles);
+            for (int k = 0; k < 4; k++) intensite.Noter(EvenementDuCombat.CibleTouchee, 10);
+            Assert.That(intensite.Valeur, Is.EqualTo(4 * gain), "l'intensité n'est pas montée : le test ne prouve rien");
+            intensite.Retomber();
+
+            intensite.Noter(EvenementDuCombat.CibleTouchee, 50);
+            Assert.That(intensite.Valeur, Is.EqualTo(regles.Gain(EvenementDuCombat.CibleTouchee)), "remonte exactement du gain de la règle");
+            intensite.Noter(EvenementDuCombat.CibleTouchee, 50);
+            Assert.That(intensite.Valeur, Is.EqualTo(2 * gain));
+
+            intensite.Avancer(50 + Delai);
+            Assert.That(intensite.Valeur, Is.EqualTo(2 * gain), "le délai repart du temps de l'événement : rien n'est retiré");
+            intensite.Avancer(50 + Delai + 1);
+            Assert.That(intensite.Valeur, Is.EqualTo(2 * gain - Pas), "un pas est retiré le temps suivant");
+            intensite.Avancer(50 + Delai + 100);
+            Assert.That(intensite.Valeur, Is.EqualTo(0), "sans descendre sous zéro");
+        }
+
+        // Le plan des couches reçoit le nombre de couches ouvertes : la demande de la salle nettoyée n'est entendue qu'au
+        // premier échantillon de la mesure suivante, qui est le premier échantillon d'un temps de la carte. Le cas à 128
+        // temps par minute donne des mesures qui ne tombent pas sur un échantillon entier.
+        [TestCase(120, 48000, false)]
+        [TestCase(128, 44100, false)]
+        [TestCase(128, 44100, true)]
+        public void LIntensiteQuiRetombeFaitRetomberLaMusiqueAuDebutDeLaMesureSuivante(double tempo, int frequence, bool justeAvantLaMarge)
+        {
+            var horloge = HorlogeA(tempo, frequence);
+            var plan = Plan(horloge, couchesDeDepart: Couches);
+            long troisieme = plan.PremierEchantillonDeLaMesure(3);
+            // Au milieu de la mesure 2, ou à l'échantillon d'où la marge atteint tout juste le début de la mesure 3.
+            long lu = justeAvantLaMarge ? troisieme - plan.Marge : plan.PremierEchantillonDeLaMesure(2) + (troisieme - plan.PremierEchantillonDeLaMesure(2)) / 2;
+            var intensite = Montee(Maximum);
+            Assert.That(intensite.CouchesOuvertes(plan.NombreDeCouches), Is.EqualTo(Couches), "le plan n'a pas toutes ses couches : le test ne prouve rien");
+            Assert.That(plan.CouchesEntendues(lu), Is.EqualTo(Couches));
+            Assert.That(plan.Marge, Is.GreaterThan(0), "sans marge, le cas limite ne prouve rien");
+
+            intensite.Retomber();
+            long e = plan.Vouloir(intensite.CouchesOuvertes(plan.NombreDeCouches), lu);
+
+            long m = 0;
+            while (plan.PremierEchantillonDeLaMesure(m) <= lu + plan.Marge) m++;
+            Assert.That(e, Is.EqualTo(plan.PremierEchantillonDeLaMesure(m)), "la mesure suivante, marge comprise");
+            Assert.That(m, Is.EqualTo(justeAvantLaMarge ? 4 : 3), "la mesure attendue n'est pas celle du cas d'essai");
+            Assert.That(plan.CouchesEntendues(e - 1), Is.EqualTo(Couches), "pas avant le début de la mesure");
+            Assert.That(plan.CouchesEntendues(e), Is.EqualTo(1), "bien à son premier échantillon");
+            Assert.That(horloge.TempsEnCours(e), Is.EqualTo(m * TempsParMesure), "le premier échantillon du temps de la mesure");
+            Assert.That(horloge.TempsEnCours(e - 1), Is.EqualTo(m * TempsParMesure - 1), "l'échantillon d'avant est encore dans le temps précédent");
+        }
+
+        // Un `lu` d'où `lu + Marge` n'atteint pas encore le début de la mesure 3 s'y rend ; d'un échantillon de plus, il
+        // est renvoyé à la mesure d'après : le contrôle de la marge sait échouer.
+        [Test]
+        public void AvecLIntensiteQuiRetombeUnLuJusteAvantLaMargeRenvoieALaMesureDApres()
+        {
+            var plan = Plan(HorlogeA(120, 48000), couchesDeDepart: Couches);
+            long debut = plan.PremierEchantillonDeLaMesure(3);
+
+            Assert.That(plan.Vouloir(1, debut - plan.Marge - 1), Is.EqualTo(debut), "la marge n'atteint pas encore la mesure 3");
+            var autre = Plan(HorlogeA(120, 48000), couchesDeDepart: Couches);
+            Assert.That(autre.Vouloir(1, debut - plan.Marge), Is.EqualTo(plan.PremierEchantillonDeLaMesure(4)), "la marge atteint la mesure 3 : elle est peut-être déjà mixée");
         }
 
         // ------------------------------- les couches

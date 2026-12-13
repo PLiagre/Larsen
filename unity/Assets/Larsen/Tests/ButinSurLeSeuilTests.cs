@@ -747,6 +747,7 @@ namespace Larsen.Tests
             foreach (var reglage in new Object[] { reglagesDuHeros, temps, couches, reglagesDeLaSalle, fichierDeLaSalle }.Concat(textes))
                 if (reglage != null) Object.DestroyImmediate(reglage);
             textes.Clear();
+            Time.timeScale = 1f;
             base.TearDown();
         }
 
@@ -865,6 +866,8 @@ namespace Larsen.Tests
         // plus tard.
         const int TEMPS_DE_L_ENTREE = 8;
         const int OUVERTURE = TEMPS_DE_L_ENTREE + 1;
+        // Le temps de l'image qui voit la salle nettoyée, une fois le dernier ennemi abattu.
+        const double IMAGE_DU_NETTOYAGE = OUVERTURE + 3.5;
         const float IMAGE_S = 1f / 60f;
         // Les images où un bouton reste tenu.
         const int IMAGES_TENUES = 30;
@@ -1025,9 +1028,19 @@ namespace Larsen.Tests
             }
             Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "la vague n'est pas entrée : le test ne prouve rien");
             salle.Ennemis[0].Encaisser(reglagesDuHeros, salle.Ennemis[0].reglages.pointsDeVie);
-            Image(OUVERTURE + 3.5);
+            Image(IMAGE_DU_NETTOYAGE);
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "la salle n'est pas nettoyée");
         }
+
+        // Joue l'image qui suit de `temps` temps le temps `depuis`, plus deux échantillons : la sortie de la neige se lit sur
+        // un compte d'échantillons entiers, et une image pile à la fin d'une durée peut la voir de peu inachevée.
+        void ImageApres(double depuis, double temps)
+        {
+            Image(depuis + temps + 2.0 / (source.Frequence * DureeDUnTemps));
+        }
+
+        // La hauteur de la forme du seuil au-dessus du seuil.
+        float HauteurDeLaForme() => seuil.Forme.transform.position.y - seuil.Seuil.y;
 
         // Place le héros à `distance` du seuil, à plat, du côté de la salle.
         void PlacerAuSeuil(float distance)
@@ -1053,11 +1066,14 @@ namespace Larsen.Tests
         // Rouge d'abord : pendant tout le combat, rien sur le seuil ; à l'image du nettoyage, un seul objet, celui que la
         // run du cœur donne à sa première salle pour la graine lue à l'entrée dans le cercle, posé au sol à
         // `distanceDuSeuil` devant la porte, dans la salle, repéré au bord de l'écran. Le premier objet de la run est au
-        // moins rare.
+        // moins rare. Sa forme part sous le sol à cette image ; `tempsDApparitionDeLaRecompense` temps plus tard, son centre
+        // est à `hauteurDeLObjet`.
         [Test]
         public void AucunObjetAvantLeNettoyageUnSeulApresADeuxMetresDevantLaPorte()
         {
             PoserLaSalle();
+            int apparition = reglagesDeLaSalle.TempsDApparitionDeLaRecompense;
+            Assert.That(apparition, Is.GreaterThan(0), "l'objet sort sans attendre : le test ne prouve rien");
             Nettoyer();
 
             Assert.That(seuil.Pose, Is.True, "aucun objet n'est posé sur le seuil de la salle nettoyée");
@@ -1075,14 +1091,63 @@ namespace Larsen.Tests
             Assert.That(Vector3.Distance(seuil.Seuil, porteAuSol), Is.EqualTo(reglagesDuButin.distanceDuSeuil).Within(1e-4f), "l'objet n'est pas à la distance du seuil de la porte");
             Assert.That(Vector3.Dot(porteAuSol - seuil.Seuil, porte.transform.forward), Is.GreaterThan(0), "l'objet est posé hors de la salle");
             Assert.That(seuil.Seuil.y, Is.EqualTo(salle.depart.position.y).Within(1e-4f), "le seuil n'est pas au sol");
-            Assert.That(seuil.Forme.transform.position.y - seuil.Seuil.y, Is.EqualTo(reglagesDuButin.hauteurDeLObjet).Within(1e-4f));
+            Assert.That(HauteurDeLaForme(), Is.EqualTo(-reglagesDuButin.tailleDeLObjet / 2).Within(1e-4f), "à l'image du nettoyage, la forme n'est pas entièrement sous le sol, son sommet au seuil");
             Assert.That(salle.PointsAReperer.Contains(seuil.Forme.transform), Is.True, "l'objet du seuil n'est pas repéré au bord de l'écran");
 
-            // La salle nettoyée ne pose rien de plus aux images suivantes.
-            Image(OUVERTURE + 4);
-            Image(OUVERTURE + 5);
+            // Sa sortie finie, elle est à son centre, et la salle nettoyée ne pose rien de plus aux images suivantes.
+            ImageApres(IMAGE_DU_NETTOYAGE, apparition);
+            Assert.That(HauteurDeLaForme(), Is.EqualTo(reglagesDuButin.hauteurDeLObjet).Within(1e-4f), "l'objet n'est pas à sa hauteur une fois sorti");
+            Image(atteint + 1);
+            Image(atteint + 1);
             Assert.That(seuil.GetComponentsInChildren<MeshRenderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy), Is.EqualTo(1));
             Assert.That(seuil.AuSol, Is.SameAs(reference.AuSeuil));
+        }
+
+        // Rouge d'abord : à l'image du nettoyage, l'objet est posé, au sol, repéré, la porte ouverte, et sa forme se voit
+        // entièrement sous le sol ; elle monte en ligne droite, à mi-chemin à la moitié de `tempsDApparitionDeLaRecompense`,
+        // sortie à `hauteurDeLObjet` à son terme, puis ne bouge plus. La sortie suit l'horloge audio : le temps du jeu
+        // ralenti par la fin de salle, ou tenu par un autre pour que la fin de salle ne parte pas, ne la change pas.
+        [Test]
+        public void LObjetDuSeuilSortDeLaNeigeEnSonTempsRalentiOuNon([Values] bool ralenti)
+        {
+            PoserLaSalle();
+            int apparition = reglagesDeLaSalle.TempsDApparitionDeLaRecompense;
+            Assert.That(apparition, Is.GreaterThan(0), "l'objet sort sans attendre : le test ne prouve rien");
+            // Le temps du jeu tenu par un autre : la fin de salle ne part pas.
+            if (!ralenti) Time.timeScale = 0.5f;
+            Nettoyer();
+
+            if (ralenti)
+            {
+                Assert.That(salle.Fin.EnCours, Is.True, "la fin de salle ne part pas à la chute du dernier ennemi : le test ne prouve rien");
+                Assert.That(Time.timeScale, Is.LessThan(1f), "le temps du jeu n'est pas ralenti : le test ne prouve rien");
+            }
+            else Assert.That(salle.Fin.EnCours, Is.False, "la fin de salle part alors que le temps du jeu est tenu");
+
+            float bas = -reglagesDuButin.tailleDeLObjet / 2;
+            float haut = reglagesDuButin.hauteurDeLObjet;
+            Assert.That(haut, Is.GreaterThan(bas), "l'objet n'a rien à monter : le test ne prouve rien");
+            Assert.That(seuil.Pose, Is.True, "aucun objet n'est posé à l'image du nettoyage");
+            Assert.That(seuil.AuSol, Is.Not.Null, "rien n'est au sol à l'image du nettoyage");
+            Assert.That(porte.Ouverte, Is.True, "la porte n'est pas ouverte à l'image du nettoyage");
+            Assert.That(seuil.FormeVisible, Is.True, "la forme ne se voit pas à l'image du nettoyage");
+            Assert.That(salle.PointsAReperer.Contains(seuil.Forme.transform), Is.True, "la forme n'est pas repérée à l'image du nettoyage");
+            Assert.That(HauteurDeLaForme(), Is.EqualTo(bas).Within(1e-4f), "à l'image du nettoyage, la forme n'est pas entièrement sous le sol, son sommet au seuil");
+            Assert.That(seuil.PartDeLaSortie, Is.EqualTo(0f).Within(1e-4f));
+
+            Image(IMAGE_DU_NETTOYAGE + apparition / 2.0);
+            Assert.That(HauteurDeLaForme(), Is.EqualTo((bas + haut) / 2).Within(1e-3f), "à la moitié de sa sortie, la forme n'est pas à mi-chemin");
+            Assert.That(seuil.PartDeLaSortie, Is.EqualTo(0.5f).Within(1e-3f));
+
+            ImageApres(IMAGE_DU_NETTOYAGE, apparition);
+            Assert.That(HauteurDeLaForme(), Is.EqualTo(haut).Within(1e-4f), "au terme de sa sortie, la forme n'est pas à hauteurDeLObjet");
+            Assert.That(seuil.PartDeLaSortie, Is.EqualTo(1f));
+            var sortie = seuil.Forme.transform.position;
+
+            Image(atteint + 0.5);
+            Image(atteint + 1);
+            Assert.That(seuil.Forme.transform.position, Is.EqualTo(sortie), "la forme bouge après sa sortie");
+            Assert.That(seuil.PartDeLaSortie, Is.EqualTo(1f));
         }
 
         // Hors de portée, le bouton ne fait rien ; juste en deçà du rayon, le même bouton équipe.
