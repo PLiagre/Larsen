@@ -106,6 +106,11 @@ namespace Larsen.Captures
             if (!porte.Ouverte) throw new InvalidOperationException("la salle nettoyée garde sa porte fermée");
             if (!seuil.Pose || seuil.AuSol == null || !seuil.FormeVisible) throw new InvalidOperationException("la salle nettoyée ne pose aucun objet sur le seuil");
             if (seuil.AuSol.Rarete == Rarete.Commun) throw new InvalidOperationException("le premier objet de la tentative est commun : " + seuil.AuSol.Nom);
+            // L'objet sort de la neige en `TempsDApparitionDeLaRecompense` temps de l'horloge audio : ils passent, puis une image, avant
+            // de cadrer et de vérifier la forme.
+            temps += salle.reglages.TempsDApparitionDeLaRecompense;
+            source.TempsDsp = horloge.Depart + temps * duree;
+            yield return null;
             // Les objets qui se voient sur le seuil sont ses enfants actifs sans toile : la carte du butin et les cases de
             // l'équipement, posées sur le même objet que le seuil, y fabriquent chacune leur toile (`Canvas`), un écran et non un
             // objet au sol. Il en faut un seul, la forme de l'objet posé ; habillée, elle porte son modèle et son socle sous elle,

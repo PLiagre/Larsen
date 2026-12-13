@@ -442,9 +442,10 @@ namespace Larsen.Captures
         }
 
         // Nettoie la salle en cours : à chaque image, tous les ennemis vivants tombent, puis l'horloge avance d'un temps ; la
-        // coroutine s'arrête à l'image où la salle est nettoyée. Rien n'est posé sur le seuil et la bourse ne bouge pas avant
+        // coroutine s'arrête une fois la salle nettoyée. Rien n'est posé sur le seuil et la bourse ne bouge pas avant
         // ; à l'image du nettoyage, la bourse gagne le gain de la salle (et celui du cuivre si sa porte le promettait) et
-        // sonne une note.
+        // sonne une note. L'objet du seuil sort ensuite de la neige en `TempsDApparitionDeLaRecompense` temps de l'horloge
+        // audio : ils passent, puis une image, avant que la coroutine s'arrête, pour que l'objet soit à sa hauteur.
         internal static IEnumerable NettoyerLaSalle()
         {
             var s = Retrouver();
@@ -478,6 +479,10 @@ namespace Larsen.Captures
             if (dernieresNotes != 1) throw new InvalidOperationException("la salle " + nom + " nettoyée fait sonner " + dernieresNotes + " note(s) au lieu d'une");
             if (s.seuil.AuSol != run.AuSeuil || s.seuil.Pose != (run.AuSeuil != null)) throw new InvalidOperationException("le seuil de la salle " + nom + " ne pose pas l'objet que la run donne");
             sallesNettoyees++;
+
+            temps += s.salle.reglages.TempsDApparitionDeLaRecompense;
+            source.TempsDsp = s.horloge.Depart + temps * duree;
+            yield return null;
         }
 
         // Pose le héros au-delà de la porte ouverte `i`, le long de son axe z : il la franchit à l'image qui suit. Échoue si la run
