@@ -11352,8 +11352,14 @@ ce tableau égal à l'asset.
   - le mannequin touché a son modèle blanc, puis l'éclair passé reprend sa
     couleur ;
   - le décor des salles habille chaque place du modèle de sa clé, dans sa
-    boîte, sans collision ; sans modèle, chaque place montre sa forme simple, et
-    les portes et le mannequin gardent la leur.
+    boîte, sans collision ; les clés vues, places et murets compris, sont les
+    quatre clés du décor des salles ; sans modèle, chaque place montre sa forme
+    simple, et les portes et le mannequin gardent la leur ;
+  - rouge d'abord : avec un modèle non cubique sous `decor:muret`, chaque
+    tronçon de muret de la salle du départ porte ce modèle dans sa boîte,
+    tourné avec lui, posé au sol, sans forme simple dessous ni collision ; sans
+    modèle, chaque tronçon montre sa forme simple dans sa boîte, dans
+    `Lieu/Muret.mat`.
 - `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
   sous le bas des objets ; il suit la taille du plateau et se retire avec lui.
 - `SonDeLInterfaceTests` : choisir une autre ligne puis valider sonne deux
@@ -11361,6 +11367,7 @@ ce tableau égal à l'asset.
   mort et de fin sonne une fois. Sans `sfx:ui_clic`, rien ne sonne.
 - `IntegrationStudioTests` : chaque clé du catalogue livré a un emploi, et le
   catalogue en a au moins une ; des clés inventées sont rendues sans emploi,
+  à côté des clés lues du décor (le mannequin, le tertre, le feu, le muret),
   et la phrase se lit au journal. Rouge d'abord : le témoin du Studio
   (`Tests/TemoinDuStudio/`, fabriqué par Blender), intégré, porte sur chaque
   rendu une matière à contours rangée dans `Materiaux/`, sa texture embarquée
