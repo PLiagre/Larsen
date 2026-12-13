@@ -49,6 +49,8 @@ namespace Larsen
         public float rembourrageDuBanc;
         [Tooltip("rangées de lignes montrées à la fois ; la fenêtre suit la ligne choisie")]
         public int rangeesMontrees;
+        [Tooltip("rangées de texte que la ligne des touches se réserve, sous les lignes")]
+        public int rangeesDeLAide;
         [Tooltip("points : la taille du texte du panneau")]
         public int tailleDuTexte;
         [Tooltip("pixels : la hauteur d'une rangée de texte")]

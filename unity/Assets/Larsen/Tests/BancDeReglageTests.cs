@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Larsen.Coeur;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -395,6 +399,364 @@ namespace Larsen.Tests
             Assert.That(JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi), Is.Not.EqualTo(avant), "aucun chiffre n'a changé : l'essai ne prouve rien");
             chiffres.RendreLesLivres();
             Assert.That(JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi), Is.EqualTo(avant), "les données ne sont pas revenues au livré");
+        }
+
+        // La liste livrée du banc, ses lignes posées sur `copieDuHeros` et `copieDeLEnnemi` au lieu des réglages livrés : un
+        // essai change les copies, jamais les données du jeu.
+        static ReglagesDuBanc BancSurLesCopies(ReglagesDuHeros copieDuHeros, ReglagesDeLEnnemi copieDeLEnnemi)
+        {
+            var copie = Object.Instantiate(BancLivre());
+            copie.lignes = copie.lignes.Select(l =>
+            {
+                string chemin = AssetDatabase.GetAssetPath(l.asset);
+                Assert.That(chemin, Is.EqualTo(HerosTests.CHEMIN_DU_REGLAGE).Or.EqualTo(EnnemiTests.CHEMIN_DU_REGLAGE), "une ligne du banc porte sur une autre donnée");
+                l.asset = chemin == HerosTests.CHEMIN_DU_REGLAGE ? (ScriptableObject)copieDuHeros : copieDeLEnnemi;
+                return l;
+            }).ToArray();
+            return copie;
+        }
+
+        // Le banc à l'écran, avec un vrai héros posé loin de l'arène, sans morceau : la liste livrée sur des copies des
+        // réglages livrés, la manette et le clavier simulés par le paquet Input System. À chaque image, le banc passe avant
+        // le héros.
+        //   - Éteint dans sa donnée, la touche ne crée aucune toile, n'active aucune entrée et le fichier n'est pas lu ;
+        //     allumé, la même touche ouvre le panneau et le fichier est lu.
+        //   - Banc ouvert, les cinq actions partent dans l'image de leur pression, le combat n'est pas suspendu et les
+        //     entrées du héros ne sont pas coupées.
+        //   - La croix choisit une ligne et change son chiffre dans la donnée ; un coup déjà parti garde le sien, le coup
+        //     suivant lit le nouveau ; la rangée montre le livré à côté du mien, dans la couleur d'un chiffre changé.
+        //   - Le recul suivant du pillard lit le chiffre changé.
+        //   - Combat suspendu, le banc ne lit rien.
+        //   - Écrire, panneau ouvert, pose le fichier ; panneau fermé, le clic du stick n'écrit rien.
+        //   - Le rectangle du panneau tient dans l'écran, sous le bandeau, sans le couper, en 1600 × 900 et en 1280 × 800.
+        //   - Le banc détruit rend les chiffres livrés.
+        public class Ecran : InputTestFixture
+        {
+            static readonly Vector3 AILLEURS = new Vector3(-600, 1, 600);
+            const float IMAGE_S = 1f / 60;
+            // Plus d'images qu'aucune attente n'en demande : un héros qui n'y arrive pas échoue au lieu de tourner.
+            const int IMAGES_MAX = 2000;
+            const double TEMPO = 120;
+            const int FREQUENCE = 48000;
+            const float TOLERANCE = 1e-5f;
+            const string CHAMP_DE_L_ELAN = "suiteDeLAttaque[0].elan";
+            const string CHAMP_DU_RECUL = "distanceDuRecul";
+
+            ReglagesDuHeros heros;
+            ReglagesDeLEnnemi ennemi;
+            ReglagesDuBanc reglages;
+            ControleDuHeros controle;
+            BancDeReglage banc;
+            Gamepad manette;
+            Keyboard clavier;
+            string fichier;
+            readonly List<GameObject> poses = new List<GameObject>();
+
+            public override void Setup()
+            {
+                base.Setup();
+                manette = InputSystem.AddDevice<Gamepad>();
+                clavier = InputSystem.AddDevice<Keyboard>();
+                heros = HerosTests.ReglageLivre();
+                heros.name = NOM_DU_HEROS;
+                ennemi = EnnemiTests.ReglageLivre();
+                ennemi.name = NOM_DE_L_ENNEMI;
+                reglages = BancSurLesCopies(heros, ennemi);
+
+                var objet = new GameObject("Héros d'essai");
+                poses.Add(objet);
+                controle = objet.AddComponent<ControleDuHeros>();
+                controle.reglages = heros;
+                controle.Placer(AILLEURS);
+                controle.Entrees.Activer();
+
+                var porteur = new GameObject("Banc d'essai");
+                poses.Add(porteur);
+                banc = porteur.AddComponent<BancDeReglage>();
+                banc.heros = controle;
+                banc.reglages = reglages;
+                fichier = Path.Combine(Path.GetTempPath(), "larsen-banc-" + Guid.NewGuid().ToString("N") + ".txt");
+                banc.UtiliserLeFichier(fichier);
+            }
+
+            public override void TearDown()
+            {
+                banc.Liberer();
+                controle.Entrees.Dispose();
+                foreach (var objet in poses)
+                    if (objet != null) Object.DestroyImmediate(objet);
+                poses.Clear();
+                Object.DestroyImmediate(heros);
+                Object.DestroyImmediate(ennemi);
+                Object.DestroyImmediate(reglages);
+                if (File.Exists(fichier)) File.Delete(fichier);
+                base.TearDown();
+            }
+
+            // Une image du jeu : le banc, puis le héros.
+            void Image()
+            {
+                banc.Actualiser();
+                controle.JouerUneImage(IMAGE_S);
+            }
+
+            // Presse `bouton` pour une image, puis le relâche. Le banc est branché avant, comme le jeu le branche à son
+            // démarrage : une entrée activée après la pression ne la verrait pas.
+            void Appuyer(ButtonControl bouton)
+            {
+                banc.Brancher();
+                Press(bouton);
+                Image();
+                Release(bouton);
+            }
+
+            int Indice(string champ)
+            {
+                int i = Array.FindIndex(reglages.lignes, l => l.champ == champ);
+                Assert.That(i, Is.GreaterThanOrEqualTo(0), "la liste livrée n'a pas " + champ);
+                return i;
+            }
+
+            // Ouvre le banc et descend la croix jusqu'à la ligne `cible`.
+            void OuvrirSur(int cible)
+            {
+                Appuyer(manette.selectButton);
+                Assert.That(banc.Ouvert, Is.True, "le bouton select n'ouvre pas le banc");
+                while (banc.Choisie != cible)
+                {
+                    Assert.That(banc.Choisie, Is.LessThan(reglages.lignes.Length - 1), "la croix ne descend pas jusqu'à la ligne " + cible);
+                    int avant = banc.Choisie;
+                    Appuyer(manette.dpad.down);
+                    Assert.That(banc.Choisie, Is.EqualTo(avant + 1), "la croix en bas ne choisit pas la ligne suivante");
+                }
+            }
+
+            static string Lisible(float valeur) => ChiffresDuBanc.Ecrire(valeur).Replace('.', ',');
+
+            [Test]
+            public void EteintLaToucheNeCreeAucuneToileEtLeFichierNEstPasLu()
+            {
+                float livre = heros.dureeDuDash;
+                float voulu = livre + reglages.lignes[Indice("dureeDuDash")].pas;
+                File.WriteAllText(fichier, NOM_DU_HEROS + ".dureeDuDash = " + ChiffresDuBanc.Ecrire(voulu) + "\n");
+
+                reglages.allume = false;
+                banc.Brancher();
+                Appuyer(manette.selectButton);
+                Appuyer(clavier.f1Key);
+                Assert.That(banc.Toile, Is.Null, "éteint, le banc a fabriqué sa toile");
+                Assert.That(banc.GetComponentsInChildren<Canvas>(true), Is.Empty, "éteint, le banc porte une toile");
+                Assert.That(banc.Ouvert, Is.False);
+                Assert.That(banc.Chiffres, Is.Null, "éteint, le banc a noté ses chiffres");
+                Assert.That(banc.Entrees.Actives, Is.False, "éteint, le banc a activé ses entrées");
+                Assert.That(heros.dureeDuDash, Is.EqualTo(livre), "éteint, le banc a lu son fichier");
+
+                reglages.allume = true;
+                Appuyer(manette.selectButton);
+                Assert.That(banc.Ouvert, Is.True, "allumé, le bouton select n'ouvre pas le banc : l'essai éteint ne prouve rien");
+                Assert.That(banc.Toile, Is.Not.Null);
+                Assert.That(banc.Toile.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+                Assert.That(banc.Toile.sortingOrder, Is.LessThan(EcranDuTemps.ORDRE_DE_LA_TOILE - 1), "la toile du banc ne passe pas sous la pause et l'écran de mort");
+                Assert.That(heros.dureeDuDash, Is.EqualTo(voulu), "allumé, le banc n'a pas relu son fichier");
+                Appuyer(clavier.f1Key);
+                Assert.That(banc.Ouvert, Is.False, "F1 ne ferme pas le banc");
+                Assert.That(banc.Toile.gameObject.activeSelf, Is.False, "fermé, le panneau se voit encore");
+            }
+
+            [Test]
+            public void OuvertLesCinqActionsPartentDansLImageEtLeCombatNEstPasSuspendu()
+            {
+                Appuyer(manette.selectButton);
+                Assert.That(banc.Ouvert, Is.True);
+                Assert.That(banc.Toile.gameObject.activeSelf, Is.True, "ouvert, le panneau ne se voit pas");
+                for (int i = 0; i < controle.Automate.ChargeQuIlFaut; i++) controle.Automate.Charger();
+                Assert.That(controle.Automate.UltimePret, Is.True, "l'ultime n'est pas chargé : l'essai ne prouve rien");
+
+                // Chaque pression coupe la précédente : l'attaque part de libre, la parade la coupe, le dash coupe la parade,
+                // la spéciale coupe le dash, l'ultime coupe la spéciale.
+                var suite = new (ButtonControl bouton, EtatDuHeros etat, string nom)[]
+                {
+                    (manette.buttonWest, EtatDuHeros.Elan, "l'attaque"),
+                    (manette.leftShoulder, EtatDuHeros.Parade, "la parade"),
+                    (manette.buttonSouth, EtatDuHeros.Dash, "le dash"),
+                    (manette.buttonNorth, EtatDuHeros.ElanDeLaSpeciale, "la spéciale"),
+                    (manette.rightShoulder, EtatDuHeros.ElanDeLUltime, "l'ultime"),
+                };
+                foreach (var (bouton, etat, nom) in suite)
+                {
+                    Press(bouton);
+                    banc.Actualiser();
+                    controle.JouerUneImage(IMAGE_S);
+                    Assert.That(controle.Automate.Etat, Is.EqualTo(etat), "banc ouvert, " + nom + " ne part pas dans l'image");
+                    Assert.That(controle.Automate.TempsDansLEtat, Is.EqualTo(IMAGE_S).Within(TOLERANCE), nom + " n'est pas partie à l'image de sa pression");
+                    Assert.That(controle.CombatSuspendu, Is.False, "le banc ouvert suspend le combat");
+                    Assert.That(controle.EntreesCoupees, Is.False, "le banc ouvert coupe les entrées du héros");
+                    Assert.That(banc.Ouvert, Is.True, nom + " a fermé le banc");
+                    Release(bouton);
+                }
+            }
+
+            [Test]
+            public void LaCroixChangeLeChiffreChoisiEtSeulLeCoupSuivantLeLit()
+            {
+                int cible = Indice(CHAMP_DE_L_ELAN);
+                OuvrirSur(cible);
+                float livre = heros.suiteDeLAttaque[0].elan;
+                float pas = reglages.lignes[cible].pas;
+
+                Appuyer(manette.buttonWest);
+                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Elan), "l'attaque ne part pas");
+                Assert.That(controle.Automate.RangDansLaSuite, Is.EqualTo(0));
+                Assert.That(controle.Automate.AttaqueEnCours.elan, Is.EqualTo(livre));
+
+                Appuyer(manette.dpad.right);
+                Assert.That(heros.suiteDeLAttaque[0].elan, Is.EqualTo(livre + pas).Within(TOLERANCE), "la croix à droite n'ajoute pas un cran à l'élan du premier coup");
+                Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Elan), "le coup est fini avant la fin de l'essai : l'essai ne prouve rien");
+                Assert.That(controle.Automate.AttaqueEnCours.elan, Is.EqualTo(livre), "le coup déjà parti a pris le chiffre changé");
+
+                var rangee = banc.Rangees.FirstOrDefault(t => t.text.Contains(reglages.lignes[cible].nom + " :"));
+                Assert.That(rangee, Is.Not.Null, "la ligne choisie n'est pas montrée");
+                Assert.That(rangee.text, Does.Contain(Lisible(livre) + " → " + Lisible(heros.suiteDeLAttaque[0].elan)), "la rangée ne montre pas le livré à côté du mien");
+                Assert.That(rangee.color, Is.EqualTo(reglages.couleurDuChiffreChange), "le chiffre changé n'a pas sa couleur");
+                Assert.That(rangee.fontStyle, Is.EqualTo(FontStyle.Bold), "la ligne choisie n'est pas en gras");
+
+                for (int i = 0; !(controle.Automate.Etat == EtatDuHeros.Libre && controle.Automate.RangDansLaSuite == 0); i++)
+                {
+                    Assert.That(i, Is.LessThan(IMAGES_MAX), "la suite ne se referme jamais");
+                    Image();
+                }
+                Appuyer(manette.buttonWest);
+                Assert.That(controle.Automate.RangDansLaSuite, Is.EqualTo(0), "le coup suivant n'est pas le premier de la suite");
+                Assert.That(controle.Automate.AttaqueEnCours.elan, Is.EqualTo(heros.suiteDeLAttaque[0].elan), "le coup suivant ne lit pas le chiffre changé");
+
+                Appuyer(manette.dpad.left);
+                Assert.That(heros.suiteDeLAttaque[0].elan, Is.EqualTo(livre), "la croix à gauche ne retire pas le cran");
+                Assert.That(banc.Chiffres.Change(cible), Is.False);
+            }
+
+            // Les pas d'un recul de l'automate `pillard`, frappé d'un coup dans `sens`, image par image tant qu'il recule.
+            static EnnemisEncaissentTests.ReleveDuRecul Repousser(Ennemi pillard, Horloge horloge, ref long echantillons, ref Vector2 ici, Vector2 versLeHeros, Vector2 sens)
+            {
+                pillard.Encaisser(0.001f, horloge, echantillons, ForceDuCoup.Coup, sens);
+                var releve = new EnnemisEncaissentTests.ReleveDuRecul();
+                for (int i = 0; i < IMAGES_MAX && pillard.Repousse; i++)
+                {
+                    echantillons += (long)Math.Round(IMAGE_S * (double)FREQUENCE);
+                    var pas = pillard.Avancer(IMAGE_S, ici, versLeHeros, horloge, echantillons, 0);
+                    ici += pas.Deplacement;
+                    releve.Pas.Add((IMAGE_S, pas.Deplacement));
+                }
+                Assert.That(pillard.Repousse, Is.False, "le coup déplace le pillard sans fin");
+                return releve;
+            }
+
+            [Test]
+            public void LeReculSuivantDuPillardLitLeChiffreChange()
+            {
+                banc.Brancher();
+                int cible = Indice(CHAMP_DU_RECUL);
+                var horloge = new Horloge(CarteDesTemps.ATempoConstant(TEMPO, 0), FREQUENCE);
+                var pillard = new Ennemi(ennemi);
+                var ici = Vector2.zero;
+                var versLeHeros = Vector2.right * (ennemi.porteeDeDeclenchement + 20);
+                long echantillons = FREQUENCE;
+                pillard.Eveiller();
+                ici += pillard.Avancer(IMAGE_S, ici, versLeHeros, horloge, echantillons, 0).Deplacement;
+                Assert.That(pillard.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "le pillard n'approche pas : l'essai ne prouve rien");
+                var sens = (ici - versLeHeros).normalized;
+
+                float livre = ennemi.distanceDuRecul;
+                var premier = Repousser(pillard, horloge, ref echantillons, ref ici, versLeHeros, sens);
+                Assert.That(EnnemisEncaissentTests.FautesDuRecul(premier, sens, livre, ennemi.dureeDuRecul), Is.Empty, "le premier recul n'est pas le livré");
+
+                banc.Choisir(cible - banc.Choisie);
+                banc.Changer(3);
+                float change = ennemi.distanceDuRecul;
+                Assert.That(change, Is.EqualTo(livre + 3 * reglages.lignes[cible].pas).Within(TOLERANCE), "le banc n'a pas changé le recul du pillard");
+                var suivant = Repousser(pillard, horloge, ref echantillons, ref ici, versLeHeros, sens);
+                Assert.That(EnnemisEncaissentTests.FautesDuRecul(suivant, sens, change, ennemi.dureeDuRecul), Is.Empty, "le recul suivant ne lit pas le chiffre changé");
+            }
+
+            [Test]
+            public void CombatSuspenduLeBancNeLitRien()
+            {
+                controle.SuspendreLeCombat(true);
+                Appuyer(manette.selectButton);
+                Assert.That(banc.Ouvert, Is.False, "combat suspendu, le bouton select ouvre le banc");
+                controle.SuspendreLeCombat(false);
+                Appuyer(manette.selectButton);
+                Assert.That(banc.Ouvert, Is.True, "le combat repris, le bouton select n'ouvre pas le banc : l'essai ne prouve rien");
+                float avant = heros.vitesseDeMarche;
+                controle.SuspendreLeCombat(true);
+                Appuyer(manette.dpad.right);
+                Assert.That(heros.vitesseDeMarche, Is.EqualTo(avant), "combat suspendu, la croix change un chiffre");
+                Assert.That(banc.Ouvert, Is.True);
+            }
+
+            [Test]
+            public void EcrireDepuisLeBancOuvertPoseLeFichierEtFermeIlNEcritRien()
+            {
+                banc.Brancher();
+                banc.Changer(1);
+                Appuyer(manette.leftStickButton);
+                Assert.That(File.Exists(fichier), Is.False, "panneau fermé, le clic du stick gauche écrit le fichier");
+                Appuyer(manette.selectButton);
+                Appuyer(manette.leftStickButton);
+                Assert.That(File.Exists(fichier), Is.True, "panneau ouvert, le clic du stick gauche n'écrit pas le fichier");
+                Assert.That(File.ReadAllText(fichier), Is.EqualTo(banc.Chiffres.Texte()));
+                Assert.That(banc.Ecrit, Is.True);
+                Assert.That(banc.Titre.text, Does.EndWith(BancDeReglage.MOT_ECRIT));
+            }
+
+            // Ce qui ne va pas avec le rectangle `banc` sur un écran de `largeur` × `hauteur` où le bandeau est à `bandeau`.
+            static List<string> FautesDuRectangle(Rect banc, Rect bandeau, float largeur, float hauteur)
+            {
+                var fautes = new List<string>();
+                if (banc.xMin < 0 || banc.yMin < 0 || banc.xMax > largeur || banc.yMax > hauteur) fautes.Add("le panneau sort de l'écran : " + banc);
+                if (banc.Overlaps(bandeau)) fautes.Add("le panneau coupe le bandeau : " + banc + " contre " + bandeau);
+                if (banc.yMax > bandeau.yMin) fautes.Add("le panneau n'est pas sous le bandeau");
+                if (banc.width > bandeau.width) fautes.Add("le panneau est plus large que le bandeau");
+                return fautes;
+            }
+
+            [TestCase(1600, 900)]
+            [TestCase(1280, 800)]
+            public void LeRectangleTientDansLEcranSousLeBandeau(int largeur, int hauteur)
+            {
+                var livreDuHeros = HerosTests.ReglageLivre();
+                try
+                {
+                    var bandeau = BandeauDeLArene.Rectangle(livreDuHeros, largeur, hauteur);
+                    var rectangle = BancDeReglage.Rectangle(BancLivre(), livreDuHeros, largeur, hauteur);
+                    Assert.That(FautesDuRectangle(rectangle, bandeau, largeur, hauteur), Is.Empty);
+                    reglages.ecartSousLeBandeau = -BandeauDeLArene.Taille(livreDuHeros).y;
+                    Assert.That(FautesDuRectangle(BancDeReglage.Rectangle(reglages, livreDuHeros, largeur, hauteur), bandeau, largeur, hauteur), Is.Not.Empty,
+                        "un panneau remonté sur le bandeau n'est pas vu");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(livreDuHeros);
+                }
+
+                Appuyer(manette.selectButton);
+                Assert.That(banc.Fond.rectTransform.sizeDelta, Is.EqualTo(BancDeReglage.Taille(reglages)), "le fond n'a pas la taille du rectangle");
+            }
+
+            [Test]
+            public void LeBancDetruitRendLesChiffresLivres()
+            {
+                string avant = JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi);
+                Appuyer(manette.selectButton);
+                for (int i = 0; i < reglages.lignes.Length; i++)
+                {
+                    banc.Changer(i % 2 == 0 ? 1 : -1);
+                    Appuyer(manette.dpad.down);
+                }
+                Assert.That(JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi), Is.Not.EqualTo(avant), "aucun chiffre n'a changé : l'essai ne prouve rien");
+                banc.Liberer();
+                Assert.That(JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi), Is.EqualTo(avant), "le banc détruit n'a pas rendu les chiffres livrés");
+                Assert.That(banc.Toile, Is.Null, "le banc détruit garde sa toile");
+            }
         }
     }
 }
