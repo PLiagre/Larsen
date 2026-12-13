@@ -8,20 +8,30 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // La première salle de la run, celle des pillards (groupe « premiere-salle » : `-larsenScenario premiere-salle`), trois
+    // La première salle de la run, celle des pillards (groupe « premiere-salle » : `-larsenScenario premiere-salle`), cinq
     // photos dans l'ordre de leur nom ; ce que l'une pose reste pour la suivante. La salle est celle que nomme la ligne
     // « premiere » du fichier de la run, chargée dans la salle de la scène, la run débranchée, comme le bandeau et le panneau
     // des commandes : la salle se joue seule, et ses vagues entrent par ses entrées, rien n'est fabriqué à la main. Un point
     // se voit s'il tombe dans la photo hors de l'interface.
-    //   - « a-marques » : la première vague vient d'entrer, au milieu du temps de sa marque. Les pillards ne sont pas encore
-    //     là : à chacune de leurs entrées du nord, une marque de la matière froide de la marque, jamais celle du danger, est
-    //     posée sur la neige, et aucun corps ne se voit. La caméra recule depuis le milieu entre le cercle de départ et ces
+    //   - « 0-avant-le-cercle » : avant que le héros entre dans le cercle, le décor posé est celui de la salle du départ, un
+    //     enclos : un muret au moins sur chacun de ses quatre bords, aucun rendu des bords allumé hors des portes, le sol de la
+    //     matière de l'enclos, au moins une pierre dressée et un feu. La caméra garde sa rotation de jeu et recule depuis le
+    //     centre du sol, assez pour que les quatre coins du sol, le milieu du haut du muret du milieu de chaque bord, la base et
+    //     le haut de chaque pierre et chaque feu tiennent dans la photo. Le cadre de jeu de la caméra et le relevé du décor sont
+    //     gardés pour la suite.
+    //   - « a-marques » : la caméra reprend son cadre de jeu, et la première vague vient d'entrer, au milieu du temps de sa
+    //     marque. Les pillards ne sont pas encore là : à chacune de leurs entrées du nord, une marque de la matière froide de
+    //     la marque, jamais celle du danger, est posée sur la neige, et aucun corps ne se voit. La caméra recule depuis le milieu entre le cercle de départ et ces
     //     entrées, assez pour que le cercle et toutes les marques tiennent dans la photo.
     //   - « b-mi-sortie » : le même cadre, à la moitié de la sortie de la neige. Chaque pillard est à moitié hors du sol, sa
     //     marque encore dessous ; il n'est pas encore touchable.
     //   - « c-a-plusieurs » : avec la caméra de jeu, depuis le cercle. Deux pillards de la première vague sont tombés, la
     //     deuxième est sortie de la neige, et quatre pillards sont à leur place sur l'anneau autour du héros, écartés les uns des
     //     autres. Deux annoncent leur coup, leur zone du danger au sol ; les deux autres tournent autour du héros sans annoncer.
+    //   - « d-porte-ouverte » : chaque pillard encore vivant tombe, vague après vague, jusqu'à ce que la salle soit nettoyée,
+    //     sa porte ouverte et son effacement fini. La porte est dans le muret du nord, au-delà du centre du sol, et aucun muret
+    //     ne mord sur elle. Le décor est celui de « 0-avant-le-cercle », objet par objet : rien n'est reposé ni détruit. La
+    //     caméra reprend le cadre de la première photo, pour que les deux se comparent à l'œil, et la porte s'y voit.
     // L'horloge audio est figée et le temps du jeu arrêté : la marque, la sortie, les vagues et les annonces, qui ne lisent que
     // l'horloge audio, ne dépendent pas de la cadence de la capture ; personne ne marche, aucun coup ne frappe, et chaque
     // photo est posée à l'instant du morceau qu'elle montre.
@@ -55,6 +65,13 @@ namespace Larsen.Captures
         // Les écarts tolérés sur les distances au sol, en mètres : un centimètre entre deux pillards, cinq autour du héros.
         const float TOLERANCE_ENTRE_PILLARDS_M = 0.01f;
         const float TOLERANCE_DE_LA_PORTEE_M = 0.05f;
+        // Les vagues d'une salle partent au plus tard ce nombre de temps après son ouverture ; chaque vague en laisse quatre de
+        // plus avant que le nettoyage soit déclaré en retard, plus les temps que la porte met à s'effacer.
+        const int TEMPS_DE_L_OUVERTURE_AU_PLUS = 64;
+        const int TEMPS_PAR_VAGUE_EN_PLUS = 4;
+        // Un muret mord sur la porte quand leurs emprises au sol se recouvrent de plus que cet écart, en mètres : deux faces
+        // qui se touchent ne se mordent pas.
+        const float TOLERANCE_DU_RECOUVREMENT_M = 0.01f;
         const string DOSSIER_DES_SALLES_DE_LA_RUN = "Assets/Larsen/Salles/Run/";
         const string EXTENSION_D_UNE_SALLE = ".txt";
 
@@ -70,6 +87,96 @@ namespace Larsen.Captures
         static double duree;
         static long tempsDeLEntree;
         static Vector3 positionDuCadre;
+        // Ce que « 0-avant-le-cercle » laisse : le cadre de jeu de la caméra avant qu'elle recule, son cadre de photo, et le
+        // relevé du décor posé avec le nom de chaque objet relevé.
+        static bool cadreDeJeuGarde;
+        static Vector3 positionDeJeu;
+        static Quaternion rotationDeJeu;
+        static Vector3 positionDuCadreDuDecor;
+        static List<Object> releveDuDecor;
+        static List<string> nomsDuReleve;
+
+        [ScenarioDeCapture("premiere-salle", "0-avant-le-cercle")]
+        internal static IEnumerator AvantLeCercle(Camera camera)
+        {
+            var poseur = Retrouver<PoseurDuDecor>();
+            positionDeJeu = camera.transform.position;
+            rotationDeJeu = camera.transform.rotation;
+            cadreDeJeuGarde = true;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            // Le décor posé est celui de la salle du départ, et c'est un enclos.
+            Exiger(poseur.decor != null, "le poseur du décor n'a pas de décor des salles");
+            string depart = poseur.decor.salleDuDepart;
+            Exiger(!string.IsNullOrEmpty(depart), "le décor des salles ne nomme pas la salle du départ");
+            Exiger(poseur.SalleEnCours == depart && poseur.Racine != null,
+                "le décor posé est celui de « " + poseur.SalleEnCours + " » au lieu de la salle du départ, « " + depart + " »");
+            var enclos = poseur.decor.EnclosDe(depart);
+            Exiger(enclos != null, "la salle du départ, « " + depart + " », n'a pas d'enclos");
+            Exiger(poseur.EnclosPose == enclos, "l'enclos posé n'est pas celui de la salle du départ, « " + depart + " »");
+            Exiger(poseur.RacineDesMurets != null, "l'enclos de la salle du départ ne pose pas de murets");
+            foreach (BordDeLEnclos bord in Enum.GetValues(typeof(BordDeLEnclos)))
+                Exiger(poseur.Murets.Any(m => m.bord == bord), "aucun muret n'est posé sur le bord " + bord);
+            Exiger(poseur.bords != null, "le poseur du décor n'a pas de bords");
+            foreach (Transform enfant in poseur.bords)
+            {
+                if (enfant.GetComponentInChildren<Porte>(true) != null) continue;
+                Exiger(!enfant.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled), "le bord " + enfant.name + " montre encore un rendu sous les murets");
+            }
+            Exiger(poseur.sol != null && enclos.matiereDuSol != null && poseur.sol.sharedMaterial == enclos.matiereDuSol,
+                "le sol n'a pas la matière de l'enclos : " + (poseur.sol != null && poseur.sol.sharedMaterial != null ? poseur.sol.sharedMaterial.name : "aucune"));
+            Exiger(poseur.Places.Count == poseur.Poses.Count, "le poseur a " + poseur.Places.Count + " place(s) pour " + poseur.Poses.Count + " objet(s) posé(s)");
+            Exiger(poseur.Places.Any(p => p.cle == FormesDuDecor.CLE_PIERRE), "aucune pierre dressée n'est posée");
+            Exiger(poseur.Places.Any(p => p.cle == FormesDuDecor.CLE_FEU), "aucun feu n'est posé");
+
+            // Le relevé du décor, pour que la dernière photo prouve que rien n'a changé.
+            nomsDuReleve = new List<string>();
+            releveDuDecor = LeverLeDecor(poseur, nomsDuReleve);
+
+            // Les points qui doivent se voir : les quatre coins du sol, le haut du muret du milieu de chaque bord, la base et le
+            // haut de chaque pierre, chaque feu.
+            var sol = ScenarioAmbiance.RenduDuSol().bounds;
+            var points = new List<(string nom, Vector3 point)>
+            {
+                ("le coin sud-ouest du sol", new Vector3(sol.min.x, sol.max.y, sol.min.z)),
+                ("le coin sud-est du sol", new Vector3(sol.max.x, sol.max.y, sol.min.z)),
+                ("le coin nord-ouest du sol", new Vector3(sol.min.x, sol.max.y, sol.max.z)),
+                ("le coin nord-est du sol", new Vector3(sol.max.x, sol.max.y, sol.max.z)),
+            };
+            foreach (BordDeLEnclos bord in Enum.GetValues(typeof(BordDeLEnclos)))
+            {
+                bool leLongDeX = bord == BordDeLEnclos.Nord || bord == BordDeLEnclos.Sud;
+                var duBord = poseur.Murets.Where(m => m.bord == bord).OrderBy(m => leLongDeX ? m.objet.position.x : m.objet.position.z).ToList();
+                var milieu = duBord[duBord.Count / 2];
+                points.Add(("le haut du muret du milieu du bord " + bord, milieu.objet.position + Vector3.up * milieu.boite.y));
+            }
+            var gabaritDeLaPierre = poseur.decor.GabaritDe(FormesDuDecor.CLE_PIERRE);
+            for (int i = 0; i < poseur.Places.Count; i++)
+            {
+                var place = poseur.Places[i];
+                var objet = poseur.Poses[i];
+                if (place.cle == FormesDuDecor.CLE_PIERRE)
+                {
+                    Exiger(gabaritDeLaPierre != null, "le décor des salles n'a pas de gabarit pour la pierre dressée");
+                    points.Add(("la base de la pierre " + i, objet.position));
+                    points.Add(("le haut de la pierre " + i, objet.position + Vector3.up * gabaritDeLaPierre.Boite(place.taille).y));
+                }
+                else if (place.cle == FormesDuDecor.CLE_FEU)
+                    points.Add(("le feu " + i, objet.position));
+            }
+
+            // La caméra garde sa rotation de jeu et recule depuis le centre du sol, jusqu'à la plus petite distance où tout cela
+            // tient dans la photo.
+            var centre = new Vector3(sol.center.x, sol.max.y, sol.center.z);
+            Reculer(camera, centre, DISTANCE_MINIMALE_M, points, "le sol, ses murets, ses pierres et ses feux");
+            positionDuCadreDuDecor = camera.transform.position;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            foreach (var (nom, point) in points)
+                Exiger(DansLaPhoto(camera, point, out var vu), nom + " est hors de la photo : " + vu);
+        }
 
         [ScenarioDeCapture("premiere-salle", "a-marques")]
         internal static IEnumerator Marques(Camera camera)
@@ -88,6 +195,8 @@ namespace Larsen.Captures
             salle.AvantDOuvrir = null;
             bandeau.run = null;
             Retrouver<PanneauDesCommandes>().run = null;
+            // La caméra reprend le cadre de jeu que « 0-avant-le-cercle » a gardé avant de reculer : l'écart de jeu est le vrai.
+            if (cadreDeJeuGarde) camera.transform.SetPositionAndRotation(positionDeJeu, rotationDeJeu);
             ecartDeJeu = camera.transform.position - controle.transform.position;
             hauteurDuHeros = controle.transform.position.y;
 
@@ -327,6 +436,103 @@ namespace Larsen.Captures
                 Exiger(DansLaPhoto(camera, point, out var vu), nom + " est hors de la photo : " + vu);
             }
         }
+
+        [ScenarioDeCapture("premiere-salle", "d-porte-ouverte")]
+        internal static IEnumerator PorteOuverte(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var poseur = Retrouver<PoseurDuDecor>();
+            Exiger(source != null && salle.Etat == EtatDeLaSalle.Combat, "la salle n'est pas restée en combat : « d-porte-ouverte » se joue après « c-a-plusieurs »");
+            Exiger(releveDuDecor != null && nomsDuReleve != null, "« 0-avant-le-cercle » n'a pas relevé le décor : « d-porte-ouverte » se joue après lui");
+            Exiger(salle.porte != null, "la salle n'a pas de porte");
+            Exiger(salle.reglages.tempsDOuvertureDeLaPorte > 0, "la porte de la salle ne s'efface pas en un temps réglé");
+
+            // Chaque ennemi vivant tombe, temps par temps, vague après vague, jusqu'à ce que la salle soit nettoyée, sa porte
+            // ouverte et son effacement fini ; l'horloge figée avance d'un temps à chaque image.
+            int bornes = TEMPS_DE_L_OUVERTURE_AU_PLUS + TEMPS_PAR_VAGUE_EN_PLUS * salle.NombreDeVagues + salle.reglages.tempsDOuvertureDeLaPorte;
+            double temps = Math.Floor(TempsActuel(horloge));
+            for (int tour = 0; !(salle.Etat == EtatDeLaSalle.Nettoyee && salle.porte.Ouverte && !salle.porte.EnEffacement); tour++)
+            {
+                Exiger(tour < bornes, "la salle n'est pas nettoyée, sa porte ouverte et effacée, après " + bornes + " temps : " + salle.Etat + ", "
+                    + salle.EnnemisVivants + " ennemi(s), " + salle.VaguesParties + " vague(s) sur " + salle.NombreDeVagues);
+                Exiger(!controle.Tombe, "le héros est tombé pendant que la salle se nettoie");
+                foreach (var ennemi in salle.Ennemis.ToList())
+                    ennemi.Encaisser(controle.reglages, ennemi.reglages.pointsDeVie);
+                temps += 1;
+                Poser(horloge, temps);
+                yield return null;
+            }
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            Exiger(salle.Etat == EtatDeLaSalle.Nettoyee, "la salle n'est pas nettoyée : " + salle.Etat);
+            Exiger(salle.porte.Ouverte && !salle.porte.EnEffacement, "la porte de la salle n'est pas ouverte, son effacement fini");
+            Exiger(salle.EnnemisVivants == 0, "il reste " + salle.EnnemisVivants + " ennemi(s) en vie");
+            // La salle ne propose qu'une porte quand la run est débranchée : elle n'ouvre que la première.
+            Exiger(salle.secondePorte == null || !salle.secondePorte.Ouverte, "la seconde porte est ouverte alors que la salle n'en ouvre qu'une");
+
+            // La porte est dans le muret du nord, au-delà du centre du sol, et aucun muret ne mord sur elle.
+            var porte = salle.porte.transform;
+            var sol = ScenarioAmbiance.RenduDuSol().bounds;
+            Exiger(porte.position.z > sol.center.z, "la porte n'est pas dans le muret du nord : son z est " + Metres(porte.position.z) + " m, le centre du sol est à " + Metres(sol.center.z) + " m");
+            Exiger(PoseurDuDecor.BoiteDuCorps(porte, out var boiteDeLaPorte), "la porte n'a ni boîte de collision ni maillage : son emprise est inconnue");
+            for (int i = 0; i < poseur.Murets.Count; i++)
+            {
+                var muret = poseur.Murets[i];
+                Exiger(!MordSur(muret, boiteDeLaPorte), "le muret " + i + " du bord " + muret.bord + " mord sur la porte");
+            }
+
+            // Le décor n'a pas changé depuis « 0-avant-le-cercle » : le même relevé, objet par objet, aucun détruit.
+            var maintenant = LeverLeDecor(poseur, new List<string>());
+            int communs = Math.Min(releveDuDecor.Count, maintenant.Count);
+            for (int i = 0; i < communs; i++)
+            {
+                Exiger(releveDuDecor[i] != null, nomsDuReleve[i] + " est détruit depuis « 0-avant-le-cercle »");
+                Exiger(ReferenceEquals(releveDuDecor[i], maintenant[i]), nomsDuReleve[i] + " n'est plus le même objet qu'avant le cercle");
+            }
+            Exiger(releveDuDecor.Count == maintenant.Count,
+                "le décor relevé compte " + maintenant.Count + " objet(s) au lieu de " + releveDuDecor.Count + " avant le cercle");
+
+            // La caméra reprend le cadre de la photo « 0-avant-le-cercle » : les deux photos se comparent à l'œil.
+            camera.transform.SetPositionAndRotation(positionDuCadreDuDecor, rotationDeJeu);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            Exiger(DansLaPhoto(camera, porte.position, out var vu), "la porte est hors de la photo : " + vu);
+        }
+
+        // Le relevé du décor posé : la racine des places, celle des murets, chaque objet posé, chaque objet de muret, et la
+        // matière du sol. `noms` reçoit le nom de chaque objet relevé, dans le même ordre.
+        static List<Object> LeverLeDecor(PoseurDuDecor poseur, List<string> noms)
+        {
+            var releve = new List<Object>();
+            void Noter(Object objet, string nom)
+            {
+                releve.Add(objet);
+                noms.Add(nom);
+            }
+            Noter(poseur.Racine, "la racine des places");
+            Noter(poseur.RacineDesMurets, "la racine des murets");
+            for (int i = 0; i < poseur.Poses.Count; i++)
+                Noter(poseur.Poses[i], "l'objet posé " + i + " (" + (i < poseur.Places.Count ? poseur.Places[i].cle : "?") + ")");
+            for (int i = 0; i < poseur.Murets.Count; i++)
+                Noter(poseur.Murets[i].objet, "le muret " + i + " du bord " + poseur.Murets[i].bord);
+            Noter(poseur.sol != null ? poseur.sol.sharedMaterial : null, "la matière du sol");
+            return releve;
+        }
+
+        // Vrai si l'emprise au sol du tronçon recouvre celle de la boîte `boite` de plus que la tolérance, sur x et sur z.
+        static bool MordSur(TronconDeMuret muret, Bounds boite)
+        {
+            var coins = new[] { -1f, 1f }.SelectMany(sx => new[] { -1f, 1f }.Select(sz =>
+                muret.objet.TransformPoint(new Vector3(sx * muret.boite.x * (float)MOITIE, 0f, sz * muret.boite.z * (float)MOITIE)))).ToList();
+            float recouvrementEnX = Math.Min(coins.Max(c => c.x), boite.max.x) - Math.Max(coins.Min(c => c.x), boite.min.x);
+            float recouvrementEnZ = Math.Min(coins.Max(c => c.z), boite.max.z) - Math.Max(coins.Min(c => c.z), boite.min.z);
+            return recouvrementEnX > TOLERANCE_DU_RECOUVREMENT_M && recouvrementEnZ > TOLERANCE_DU_RECOUVREMENT_M;
+        }
+
+        static string Metres(float valeur) => valeur.ToString("0.00", CultureInfo.InvariantCulture);
 
         // Le texte de la première salle de la run : celle que la ligne « premiere » du fichier de la run nomme, lue par le
         // cœur, puis chargée depuis son fichier de salle.

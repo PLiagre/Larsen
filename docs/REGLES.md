@@ -3923,10 +3923,13 @@ corps à squelette que la run peut en mettre à l'écran :
   ses fondus jouent pendant le relevé. Il reste où il est, sans stick ; le
   cercle de départ de la salle se retire pour qu'aucun ennemi n'entre.
 - **Le décor est posé.** Avant la chauffe, le poseur de la scène reçoit la salle
-  du décor la plus chargée (le plus de places, puis le plus de feux, puis la
-  première de la donnée ; aujourd'hui le boss) et la pose tout de suite, ses
-  feux et leurs lumières compris (« Le décor des salles »). La mesure échoue sans
-  poseur, sans décor ou sans feu posé, ou si ce décor n'est plus posé à la fin.
+  du décor la plus chargée (celle qui a un enclos d'abord, puis le plus de
+  places, puis le plus de feux, puis la première de la donnée ; aujourd'hui la
+  première salle, `serie-1-salle-1`) et la pose tout de suite, ses feux et leurs
+  lumières, ses murets et le sol de son enclos compris (« Le décor des salles »).
+  La mesure échoue sans poseur, sans décor ou sans feu posé, sans muret pour une
+  salle à enclos, ou si ce décor n'est plus posé à la fin. Le relevé dit les
+  décors, les feux et les murets posés.
 - **La neige tombe.** Avant la chauffe, la scène porte une seule neige
   (`NeigeQuiTombe`), appliquée (elle l'est au réveil de la scène en jeu), dont
   les flocons sont vivants. Sans neige, avec deux, sans flocons ou sans flocon
@@ -11418,8 +11421,9 @@ ce tableau égal à l'asset.
     un enclos sur une salle sans décor, sans matière du sol, en double ou sans
     gabarit de muret ;
   - la salle la plus chargée, celle que la mesure de la cadence impose au
-    poseur, a le plus de places, puis le plus de feux, puis vient la première
-    de la donnée ;
+    poseur, a un enclos, puis le plus de places, puis le plus de feux, puis
+    vient la première de la donnée ; une salle forgée qui a plus de places ne
+    la dépasse pas tant qu'elle garde son enclos, et la dépasse sans lui ;
   - sur la scène d'essai de la run : la salle du départ avant le cercle ; à
     l'entrée dans le cercle, la première salle de la run est la salle du
     départ, et son décor reste celui posé avant, sans être reposé ; chaque
@@ -11480,6 +11484,13 @@ ce tableau égal à l'asset.
   salle manquante nommée ; un parcours privé d'une salle, ou vide, échoue. Il
   lit aussi la neige posée de la même scène : la matière du rendu de ses
   flocons et leur couleur de départ.
+- La capture `-larsenScenario premiere-salle`, regardée à l'œil : « 0-avant-le-cercle »,
+  la salle du départ avant le cercle, de trois quarts, ses murets sur les quatre
+  bords, ses pierres et ses feux dans l'image, les bords éteints et le sol de
+  l'enclos (elle échoue sinon) ; « a-marques », « b-mi-sortie » et
+  « c-a-plusieurs », le combat ; « d-porte-ouverte », la salle nettoyée, la
+  porte ouverte dans le muret nord, dans le cadre de la première photo, le décor
+  objet par objet le même qu'avant le cercle (elle échoue sinon).
 - La capture `-larsenScenario studio-butin`, regardée à l'œil :
   - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
     son socle gris de commun ;

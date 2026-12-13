@@ -289,29 +289,39 @@ namespace Larsen.Tests
 
         static int Feux(DecorDUneSalle salle) => salle.places.Count(p => p.cle == FormesDuDecor.CLE_FEU);
 
-        // La salle la plus chargée du décor livré est celle qui a le plus de places (puis le plus de feux, puis la première
-        // de la donnée) ; une autre salle qui reçoit une place de plus la dépasse.
+        // La salle la plus chargée du décor livré est celle qui a un enclos, puis le plus de places (puis le plus de feux,
+        // puis la première de la donnée) : c'est la salle du départ. Une autre salle qui reçoit plus de places ne la dépasse
+        // pas tant que l'enclos lui reste ; sans enclos, c'est elle qui est rendue.
         [Test]
-        public void LaSalleLaPlusChargeeEstCelleQuiALePlusDePlaces()
+        public void LaSalleLaPlusChargeeEstCelleQuiAUnEnclosPuisLePlusDePlaces()
         {
             var decor = DecorLivre();
             string nom = MesureDeLaCadence.SalleLaPlusChargee(decor);
-            var attendue = decor.salles.OrderByDescending(s => s.places.Length).ThenByDescending(Feux).First();
+            var attendue = decor.salles
+                .OrderByDescending(s => decor.EnclosDe(s.salle) != null)
+                .ThenByDescending(s => s.places.Length)
+                .ThenByDescending(Feux)
+                .First();
             Assert.That(nom, Is.EqualTo(attendue.salle));
-            Assert.That(decor.salles.Max(s => s.places.Length), Is.EqualTo(decor.DecorDe(nom).places.Length), "la salle rendue n'a pas le plus de places");
+            Assert.That(nom, Is.EqualTo(SALLE_DU_DEPART), "la salle rendue n'est pas celle qui a un enclos");
+            Assert.That(decor.EnclosDe(nom), Is.Not.Null, "la salle rendue n'a pas d'enclos");
 
             var copie = Copie();
             int plus = copie.DecorDe(nom).places.Length;
             var autre = copie.salles.First(s => s.salle != nom && s.places.Length < plus);
             autre.places = Enumerable.Range(0, plus + 1).Select(_ => Cloner(autre.places[0])).ToArray();
-            Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.EqualTo(autre.salle), "une salle qui a une place de plus n'est pas la plus chargée");
+            Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.EqualTo(nom), "une salle qui a plus de places dépasse la salle à enclos");
+            copie.enclos = new EnclosDUneSalle[0];
+            Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.EqualTo(autre.salle), "sans enclos, la salle qui a le plus de places n'est pas la plus chargée");
         }
 
-        // À places égales, le plus de feux départage ; à feux égaux, la première de la donnée.
+        // Une salle à enclos passe devant ; sinon, à places égales, le plus de feux départage ; à feux égaux, la première de
+        // la donnée.
         [Test]
         public void ALEgaliteDePlacesLePlusDeFeuxPuisLOrdreDeLaDonneeDepartagent()
         {
             var copie = Copie();
+            copie.enclos = new EnclosDUneSalle[0];
             PlaceDuDecor Tertre() => new PlaceDuDecor { cle = FormesDuDecor.CLE_TERTRE, x = 0, z = 0, angle = 0, taille = 1 };
             PlaceDuDecor Feu() => new PlaceDuDecor { cle = FormesDuDecor.CLE_FEU, x = 0, z = 0, angle = 0, taille = 1 };
             copie.salles = new[]
@@ -321,6 +331,8 @@ namespace Larsen.Tests
                 new DecorDUneSalle { salle = "c", places = new[] { Tertre(), Feu() } },
             };
             Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.EqualTo("b"));
+            copie.enclos = new[] { new EnclosDUneSalle { salle = "a" } };
+            Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.EqualTo("a"), "une salle à enclos, la moins fournie en feux, n'est pas la plus chargée");
             copie.salles = new DecorDUneSalle[0];
             Assert.That(MesureDeLaCadence.SalleLaPlusChargee(copie), Is.Null, "un décor sans salle rend une salle");
             Assert.That(MesureDeLaCadence.SalleLaPlusChargee(null), Is.Null);

@@ -35,10 +35,11 @@ namespace Larsen
     //     jauge de l'ultime se charge à plein avant sa pression). Une action refusée ne fait rien. Il reste où il est,
     //     sans stick ; le cercle de départ de la salle se retire pour qu'aucun ennemi n'entre, et la mesure échoue si la
     //     salle se lance ou si le héros est touché.
-    //   - Le décor est posé avant la chauffe : le poseur de la scène reçoit la salle du décor la plus chargée (le plus de
-    //     places, puis le plus de feux, puis la première dans l'ordre de la donnée) en `SalleImposee`, et pose son décor
-    //     tout de suite. La mesure échoue si la scène n'a pas de poseur, si aucun décor ou aucun feu n'est posé, ou si le
-    //     décor n'est plus posé à la fin : ses lumières comptent dans ce que la caméra rend.
+    //   - Le décor est posé avant la chauffe : le poseur de la scène reçoit la salle du décor la plus chargée (celle qui a un
+    //     enclos d'abord, puis le plus de places, puis le plus de feux, puis la première dans l'ordre de la donnée) en
+    //     `SalleImposee`, et pose son décor tout de suite. La mesure échoue si la scène n'a pas de poseur, si aucun décor,
+    //     aucun feu ou, pour une salle à enclos, aucun muret n'est posé, ou si le décor n'est plus posé à la fin : ses
+    //     lumières et ses murets comptent dans ce que la caméra rend.
     //   - La neige est vérifiée avant la chauffe : la scène porte une seule `NeigeQuiTombe`, que son réveil a appliquée et
     //     préchauffée, aux flocons vivants. La mesure ne commence pas (code 2) sans neige, avec plusieurs, sans flocons ou
     //     sans flocon vivant, et elle échoue si la neige a disparu ou n'a plus de flocon vivant à la fin : ses particules
@@ -53,10 +54,10 @@ namespace Larsen
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
     //     moins `partDesImagesTenues` des images durent au plus 1 / `imagesParSecondeAuMoins` seconde, sur les
     //     réglages de l'affichage livrés ou sur ceux de `-larsenAffichage`.
-    // Le relevé dit le nombre de corps, le décor posé (ses décors, ses feux et le nom de sa salle), les flocons vivants au
+    // Le relevé dit le nombre de corps, le décor posé (ses décors, ses feux, ses murets et le nom de sa salle), les flocons vivants au
     // début et à la fin, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont joués, les éclats
     // émis, vivants au plus et éclatés, et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la
-    // mesure ne prouve rien (un ennemi ou le héros hors du champ, un décor ou un feu absent, une neige disparue ou sans
+    // mesure ne prouve rien (un ennemi ou le héros hors du champ, un décor, un feu ou un muret absent, une neige disparue ou sans
     // flocon vivant, l'horloge audio arrêtée, le héros ou un ennemi sans squelette, le héros ou les ennemis qui n'ont pas
     // joué au moins `GESTES_DISTINCTS_MIN` gestes différents, aucun éclat émis, aucun éclatement), 2 si elle n'a pas pu
     // commencer.
@@ -196,21 +197,29 @@ namespace Larsen
             return types;
         }
 
-        // La salle du décor la plus chargée : celle qui a le plus de places, puis le plus de feux à égalité, puis la première
-        // dans l'ordre de la donnée. Nulle sans décor ou sans salle.
+        // La salle du décor la plus chargée, en un seul parcours, par comparaison lexicographique : celle qui a un enclos
+        // passe devant toutes les autres, puis le plus de places, puis le plus de feux, puis la première dans l'ordre de la
+        // donnée (à égalité, la première gardée). Nulle sans décor ou sans salle.
         public static string SalleLaPlusChargee(DecorDesSalles decor)
         {
             if (decor == null || decor.salles == null) return null;
             string choisie = null;
+            bool aUnEnclosChoisie = false;
             int plusDePlaces = -1, plusDeFeux = -1;
             foreach (var salle in decor.salles)
             {
                 if (salle == null || salle.places == null) continue;
+                bool aUnEnclos = decor.EnclosDe(salle.salle) != null;
                 int places = salle.places.Count(p => p != null);
                 int feux = salle.places.Count(p => p != null && p.cle == FormesDuDecor.CLE_FEU);
-                if (places > plusDePlaces || (places == plusDePlaces && feux > plusDeFeux))
+                bool plusChargee = plusDePlaces < 0
+                    || (aUnEnclos != aUnEnclosChoisie ? aUnEnclos
+                        : places != plusDePlaces ? places > plusDePlaces
+                        : feux > plusDeFeux);
+                if (plusChargee)
                 {
                     choisie = salle.salle;
+                    aUnEnclosChoisie = aUnEnclos;
                     plusDePlaces = places;
                     plusDeFeux = feux;
                 }
@@ -304,10 +313,10 @@ namespace Larsen
         static int eclatsVivantsAuPlus, eclatements;
         static readonly HashSet<ControleDeLEnnemi> ennemisEclates = new HashSet<ControleDeLEnnemi>();
         // Le poseur du décor de la scène, la salle dont la mesure impose le décor, et ce qu'il a posé au début : le nombre
-        // de décors et de feux.
+        // de décors, de feux et de tronçons de muret.
         static PoseurDuDecor poseurDuDecor;
         static string salleDuDecor;
-        static int decorsPoses, feuxPoses;
+        static int decorsPoses, feuxPoses, muretsPoses;
         // La neige de la scène et ses flocons vivants au début et à la fin de la mesure.
         static NeigeQuiTombe neige;
         static int floconsAuDebut, floconsALaFin;
@@ -322,7 +331,7 @@ namespace Larsen
         {
             poseurDuDecor = null;
             salleDuDecor = null;
-            decorsPoses = feuxPoses = 0;
+            decorsPoses = feuxPoses = muretsPoses = 0;
             neige = null;
             floconsAuDebut = floconsALaFin = 0;
             heros = null;
@@ -523,7 +532,7 @@ namespace Larsen
         }
 
         // Impose au poseur de la scène le décor de la salle la plus chargée et le pose tout de suite : sans poseur, sans
-        // décor, ou sans aucun décor ni feu posé, la mesure ne prouve rien.
+        // décor, ou sans aucun décor ni feu posé (ni muret, pour une salle à enclos), la mesure ne prouve rien.
         static void PoserLeDecor()
         {
             poseurDuDecor = UnityEngine.Object.FindFirstObjectByType<PoseurDuDecor>();
@@ -535,14 +544,18 @@ namespace Larsen
             poseurDuDecor.Actualiser();
             decorsPoses = poseurDuDecor.Poses.Count;
             feuxPoses = poseurDuDecor.LumieresDesFeux.Count;
+            muretsPoses = poseurDuDecor.Murets.Count;
             if (decorsPoses == 0) throw new InvalidOperationException("aucun décor posé pour la salle « " + salleDuDecor + " » : la mesure ne prouve rien");
             if (feuxPoses == 0) throw new InvalidOperationException("aucun feu posé pour la salle « " + salleDuDecor + " » : la mesure ne prouve rien");
+            if (poseurDuDecor.decor.EnclosDe(salleDuDecor) != null && muretsPoses == 0)
+                throw new InvalidOperationException("l'enclos de la salle « " + salleDuDecor + " » ne pose aucun muret : la mesure ne prouve rien");
         }
 
-        // Le décor imposé est toujours posé : la salle, ses décors et ses feux.
+        // Le décor imposé est toujours posé : la salle, ses décors, ses feux et ses murets.
         static bool DecorToujoursPose() =>
             poseurDuDecor != null && poseurDuDecor.SalleEnCours == salleDuDecor
-            && poseurDuDecor.Poses.Count == decorsPoses && poseurDuDecor.LumieresDesFeux.Count == feuxPoses;
+            && poseurDuDecor.Poses.Count == decorsPoses && poseurDuDecor.LumieresDesFeux.Count == feuxPoses
+            && poseurDuDecor.Murets.Count == muretsPoses;
 
         // Prend la neige de la scène : une seule, déjà appliquée par son réveil, aux flocons vivants. Sinon la mesure ne
         // commence pas : sans neige à l'écran, elle ne compterait pas ce que la caméra rend.
@@ -719,7 +732,7 @@ namespace Larsen
             var lignes = new List<string>
             {
                 "corps : " + (ennemisPoses.Count + 1) + " corps à contours, " + ennemisPoses.Count + " ennemis sur leurs corps à squelette (" + string.Join(", ", parType) + ") et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
-                "décor : " + decorsPoses + " décors et " + feuxPoses + " feux posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
+                "décor : " + decorsPoses + " décors, " + feuxPoses + " feux et " + muretsPoses + " murets posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
                 "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
                 "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis reposés après leur chute, " + ennemisRamenes + " ramenés à leur place après une glissade",
