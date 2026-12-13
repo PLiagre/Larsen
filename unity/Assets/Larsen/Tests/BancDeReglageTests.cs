@@ -19,12 +19,20 @@ namespace Larsen.Tests
     // bornes sous le plafond de sa donnée ; un chiffre poussé au-delà de sa borne y reste ; le fichier écrit puis relu rend
     // les mêmes chiffres, ne porte que ceux qui diffèrent du livré, et ce qu'il porte d'illisible est dit et ignoré. Une
     // liste vide, un champ inconnu et un plafond dépassé sont vus. La liste livrée, elle, se charge sans faute, nomme chacun
-    // de ses 46 champs dans l'ordre de l'écran, sur l'un des deux réglages livrés, et ne montre ni dégâts ni vie.
+    // de ses 56 champs dans l'ordre de l'écran, sur l'un des trois réglages livrés (le héros, le pillard, la salle), ne
+    // montre ni dégâts ni vie, et son tableau de docs/REGLES.md dit ce que l'asset dit.
     public class BancDeReglageTests
     {
         const string CHEMIN_DU_BANC = "Assets/Larsen/Ecrans/ReglagesDuBanc.asset";
+        const string CHEMIN_DES_REGLES = "docs/REGLES.md";
         const string NOM_DU_HEROS = "ReglagesDuHeros";
         const string NOM_DE_L_ENNEMI = "ReglagesDeLEnnemi";
+        const string NOM_DE_LA_SALLE = "ReglagesDeLaSalle";
+        // Le chiffre entier de la salle que le banc ne montre pas : un champ entier n'est pas un chiffre du banc.
+        const string CHAMP_ENTIER_DE_LA_SALLE = "tempsDApparitionDeLaRecompense";
+        // Les lignes que la liste livrée porte après les quarante-six du héros et du pillard : le recul des coups, la perte
+        // d'élan, la traînée et les éclats, le ralenti et la caméra.
+        const int LIGNES_DU_COUP_ET_DE_LA_SALLE = 10;
         // Les bornes des lignes d'essai, en part du chiffre livré.
         const float PART_DU_MINIMUM = 0.5f;
         const float PART_DU_MAXIMUM = 2f;
@@ -35,6 +43,7 @@ namespace Larsen.Tests
 
         ReglagesDuHeros heros;
         ReglagesDeLEnnemi ennemi;
+        ReglagesDeLaSalle salle;
         ReglagesDuBanc banc;
         string fichier;
 
@@ -43,6 +52,8 @@ namespace Larsen.Tests
         {
             heros = HerosTests.ReglageLivre();
             heros.name = NOM_DU_HEROS;
+            salle = SalleEnSceneTests.ReglagesLivres();
+            salle.name = NOM_DE_LA_SALLE;
             var livre = AssetDatabase.LoadAssetAtPath<ReglagesDeLEnnemi>(EnnemiTests.CHEMIN_DU_REGLAGE);
             Assert.That(livre, Is.Not.Null, "le réglage du pillard n'est pas à " + EnnemiTests.CHEMIN_DU_REGLAGE);
             ennemi = Object.Instantiate(livre);
@@ -65,6 +76,7 @@ namespace Larsen.Tests
         {
             Object.DestroyImmediate(heros);
             Object.DestroyImmediate(ennemi);
+            Object.DestroyImmediate(salle);
             Object.DestroyImmediate(banc);
             if (File.Exists(fichier)) File.Delete(fichier);
         }
@@ -328,6 +340,24 @@ namespace Larsen.Tests
             "ReglagesDeLEnnemi.dureeDuRecul",
             "ReglagesDeLEnnemi.distanceDuCoupFort",
             "ReglagesDeLEnnemi.dureeDuCoupFort",
+            "ReglagesDuHeros.suiteDeLAttaque[0].impact.partDuRecul",
+            "ReglagesDuHeros.suiteDeLAttaque[1].impact.partDuRecul",
+            "ReglagesDuHeros.coupDeDash.impact.partDuRecul",
+            "ReglagesDeLEnnemi.dureeDeLaPerteDElan",
+            "ReglagesDuHeros.dureeDeLaTraineeDeLame",
+            "ReglagesDuHeros.dureeDesEclats",
+            "ReglagesDeLEnnemi.dureeDesEclatsDeLEclatement",
+            "ReglagesDeLaSalle.facteurDuRalenti",
+            "ReglagesDeLaSalle.dureeDuRalenti",
+            "ReglagesDeLaSalle.approcheDeLaCamera",
+        };
+
+        // Les trois données que la liste livrée peut montrer.
+        static readonly string[] CHEMINS_DES_DONNEES =
+        {
+            HerosTests.CHEMIN_DU_REGLAGE,
+            EnnemiTests.CHEMIN_DU_REGLAGE,
+            SalleEnSceneTests.CHEMIN_DES_REGLAGES,
         };
 
         static ReglagesDuBanc BancLivre()
@@ -352,12 +382,114 @@ namespace Larsen.Tests
                 var ligne = chiffres.Ligne(i);
                 Assert.That(ligne.nom, Is.Not.Null.And.Not.Empty, "la ligne " + (i + 1) + " n'a pas de nom");
                 string chemin = AssetDatabase.GetAssetPath(ligne.asset);
-                Assert.That(chemin, Is.EqualTo(HerosTests.CHEMIN_DU_REGLAGE).Or.EqualTo(EnnemiTests.CHEMIN_DU_REGLAGE),
-                    "la ligne " + (i + 1) + " ne porte sur aucun des deux réglages livrés");
+                Assert.That(CHEMINS_DES_DONNEES, Does.Contain(chemin), "la ligne " + (i + 1) + " ne porte sur aucun des trois réglages livrés");
                 cles[i] = chiffres.Cle(i);
             }
             Assert.That(cles, Is.EqualTo(CLES_ATTENDUES));
         }
+
+        // Les clés des lignes de `reglages`, dans l'ordre de la liste.
+        static string[] Cles(ReglagesDuBanc reglages)
+        {
+            var chiffres = new ChiffresDuBanc(reglages);
+            return Enumerable.Range(0, chiffres.Nombre).Select(chiffres.Cle).ToArray();
+        }
+
+        // Les dix lignes du coup et de la salle sont des chiffres décimaux réglés, que le banc résout, et chacune tient sous le
+        // plafond de sa donnée quand elle en a un ; le chiffre entier de la salle n'est pas dans la liste, et le banc le refuse.
+        [Test]
+        public void LesDixLignesDuCoupEtDeLaSalleSontDecimalesReglesEtSousLeurPlafond()
+        {
+            var livree = BancLivre();
+            var chiffres = new ChiffresDuBanc(livree);
+            Assert.That(chiffres.Nombre, Is.EqualTo(CLES_ATTENDUES.Length), "la liste n'a pas ses " + CLES_ATTENDUES.Length + " lignes");
+            int premiere = CLES_ATTENDUES.Length - LIGNES_DU_COUP_ET_DE_LA_SALLE;
+            for (int i = premiere; i < chiffres.Nombre; i++)
+            {
+                var ligne = chiffres.Ligne(i);
+                string cle = CLES_ATTENDUES[i];
+                var champ = ChampDuBanc.Resoudre(ligne.asset, ligne.champ, out string faute);
+                Assert.That(champ, Is.Not.Null, cle + " n'est pas un nombre décimal que le banc résout : " + faute);
+                Assert.That(chiffres.Resolue(i), Is.True, cle);
+                Assert.That(champ.Lire(), Is.GreaterThan(0f), cle + " n'est pas réglé dans la donnée livrée");
+                Assert.That(chiffres.Livre(i), Is.EqualTo(champ.Lire()), cle + " : le livré n'est pas le chiffre de la donnée");
+                Assert.That(chiffres.Minimum(i), Is.GreaterThan(0f), cle + " a un minimum qui veut dire « non réglé »");
+                if (string.IsNullOrEmpty(ligne.plafond)) continue;
+                var plafond = ChampDuBanc.Resoudre(ligne.asset, ligne.plafond, out string fautePlafond);
+                Assert.That(plafond, Is.Not.Null, cle + " : plafond inconnu : " + fautePlafond);
+                Assert.That(ligne.maximum, Is.LessThanOrEqualTo(plafond.Lire()), cle + " : le maximum dépasse le plafond de sa donnée");
+                Assert.That(chiffres.Maximum(i), Is.LessThanOrEqualTo(plafond.Lire()), cle);
+            }
+            Assert.That(chiffres.Fautes(), Is.Empty);
+
+            Assert.That(CLES_ATTENDUES, Has.None.Contains(CHAMP_ENTIER_DE_LA_SALLE), "un chiffre entier est attendu dans la liste");
+            Assert.That(Cles(livree), Has.None.Contains(CHAMP_ENTIER_DE_LA_SALLE), "la liste livrée montre un chiffre entier de la salle");
+            var salleLivree = AssetDatabase.LoadAssetAtPath<ReglagesDeLaSalle>(SalleEnSceneTests.CHEMIN_DES_REGLAGES);
+            Assert.That(ChampDuBanc.Resoudre(salleLivree, CHAMP_ENTIER_DE_LA_SALLE, out string refus), Is.Null, "le banc résout un champ entier");
+            Assert.That(refus, Does.Contain("nombre décimal"));
+        }
+
+        // Rouge si la liste oublie une ligne : chaque clé attendue est dans l'asset, et la liste privée de l'une d'elles ne vaut
+        // plus la liste attendue.
+        [Test]
+        public void UneLigneRetireeDeLaListeEstVue()
+        {
+            var livrees = Cles(BancLivre());
+            Assert.That(livrees, Is.EqualTo(CLES_ATTENDUES));
+            for (int k = CLES_ATTENDUES.Length - LIGNES_DU_COUP_ET_DE_LA_SALLE; k < CLES_ATTENDUES.Length; k++)
+            {
+                Assert.That(livrees, Does.Contain(CLES_ATTENDUES[k]), "la liste livrée n'a pas " + CLES_ATTENDUES[k]);
+                var sans = Object.Instantiate(BancLivre());
+                try
+                {
+                    sans.lignes = BancLivre().lignes.Where((l, i) => i != k).ToArray();
+                    Assert.That(Cles(sans), Is.Not.EqualTo(CLES_ATTENDUES), "la liste privée de " + CLES_ATTENDUES[k] + " passe pour la liste livrée");
+                    Assert.That(Cles(sans), Does.Not.Contain(CLES_ATTENDUES[k]));
+                }
+                finally
+                {
+                    Object.DestroyImmediate(sans);
+                }
+            }
+        }
+
+        // Le tableau de « La liste du banc » de docs/REGLES.md dit, ligne par ligne et dans l'ordre, ce que l'asset dit : le nom,
+        // le champ, le livré, le pas, les bornes et le plafond avec sa valeur livrée, la virgule pour décimale.
+        [Test]
+        public void LeTableauDeReglesEstEgalALAsset()
+        {
+            string chemin = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", CHEMIN_DES_REGLES));
+            Assert.That(File.Exists(chemin), Is.True, "REGLES.md n'est pas à " + chemin);
+            var texte = File.ReadAllText(chemin);
+            int debut = texte.IndexOf("### La liste du banc", StringComparison.Ordinal);
+            int fin = texte.IndexOf("### La mise en page", debut, StringComparison.Ordinal);
+            Assert.That(debut, Is.GreaterThanOrEqualTo(0), "REGLES.md n'a pas « La liste du banc »");
+            Assert.That(fin, Is.GreaterThan(debut), "REGLES.md n'a pas « La mise en page » après la liste");
+            var section = texte.Substring(debut, fin - debut);
+            var rangees = section.Split('\n').Select(r => r.TrimEnd('\r')).Where(r => r.StartsWith("| ", StringComparison.Ordinal))
+                .Select(r => r.Trim('|').Split('|').Select(c => c.Trim()).ToArray())
+                .Where(c => c.Length == 6 && c[0] != "nom à l'écran" && !c[0].StartsWith("---", StringComparison.Ordinal)).ToArray();
+
+            var chiffres = new ChiffresDuBanc(BancLivre());
+            Assert.That(rangees, Has.Length.EqualTo(CLES_ATTENDUES.Length), "le tableau n'a pas les " + CLES_ATTENDUES.Length + " lignes de la liste attendue");
+            Assert.That(section, Does.Contain("Les " + chiffres.Nombre + " lignes"), "le texte ne compte pas les lignes de l'asset");
+            Assert.That(rangees, Has.Length.EqualTo(chiffres.Nombre), "le tableau n'a pas autant de lignes que l'asset");
+            for (int i = 0; i < chiffres.Nombre; i++)
+            {
+                var ligne = chiffres.Ligne(i);
+                string plafond = "—";
+                if (!string.IsNullOrEmpty(ligne.plafond))
+                    plafond = "`" + ligne.plafond + "` (" + Dit(ChampDuBanc.Resoudre(ligne.asset, ligne.plafond, out _).Lire()) + ")";
+                var attendue = new[]
+                {
+                    ligne.nom, "`" + chiffres.Cle(i) + "`", Dit(chiffres.Livre(i)), Dit(ligne.pas), Dit(ligne.minimum) + " à " + Dit(ligne.maximum), plafond,
+                };
+                Assert.That(rangees[i], Is.EqualTo(attendue), "la ligne " + (i + 1) + " du tableau n'est pas celle de l'asset");
+            }
+        }
+
+        // Un chiffre comme REGLES.md l'écrit : la virgule pour décimale.
+        static string Dit(float valeur) => ChiffresDuBanc.Ecrire(valeur).Replace('.', ',');
 
         // Les champs de `lignes` qui disent des dégâts ou de la vie : le dernier morceau de leur chemin, en minuscules.
         static string[] ChampsInterdits(LigneDuBanc[] lignes) => lignes
@@ -401,19 +533,59 @@ namespace Larsen.Tests
             Assert.That(JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi), Is.EqualTo(avant), "les données ne sont pas revenues au livré");
         }
 
-        // La liste livrée du banc, ses lignes posées sur `copieDuHeros` et `copieDeLEnnemi` au lieu des réglages livrés : un
-        // essai change les copies, jamais les données du jeu.
-        static ReglagesDuBanc BancSurLesCopies(ReglagesDuHeros copieDuHeros, ReglagesDeLEnnemi copieDeLEnnemi)
+        // La liste livrée du banc, ses lignes posées sur `copieDuHeros`, `copieDeLEnnemi` et `copieDeLaSalle` au lieu des
+        // réglages livrés : un essai change les copies, jamais les données du jeu.
+        static ReglagesDuBanc BancSurLesCopies(ReglagesDuHeros copieDuHeros, ReglagesDeLEnnemi copieDeLEnnemi, ReglagesDeLaSalle copieDeLaSalle)
         {
             var copie = Object.Instantiate(BancLivre());
             copie.lignes = copie.lignes.Select(l =>
             {
                 string chemin = AssetDatabase.GetAssetPath(l.asset);
-                Assert.That(chemin, Is.EqualTo(HerosTests.CHEMIN_DU_REGLAGE).Or.EqualTo(EnnemiTests.CHEMIN_DU_REGLAGE), "une ligne du banc porte sur une autre donnée");
-                l.asset = chemin == HerosTests.CHEMIN_DU_REGLAGE ? (ScriptableObject)copieDuHeros : copieDeLEnnemi;
+                Assert.That(CHEMINS_DES_DONNEES, Does.Contain(chemin), "une ligne du banc porte sur une autre donnée");
+                if (chemin == HerosTests.CHEMIN_DU_REGLAGE) l.asset = copieDuHeros;
+                else if (chemin == EnnemiTests.CHEMIN_DU_REGLAGE) l.asset = copieDeLEnnemi;
+                else l.asset = copieDeLaSalle;
                 return l;
             }).ToArray();
             return copie;
+        }
+
+        // La liste livrée sur des copies : un cran sur le recul du deuxième coup, le facteur et la durée du ralenti ; le fichier
+        // écrit porte la salle comme les deux autres, et relu sur la liste revenue au livré rend les mêmes chiffres.
+        [Test]
+        public void EcrirePuisRelireRendLesMemesChiffresDeLaListeLivreeLaSalleComprise()
+        {
+            var copie = BancSurLesCopies(heros, ennemi, salle);
+            try
+            {
+                var chiffres = new ChiffresDuBanc(copie);
+                Assert.That(chiffres.Fautes(), Is.Empty);
+                int recul = Array.IndexOf(CLES_ATTENDUES, NOM_DU_HEROS + ".suiteDeLAttaque[1].impact.partDuRecul");
+                int facteur = Array.IndexOf(CLES_ATTENDUES, NOM_DE_LA_SALLE + ".facteurDuRalenti");
+                int duree = Array.IndexOf(CLES_ATTENDUES, NOM_DE_LA_SALLE + ".dureeDuRalenti");
+                Assert.That(new[] { recul, facteur, duree }, Has.All.GreaterThanOrEqualTo(0), "la liste attendue n'a pas ces lignes");
+                Assert.That(chiffres.Changer(recul, -2), Is.True);
+                Assert.That(chiffres.Changer(facteur, 1), Is.True);
+                Assert.That(chiffres.Changer(duree, 3), Is.True);
+                var ecrits = Enumerable.Range(0, chiffres.Nombre).Select(chiffres.Valeur).ToArray();
+                chiffres.EcrireLeFichier(fichier);
+                var rangees = File.ReadAllText(fichier).Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                Assert.That(rangees, Has.Length.EqualTo(3), "le fichier ne porte pas les trois chiffres changés, et eux seuls");
+                Assert.That(rangees, Has.Exactly(1).StartsWith(NOM_DE_LA_SALLE + ".dureeDuRalenti = "), "le fichier ne porte pas la durée du ralenti");
+                Assert.That(rangees, Has.Exactly(1).StartsWith(NOM_DE_LA_SALLE + ".facteurDuRalenti = "));
+                Assert.That(rangees, Has.Exactly(1).StartsWith(NOM_DU_HEROS + ".suiteDeLAttaque[1].impact.partDuRecul = "));
+
+                chiffres.RendreLesLivres();
+                Assert.That(salle.dureeDuRalenti, Is.EqualTo(chiffres.Livre(duree)), "rendre les livrés n'a pas remis la salle");
+                var relus = new ChiffresDuBanc(copie);
+                Assert.That(relus.RelireLeFichier(fichier), Is.True);
+                for (int i = 0; i < relus.Nombre; i++) Assert.That(relus.Valeur(i), Is.EqualTo(ecrits[i]), relus.Cle(i) + " ne se relit pas à l'identique");
+                Assert.That(salle.dureeDuRalenti, Is.EqualTo(ecrits[duree]), "la salle ne reprend pas la durée du ralenti du fichier");
+            }
+            finally
+            {
+                Object.DestroyImmediate(copie);
+            }
         }
 
         // Le banc à l'écran, avec un vrai héros posé loin de l'arène, sans morceau : la liste livrée sur des copies des
@@ -444,6 +616,7 @@ namespace Larsen.Tests
 
             ReglagesDuHeros heros;
             ReglagesDeLEnnemi ennemi;
+            ReglagesDeLaSalle salle;
             ReglagesDuBanc reglages;
             ControleDuHeros controle;
             BancDeReglage banc;
@@ -461,7 +634,9 @@ namespace Larsen.Tests
                 heros.name = NOM_DU_HEROS;
                 ennemi = EnnemiTests.ReglageLivre();
                 ennemi.name = NOM_DE_L_ENNEMI;
-                reglages = BancSurLesCopies(heros, ennemi);
+                salle = SalleEnSceneTests.ReglagesLivres();
+                salle.name = NOM_DE_LA_SALLE;
+                reglages = BancSurLesCopies(heros, ennemi, salle);
 
                 var objet = new GameObject("Héros d'essai");
                 poses.Add(objet);
@@ -488,6 +663,7 @@ namespace Larsen.Tests
                 poses.Clear();
                 Object.DestroyImmediate(heros);
                 Object.DestroyImmediate(ennemi);
+                Object.DestroyImmediate(salle);
                 Object.DestroyImmediate(reglages);
                 if (File.Exists(fichier)) File.Delete(fichier);
                 base.TearDown();
@@ -634,10 +810,11 @@ namespace Larsen.Tests
                 Assert.That(banc.Chiffres.Change(cible), Is.False);
             }
 
-            // Les pas d'un recul de l'automate `pillard`, frappé d'un coup dans `sens`, image par image tant qu'il recule.
-            static EnnemisEncaissentTests.ReleveDuRecul Repousser(Ennemi pillard, Horloge horloge, ref long echantillons, ref Vector2 ici, Vector2 versLeHeros, Vector2 sens)
+            // Les pas d'un recul de l'automate `pillard`, frappé d'un coup dans `sens` qui lui donne `part` de son recul, image
+            // par image tant qu'il recule.
+            static EnnemisEncaissentTests.ReleveDuRecul Repousser(Ennemi pillard, Horloge horloge, ref long echantillons, ref Vector2 ici, Vector2 versLeHeros, Vector2 sens, float part = 1)
             {
-                pillard.Encaisser(0.001f, horloge, echantillons, ForceDuCoup.Coup, sens);
+                pillard.Encaisser(0.001f, horloge, echantillons, ForceDuCoup.Coup, sens, part);
                 var releve = new EnnemisEncaissentTests.ReleveDuRecul();
                 for (int i = 0; i < IMAGES_MAX && pillard.Repousse; i++)
                 {
@@ -675,6 +852,41 @@ namespace Larsen.Tests
                 Assert.That(change, Is.EqualTo(livre + 3 * reglages.lignes[cible].pas).Within(TOLERANCE), "le banc n'a pas changé le recul du pillard");
                 var suivant = Repousser(pillard, horloge, ref echantillons, ref ici, versLeHeros, sens);
                 Assert.That(EnnemisEncaissentTests.FautesDuRecul(suivant, sens, change, ennemi.dureeDuRecul), Is.Empty, "le recul suivant ne lit pas le chiffre changé");
+            }
+
+            // Un cran sur la part du recul du deuxième coup change le recul suivant du pillard que ce coup frappe : la distance
+            // est la part, ramenée sous son plafond, fois le recul du pillard.
+            [Test]
+            public void UnCranSurLeReculDuDeuxiemeCoupChangeLeReculSuivantDuPillard()
+            {
+                banc.Brancher();
+                int cible = Indice("suiteDeLAttaque[1].impact.partDuRecul");
+                var horloge = new Horloge(CarteDesTemps.ATempoConstant(TEMPO, 0), FREQUENCE);
+                var pillard = new Ennemi(ennemi);
+                var ici = Vector2.zero;
+                var versLeHeros = Vector2.right * (ennemi.porteeDeDeclenchement + 20);
+                long echantillons = FREQUENCE;
+                pillard.Eveiller();
+                ici += pillard.Avancer(IMAGE_S, ici, versLeHeros, horloge, echantillons, 0).Deplacement;
+                Assert.That(pillard.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "le pillard n'approche pas : l'essai ne prouve rien");
+                var sens = (ici - versLeHeros).normalized;
+
+                float partLivree = heros.PartDuReculBornee(heros.suiteDeLAttaque[1].impact);
+                var premier = Repousser(pillard, horloge, ref echantillons, ref ici, versLeHeros, sens, partLivree);
+                Assert.That(EnnemisEncaissentTests.FautesDuRecul(premier, sens, partLivree * ennemi.distanceDuRecul, ennemi.dureeDuRecul), Is.Empty,
+                    "le premier recul du deuxième coup n'est pas le livré");
+
+                float partDuPremier = heros.suiteDeLAttaque[0].impact.partDuRecul;
+                banc.Choisir(cible - banc.Choisie);
+                banc.Changer(-2);
+                float part =heros.PartDuReculBornee(heros.suiteDeLAttaque[1].impact);
+                Assert.That(part, Is.EqualTo(partLivree - 2 * reglages.lignes[cible].pas).Within(TOLERANCE), "le banc n'a pas réduit le recul du deuxième coup");
+                Assert.That(heros.suiteDeLAttaque[0].impact.partDuRecul, Is.EqualTo(partDuPremier), "le recul du premier coup a bougé");
+                var suivant = Repousser(pillard, horloge, ref echantillons, ref ici, versLeHeros, sens, part);
+                Assert.That(EnnemisEncaissentTests.FautesDuRecul(suivant, sens, part * ennemi.distanceDuRecul, ennemi.dureeDuRecul), Is.Empty,
+                    "le recul suivant ne lit pas la part changée");
+                Assert.That(EnnemisEncaissentTests.FautesDuRecul(suivant, sens, partLivree * ennemi.distanceDuRecul, ennemi.dureeDuRecul), Is.Not.Empty,
+                    "le recul suivant est encore celui du livré : l'essai ne prouve rien");
             }
 
             [Test]
@@ -743,19 +955,130 @@ namespace Larsen.Tests
             }
 
             [Test]
-            public void LeBancDetruitRendLesChiffresLivres()
+            public void LeBancDetruitRendLesChiffresLivresAuxTroisDonnees()
             {
-                string avant = JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi);
+                string avantDuHeros = JsonUtility.ToJson(heros), avantDeLEnnemi = JsonUtility.ToJson(ennemi), avantDeLaSalle = JsonUtility.ToJson(salle);
                 Appuyer(manette.selectButton);
                 for (int i = 0; i < reglages.lignes.Length; i++)
                 {
                     banc.Changer(i % 2 == 0 ? 1 : -1);
                     Appuyer(manette.dpad.down);
                 }
-                Assert.That(JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi), Is.Not.EqualTo(avant), "aucun chiffre n'a changé : l'essai ne prouve rien");
+                Assert.That(JsonUtility.ToJson(heros), Is.Not.EqualTo(avantDuHeros), "aucun chiffre du héros n'a changé : l'essai ne prouve rien");
+                Assert.That(JsonUtility.ToJson(ennemi), Is.Not.EqualTo(avantDeLEnnemi), "aucun chiffre du pillard n'a changé : l'essai ne prouve rien");
+                Assert.That(JsonUtility.ToJson(salle), Is.Not.EqualTo(avantDeLaSalle), "aucun chiffre de la salle n'a changé : l'essai ne prouve rien");
                 banc.Liberer();
-                Assert.That(JsonUtility.ToJson(heros) + JsonUtility.ToJson(ennemi), Is.EqualTo(avant), "le banc détruit n'a pas rendu les chiffres livrés");
+                Assert.That(JsonUtility.ToJson(heros), Is.EqualTo(avantDuHeros), "le banc détruit n'a pas rendu les chiffres livrés au héros");
+                Assert.That(JsonUtility.ToJson(ennemi), Is.EqualTo(avantDeLEnnemi), "le banc détruit n'a pas rendu les chiffres livrés au pillard");
+                Assert.That(JsonUtility.ToJson(salle), Is.EqualTo(avantDeLaSalle), "le banc détruit n'a pas rendu les chiffres livrés à la salle");
                 Assert.That(banc.Toile, Is.Null, "le banc détruit garde sa toile");
+            }
+        }
+
+        // Le banc ouvert sur la durée du ralenti, devant la première salle jouée jusqu'à son dernier pillard : un cran change
+        // la durée de la fin de salle qui suit (celle que le nettoyage lit), lue sur l'horloge audio, et la fin de salle d'avant
+        // le cran n'a pas la même durée.
+        public class FinDeSalleChangee : InputTestFixture
+        {
+            static readonly Vector3 AILLEURS = new Vector3(-1300, 0, 900);
+            const double PAS = 1.0 / SalleLivreeEnEssai.IMAGES_PAR_TEMPS;
+            const string CHAMP_DE_LA_DUREE = "dureeDuRalenti";
+            // L'écart toléré entre une durée du ralenti et l'instant où il finit : l'horloge audio compte en échantillons entiers.
+            const double TOLERANCE_DE_LA_DUREE = 1e-3;
+            // Les images jouées après le nettoyage, au plus : un ralenti qui ne finit pas échoue au lieu de tourner.
+            const int IMAGES_MAX = 1000;
+
+            ReglagesDuHeros heros;
+            ReglagesDeLEnnemi ennemi;
+            ReglagesDeLaSalle salle;
+            ReglagesDuBanc reglages;
+            GameObject porteur;
+            string fichier;
+
+            public override void Setup()
+            {
+                base.Setup();
+                Time.timeScale = 1f;
+                heros = HerosTests.ReglageLivre();
+                heros.name = NOM_DU_HEROS;
+                ennemi = EnnemiTests.ReglageLivre();
+                ennemi.name = NOM_DE_L_ENNEMI;
+                salle = SalleEnSceneTests.ReglagesLivres();
+                salle.name = NOM_DE_LA_SALLE;
+                reglages = BancSurLesCopies(heros, ennemi, salle);
+                fichier = Path.Combine(Path.GetTempPath(), "larsen-banc-" + Guid.NewGuid().ToString("N") + ".txt");
+            }
+
+            public override void TearDown()
+            {
+                Time.timeScale = 1f;
+                if (porteur != null) Object.DestroyImmediate(porteur);
+                Object.DestroyImmediate(heros);
+                Object.DestroyImmediate(ennemi);
+                Object.DestroyImmediate(salle);
+                Object.DestroyImmediate(reglages);
+                if (File.Exists(fichier)) File.Delete(fichier);
+                base.TearDown();
+            }
+
+            // Joue la salle jusqu'à son nettoyage, le héros immobile dans le cercle, puis les images qui suivent : rend les secondes
+            // réelles, sur l'horloge audio, entre le nettoyage et la première image où la fin de salle est finie.
+            static double DureeDeLaFinDeSalle(SalleLivreeEnEssai essai)
+            {
+                var releve = FinDeSalleTests.JouerJusquAuDernier(essai);
+                Assert.That(releve.Fautes, Is.Empty, string.Join("\n", releve.Fautes.Take(20)));
+                FinDeSalleTests.Abattre(essai, essai.Salle.Ennemis[0]);
+                double nettoyage = releve.Temps + PAS;
+                FinDeSalleTests.Image(essai, nettoyage);
+                Assert.That(essai.Salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "le dernier pillard abattu, la salle n'est pas nettoyée");
+                Assert.That(essai.Salle.Fin.EnCours, Is.True, "le nettoyage ne fait pas partir la fin de salle : l'essai ne prouve rien");
+                double t = nettoyage;
+                for (int i = 0; essai.Salle.Fin.EnCours; i++)
+                {
+                    Assert.That(i, Is.LessThan(IMAGES_MAX), "le ralenti ne finit jamais");
+                    t += PAS;
+                    FinDeSalleTests.Image(essai, t);
+                }
+                return (t - nettoyage) * essai.DureeDUnTemps;
+            }
+
+            [Test]
+            public void UnCranSurLaDureeDuRalentiChangeLaFinDeSalleSuivante()
+            {
+                double avant, image;
+                using (var essai = new SalleLivreeEnEssai(PremiereSalleTests.TexteLivre(), salle, AILLEURS))
+                {
+                    avant = DureeDeLaFinDeSalle(essai);
+                    // Une image du jeu, en secondes réelles : la durée se mesure à une image près.
+                    image = essai.DureeDUnTemps * PAS;
+                }
+                Time.timeScale = 1f;
+                Assert.That(avant, Is.EqualTo(salle.DureeDuRalenti).Within(TOLERANCE_DE_LA_DUREE + image),
+                    "la fin de salle livrée ne dure pas la durée du ralenti livrée : l'essai ne prouve rien");
+
+                using (var essai = new SalleLivreeEnEssai(PremiereSalleTests.TexteLivre(), salle, AILLEURS))
+                {
+                    porteur = new GameObject("Banc d'essai");
+                    var banc = porteur.AddComponent<BancDeReglage>();
+                    banc.heros = essai.Heros;
+                    banc.reglages = reglages;
+                    banc.UtiliserLeFichier(fichier);
+                    banc.Brancher();
+                    int cible = Array.FindIndex(reglages.lignes, l => l.champ == CHAMP_DE_LA_DUREE);
+                    Assert.That(cible, Is.GreaterThanOrEqualTo(0), "la liste livrée n'a pas " + CHAMP_DE_LA_DUREE);
+                    float livree = salle.DureeDuRalenti;
+                    banc.Choisir(cible - banc.Choisie);
+                    banc.Changer(2);
+                    float voulue = livree + 2 * reglages.lignes[cible].pas;
+                    Assert.That(salle.DureeDuRalenti, Is.EqualTo(voulue).Within(1e-5f), "le banc n'a pas allongé le ralenti");
+                    Assert.That(banc.Chiffres.Change(cible), Is.True);
+
+                    double apres = DureeDeLaFinDeSalle(essai);
+                    Assert.That(apres, Is.EqualTo(voulue).Within(TOLERANCE_DE_LA_DUREE + image),
+                        "la fin de salle suivante ne lit pas la durée du ralenti changée");
+                    Assert.That(apres, Is.GreaterThan(avant + TOLERANCE_DE_LA_DUREE), "la fin de salle suivante n'est pas plus longue que la livrée");
+                    banc.Liberer();
+                }
             }
         }
 
@@ -781,7 +1104,7 @@ namespace Larsen.Tests
                 base.Setup();
                 clavier = InputSystem.AddDevice<Keyboard>();
                 ennemi = EnnemiTests.ReglageLivre();
-                reglagesDuBanc = BancSurLesCopies(reglages, ennemi);
+                reglagesDuBanc = BancSurLesCopies(reglages, ennemi, reglagesDeLaSalle);
                 aDetruire.Add(ennemi);
                 aDetruire.Add(reglagesDuBanc);
                 banc = Poser(new GameObject("Banc d'essai")).AddComponent<BancDeReglage>();
