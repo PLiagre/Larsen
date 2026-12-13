@@ -11233,12 +11233,24 @@ pierres sèches sur ses quatre bords, et un sol à elle. Le décor est lu dans
     Du côté de la caméra (sud et ouest), un muret ne dépasse pas
     `hauteurDUnMuretCoteCameraAuPlus` ; ailleurs, `hauteurDUnMuretAuPlus`.
     L'asset est refusé si une taille de bord fait passer ses murets au-dessus.
-    La forme simple du bord s'éteint ; son corps reste, et arrête le héros
-    comme avant ;
+    Chaque corps des bords de la scène (« Bords », hors des portes) se découpe
+    le long de son grand axe en ⌈longueur ÷ (2 m × taille)⌉ tronçons égaux, qui
+    le couvrent bout à bout ; le bord (nord, est, sud, ouest) se lit d'après le
+    pivot de la salle. Chaque tronçon est posé au sol, sa face intérieure sur
+    celle du corps, et s'épaissit vers l'extérieur ; il prend le modèle du
+    catalogue dans sa boîte, ou sa forme simple. Aujourd'hui, 34 tronçons :
+    onze au sud, onze à l'ouest, sept à l'est, cinq au nord entre et autour
+    des portes. Au-delà de `muretsAuPlus`, les suivants ne se posent pas et
+    la salle se dit au journal
+    (`DÉCOR : les murets dépassent muretsAuPlus, les suivants ne se posent pas : <nom>`).
+    Les murets ont leur propre racine (« Murets de la salle <nom> »), à côté
+    de celle des places. Tant que l'enclos est posé, la forme simple des bords
+    est éteinte ; leur corps reste, et arrête le héros comme avant. Au
+    retrait de l'enclos, les bords se rallument ;
   - **le sol** : le sol de la salle prend la matière de l'enclos (neige tassée
     et dalles gelées, `Rendu/SolDeLEnclos.mat`), distincte du champ de neige, le
-    temps que son décor est posé. L'écart de clarté entre les deux, mesuré sur
-    l'image, vaut au moins `contrasteDuSol`.
+    temps que son décor est posé ; il reprend la sienne au retrait. L'écart de
+    clarté entre les deux, mesuré sur l'image, vaut au moins `contrasteDuSol`.
 - **Les clés qui attendent leur modèle** : le tertre, le feu et le muret. La
   pierre dressée a déjà le sien.
 - **Le décor ne change jamais le jeu.** Aucune place ni aucun muret n'a de
@@ -11380,10 +11392,29 @@ ce tableau égal à l'asset.
     qui rend celui de la salle du départ ; chaque place au sol, à son angle, chaque feu
     avec sa lumière ; une salle sans décor se dit au journal ; une salle
     imposée garde son décor quand la run part dans le cercle ;
+  - sur la même scène d'essai, avec les bords et le sol de la première scène
+    copiés autour de sa salle : rouge d'abord, entrer dans le cercle garde la
+    racine des places, celle des murets, chaque objet posé, chaque tronçon et
+    la matière du sol, aucun détruit, et un poseur forcé à reposer la salle
+    entre les deux relevés est vu ; avant le cercle, dans le cercle et après la
+    relance, les murets couvrent les bords, les rendus des bords sont éteints
+    et le sol a la matière de l'enclos ; la salle suivante rallume les bords et
+    rend sa matière au sol ; un plafond de murets forgé à un de moins que le
+    compte laisse un bord découvert, et la salle se dit au journal ;
   - sur la première scène du build, pour chaque salle : aucune collision, tout
     hors du sol et de ses bords, rien entre la caméra et un point du sol
     jouable où que soit le héros. Un tertre forgé sur le sol, puis un tertre
-    forgé haut devant la caméra, sont vus.
+    forgé haut devant la caméra, sont vus ;
+  - sur la première scène du build, la salle du départ : ses murets couvrent
+    chaque bord sur toute sa longueur, bout à bout, la face intérieure sur
+    celle du corps, sans mordre sur une porte, sans collision ; du côté de la
+    caméra (lu sur l'écart de la caméra au héros), aucun ne monte au-dessus de
+    `hauteurDUnMuretCoteCameraAuPlus` ; aucun ne passe entre la caméra et le
+    centre du héros, posé en grille de 0,5 m sur le sol réduit aux faces
+    intérieures des bords et à son rayon. Les rendus des bords s'éteignent,
+    leurs corps restent allumés, le sol prend la matière de l'enclos ; la
+    halte les rend. Un muret sud forgé à 3 m est vu par la hauteur et par la
+    vue.
 - `TraverseeDuLieuTests`, sur la scène d'essai de la run : la run part du cercle
   et va, par ses portes, jusqu'au pied de la porte du boss sans la passer. Dans
   chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre

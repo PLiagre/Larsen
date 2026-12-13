@@ -3728,6 +3728,8 @@ MonoBehaviour:
   salle: {fileID: 2100000003}
   run: {fileID: 2400000003}
   boss: {fileID: 2900000003}
+  bords: {fileID: 1400000002}
+  sol: {fileID: 1008229209}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

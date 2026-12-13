@@ -15,6 +15,16 @@ namespace Larsen
     //     (`HabilleurStudio.Ramener`), ou sinon sa forme simple (`FormesDuDecor`). Rien n'a de collision.
     //   - Un feu porte en plus une lumière ponctuelle, sans ombre, à la portée, l'intensité et la hauteur de la donnée.
     //   - Au plus `decorsParSalleAuPlus` places et `feuxParSalleAuPlus` feux se posent ; les suivants non.
+    //   - Une salle qui a un enclos (`DecorDesSalles.EnclosDe`) porte en plus ses murets, sous leur propre racine : chaque
+    //     enfant de `bords` qui n'est pas une porte a son corps (sa boîte de collision, ou sinon son maillage) découpé le
+    //     long de son grand axe en n = ⌈longueur ÷ (côté × taille)⌉ tronçons de `decor:muret`, qui remplissent toute la
+    //     longueur. Le bord se lit d'après le pivot de la salle (nord, est, sud, ouest) et donne la taille des tronçons ;
+    //     chacun est haut et épais de la boîte de la clé fois cette taille, posé au sol, sa face intérieure sur celle du
+    //     corps, épaissi vers l'extérieur. Chaque tronçon prend le modèle du catalogue dans sa boîte, ou sa forme simple,
+    //     sans collision. Au plus `muretsAuPlus` tronçons se posent ; au-delà, une phrase le dit une fois au journal.
+    //   - Tant que l'enclos est posé, les rendus des bords (hors des portes) sont éteints et leurs corps restent : ils
+    //     arrêtent le héros comme avant ; le rendu `sol` prend la matière du sol de l'enclos. Au retrait, les rendus
+    //     éteints se rallument et le sol reprend sa matière.
     //   - Une salle sans décor se dit une fois au journal, et rien ne se pose.
     //   - `SalleImposee`, quand elle n'est pas nulle, est la salle voulue avant toute autre : son décor reste posé quelle
     //     que soit la run. Une mesure ou un scénario s'en sert pour garder un décor précis.
@@ -24,6 +34,8 @@ namespace Larsen
         public const string PREFIXE_RACINE = "Décor de la salle ";
         public const string NOM_LUMIERE = "Lumière du feu";
         public const string PHRASE_SANS_DECOR = "DÉCOR : la salle n'a pas de décor : ";
+        public const string PREFIXE_RACINE_DES_MURETS = "Murets de la salle ";
+        public const string PHRASE_MURETS_AU_PLUS = "DÉCOR : les murets dépassent muretsAuPlus, les suivants ne se posent pas : ";
 
         [Tooltip("le décor de chaque salle")]
         public DecorDesSalles decor;
@@ -35,8 +47,16 @@ namespace Larsen
         public ControleDeLaRun run;
         [Tooltip("le boss : son combat a son décor")]
         public ControleDuBoss boss;
+        [Tooltip("la racine des bords de la salle : un enclos habille de murets chacun de ses enfants qui n'est pas une porte")]
+        public Transform bords;
+        [Tooltip("le rendu du sol de la salle : un enclos lui donne sa matière")]
+        public Renderer sol;
 
         readonly List<PlaceDuDecor> places = new List<PlaceDuDecor>();
+        readonly List<TronconDeMuret> murets = new List<TronconDeMuret>();
+        readonly List<Renderer> bordsEteints = new List<Renderer>();
+        readonly HashSet<string> muretsAuPlusDits = new HashSet<string>();
+        Material matiereDuSolDOrigine;
         readonly List<Transform> poses = new List<Transform>();
         readonly List<Renderer> rendusDesFeux = new List<Renderer>();
         readonly List<Light> lumieresDesFeux = new List<Light>();
@@ -55,6 +75,12 @@ namespace Larsen
         // Les rendus des feux posés et leurs lumières.
         public IReadOnlyList<Renderer> RendusDesFeux => rendusDesFeux;
         public IReadOnlyList<Light> LumieresDesFeux => lumieresDesFeux;
+        // La racine des murets posés ; nulle sans enclos.
+        public GameObject RacineDesMurets { get; private set; }
+        // Les tronçons de muret posés, bord par bord dans l'ordre des enfants de `bords`, puis le long de chaque bord.
+        public IReadOnlyList<TronconDeMuret> Murets => murets;
+        // L'enclos posé ; nul sans enclos.
+        public EnclosDUneSalle EnclosPose { get; private set; }
 
         void LateUpdate() => Actualiser();
 
@@ -95,7 +121,7 @@ namespace Larsen
             Racine = new GameObject(PREFIXE_RACINE + nom);
             Racine.transform.SetParent(transform, false);
             var pivot = salle.transform.position;
-            float sol = MarchandDeLaHalte.SolDe(salle);
+            float niveauDuSol = MarchandDeLaHalte.SolDe(salle);
             int feux = 0;
             foreach (var place in decorDeLaSalle.places)
             {
@@ -108,7 +134,7 @@ namespace Larsen
 
                 var objet = new GameObject(place.cle + " " + (places.Count + 1)).transform;
                 objet.SetParent(Racine.transform, false);
-                objet.position = new Vector3(pivot.x + place.x, sol, pivot.z + place.z);
+                objet.position = new Vector3(pivot.x + place.x, niveauDuSol, pivot.z + place.z);
                 objet.rotation = Quaternion.Euler(0, place.angle, 0);
                 Habiller(objet, place.cle, place.taille, decor, catalogue, out var lumiere);
                 places.Add(place);
@@ -118,6 +144,96 @@ namespace Larsen
                 feux++;
                 rendusDesFeux.AddRange(objet.GetComponentsInChildren<Renderer>(true));
                 lumieresDesFeux.Add(lumiere);
+            }
+            PoserLEnclos(nom, pivot, niveauDuSol);
+            return true;
+        }
+
+        // Pose l'enclos de la salle `nom`, s'il en a un : la matière du sol, les rendus des bords éteints, et les murets de
+        // chaque bord qui n'est pas une porte.
+        void PoserLEnclos(string nom, Vector3 pivot, float niveauDuSol)
+        {
+            var enclos = decor.EnclosDe(nom);
+            if (enclos == null) return;
+            EnclosPose = enclos;
+            if (sol != null && enclos.matiereDuSol != null)
+            {
+                matiereDuSolDOrigine = sol.sharedMaterial;
+                sol.sharedMaterial = enclos.matiereDuSol;
+            }
+            var gabarit = decor.GabaritDe(FormesDuDecor.CLE_MURET);
+            if (bords == null || gabarit == null) return;
+
+            RacineDesMurets = new GameObject(PREFIXE_RACINE_DES_MURETS + nom);
+            RacineDesMurets.transform.SetParent(transform, false);
+            bool plafondAtteint = false;
+            foreach (Transform enfant in bords)
+            {
+                if (enfant.GetComponentInChildren<Porte>(true) != null) continue;
+                foreach (var rendu in enfant.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!rendu.enabled) continue;
+                    rendu.enabled = false;
+                    bordsEteints.Add(rendu);
+                }
+                if (!BoiteDuCorps(enfant, out var corps)) continue;
+
+                bool leLongDeX = corps.size.x >= corps.size.z;
+                var bord = leLongDeX ? (corps.center.z > pivot.z ? BordDeLEnclos.Nord : BordDeLEnclos.Sud)
+                                     : (corps.center.x > pivot.x ? BordDeLEnclos.Est : BordDeLEnclos.Ouest);
+                float taille = DecorDesSalles.TailleDuBord(enclos, bord);
+                if (!(taille > 0)) continue;
+                float longueur = leLongDeX ? corps.size.x : corps.size.z;
+                var nominale = gabarit.Boite(taille);
+                int n = Mathf.Max(1, Mathf.CeilToInt(longueur / nominale.x - TOLERANCE_DU_DECOUPAGE));
+                var boite = new Vector3(longueur / n, nominale.y, nominale.z);
+                // La face intérieure du corps, celle qui regarde le pivot, et le sens qui va vers l'extérieur.
+                float interieure, versLExterieur;
+                switch (bord)
+                {
+                    case BordDeLEnclos.Nord: interieure = corps.min.z; versLExterieur = 1; break;
+                    case BordDeLEnclos.Sud: interieure = corps.max.z; versLExterieur = -1; break;
+                    case BordDeLEnclos.Est: interieure = corps.min.x; versLExterieur = 1; break;
+                    default: interieure = corps.max.x; versLExterieur = -1; break;
+                }
+                float travers = interieure + versLExterieur * boite.z / 2;
+                float debut = leLongDeX ? corps.min.x : corps.min.z;
+                for (int i = 0; i < n; i++)
+                {
+                    if (murets.Count >= decor.muretsAuPlus)
+                    {
+                        plafondAtteint = true;
+                        break;
+                    }
+                    float le = debut + (i + 0.5f) * boite.x;
+                    var objet = new GameObject(FormesDuDecor.CLE_MURET + " " + (murets.Count + 1)).transform;
+                    objet.SetParent(RacineDesMurets.transform, false);
+                    objet.position = leLongDeX ? new Vector3(le, niveauDuSol, travers) : new Vector3(travers, niveauDuSol, le);
+                    objet.rotation = leLongDeX ? Quaternion.identity : Quaternion.Euler(0, ANGLE_D_UN_BORD_LE_LONG_DE_Z, 0);
+                    Habiller(objet, FormesDuDecor.CLE_MURET, boite, decor, catalogue, out _);
+                    murets.Add(new TronconDeMuret { objet = objet, bord = bord, corps = enfant, boite = boite });
+                }
+            }
+            if (plafondAtteint && muretsAuPlusDits.Add(nom ?? "")) Debug.LogWarning(PHRASE_MURETS_AU_PLUS + nom);
+        }
+
+        // La boîte, dans le monde, du corps d'un bord : sa boîte de collision, même éteinte, ou sinon son maillage. Faux sans
+        // l'une ni l'autre.
+        public static bool BoiteDuCorps(Transform bord, out Bounds boite)
+        {
+            boite = default;
+            Bounds locale;
+            var collision = bord.GetComponent<BoxCollider>();
+            var maillage = bord.GetComponent<MeshFilter>();
+            if (collision != null) locale = new Bounds(collision.center, collision.size);
+            else if (maillage != null && maillage.sharedMesh != null) locale = maillage.sharedMesh.bounds;
+            else return false;
+            for (int i = 0; i < 8; i++)
+            {
+                var signe = new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1);
+                var coin = bord.TransformPoint(locale.center + Vector3.Scale(locale.extents, signe));
+                if (i == 0) boite = new Bounds(coin, Vector3.zero);
+                else boite.Encapsulate(coin);
             }
             return true;
         }
@@ -160,21 +276,52 @@ namespace Larsen
             return true;
         }
 
-        // Retire le décor posé. En jeu, la destruction attend la fin de l'image : la racine est d'abord cachée.
+        // Retire le décor posé, ses places et ses murets : les rendus des bords éteints se rallument et le sol reprend sa
+        // matière. En jeu, la destruction attend la fin de l'image : une racine est d'abord cachée.
         void Retirer()
         {
             places.Clear();
             poses.Clear();
             rendusDesFeux.Clear();
             lumieresDesFeux.Clear();
-            if (Racine == null) return;
-            if (Application.isPlaying)
-            {
-                Racine.SetActive(false);
-                Destroy(Racine);
-            }
-            else DestroyImmediate(Racine);
+            murets.Clear();
+            foreach (var rendu in bordsEteints)
+                if (rendu != null) rendu.enabled = true;
+            bordsEteints.Clear();
+            if (sol != null && matiereDuSolDOrigine != null) sol.sharedMaterial = matiereDuSolDOrigine;
+            matiereDuSolDOrigine = null;
+            EnclosPose = null;
+            Detruire(RacineDesMurets);
+            RacineDesMurets = null;
+            Detruire(Racine);
             Racine = null;
         }
+
+        static void Detruire(GameObject racine)
+        {
+            if (racine == null) return;
+            if (Application.isPlaying)
+            {
+                racine.SetActive(false);
+                Destroy(racine);
+            }
+            else DestroyImmediate(racine);
+        }
+
+        // Le découpage d'un bord : une longueur à un millième près d'un multiple de la longueur d'un tronçon n'en demande
+        // pas un de plus.
+        const float TOLERANCE_DU_DECOUPAGE = 1e-3f;
+        // L'angle d'un tronçon posé le long d'un bord dirigé selon z : sa longueur, en x dans son repère, suit le bord.
+        const float ANGLE_D_UN_BORD_LE_LONG_DE_Z = 90f;
+    }
+
+    // Un tronçon de muret posé : son objet, le bord de l'enclos qu'il habille, le corps de ce bord, et sa boîte (longueur
+    // en x, hauteur, épaisseur en z, dans son repère).
+    public sealed class TronconDeMuret
+    {
+        public Transform objet;
+        public BordDeLEnclos bord;
+        public Transform corps;
+        public Vector3 boite;
     }
 }

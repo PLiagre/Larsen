@@ -336,12 +336,19 @@ namespace Larsen.Tests
     //   - chaque place est au sol de la salle, à x et z de son pivot, tournée de son angle ; chaque feu a sa lumière ;
     //   - une salle sans décor se dit au journal, et rien ne se pose ;
     //   - une salle imposée au poseur garde son décor quand la run part dans le cercle, et la remettre à nul rend la salle
-    //     de la run.
+    //     de la run ;
+    //   - la salle du départ porte son enclos, sur les bords et le sol de la première scène du build copiés autour de la
+    //     salle d'essai : ses murets couvrent les bords, sauf les portes, les rendus des bords sont éteints et le sol a la
+    //     matière de l'enclos ; une salle sans enclos rallume les bords et rend sa matière au sol. Entrer dans le cercle ne
+    //     retire ni ne repose aucun objet, et un plafond de murets trop bas se voit et se dit.
     public class DecorDesSallesEnSceneTests : RunEnSceneEnEssai
     {
         const float TOLERANCE_M = 1e-3f;
 
         PoseurDuDecor poseur;
+
+        Material matiereDuSol;
+        List<Renderer> rendusDesBords;
 
         public override void Setup()
         {
@@ -351,7 +358,129 @@ namespace Larsen.Tests
             poseur.salle = salle;
             poseur.run = run;
             poseur.boss = boss;
+            CopierLesBordsEtLeSol(out poseur.bords, out poseur.sol);
+            matiereDuSol = poseur.sol.sharedMaterial;
+            rendusDesBords = DecorDesSallesSurLaSceneTests.CorpsDesBords(poseur.bords).SelectMany(c => c.corps.GetComponentsInChildren<Renderer>(true)).ToList();
+            Assert.That(rendusDesBords, Is.Not.Empty, "les bords copiés n'ont aucun rendu : le test ne prouve rien");
             poseur.Actualiser();
+        }
+
+        // Copie dans la scène d'essai, autour de sa salle, les bords et le sol de la première scène du build : les portes des
+        // bords retirées (la salle d'essai a les siennes) et les corps éteints, pour que la copie ne change rien au jeu
+        // d'essai. Le poseur lit les boîtes des corps, même éteints.
+        void CopierLesBordsEtLeSol(out Transform bords, out Renderer sol)
+        {
+            var chemin = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).First();
+            bool dejaOuverte = SceneManager.GetSceneByPath(chemin).isLoaded;
+            var scene = dejaOuverte ? SceneManager.GetSceneByPath(chemin) : EditorSceneManager.OpenScene(chemin, OpenSceneMode.Additive);
+            try
+            {
+                GameObject Copier(string nom)
+                {
+                    var original = scene.GetRootGameObjects().Single(o => o.name == nom);
+                    var copie = Poser(Object.Instantiate(original));
+                    copie.name = nom + " d'essai";
+                    SceneManager.MoveGameObjectToScene(copie, SceneManager.GetActiveScene());
+                    copie.transform.position = original.transform.position + salle.transform.position;
+                    foreach (var porte in copie.GetComponentsInChildren<Porte>(true)) Object.DestroyImmediate(porte.gameObject);
+                    foreach (var corps in copie.GetComponentsInChildren<Collider>(true)) corps.enabled = false;
+                    return copie;
+                }
+                bords = Copier("Bords").transform;
+                sol = Copier("Sol").GetComponent<Renderer>();
+            }
+            finally
+            {
+                if (!dejaOuverte) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        // L'enclos de la salle du départ est posé : ses murets couvrent ses bords, les rendus des bords sont éteints, le sol a
+        // la matière de l'enclos.
+        void LEnclosEstPose(string ou)
+        {
+            var enclos = poseur.decor.EnclosDe(poseur.decor.salleDuDepart);
+            Assert.That(poseur.EnclosPose, Is.SameAs(enclos), "l'enclos de la salle du départ n'est pas posé, " + ou);
+            var fautes = DecorDesSallesSurLaSceneTests.FautesDeLaCouverture(poseur);
+            Assert.That(fautes, Is.Empty, "les murets ne couvrent pas les bords, " + ou + " :\n" + string.Join("\n", fautes));
+            Assert.That(rendusDesBords.Where(r => r.enabled).Select(r => r.name), Is.Empty, "un bord reste allumé sous les murets, " + ou);
+            Assert.That(poseur.sol.sharedMaterial, Is.SameAs(enclos.matiereDuSol), "le sol n'a pas la matière de l'enclos, " + ou);
+        }
+
+        // Aucun enclos n'est posé : aucun muret, les bords allumés, le sol dans sa matière.
+        void AucunEnclosNEstPose(string ou)
+        {
+            Assert.That(poseur.EnclosPose, Is.Null, "un enclos est posé, " + ou);
+            Assert.That(poseur.Murets, Is.Empty, "des murets restent, " + ou);
+            Assert.That(poseur.RacineDesMurets == null, Is.True, "la racine des murets reste, " + ou);
+            Assert.That(rendusDesBords.Where(r => !r.enabled).Select(r => r.name), Is.Empty, "un bord reste éteint, " + ou);
+            Assert.That(poseur.sol.sharedMaterial, Is.SameAs(matiereDuSol), "le sol ne reprend pas sa matière, " + ou);
+        }
+
+        // Ce que le poseur a posé, dans l'ordre : la racine des places, celle des murets, chaque objet posé, chaque tronçon,
+        // et la matière du sol.
+        public static List<Object> Releve(PoseurDuDecor poseur)
+        {
+            var releve = new List<Object> { poseur.Racine, poseur.RacineDesMurets };
+            releve.AddRange(poseur.Poses);
+            releve.AddRange(poseur.Murets.Select(m => m.objet));
+            if (poseur.sol != null) releve.Add(poseur.sol.sharedMaterial);
+            return releve;
+        }
+
+        // Ce qui a changé d'un relevé à l'autre : un objet du premier détruit, ou remplacé par un autre, ou un compte qui
+        // diffère.
+        public static List<string> FautesDeLaPermanence(IReadOnlyList<Object> avant, IReadOnlyList<Object> apres)
+        {
+            var fautes = new List<string>();
+            if (avant.Count != apres.Count) fautes.Add("le premier relevé a " + avant.Count + " objets, le second " + apres.Count);
+            for (int i = 0; i < Mathf.Min(avant.Count, apres.Count); i++)
+            {
+                if (avant[i] == null) fautes.Add("l'objet " + i + " du premier relevé est détruit");
+                else if (!ReferenceEquals(avant[i], apres[i])) fautes.Add("l'objet " + i + " (" + avant[i].name + ") est remplacé par " + (apres[i] != null ? apres[i].name : "rien"));
+            }
+            return fautes;
+        }
+
+        // Rouge d'abord : entrer dans le cercle, qui charge la salle du départ, ne retire ni ne repose rien : la racine des
+        // places, celle des murets, chaque objet posé, chaque tronçon et la matière du sol sont les mêmes qu'avant, aucun
+        // détruit. Un poseur forcé à reposer la même salle entre les deux relevés est vu.
+        [Test]
+        public void EntrerDansLeCercleNeRetireNiNeReposeRien()
+        {
+            LEnclosEstPose("avant le cercle");
+            var avant = Releve(poseur);
+            Assert.That(avant.Any(o => o == null), Is.False, "un objet du relevé manque avant le cercle : le test ne prouve rien");
+            Assert.That(poseur.Murets, Is.Not.Empty, "aucun muret avant le cercle : le test ne prouve rien");
+
+            EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
+            poseur.Actualiser();
+            Assert.That(run.Partie, Is.True, "la run n'est pas partie : le test ne prouve rien");
+            Assert.That(salle.fichier.name, Is.EqualTo(poseur.decor.salleDuDepart), "la run n'a pas chargé la salle du départ : le test ne prouve rien");
+            var fautes = FautesDeLaPermanence(avant, Releve(poseur));
+            Assert.That(fautes, Is.Empty, "le décor change à l'entrée dans le cercle :\n" + string.Join("\n", fautes));
+            LEnclosEstPose("dans le cercle");
+
+            poseur.Poser(poseur.SalleEnCours);
+            Assert.That(FautesDeLaPermanence(avant, Releve(poseur)), Is.Not.Empty, "un décor reposé passe pour le même");
+        }
+
+        // Avec un plafond forgé à un muret de moins que ceux qu'il faut, le dernier bord n'est pas couvert jusqu'au bout, et
+        // la salle se dit au journal.
+        [Test]
+        public void UnPlafondDeMuretsTropBasEstVuEtSeDit()
+        {
+            int tous = poseur.Murets.Count;
+            Assert.That(tous, Is.GreaterThan(1), "trop peu de murets posés : le test ne prouve rien");
+            var forge = Object.Instantiate(poseur.decor);
+            aDetruire.Add(forge);
+            forge.muretsAuPlus = tous - 1;
+            poseur.decor = forge;
+            LogAssert.Expect(LogType.Warning, PoseurDuDecor.PHRASE_MURETS_AU_PLUS + forge.salleDuDepart);
+            Assert.That(poseur.Poser(forge.salleDuDepart), Is.True);
+            Assert.That(poseur.Murets, Has.Count.EqualTo(tous - 1), "le plafond des murets n'est pas tenu");
+            var fautes = DecorDesSallesSurLaSceneTests.FautesDeLaCouverture(poseur);
+            Assert.That(fautes, Has.Some.Contains("il n'est pas couvert"), "un bord à qui manque un muret passe la couverture :\n" + string.Join("\n", fautes));
         }
 
         // Le décor posé est celui de `nom`, seul dans la scène, chaque place à sa place.
@@ -390,6 +519,8 @@ namespace Larsen.Tests
         public void AvantLeCercleCestLeDecorDeLaSalleDuDepart()
         {
             LeDecorEstCeluiDe(poseur.decor.salleDuDepart, "avant le cercle");
+            Assert.That(poseur.decor.salleDuDepart, Is.EqualTo(DecorDesSallesTests.SALLE_DU_DEPART));
+            LEnclosEstPose("avant le cercle");
             // Une seconde lecture ne repose rien.
             var racine = poseur.Racine;
             poseur.Actualiser();
@@ -425,6 +556,7 @@ namespace Larsen.Tests
                 poseur.Actualiser();
                 Assert.That(avant == null, Is.True, "le décor de « " + nomAvant + " » reste quand « " + salle.fichier.name + " » se charge");
                 LeDecorEstCeluiDe(salle.fichier.name, "dans la salle " + run.NumeroDeLaSalle);
+                if (poseur.decor.EnclosDe(salle.fichier.name) == null) AucunEnclosNEstPose("dans la salle " + run.NumeroDeLaSalle);
                 vues.Add(salle.fichier.name);
             }
             Assert.That(vues.Count, Is.GreaterThanOrEqualTo(2), "la série n'a pas mené dans deux salles : le test ne prouve rien");
@@ -458,6 +590,7 @@ namespace Larsen.Tests
             relance.Relancer();
             poseur.Actualiser();
             LeDecorEstCeluiDe(poseur.decor.salleDuDepart, "après la relance");
+            LEnclosEstPose("après la relance");
         }
 
         // Une salle imposée garde son décor, sans le reposer, quand la run part dans le cercle ; remise à nul, le décor de la
@@ -504,8 +637,17 @@ namespace Larsen.Tests
     //   - la caméra garde l'écart au héros où la scène l'a posée, et sa rotation. Le héros aux quatre coins du sol puis au
     //     centre, chaque point d'une grille du sol jouable que la caméra voit dans une image de 1600 × 900 est visé depuis
     //     elle : aucun segment de la caméra au point ne traverse les bornes d'un décor.
+    // Les murets de l'enclos de la salle du départ, posés sur les bords de la scène :
+    //   - ils couvrent chaque corps des bords qui n'est pas une porte sur toute sa longueur, bout à bout, la face intérieure
+    //     sur celle du corps, et aucun ne mord sur une porte ; aucun n'a de collision ;
+    //   - du côté de la caméra (le bord dont l'extérieur va dans le sens de l'écart de la caméra au héros), aucun ne monte
+    //     au-dessus de `hauteurDUnMuretCoteCameraAuPlus` ;
+    //   - aucun ne passe entre la caméra et le centre du héros, posé sur une grille du sol réduit aux faces intérieures des
+    //     bords et à son rayon ;
+    //   - les rendus des bords s'éteignent, leurs corps restent, le sol prend la matière de l'enclos ; la halte les rend.
     // Les contrôles sont des fonctions qui rendent leurs fautes, prouvées sur un tertre forgé posé sur le sol, puis sur un
-    // tertre forgé haut, hors des bords, devant la caméra au sud-ouest : elles savent échouer.
+    // tertre forgé haut, hors des bords, devant la caméra au sud-ouest, et sur un muret sud forgé à 3 m : elles savent
+    // échouer.
     public class DecorDesSallesSurLaSceneTests
     {
         // Le pas de la grille des points du sol visés depuis la caméra.
@@ -736,6 +878,269 @@ namespace Larsen.Tests
                 poseur.Poses[0].gameObject.AddComponent<BoxCollider>();
                 Assert.That(FautesDesCollisions(poseur, depart), Has.Count.EqualTo(1), "une collision dans le décor n'est pas vue");
             });
+        }
+
+        // ----- les murets de l'enclos -----
+
+        // L'emprise, dans le monde, de la boîte d'un tronçon posé : longueur en x, hauteur, épaisseur en z dans son repère,
+        // debout sur le sol de son objet.
+        public static Bounds Emprise(TronconDeMuret muret)
+        {
+            var emprise = new Bounds(muret.objet.position, Vector3.zero);
+            for (int i = 0; i < 8; i++)
+            {
+                var coin = new Vector3(((i & 1) == 0 ? -0.5f : 0.5f) * muret.boite.x, (i & 2) == 0 ? 0 : muret.boite.y, ((i & 4) == 0 ? -0.5f : 0.5f) * muret.boite.z);
+                emprise.Encapsulate(muret.objet.TransformPoint(coin));
+            }
+            return emprise;
+        }
+
+        // Le bord de l'enclos qu'un corps des bords habille, d'après le pivot : nord ou sud s'il s'allonge en x, est ou ouest
+        // sinon.
+        public static BordDeLEnclos BordDuCorps(Bounds corps, Vector3 pivot) =>
+            corps.size.x >= corps.size.z ? (corps.center.z > pivot.z ? BordDeLEnclos.Nord : BordDeLEnclos.Sud)
+                                         : (corps.center.x > pivot.x ? BordDeLEnclos.Est : BordDeLEnclos.Ouest);
+
+        // La direction, à plat, qui va vers l'extérieur de la salle au bord `bord`.
+        public static Vector3 VersLExterieur(BordDeLEnclos bord)
+        {
+            switch (bord)
+            {
+                case BordDeLEnclos.Nord: return Vector3.forward;
+                case BordDeLEnclos.Est: return Vector3.right;
+                case BordDeLEnclos.Sud: return Vector3.back;
+                default: return Vector3.left;
+            }
+        }
+
+        // Les corps des bords que des murets habillent : chaque enfant de la racine des bords qui n'est pas une porte, avec sa
+        // boîte.
+        public static List<(Transform corps, Bounds boite)> CorpsDesBords(Transform bords)
+        {
+            var corps = new List<(Transform, Bounds)>();
+            foreach (Transform enfant in bords)
+            {
+                if (enfant.GetComponentInChildren<Porte>(true) != null) continue;
+                Assert.That(PoseurDuDecor.BoiteDuCorps(enfant, out var boite), Is.True, enfant.name + " n'a pas de corps : la couverture ne se juge pas");
+                corps.Add((enfant, boite));
+            }
+            return corps;
+        }
+
+        // Les fautes de la couverture des bords par les murets posés : chaque corps des bords qui n'est pas une porte est
+        // couvert sur toute sa longueur, bout à bout, par les tronçons posés sur lui, chacun du bord que le pivot donne, sa face
+        // intérieure sur celle du corps et épaissi vers l'extérieur ; aucun tronçon ne mord sur une porte. Sans tronçon, ou
+        // sans corps à couvrir, une faute.
+        public static List<string> FautesDeLaCouverture(PoseurDuDecor poseur)
+        {
+            var fautes = new List<string>();
+            Assert.That(poseur.bords, Is.Not.Null, "le poseur n'a pas de bords : la couverture ne se juge pas");
+            if (poseur.Murets.Count == 0) fautes.Add("aucun muret n'est posé");
+            var pivot = poseur.salle.transform.position;
+            var corpsDesBords = CorpsDesBords(poseur.bords);
+            if (corpsDesBords.Count == 0) fautes.Add("aucun corps des bords à couvrir : la couverture ne prouve rien");
+            foreach (var (corps, boite) in corpsDesBords)
+            {
+                var bord = BordDuCorps(boite, pivot);
+                bool leLongDeX = boite.size.x >= boite.size.z;
+                var siens = poseur.Murets.Where(m => m.corps == corps).Select(m => (muret: m, emprise: Emprise(m)))
+                    .OrderBy(e => leLongDeX ? e.emprise.center.x : e.emprise.center.z).ToList();
+                float atteint = leLongDeX ? boite.min.x : boite.min.z;
+                float fin = leLongDeX ? boite.max.x : boite.max.z;
+                foreach (var (muret, emprise) in siens)
+                {
+                    if (muret.bord != bord) fautes.Add(corps.name + ", " + muret.objet.name + " : il se dit du bord " + muret.bord + " au lieu de " + bord);
+                    float debut = leLongDeX ? emprise.min.x : emprise.min.z;
+                    if (debut > atteint + TOLERANCE_M) fautes.Add(corps.name + " : un jour sans muret de " + atteint.ToString("0.00") + " à " + debut.ToString("0.00"));
+                    atteint = Mathf.Max(atteint, leLongDeX ? emprise.max.x : emprise.max.z);
+
+                    var dehors = VersLExterieur(bord);
+                    // La face intérieure de l'emprise, et celle du corps, le long de la direction vers l'extérieur.
+                    float faceDuMuret = Vector3.Dot(dehors, emprise.center) - Vector3.Dot(Abs(dehors), emprise.extents);
+                    float faceDuCorps = Vector3.Dot(dehors, boite.center) - Vector3.Dot(Abs(dehors), boite.extents);
+                    if (Mathf.Abs(faceDuMuret - faceDuCorps) > TOLERANCE_M)
+                        fautes.Add(corps.name + ", " + muret.objet.name + " : sa face intérieure n'est pas sur celle du bord (" + faceDuMuret.ToString("0.000") + " pour " + faceDuCorps.ToString("0.000") + ")");
+                }
+                if (atteint < fin - TOLERANCE_M) fautes.Add(corps.name + " : il n'est pas couvert de " + atteint.ToString("0.00") + " à " + fin.ToString("0.00"));
+            }
+            foreach (var porte in poseur.bords.GetComponentsInChildren<Porte>(true))
+            {
+                Assert.That(PoseurDuDecor.BoiteDuCorps(porte.transform, out var boiteDeLaPorte), Is.True, porte.name + " n'a pas de corps");
+                var aPlatDeLaPorte = Rect.MinMaxRect(boiteDeLaPorte.min.x + TOLERANCE_M, boiteDeLaPorte.min.z + TOLERANCE_M, boiteDeLaPorte.max.x - TOLERANCE_M, boiteDeLaPorte.max.z - TOLERANCE_M);
+                foreach (var muret in poseur.Murets)
+                {
+                    var e = Emprise(muret);
+                    if (Rect.MinMaxRect(e.min.x, e.min.z, e.max.x, e.max.z).Overlaps(aPlatDeLaPorte)) fautes.Add(muret.objet.name + " : il mord sur " + porte.name);
+                }
+            }
+            return fautes;
+        }
+
+        static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+        // Les collisions des murets posés.
+        public static List<string> FautesDesCollisionsDesMurets(PoseurDuDecor poseur)
+        {
+            var collisions = poseur.RacineDesMurets != null ? poseur.RacineDesMurets.GetComponentsInChildren<Collider>(true) : new Collider[0];
+            return collisions.Select(c => c.name + " : un muret a une collision").ToList();
+        }
+
+        // Les murets du côté de la caméra (le bord dont l'extérieur va dans le sens de l'écart de la caméra au héros) dont
+        // le haut rendu passe `hauteurAuPlus` au-dessus du sol `niveauDuSol`. Rend aussi le nombre de murets jugés.
+        public static List<string> FautesDeLaHauteurCoteCamera(PoseurDuDecor poseur, Vector3 ecart, float niveauDuSol, float hauteurAuPlus, out int juges)
+        {
+            var fautes = new List<string>();
+            juges = 0;
+            var aPlat = new Vector3(ecart.x, 0, ecart.z);
+            foreach (var muret in poseur.Murets)
+            {
+                if (!(Vector3.Dot(VersLExterieur(muret.bord), aPlat) > 0)) continue;
+                juges++;
+                if (!HabilleurStudio.Bornes(muret.objet.gameObject, out var bornes))
+                {
+                    fautes.Add(muret.objet.name + " : il n'a aucun rendu");
+                    continue;
+                }
+                float haut = bornes.max.y - niveauDuSol;
+                if (haut > hauteurAuPlus + TOLERANCE_M)
+                    fautes.Add(muret.objet.name + " (bord " + muret.bord + ", du côté de la caméra) : il monte à " + haut.ToString("0.00") + " m, au-dessus de " + hauteurAuPlus.ToString("0.00") + " m");
+            }
+            return fautes;
+        }
+
+        // Les murets qui passent entre la caméra et le centre du héros, où qu'il se tienne sur le sol jouable : le sol réduit
+        // aux faces intérieures des corps des bords et au rayon `rayon` du héros, en grille de `PAS_DE_LA_GRILLE_M`, le centre
+        // à la hauteur `hauteurDuCentre`, la caméra à `ecart` de lui. Rend aussi le nombre de places jugées.
+        public static List<string> FautesDuHerosCacheParUnMuret(PoseurDuDecor poseur, Vector3 ecart, float hauteurDuCentre, float rayon, out int places)
+        {
+            var fautes = new List<string>();
+            places = 0;
+            var pivot = poseur.salle.transform.position;
+            float xMin = float.NegativeInfinity, xMax = float.PositiveInfinity, zMin = float.NegativeInfinity, zMax = float.PositiveInfinity;
+            foreach (var (_, boite) in CorpsDesBords(poseur.bords))
+            {
+                switch (BordDuCorps(boite, pivot))
+                {
+                    case BordDeLEnclos.Nord: zMax = Mathf.Min(zMax, boite.min.z); break;
+                    case BordDeLEnclos.Sud: zMin = Mathf.Max(zMin, boite.max.z); break;
+                    case BordDeLEnclos.Est: xMax = Mathf.Min(xMax, boite.min.x); break;
+                    default: xMin = Mathf.Max(xMin, boite.max.x); break;
+                }
+            }
+            if (float.IsInfinity(xMin) || float.IsInfinity(xMax) || float.IsInfinity(zMin) || float.IsInfinity(zMax))
+            {
+                fautes.Add("les bords ne ferment pas le sol sur ses quatre côtés : la vue ne se juge pas");
+                return fautes;
+            }
+            var bornesDesMurets = new List<(string nom, Bounds bornes)>();
+            foreach (var muret in poseur.Murets)
+                if (HabilleurStudio.Bornes(muret.objet.gameObject, out var b)) bornesDesMurets.Add((muret.objet.name, b));
+            var vus = new HashSet<string>();
+            for (float x = xMin + rayon; x <= xMax - rayon + TOLERANCE_M; x += PAS_DE_LA_GRILLE_M)
+                for (float z = zMin + rayon; z <= zMax - rayon + TOLERANCE_M; z += PAS_DE_LA_GRILLE_M)
+                {
+                    places++;
+                    var centre = new Vector3(x, hauteurDuCentre, z);
+                    var camera = centre + ecart;
+                    var vers = centre - camera;
+                    float longueur = vers.magnitude;
+                    var rayonDeVue = new Ray(camera, vers / longueur);
+                    foreach (var (nom, b) in bornesDesMurets)
+                        if (b.IntersectRay(rayonDeVue, out float distance) && distance < longueur - TOLERANCE_M && vus.Add(nom))
+                            fautes.Add(nom + " : il cache le centre du héros posé en " + centre.ToString("F1"));
+                }
+            return fautes;
+        }
+
+        // Le rayon du corps du héros de la scène.
+        static float RayonDuHeros(ControleDuHeros heros)
+        {
+            var corps = heros.GetComponent<CharacterController>();
+            Assert.That(corps, Is.Not.Null, "le héros de la scène n'a pas de corps : son rayon ne se lit pas");
+            return corps.radius;
+        }
+
+        // Rouge d'abord : la salle du départ, posée par le poseur de la scène, porte ses murets. Ils couvrent les quatre bords
+        // sur toute leur longueur, sauf les portes, sans collision ; du côté de la caméra, aucun ne monte au-dessus de la
+        // hauteur permise ; aucun ne cache le centre du héros, où qu'il se tienne. Les rendus des bords s'éteignent, leurs
+        // corps restent, et le sol prend la matière de l'enclos ; la halte, sans enclos, rend les bords et le sol.
+        [Test]
+        public void LesMuretsDeLaPremiereSalleHabillentSesBordsSansChangerLeJeu()
+        {
+            DansLaScene(scene =>
+            {
+                var poseur = Unique<PoseurDuDecor>(scene);
+                var decor = poseur.decor;
+                Assert.That(decor, Is.SameAs(DecorDesSallesTests.DecorLivre()), "le poseur de la scène n'a pas le décor livré");
+                var racineDesBords = scene.GetRootGameObjects().FirstOrDefault(o => o.name == "Bords");
+                Assert.That(poseur.bords, Is.Not.Null.And.SameAs(racineDesBords != null ? racineDesBords.transform : null), "le poseur n'a pas les bords de la scène");
+                var racineDuSol = scene.GetRootGameObjects().FirstOrDefault(o => o.name == "Sol");
+                Assert.That(poseur.sol, Is.Not.Null.And.SameAs(racineDuSol != null ? racineDuSol.GetComponent<Renderer>() : null), "le poseur n'a pas le sol de la scène");
+                var lecture = Lire(scene);
+                var heros = Unique<ControleDuHeros>(scene);
+                var matiereDuSol = poseur.sol.sharedMaterial;
+                var corps = CorpsDesBords(poseur.bords);
+                var rendusDesBords = corps.SelectMany(c => c.corps.GetComponentsInChildren<Renderer>(true)).ToList();
+                var collisionsDesBords = corps.SelectMany(c => c.corps.GetComponentsInChildren<Collider>(true)).ToList();
+                Assert.That(rendusDesBords.All(r => r.enabled), Is.True, "un bord est éteint avant la pose : le test ne prouve rien");
+
+                string depart = decor.salleDuDepart;
+                Assert.That(poseur.Poser(depart), Is.True, "le décor de la salle du départ ne se pose pas");
+                var enclos = decor.EnclosDe(depart);
+                Assert.That(poseur.EnclosPose, Is.SameAs(enclos), "l'enclos de la salle du départ n'est pas posé");
+                Assert.That(poseur.Murets.Count, Is.LessThanOrEqualTo(decor.muretsAuPlus), "plus de murets que le plafond");
+                var fautes = new List<string>();
+                fautes.AddRange(FautesDeLaCouverture(poseur));
+                fautes.AddRange(FautesDesCollisionsDesMurets(poseur));
+                float niveauDuSol = MarchandDeLaHalte.SolDe(poseur.salle);
+                fautes.AddRange(FautesDeLaHauteurCoteCamera(poseur, lecture.ecart, niveauDuSol, decor.hauteurDUnMuretCoteCameraAuPlus, out int juges));
+                Assert.That(juges, Is.GreaterThan(0), "aucun muret du côté de la caméra : la hauteur ne se juge pas");
+                fautes.AddRange(FautesDuHerosCacheParUnMuret(poseur, lecture.ecart, heros.transform.position.y, RayonDuHeros(heros), out int places));
+                Assert.That(places, Is.GreaterThan(0), "aucune place du héros jugée : la vue ne prouve rien");
+                Assert.That(fautes, Is.Empty, "les murets de la salle du départ ne tiennent pas la règle :\n" + string.Join("\n", fautes));
+
+                Assert.That(rendusDesBords.Where(r => r.enabled).Select(r => r.name), Is.Empty, "la forme simple d'un bord reste allumée sous les murets");
+                Assert.That(collisionsDesBords.Where(c => !c.enabled).Select(c => c.name), Is.Empty, "le corps d'un bord s'éteint sous les murets : il n'arrêterait plus le héros");
+                Assert.That(poseur.sol.sharedMaterial, Is.SameAs(enclos.matiereDuSol), "le sol n'a pas la matière de l'enclos");
+
+                Assert.That(poseur.Poser(DecorDesSalles.HALTE), Is.True);
+                Assert.That(poseur.EnclosPose, Is.Null, "la halte a un enclos");
+                Assert.That(poseur.Murets, Is.Empty, "des murets restent à la halte");
+                Assert.That(poseur.RacineDesMurets, Is.Null, "la racine des murets reste à la halte");
+                Assert.That(rendusDesBords.Where(r => !r.enabled).Select(r => r.name), Is.Empty, "un bord reste éteint à la halte");
+                Assert.That(poseur.sol.sharedMaterial, Is.SameAs(matiereDuSol), "le sol ne reprend pas sa matière à la halte");
+            });
+        }
+
+        // Un enclos forgé dont le muret sud monte à 3 m (taille 5) : du côté de la caméra, il passe la hauteur permise et cache
+        // le centre du héros ; les deux contrôles le voient.
+        [Test]
+        public void UnMuretForgeA3MAuSudEstVu()
+        {
+            var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+            try
+            {
+                var enclos = forge.EnclosDe(forge.salleDuDepart);
+                enclos.tailleSud = 3f / forge.GabaritDe(FormesDuDecor.CLE_MURET).hauteur;
+                DansLaScene(scene =>
+                {
+                    var poseur = Unique<PoseurDuDecor>(scene);
+                    poseur.decor = forge;
+                    var lecture = Lire(scene);
+                    var heros = Unique<ControleDuHeros>(scene);
+                    Assert.That(poseur.Poser(forge.salleDuDepart), Is.True);
+                    Assert.That(poseur.Murets.Where(m => m.bord == BordDeLEnclos.Sud), Is.Not.Empty, "aucun muret au sud : l'essai ne prouve rien");
+                    var hauteur = FautesDeLaHauteurCoteCamera(poseur, lecture.ecart, MarchandDeLaHalte.SolDe(poseur.salle), forge.hauteurDUnMuretCoteCameraAuPlus, out _);
+                    Assert.That(hauteur, Has.Some.Contains("bord Sud"), "un muret sud de 3 m passe le contrôle de la hauteur :\n" + string.Join("\n", hauteur));
+                    Assert.That(hauteur, Has.None.Contains("bord Nord").And.None.Contains("bord Est"), "un muret qui n'est pas du côté de la caméra est jugé comme s'il l'était");
+                    var vue = FautesDuHerosCacheParUnMuret(poseur, lecture.ecart, heros.transform.position.y, RayonDuHeros(heros), out _);
+                    Assert.That(vue, Has.Some.Contains("il cache le centre du héros"), "un muret sud de 3 m passe le contrôle de la vue :\n" + string.Join("\n", vue));
+                });
+            }
+            finally
+            {
+                Object.DestroyImmediate(forge);
+            }
         }
     }
 }
