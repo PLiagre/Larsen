@@ -24,6 +24,8 @@ namespace Larsen.Tests
     //   - Un légendaire équipé ne change ni l'intensité ni ce que le plan a daté.
     //   - 60 s de pause ne changent rien, et la retombée reprend où elle en était ; le même temps sans pause la vide.
     //   - Le héros tombé, le morceau ne veut que sa première couche.
+    //   - La salle nettoyée par la chute de son dernier pillard, l'intensité au maximum, retombe à 0 à l'image du
+    //     nettoyage, et la première couche seule s'entend au premier début de mesure qui suit.
     // Les chiffres viennent des réglages livrés.
     public class IntensiteEnSceneTests
     {
@@ -61,11 +63,12 @@ namespace Larsen.Tests
         ControleDuHeros Heros => essai.Heros;
         float Dt => (float)(essai.DureeDUnTemps / IMAGES_PAR_TEMPS);
 
-        // La salle livrée, son héros et son morceau, et un combo du héros sur ce morceau, aux réglages des couches livrés.
-        void Poser()
+        // La salle livrée (ou celle du texte donné), son héros et son morceau, et un combo du héros sur ce morceau, aux
+        // réglages des couches livrés.
+        void Poser(string texte = null)
         {
             reglagesDeLaSalle = Object.Instantiate(PremierCoupTests.ReglagesLivres());
-            essai = new SalleLivreeEnEssai(PremierCoupTests.TexteLivre(), reglagesDeLaSalle, AILLEURS);
+            essai = new SalleLivreeEnEssai(texte ?? PremierCoupTests.TexteLivre(), reglagesDeLaSalle, AILLEURS);
             Heros.reglages.pointsDeVie = VIE_DU_HEROS;
             Heros.UnGesteEstJuge += gestes.Add;
             Heros.UneCibleEstTouchee += cible => { if (!(cible is Mannequin)) ennemisTouches++; };
@@ -83,6 +86,7 @@ namespace Larsen.Tests
         [TearDown]
         public void Ranger()
         {
+            Time.timeScale = 1f;
             essai?.Dispose();
             essai = null;
             foreach (var objet in aDetruire)
@@ -463,6 +467,68 @@ namespace Larsen.Tests
             Assert.That(Plan.Changements.Where(c => c.Echantillon > lu).Select(c => c.Couches), Is.EqualTo(new[] { 1 }),
                 "le plan ne date pas la seule première couche après la chute");
             Assert.That(combo.Intensite.Valeur, Is.GreaterThanOrEqualTo(Couches.seuils[Couches.seuils.Length - 1]), "l'intensité retombe pendant que le combat est suspendu");
+        }
+
+        // La première salle jouée jusqu'à son dernier pillard, l'intensité au maximum et toutes les couches entendues : à
+        // l'image où il tombe et nettoie la salle, l'intensité retombe à 0, et la première couche seule s'entend au premier
+        // début de mesure qui suit. Sans la fin de salle, l'intensité serait encore au maximum à cette image.
+        [Test]
+        public void LaSalleNettoyeeAuMaximumNeLaisseQueLaPremiereCoucheAuDebutDeLaMesureSuivante()
+        {
+            Time.timeScale = 1f;
+            Poser(PremiereSalleTests.TexteLivre());
+            essai.Salle.Fin.Combo = combo;
+            double pas = 1.0 / IMAGES_PAR_TEMPS;
+            var releve = FinDeSalleTests.JouerJusquAuDernier(essai);
+            Assert.That(releve.Fautes, Is.Empty, string.Join("\n", releve.Fautes.Take(20)));
+
+            // L'intensité au maximum, et toutes les couches entendues avant que le dernier pillard tombe : la demande de la
+            // salle nettoyée ne fait pas qu'effacer un changement pas encore mixé. Le combo est signalé à chaque image.
+            double t = releve.Temps;
+            for (int k = 0; k <= Couches.intensiteMaximale; k++) combo.Signaler(EvenementDuCombat.CibleTouchee);
+            Assert.That(Plan.CouchesVoulues, Is.EqualTo(Plan.NombreDeCouches), "le maximum n'ouvre pas toutes les couches : le test ne prouve rien");
+            long toutes = Plan.Changements.Last(c => c.Couches == Plan.NombreDeCouches).Echantillon;
+            for (int i = 0; essai.Horloge.EchantillonsJoues <= toutes + Plan.Marge; i++)
+            {
+                Assert.That(i, Is.LessThan(4 * Plan.TempsParMesure * IMAGES_PAR_TEMPS), "les couches ne s'entendent jamais toutes");
+                FinDeSalleTests.Image(essai, t += pas);
+                combo.Signaler(EvenementDuCombat.CibleTouchee);
+            }
+            Assert.That(Plan.CouchesEntendues(essai.Horloge.EchantillonsJoues), Is.EqualTo(Plan.NombreDeCouches), "toutes les couches ne s'entendent pas avant le nettoyage");
+            Assert.That(essai.Salle.EnnemisVivants, Is.EqualTo(1), "il ne reste pas un seul pillard : le test ne prouve rien");
+            Assert.That(essai.Salle.Etat, Is.Not.EqualTo(EtatDeLaSalle.Nettoyee), "la salle est nettoyée avant la chute du dernier pillard");
+            long tempsDuSignal = essai.Horloge.Horloge.TempsEnCours(essai.Horloge.EchantillonsJoues);
+
+            // Le témoin : sans la chute du dernier pillard, rien ne fait retomber l'intensité.
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(Couches.intensiteMaximale), "l'intensité n'est pas au maximum : le test ne prouve rien");
+            combo.Actualiser();
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(Couches.intensiteMaximale), "l'intensité retombe avant le nettoyage");
+            Assert.That(Plan.CouchesVoulues, Is.EqualTo(Plan.NombreDeCouches), "les couches voulues changent avant le nettoyage");
+
+            FinDeSalleTests.Abattre(essai, essai.Salle.Ennemis[0]);
+            FinDeSalleTests.Image(essai, t += pas);
+            Assert.That(essai.Salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "le dernier pillard abattu, la salle n'est pas nettoyée");
+            long lu = essai.Horloge.EchantillonsJoues;
+            long tempsDuNettoyage = essai.Horloge.Horloge.TempsEnCours(lu);
+            Assert.That(tempsDuNettoyage - tempsDuSignal, Is.LessThan(combo.Intensite.Regles.TempsAvantLaRetombee),
+                "le nettoyage vient après le délai de la retombée : sans la fin de salle, l'intensité serait déjà retombée");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(0), "la salle nettoyée ne ramène pas l'intensité à 0");
+            Assert.That(Plan.CouchesVoulues, Is.EqualTo(1), "la salle nettoyée ne demande pas la première couche");
+
+            var dernier = Plan.Changements.Last();
+            long e = dernier.Echantillon;
+            long m = Plan.ProchaineMesure(lu);
+            Assert.That(dernier.Couches, Is.EqualTo(1), "le dernier changement du plan n'est pas la première couche seule");
+            Assert.That(e, Is.EqualTo(Plan.PremierEchantillonDeLaMesure(m)), "la première couche seule n'est pas datée au premier début de mesure qui suit");
+            Assert.That(e, Is.GreaterThan(lu + Plan.Marge), "la première couche seule est datée avant ce que le fil audio a pu mixer");
+            Assert.That(Plan.CouchesEntendues(e - 1), Is.EqualTo(Plan.NombreDeCouches), "les couches changent avant le début de la mesure");
+            Assert.That(Plan.CouchesEntendues(e), Is.EqualTo(1), "la première couche seule ne s'entend pas au début de la mesure");
+            var horloge = essai.Horloge.Horloge;
+            Assert.That(horloge.TempsEnCours(e), Is.EqualTo(m * Plan.TempsParMesure), "le changement ne tombe pas sur le premier échantillon d'un temps");
+            Assert.That(horloge.TempsEnCours(e - 1), Is.EqualTo(m * Plan.TempsParMesure - 1), "le changement ne tombe pas sur le premier échantillon de son temps");
+            Assert.That(Plan.Gain(1, e - 1), Is.EqualTo(1f), "la deuxième couche ne joue pas encore à fond avant le début de la mesure");
+            if (Plan.Rampe <= 1) Assert.That(Plan.Gain(1, e), Is.EqualTo(0f), "la deuxième couche ne se tait pas d'un coup au début de la mesure");
+            else Assert.That(Plan.Gain(1, e), Is.LessThan(1f), "la deuxième couche ne commence pas à se taire au début de la mesure");
         }
     }
 }

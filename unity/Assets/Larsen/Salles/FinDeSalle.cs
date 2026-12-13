@@ -22,12 +22,19 @@ namespace Larsen
     //     une autre salle chargée, la halte) et quand le héros franchit sa porte ; il se lève seul à l'image où le combat est
     //     suspendu (la pause, le héros tombé), où le morceau change, et quand le composant s'éteint ou disparaît (le
     //     rechargement de la scène). Toute autre action pressée part à son image sans le lever.
+    //   - À l'image du nettoyage, l'intensité du combo du héros retombe à 0 (`ComboDuHeros.Retomber`), même quand le ralenti
+    //     ne part pas.
     // Les chiffres viennent des réglages de la salle.
     [DefaultExecutionOrder(-1)]
     public sealed class FinDeSalle : MonoBehaviour
     {
         public ControleDeLaSalle salle;
 
+        // Le combo du héros de la salle, dont l'intensité retombe au nettoyage. Un test le pose ; en jeu, il est cherché une
+        // fois parmi les `ComboDuHeros` de la scène dont le `heros` est celui de la salle. Sans lui, rien ne retombe.
+        public ComboDuHeros Combo { get; set; }
+
+        bool comboCherche;
         bool enCours;
         // L'échelle du temps du jeu que le ralenti a posée en dernier : un temps qui ne la vaut plus est tenu par un autre.
         float echellePosee = 1;
@@ -57,6 +64,8 @@ namespace Larsen
         public void Partir()
         {
             if (enCours || salle == null || salle.reglages == null || salle.heros == null) return;
+            var combo = ComboDeLaSalle();
+            if (combo != null) combo.Retomber();
             var horloge = salle.horloge;
             if (horloge == null || !horloge.Commence || horloge.Horloge == null) return;
             if (Time.timeScale != 1f) return;
@@ -78,6 +87,21 @@ namespace Larsen
             herosBranche.UnGesteEstJuge += Geste;
             enCours = true;
             Poser(Echelle(0));
+        }
+
+        // Le combo du héros de la salle : celui qu'un test a posé, sinon le premier de la scène dont le héros est celui de la
+        // salle, cherché une seule fois.
+        ComboDuHeros ComboDeLaSalle()
+        {
+            if (Combo != null || comboCherche) return Combo;
+            comboCherche = true;
+            foreach (var candidat in UnityEngine.Object.FindObjectsByType<ComboDuHeros>(FindObjectsSortMode.None))
+            {
+                if (candidat.heros != salle.heros) continue;
+                Combo = candidat;
+                break;
+            }
+            return Combo;
         }
 
         // Une image : le ralenti suit l'horloge audio, et se lève de lui-même quand il doit.

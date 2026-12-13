@@ -72,7 +72,7 @@ namespace Larsen.Tests
 
         // Une image de l'essai au temps `t`, le héros soigné ; avec `suiveuse`, la fin de salle cadre la caméra, puis la caméra
         // suit le héros, dans l'ordre du jeu.
-        static void Image(SalleLivreeEnEssai essai, double t, CameraDuHeros suiveuse = null)
+        internal static void Image(SalleLivreeEnEssai essai, double t, CameraDuHeros suiveuse = null)
         {
             essai.Image(t);
             essai.Heros.Soigner();
@@ -98,13 +98,13 @@ namespace Larsen.Tests
             return suiveuse;
         }
 
-        static void Abattre(SalleLivreeEnEssai essai, ControleDeLEnnemi ennemi) => ennemi.Encaisser(essai.Heros.reglages, ennemi.Automate.PointsDeVie);
+        internal static void Abattre(SalleLivreeEnEssai essai, ControleDeLEnnemi ennemi) => ennemi.Encaisser(essai.Heros.reglages, ennemi.Automate.PointsDeVie);
 
         static float Echelle => Time.timeScale;
 
         // ------------------------------- la salle jouée jusqu'à son dernier pillard
 
-        sealed class JusquAuDernier
+        internal sealed class JusquAuDernier
         {
             // Le temps de la dernière image jouée.
             public double Temps;
@@ -117,7 +117,7 @@ namespace Larsen.Tests
         // Joue la salle, le héros immobile dans le cercle et soigné à chaque image : un pillard sorti de la neige tombe tous
         // les deux temps, et tout ce qui est dehors tombe à l'image où la dernière vague entre. S'arrête à l'image où il ne
         // reste qu'un pillard, sorti de la neige, toutes les vagues parties. Chaque image avant doit laisser le temps entier.
-        static JusquAuDernier JouerJusquAuDernier(SalleLivreeEnEssai essai, CameraDuHeros suiveuse = null)
+        internal static JusquAuDernier JouerJusquAuDernier(SalleLivreeEnEssai essai, CameraDuHeros suiveuse = null)
         {
             var releve = new JusquAuDernier();
             var salle = essai.Salle;

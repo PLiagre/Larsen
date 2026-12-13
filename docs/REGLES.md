@@ -4957,6 +4957,11 @@ objet équipé ne change rien à ce qu'on entend.
 - **À la halte, elle retombe d'elle-même** : ses temps comptent, au contraire
   du combo.
 - **Le héros tombé ramène la première couche**, quelle que soit l'intensité.
+- **La salle nettoyée la ramène à 0**, à l'image du nettoyage, quand un ennemi
+  est tombé depuis son ouverture (pas la halte : « Les salles », « La salle en
+  scène »). Les couches sortent au premier début de mesure qui suit, par la
+  règle des couches : le morceau retombe à sa première couche à la mesure
+  suivante, sans attendre la retombée.
 - **La relance la remet à 0** (« La mort et la relance »).
 - **Le morceau qui change** (le boss, le retour au lieu) : l'intensité garde
   sa valeur, et le délai de la retombée repart entier du temps 0 du nouveau
@@ -5281,7 +5286,8 @@ retouchent en mode direct.
     depuis le maximum, plus une mesure) ; vingt coups sur le mannequin
     n'ouvrent rien ; un légendaire équipé ne change ni le plan des couches ni
     l'intensité ; 60 s de pause ne changent rien ; le héros tombé, la première
-    couche seule ;
+    couche seule ; la salle nettoyée au maximum, l'intensité à 0 à l'image du
+    nettoyage et la première couche seule au début de la mesure suivante ;
   - `CouchesEnSceneTests` : cinq minutes à 48 000 et 44 100 Hz, en tampons de
     256, 512 et 1 024, avec une pause rattrapée. Le joueur scripté fait monter
     et retomber l'intensité à travers les quatre seuils. À la fin, les quatre
