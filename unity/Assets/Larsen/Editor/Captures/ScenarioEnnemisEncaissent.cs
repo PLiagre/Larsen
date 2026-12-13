@@ -17,9 +17,9 @@ namespace Larsen.Captures
     //     reculer de sa distance de coup fort sans le mettre à terre : il reste en annonce, sa zone reste où elle était et
     //     continue de se remplir, aucun coup n'est résolu.
     //   - « 3-corps-et-vague-suivante » : la salle de la scène joue un fichier de deux vagues écrit ici. Le seul ennemi de
-    //     la première vague est abattu d'un coup fort : son corps glisse puis reste à terre, visible, intouchable, sa pose
-    //     de chute prise (sur son squelette, sa chute jouée en entier) ; la seconde vague est entrée, ses ennemis restants
-    //     à zéro, et se voit avec le corps.
+    //     la première vague, le pillard, est abattu d'un coup fort : son corps glisse puis éclate à la fin de sa glissade,
+    //     s'efface et fait partir ses éclats froids dans le sens du coup ; la salle retire le corps éclaté ; la seconde
+    //     vague est entrée, ses ennemis restants à zéro, et se voit avec les éclats en vol.
     // L'horloge audio est figée là où le scénario la pose, et le temps du jeu est arrêté : les zones et les poses, qui ne
     // lisent que l'horloge, ne dépendent pas de la cadence de la capture. Le déplacement d'un coup se compte en secondes de
     // jeu : le scénario fait avancer l'ennemi à la main, par pas fixes, sans toucher à l'horloge audio, pour que la
@@ -282,42 +282,37 @@ namespace Larsen.Captures
             Exiger(second.reglages.type == TYPE_DU_PORTE_BOUCLIER, "l'ennemi de la seconde vague est un « " + second.reglages.type + " »");
             salle.UneVagueEstPartie -= departs.Add;
 
-            // Le corps glisse dans le sens du coup ; le porte-bouclier de la seconde vague se pose à côté, sans rien annoncer.
+            // Le corps glisse dans le sens du coup, puis éclate à la fin de sa glissade : il s'efface, et ses éclats froids
+            // partent dans le sens du coup. Le porte-bouclier de la seconde vague se pose à côté, sans rien annoncer.
+            Exiger(premier.reglages.eclateEnTombant, "le pillard livré n'éclate pas en tombant");
+            long emisAvant = controle.Eclats.Emis;
             Glisser(premier, depuis, sens, premier.reglages.distanceDuCoupFort, "le corps du pillard");
+            Exiger(premier.Automate.Eclate, "le pillard n'éclate pas à la fin de sa glissade");
+            Exiger(premier.GetComponentsInChildren<Renderer>().All(r => !r.enabled), "le corps du pillard éclaté se voit encore");
+            Exiger(premier.EclatsDeSonEclatement == premier.reglages.EclatsDeLEclatement && controle.Eclats.Emis - emisAvant == premier.reglages.EclatsDeLEclatement,
+                "le pillard éclaté ne fait pas partir ses " + premier.reglages.EclatsDeLEclatement + " éclats : " + premier.EclatsDeSonEclatement);
             var corps = premier.transform.position;
+            int eclatsDuPillard = premier.reglages.EclatsDeLEclatement;
             var placeDuSecond = Horizontal(ici) + droite * SECOND_A_DROITE_M + haut * SECOND_EN_HAUT_M;
-            Exiger(Vector3.Distance(placeDuSecond, Horizontal(ici)) > second.reglages.porteeDeDeclenchement, "le porte-bouclier posé à côté du corps est à portée du héros : il annoncerait son coup");
+            Exiger(Vector3.Distance(placeDuSecond, Horizontal(ici)) > second.reglages.porteeDeDeclenchement, "le porte-bouclier posé à côté de l'éclatement est à portée du héros : il annoncerait son coup");
             Deplacer(second, placeDuSecond);
             Physics.SyncTransforms();
             var chezLeSecond = second.transform.position;
 
-            var gestes = GestesDe(premier);
             var aDroite = new[] { corps, chezLeSecond };
             var dansLaPhoto = new[] { controle.transform.position };
             Cadrer(camera, controle, (corps + chezLeSecond) / 2f, aDroite, dansLaPhoto);
-            // L'horloge avance de la chute entière (celle de son animation sur son squelette, celle de sa pose sinon), et
-            // reste avant le retrait du corps.
-            double dureeDeLaChute = gestes.MeneUnSquelette ? gestes.CorpsDuType.Durees()[AnimationDeLEnnemi.CHUTE] : 0;
-            double chute = gestes.MeneUnSquelette ? dureeDeLaChute / temps.DureeDUnTemps : gestes.Reglages.tempsDeLaChuteDeLEnnemi;
-            temps.Aller(ouverture + 0.5 + chute + MARGE_DE_LA_CHUTE);
+            // Le temps du jeu est arrêté : les éclats restent en vol pour la photo. La salle retire le corps éclaté à son
+            // image suivante.
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
 
-            Exiger(premier != null, "le corps du pillard a disparu avant la photo");
-            Exiger(premier.Automate.Etat == EtatDeLEnnemi.Tombe, "le pillard n'est plus tombé : " + premier.Automate.Etat);
-            Exiger(temps.Instant < premier.Automate.InstantDuCorpsRetire, "le corps du pillard est retiré avant la photo : l'horloge est à " + temps.Instant + " s, le retrait à " + premier.Automate.InstantDuCorpsRetire + " s");
-            Exiger(premier.Automate.CorpsATerre(temps.Instant), "le corps du pillard n'est pas à terre");
-            Exiger(!premier.Touchable, "le corps du pillard se laisse encore toucher");
-            var rendus = premier.GetComponentsInChildren<Renderer>();
-            Exiger(rendus.Length > 0 && rendus.All(r => r.enabled), "le corps du pillard ne se voit pas : " + rendus.Count(r => r.enabled) + " rendu(s) allumé(s) sur " + rendus.Length);
-            Exiger(!premier.Zone.Visible, "la zone du pillard tombé se voit");
-            Exiger(gestes.Ecart > ECART_MINIMAL_DE_LA_POSE_M, "la pose de chute du corps n'a pas quitté le repos : écart de " + gestes.Ecart + " m");
-            if (gestes.MeneUnSquelette)
-                Exiger(gestes.Animation.Geste == AnimationDeLEnnemi.CHUTE && gestes.Animation.Instant >= dureeDeLaChute,
-                    "le corps du pillard n'a pas joué sa chute en entier : « " + gestes.Animation.Geste + " » à " + gestes.Animation.Instant + " s, pour " + dureeDeLaChute + " s");
+            Exiger(premier == null, "la salle ne retire pas le corps du pillard éclaté");
+            Exiger(eclatsDuPillard > 0 && controle.Eclats.Vivants >= eclatsDuPillard, "les éclats du pillard ne sont plus en vol à la photo : " + controle.Eclats.Vivants + " vivants");
+            Exiger(controle.Traces.EclatsDessines > 0, "les éclats du pillard ne sont pas dessinés à la photo");
             Exiger(salle.VaguesParties == 2 && salle.EnnemisVivants == 1 && salle.Ennemis[0] == second, "la seconde vague n'est pas restée seule en vie");
             Exiger(second.Automate.Etat == EtatDeLEnnemi.Approche, "le porte-bouclier de la seconde vague n'approche pas : " + second.Automate.Etat);
-            Exiger(second.CoupsResolus == 0 && premier.CoupsResolus == 0, "un coup a frappé pendant la pose");
+            Exiger(second.CoupsResolus == 0, "un coup a frappé pendant la pose");
             VerifierLeCadre(camera, controle, aDroite, dansLaPhoto);
         }
 

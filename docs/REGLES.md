@@ -2261,8 +2261,9 @@ dans le build figé (une sensation ne se prouve pas par une commande) :
 - salle des porte-boucliers : frapper, il ne bouge pas ; la spéciale le fait
   reculer d'un pas, et son grand disque continue de se remplir ;
 - sentir la différence entre toucher le pillard et toucher le porte-bouclier ;
-- abattre le dernier ennemi d'une vague : le corps bascule dans le sens du coup,
-  reste à terre deux temps, et la vague suivante n'attend pas ;
+- abattre le dernier ennemi d'une vague : le pillard glisse dans le sens du
+  coup et éclate, l'archer et le porte-bouclier basculent et restent à terre,
+  et la vague suivante n'attend pas ;
 - dire ce qui repousse trop, pas assez, ou casse la pression (un pillard
   projeté trop loin qui laisse souffler, un relevé trop long). Chaque chiffre
   du tableau des réglages des ennemis (« Encaisser les coups ») se retouche en
@@ -2272,7 +2273,18 @@ dans le build figé (une sensation ne se prouve pas par une commande) :
   traverse son corps. Il glisse dans le sens du coup qui l'a abattu, comme un
   coup le déplace, après l'arrêt du coup : de `distanceDuCoupFort` pour un coup
   fort, de la part du recul de la ligne fois `distanceDuRecul` pour un coup
-  (sans bouger s'il est sans recul), sans bouger pour un coup renvoyé. Sa glissade finie, son corps ne touche plus rien. Il
+  (sans bouger s'il est sans recul), sans bouger pour un coup renvoyé. Sa glissade finie, son corps ne touche plus rien.
+  **Le pillard éclate** (`eclateEnTombant` ; « non » pour les autres types est
+  une valeur réglée) : à la fin de sa glissade, ou dès la fin de l'arrêt du
+  coup quand rien ne le déplace, son corps s'efface et `eclatsDeLEclatement`
+  éclats froids (20, sous `eclatsMaximauxDeLEclatement`, 32) partent du milieu
+  de son corps dans le sens du coup qui l'a abattu, dans
+  `ouvertureDesEclatsDeLEclatement` de part et d'autre, éteints en
+  `dureeDesEclatsDeLEclatement` (0,4 s), sous la taille maximale d'un éclat et
+  l'opacité maximale des traces du héros ; il ne reste plus couché, et la
+  salle retire son corps à l'image suivante. Il compte tombé à l'image du coup,
+  comme avant : ni la vague suivante ni la porte ne l'attendent. Un type réglé
+  « non » reste couché comme suit. Il
   reste à terre, basculé dans le sens du coup (« Les corps »), jusqu'au dernier
   temps atteint à l'image du coup plus `tempsDuCorpsATerre`, sur l'horloge
   audio, puis disparaît ; sans morceau qui joue, il disparaît tout de suite. Au

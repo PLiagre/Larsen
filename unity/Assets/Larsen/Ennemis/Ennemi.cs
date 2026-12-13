@@ -50,8 +50,10 @@ namespace Larsen
     //   - Étourdi (`Etourdir`, quand son coup lui est renvoyé) : son attaque est perdue, il reste planté
     //     `tempsDEtourdissement` temps après le dernier temps atteint.
     //   - Tombé (`Encaisser` jusqu'à zéro) : il ne marche ni ne frappe, et glisse dans le sens du coup qui l'a abattu
-    //     (de sa distance de coup fort, ou de son recul) ; son corps reste à terre `tempsDuCorpsATerre` temps après le
-    //     dernier temps atteint (`CorpsATerre`). `tempsAvantLeRetour` temps après le dernier temps atteint, il revient,
+    //     (de sa distance de coup fort, ou de son recul), après l'arrêt du coup ; son corps reste à terre `tempsDuCorpsATerre`
+    //     temps après le dernier temps atteint (`CorpsATerre`). Un type qui éclate en tombant (`eclateEnTombant`) éclate
+    //     (`Eclate`) au pas où sa glissade finit, ou dès la fin de l'arrêt quand rien ne le déplace : son corps n'est plus à
+    //     terre. Il compte tombé dès le coup, comme un autre. `tempsAvantLeRetour` temps après le dernier temps atteint, il revient,
     //     la vie pleine : sa vie de départ, celle du réglage, endurcie quand la run a pris la contrainte de vie.
     //   - Suspendu (la pause ouverte) : il ne marche pas, ne décide rien, et abandonne l'attaque annoncée sans frapper.
     //   - Encaisser (`Encaisser` avec la force d'un coup du héros, son sens, du héros vers lui, la part du recul et l'arrêt
@@ -125,8 +127,13 @@ namespace Larsen
         // L'instant du morceau où son corps tombé est retiré ; moins l'infini sans morceau qui joue à sa chute.
         public double InstantDuCorpsRetire { get; private set; } = double.NegativeInfinity;
 
-        // Vrai si, tombé, son corps est encore à terre à l'instant `instant` du morceau.
-        public bool CorpsATerre(double instant) => Etat == EtatDeLEnnemi.Tombe && instant < InstantDuCorpsRetire;
+        // Vrai si, tombé, son corps est encore à terre à l'instant `instant` du morceau : jamais une fois éclaté.
+        public bool CorpsATerre(double instant) => Etat == EtatDeLEnnemi.Tombe && !Eclate && instant < InstantDuCorpsRetire;
+        // Vrai depuis le pas où, tombé, un type qui éclate en tombant a éclaté : sa glissade finie, ou son arrêt fini quand
+        // rien ne le déplace. Faux pour un type réglé « non », et de nouveau faux à son retour.
+        public bool Eclate { get; private set; }
+        // Tombé, il éclatera : son type éclate en tombant.
+        bool eclatera;
         // L'instant du morceau où il se relève ; il ne vaut que dans l'état À terre.
         public double InstantDuRelever => finDeLEtat;
 
@@ -279,10 +286,14 @@ namespace Larsen
                         Etat = EtatDeLEnnemi.Approche;
                         Arreter();
                         arret.Lever();
+                        Eclate = false;
+                        eclatera = false;
                         revenu = true;
                     }
                     break;
             }
+            // Tombé, un type qui éclate éclate au pas où sa glissade finit, ou dès la fin de son arrêt quand rien ne le déplace.
+            if (Etat == EtatDeLEnnemi.Tombe && eclatera && !Eclate && !Repousse && !arret.EnCours) Eclate = true;
             bool zone = Etat == EtatDeLEnnemi.Annonce && horloge != null;
             ZoneVisible = zone && Attaque.Visible(instant);
             PartRemplie = zone ? Attaque.PartRemplie(instant) : 0;
@@ -349,6 +360,8 @@ namespace Larsen
                 return false;
             }
             Etat = EtatDeLEnnemi.Tombe;
+            eclatera = reglage.eclateEnTombant;
+            Eclate = false;
             Meute?.Quitter(this);
             finDeLEtat = horloge != null
                 ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsAvantLeRetour)

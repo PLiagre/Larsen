@@ -18,7 +18,9 @@ namespace Larsen
     //     contre un bord comme pendant sa marche.
     //   - À zéro, il tombe : le coup du héros ne le touche plus, sa zone s'efface, et le héros traverse son corps, qui
     //     glisse dans le sens du coup puis ne touche plus rien. Le corps reste à terre son temps, sur l'horloge audio, puis
-    //     disparaît ; sans morceau qui joue, il disparaît tout de suite. Il revient à sa place de départ, la vie pleine.
+    //     disparaît ; sans morceau qui joue, il disparaît tout de suite. Un type qui éclate en tombant éclate à la fin de sa
+    //     glissade : son corps s'efface et ses éclats froids partent dans la réserve du héros, dans le sens du coup. Il
+    //     revient à sa place de départ, la vie pleine.
     //   - Sa vie de départ est celle du réglage ; la salle d'une run qui a pris la contrainte de vie l'endurcit à son
     //     entrée (`Endurcir`), fois le facteur de la run.
     //   - Au départ, il attend à sa place : il ne marche ni ne frappe tant que le héros n'est pas venu à moins de
@@ -135,6 +137,7 @@ namespace Larsen
             if (automate != null) automate.Meute?.Quitter(automate);
             automate = null;
             enSortie = false;
+            eclatEmis = false;
             RetirerLaMarque();
             zoneVue = false;
             tirVu = false;
@@ -195,6 +198,7 @@ namespace Larsen
             if ((approchait || (attendait && Automate.Eveille)) && !suspendu) Orienter(cible);
             Annoncer();
             if (pas.Frappe && !suspendu) Resoudre(pas.Attaque, h, echantillons);
+            if (Automate.Eclate && !eclatEmis) Eclater();
             if (Automate.Etat == EtatDeLEnnemi.Tombe) Coucher(h != null ? h.Instant(echantillons) : double.PositiveInfinity);
             if (pas.Revenu) Revenir();
             EteindreLEclair(dt);
@@ -282,6 +286,28 @@ namespace Larsen
                 else CorpsDeLEnnemi.enabled = false;
             }
             if (montre && !Automate.CorpsATerre(instant)) Montrer(false);
+        }
+
+        // Ses éclats d'éclatement sont partis.
+        bool eclatEmis;
+        // Les éclats d'éclatement émis par son dernier éclatement ; 0 avant.
+        public int EclatsDeSonEclatement { get; private set; }
+
+        // Il vient d'éclater : son corps et ses rendus s'éteignent, et ses éclats d'éclatement (sous leur plafond) partent
+        // dans la réserve du héros, du milieu de son corps, dans le sens du coup qui l'a abattu, à la taille et à l'opacité
+        // sous les plafonds des traces du héros.
+        void Eclater()
+        {
+            eclatEmis = true;
+            Montrer(false);
+            EclatsDeSonEclatement = 0;
+            int nombre = reglages.EclatsDeLEclatement;
+            if (nombre <= 0 || heros == null || heros.reglages == null) return;
+            var r = heros.reglages;
+            var couleur = reglages.couleurDesEclatsDeLEclatement;
+            couleur.a = Mathf.Min(couleur.a, r.opaciteMaximaleDesTraces);
+            EclatsDeSonEclatement = heros.Eclats.Emettre(transform.position, DernierSens, nombre, reglages.vitesseDesEclatsDeLEclatement, reglages.ouvertureDesEclatsDeLEclatement,
+                r.TailleDUnEclatBornee(reglages.tailleDesEclatsDeLEclatement), reglages.dureeDesEclatsDeLEclatement, couleur);
         }
 
         // La note de l'ennemi sonne à l'image où sa zone apparaît, puis à celle où son tir part.
@@ -387,6 +413,7 @@ namespace Larsen
 
         void Revenir()
         {
+            eclatEmis = false;
             CorpsDeLEnnemi.enabled = false;
             transform.position = depart;
             Montrer(true);
