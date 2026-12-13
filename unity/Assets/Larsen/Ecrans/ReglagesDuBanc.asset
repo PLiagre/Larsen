@@ -1,0 +1,352 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 374604b3e4304be1a14ee05d30294a04, type: 3}
+  m_Name: ReglagesDuBanc
+  m_EditorClassIdentifier:
+  allume: 1
+  nomDuFichier: chiffres-du-banc.txt
+  lignes:
+  - nom: course, vitesse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: vitesseDeMarche
+    pas: 0.25
+    minimum: 4
+    maximum: 12
+    plafond: 
+  - nom: course, départ
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: dureeDeLaMontee
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.1
+    plafond: dureeMaximaleDeLaMonteeEtDeLArret
+  - nom: course, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: dureeDeLArret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.1
+    plafond: dureeMaximaleDeLaMonteeEtDeLArret
+  - nom: dash, distance
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: distanceDuDash
+    pas: 0.1
+    minimum: 1.5
+    maximum: 7
+    plafond: 
+  - nom: dash, durée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: dureeDuDash
+    pas: 0.01
+    minimum: 0.06
+    maximum: 0.4
+    plafond: 
+  - nom: appui gardé, fenêtre
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: fenetreDeLAppuiGarde
+    pas: 0.02
+    minimum: 0.02
+    maximum: 0.3
+    plafond: fenetreMaximaleDeLAppuiGarde
+  - nom: coup 1, élan
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[0].elan
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.4
+    plafond: 
+  - nom: coup 1, coup
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[0].coup
+    pas: 0.01
+    minimum: 0.02
+    maximum: 0.3
+    plafond: 
+  - nom: coup 1, récupération
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[0].recuperation
+    pas: 0.01
+    minimum: 0.05
+    maximum: 0.6
+    plafond: 
+  - nom: coup 1, avancée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[0].avancee
+    pas: 0.1
+    minimum: 0.1
+    maximum: 1.5
+    plafond: avanceeMaximale
+  - nom: coup 2, élan
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[1].elan
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.4
+    plafond: 
+  - nom: coup 2, coup
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[1].coup
+    pas: 0.01
+    minimum: 0.02
+    maximum: 0.3
+    plafond: 
+  - nom: coup 2, récupération
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[1].recuperation
+    pas: 0.01
+    minimum: 0.05
+    maximum: 0.6
+    plafond: 
+  - nom: coup 2, avancée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[1].avancee
+    pas: 0.1
+    minimum: 0.1
+    maximum: 1.5
+    plafond: avanceeMaximale
+  - nom: coup 3, élan
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[2].elan
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.4
+    plafond: 
+  - nom: coup 3, coup
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[2].coup
+    pas: 0.01
+    minimum: 0.02
+    maximum: 0.3
+    plafond: 
+  - nom: coup 3, récupération
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[2].recuperation
+    pas: 0.01
+    minimum: 0.05
+    maximum: 0.6
+    plafond: 
+  - nom: coup 3, avancée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[2].avancee
+    pas: 0.1
+    minimum: 0.1
+    maximum: 1.5
+    plafond: avanceeMaximale
+  - nom: coup de dash, élan
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: coupDeDash.elan
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.4
+    plafond: 
+  - nom: coup de dash, coup
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: coupDeDash.coup
+    pas: 0.01
+    minimum: 0.02
+    maximum: 0.3
+    plafond: 
+  - nom: coup de dash, récupération
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: coupDeDash.recuperation
+    pas: 0.01
+    minimum: 0.05
+    maximum: 0.6
+    plafond: 
+  - nom: coup de dash, avancée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: coupDeDash.avancee
+    pas: 0.1
+    minimum: 0.1
+    maximum: 1.5
+    plafond: avanceeMaximale
+  - nom: suite, délai
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: delaiDeLaSuite
+    pas: 0.05
+    minimum: 0.05
+    maximum: 1
+    plafond: 
+  - nom: impact coup 1, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[0].impact.arret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.12
+    plafond: arretSurImageMaximal
+  - nom: impact coup 1, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[0].impact.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: impact coup 2, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[1].impact.arret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.12
+    plafond: arretSurImageMaximal
+  - nom: impact coup 2, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[1].impact.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: impact coup 3, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[2].impact.arret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.12
+    plafond: arretSurImageMaximal
+  - nom: impact coup 3, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[2].impact.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: impact coup de dash, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: coupDeDash.impact.arret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.12
+    plafond: arretSurImageMaximal
+  - nom: impact coup de dash, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: coupDeDash.impact.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: impact spéciale, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDeLaSpeciale.arret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.12
+    plafond: arretSurImageMaximal
+  - nom: impact spéciale, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDeLaSpeciale.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: impact ultime, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDeLUltime.arret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.12
+    plafond: arretSurImageMaximal
+  - nom: impact ultime, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDeLUltime.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: impact bloqué, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDuCoupBloque.arret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.12
+    plafond: arretSurImageMaximal
+  - nom: impact bloqué, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDuCoupBloque.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: impact renvoyé, arrêt
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDuCoupRenvoye.arret
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.12
+    plafond: arretSurImageMaximal
+  - nom: impact renvoyé, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDuCoupRenvoye.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: impact reçu, secousse
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: impactDuCoupRecu.amplitudeDeLaSecousse
+    pas: 0.01
+    minimum: 0.01
+    maximum: 0.3
+    plafond: amplitudeMaximaleDuTremblement
+  - nom: aimantation, portée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: porteeDeLAimantation
+    pas: 0.25
+    minimum: 0.5
+    maximum: 8
+    plafond: 
+  - nom: aimantation, angle
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: angleDAimantation
+    pas: 5
+    minimum: 5
+    maximum: 45
+    plafond: angleMaximalDAimantation
+  - nom: pillard, recul
+    asset: {fileID: 11400000, guid: c44724d2b4c046719d4499034ef91110, type: 2}
+    champ: distanceDuRecul
+    pas: 0.1
+    minimum: 0.1
+    maximum: 3
+    plafond: 
+  - nom: pillard, durée du recul
+    asset: {fileID: 11400000, guid: c44724d2b4c046719d4499034ef91110, type: 2}
+    champ: dureeDuRecul
+    pas: 0.02
+    minimum: 0.02
+    maximum: 0.5
+    plafond: 
+  - nom: pillard, coup fort
+    asset: {fileID: 11400000, guid: c44724d2b4c046719d4499034ef91110, type: 2}
+    champ: distanceDuCoupFort
+    pas: 0.25
+    minimum: 0.25
+    maximum: 6
+    plafond: 
+  - nom: pillard, durée du coup fort
+    asset: {fileID: 11400000, guid: c44724d2b4c046719d4499034ef91110, type: 2}
+    champ: dureeDuCoupFort
+    pas: 0.05
+    minimum: 0.05
+    maximum: 1
+    plafond: 
+  margeDuBanc: 16
+  largeurDuBanc: 340
+  rembourrageDuBanc: 10
+  rangeesMontrees: 12
+  rangeesAuDessusDuChoix: 6
+  rangeesDeLAide: 3
+  tailleDuTexte: 14
+  hauteurDUneRangee: 18
+  ecartSousLeBandeau: 8
+  couleurDuFond: {r: 0.09, g: 0.12, b: 0.18, a: 0.92}
+  couleurDuTexte: {r: 0.82, g: 0.9, b: 1, a: 1}
+  couleurDeLaLigneChoisie: {r: 0.93, g: 0.97, b: 1, a: 1}
+  couleurDuChiffreChange: {r: 0.55, g: 0.85, b: 1, a: 1}
