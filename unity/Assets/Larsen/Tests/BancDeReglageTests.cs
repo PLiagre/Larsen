@@ -14,9 +14,11 @@ namespace Larsen.Tests
     // héros et du pillard, aux bornes tirées des chiffres livrés. Chaque ligne nomme un champ qui existe, avec un pas et des
     // bornes sous le plafond de sa donnée ; un chiffre poussé au-delà de sa borne y reste ; le fichier écrit puis relu rend
     // les mêmes chiffres, ne porte que ceux qui diffèrent du livré, et ce qu'il porte d'illisible est dit et ignoré. Une
-    // liste vide, un champ inconnu et un plafond dépassé sont vus.
+    // liste vide, un champ inconnu et un plafond dépassé sont vus. La liste livrée, elle, se charge sans faute, nomme chacun
+    // de ses 46 champs dans l'ordre de l'écran, sur l'un des deux réglages livrés, et ne montre ni dégâts ni vie.
     public class BancDeReglageTests
     {
+        const string CHEMIN_DU_BANC = "Assets/Larsen/Ecrans/ReglagesDuBanc.asset";
         const string NOM_DU_HEROS = "ReglagesDuHeros";
         const string NOM_DE_L_ENNEMI = "ReglagesDeLEnnemi";
         // Les bornes des lignes d'essai, en part du chiffre livré.
@@ -271,6 +273,107 @@ namespace Larsen.Tests
             Assert.That(heros.dureeDuDash, Is.EqualTo(dash), "une ligne ignorée a changé la durée du dash");
             Assert.That(ennemi.distanceDuRecul, Is.EqualTo(voulu), "la ligne lisible n'est pas posée");
             LogAssert.NoUnexpectedReceived();
+        }
+
+        // Les clés de la liste livrée, dans l'ordre de l'écran.
+        static readonly string[] CLES_ATTENDUES =
+        {
+            "ReglagesDuHeros.vitesseDeMarche",
+            "ReglagesDuHeros.dureeDeLaMontee",
+            "ReglagesDuHeros.dureeDeLArret",
+            "ReglagesDuHeros.distanceDuDash",
+            "ReglagesDuHeros.dureeDuDash",
+            "ReglagesDuHeros.fenetreDeLAppuiGarde",
+            "ReglagesDuHeros.suiteDeLAttaque[0].elan",
+            "ReglagesDuHeros.suiteDeLAttaque[0].coup",
+            "ReglagesDuHeros.suiteDeLAttaque[0].recuperation",
+            "ReglagesDuHeros.suiteDeLAttaque[0].avancee",
+            "ReglagesDuHeros.suiteDeLAttaque[1].elan",
+            "ReglagesDuHeros.suiteDeLAttaque[1].coup",
+            "ReglagesDuHeros.suiteDeLAttaque[1].recuperation",
+            "ReglagesDuHeros.suiteDeLAttaque[1].avancee",
+            "ReglagesDuHeros.suiteDeLAttaque[2].elan",
+            "ReglagesDuHeros.suiteDeLAttaque[2].coup",
+            "ReglagesDuHeros.suiteDeLAttaque[2].recuperation",
+            "ReglagesDuHeros.suiteDeLAttaque[2].avancee",
+            "ReglagesDuHeros.coupDeDash.elan",
+            "ReglagesDuHeros.coupDeDash.coup",
+            "ReglagesDuHeros.coupDeDash.recuperation",
+            "ReglagesDuHeros.coupDeDash.avancee",
+            "ReglagesDuHeros.delaiDeLaSuite",
+            "ReglagesDuHeros.suiteDeLAttaque[0].impact.arret",
+            "ReglagesDuHeros.suiteDeLAttaque[0].impact.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.suiteDeLAttaque[1].impact.arret",
+            "ReglagesDuHeros.suiteDeLAttaque[1].impact.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.suiteDeLAttaque[2].impact.arret",
+            "ReglagesDuHeros.suiteDeLAttaque[2].impact.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.coupDeDash.impact.arret",
+            "ReglagesDuHeros.coupDeDash.impact.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.impactDeLaSpeciale.arret",
+            "ReglagesDuHeros.impactDeLaSpeciale.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.impactDeLUltime.arret",
+            "ReglagesDuHeros.impactDeLUltime.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.impactDuCoupBloque.arret",
+            "ReglagesDuHeros.impactDuCoupBloque.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.impactDuCoupRenvoye.arret",
+            "ReglagesDuHeros.impactDuCoupRenvoye.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.impactDuCoupRecu.amplitudeDeLaSecousse",
+            "ReglagesDuHeros.porteeDeLAimantation",
+            "ReglagesDuHeros.angleDAimantation",
+            "ReglagesDeLEnnemi.distanceDuRecul",
+            "ReglagesDeLEnnemi.dureeDuRecul",
+            "ReglagesDeLEnnemi.distanceDuCoupFort",
+            "ReglagesDeLEnnemi.dureeDuCoupFort",
+        };
+
+        static ReglagesDuBanc BancLivre()
+        {
+            var livree = AssetDatabase.LoadAssetAtPath<ReglagesDuBanc>(CHEMIN_DU_BANC);
+            Assert.That(livree, Is.Not.Null, "les réglages du banc ne sont pas à " + CHEMIN_DU_BANC);
+            return livree;
+        }
+
+        [Test]
+        public void ChaqueLigneLivreeNommeUnChampQuiExisteSousLePlafondDeSaDonnee()
+        {
+            var livree = BancLivre();
+            Assert.That(livree.allume, Is.True, "le banc livré est éteint");
+            Assert.That(livree.nomDuFichier, Is.Not.Null.And.Not.Empty, "le banc livré n'a pas de fichier");
+            var chiffres = new ChiffresDuBanc(livree);
+            Assert.That(chiffres.Fautes(), Is.Empty);
+            Assert.That(chiffres.Nombre, Is.EqualTo(CLES_ATTENDUES.Length));
+            var cles = new string[chiffres.Nombre];
+            for (int i = 0; i < chiffres.Nombre; i++)
+            {
+                var ligne = chiffres.Ligne(i);
+                Assert.That(ligne.nom, Is.Not.Null.And.Not.Empty, "la ligne " + (i + 1) + " n'a pas de nom");
+                string chemin = AssetDatabase.GetAssetPath(ligne.asset);
+                Assert.That(chemin, Is.EqualTo(HerosTests.CHEMIN_DU_REGLAGE).Or.EqualTo(EnnemiTests.CHEMIN_DU_REGLAGE),
+                    "la ligne " + (i + 1) + " ne porte sur aucun des deux réglages livrés");
+                cles[i] = chiffres.Cle(i);
+            }
+            Assert.That(cles, Is.EqualTo(CLES_ATTENDUES));
+        }
+
+        // Les champs de `lignes` qui disent des dégâts ou de la vie : le dernier morceau de leur chemin, en minuscules.
+        static string[] ChampsInterdits(LigneDuBanc[] lignes) => lignes
+            .Select(l => l.champ ?? "")
+            .Where(c =>
+            {
+                string dernier = c.Substring(c.LastIndexOf('.') + 1).ToLowerInvariant();
+                return dernier.Contains("degats") || dernier.Contains("vie");
+            })
+            .ToArray();
+
+        [Test]
+        public void LaListeLivreeNeMontreNiDegatsNiVie()
+        {
+            var livrees = BancLivre().lignes;
+            var degats = livrees.Concat(new[] { new LigneDuBanc { champ = "suiteDeLAttaque[0].degats" } }).ToArray();
+            Assert.That(ChampsInterdits(degats), Is.EqualTo(new[] { "suiteDeLAttaque[0].degats" }), "un champ de dégâts n'est pas vu");
+            var vie = livrees.Concat(new[] { new LigneDuBanc { champ = "pointsDeVie" } }).ToArray();
+            Assert.That(ChampsInterdits(vie), Is.EqualTo(new[] { "pointsDeVie" }), "un champ de vie n'est pas vu");
+            Assert.That(ChampsInterdits(livrees), Is.Empty, "la liste livrée montre des dégâts ou de la vie");
         }
 
         [Test]
