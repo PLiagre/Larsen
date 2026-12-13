@@ -18,6 +18,13 @@ namespace Larsen.Tests
     //     comme dans l'arène, la lame (du poignet à la pointe de l'arme) pointe dans la part de disque que le coup touche ;
     //     l'ultime touche tout autour, la règle y est sans objet ; une lame derrière est vue, un relevé vide échoue.
     //   - Le même état donne la même pose à 30, 60 et 144 images par seconde ; un relevé vide échoue.
+    //   - Sur des héros montés comme dans l'arène, à 30, 60 et 144 images par seconde, pour chaque action que le tableau des
+    //     cinq actions permet depuis chaque état, et pour le dash et la parade au milieu de l'élan puis du coup des trois
+    //     coups, la pose de l'image de la pression a quitté l'animation coupée et s'est rapprochée du nouveau geste ; aucun
+    //     départ n'est sauté. Quand aucune image de la cadence ne tombe dans l'état hors du fondu (l'élan du premier coup,
+    //     0,06 s, est plus court que le fondu vers un geste, 0,04 s, plus une image à 30 images par seconde), les héros y
+    //     sont menés à pas fin, et l'image de la pression garde la durée d'une image de la cadence. Un lecteur qui finit
+    //     l'animation coupée, ou qui fige, est vu depuis le coup à 60 images par seconde et depuis l'élan à 30.
     //   - L'arrêt sur image ne fait rien passer ; la chute tient sa dernière pose jusqu'à la relance, qui rend le repos sans
     //     fondu ; le coup reçu ne change pas le geste en cours.
     public class AnimationDuHerosTests
@@ -478,22 +485,28 @@ namespace Larsen.Tests
             }
         }
 
-        // Mène le héros dans `etat`, à `dt` par image, jusqu'à la première image où il y a passé au moins `cible` secondes
-        // et où aucun fondu ne court.
-        static void Mener(ControleDuHeros c, EtatDuHeros etat, float cible, float dt)
+        // Mène le héros dans `etat`, à `pas` par image, jusqu'à la première image où il y a passé au moins `cible` secondes
+        // et où aucun fondu ne court ; faux s'il quitte l'état sans qu'une telle image arrive.
+        static bool Atteindre(ControleDuHeros c, EtatDuHeros etat, float cible, float pas)
         {
             var depart = Depart(etat);
             if (depart.HasValue) Assert.That(c.Commander(depart.Value, Vector2.up), Is.True, depart + " ne part pas");
             bool vu = false;
             for (int i = 0; i < IMAGES_MAX; i++)
             {
-                ImageEnScene(c, dt);
+                ImageEnScene(c, pas);
                 var a = c.Automate;
                 if (a.Etat == etat) vu = true;
-                else if (vu) break;
-                if (a.Etat == etat && a.TempsDansLEtat >= cible && !c.Gestes.Animation.EnFondu) return;
+                else if (vu) return false;
+                if (a.Etat == etat && a.TempsDansLEtat >= cible && !c.Gestes.Animation.EnFondu) return true;
             }
-            Assert.Fail("le héros n'atteint pas " + etat + " à " + cible + " s sans fondu (état " + c.Automate.Etat + ") : le cas ne prouve rien");
+            return false;
+        }
+
+        // `Atteindre`, qui doit arriver.
+        static void Mener(ControleDuHeros c, EtatDuHeros etat, float cible, float dt)
+        {
+            Assert.That(Atteindre(c, etat, cible, dt), Is.True, "le héros n'atteint pas " + etat + " à " + cible + " s sans fondu (état " + c.Automate.Etat + ") : le cas ne prouve rien");
         }
 
         // La pose de l'animation de `geste` à `instant`, lue sur un corps témoin à part.
@@ -530,76 +543,56 @@ namespace Larsen.Tests
             return null;
         }
 
+        // Le pas d'une approche à pas fin, en secondes de jeu : celui de `Derouler`.
+        const float PAS_FIN = 1f / 1000;
+
+        // Deux héros montés côte à côte et menés de même dans `etat` jusqu'à `cible` secondes, à `pas` par image ; nuls si
+        // aucune image à ce pas ne tombe dans l'état hors du fondu.
+        (ControleDuHeros presse, ControleDuHeros temoinDuCoup) Approcher(EtatDuHeros etat, float cible, float pas)
+        {
+            var presse = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
+            if (!Atteindre(presse, etat, cible, pas)) return (null, null);
+            var temoinDuCoup = MonterUnHerosASquelette(AILLEURS + A_COTE, enScene, aLiberer);
+            Assert.That(Atteindre(temoinDuCoup, etat, cible, pas), Is.True, "le témoin n'atteint pas " + etat + " comme le héros qui presse");
+            return (presse, temoinDuCoup);
+        }
+
         // Joue un départ : deux héros menés de même dans `etat` jusqu'à `cible` secondes ; l'un presse `action`, l'autre non
-        // et continue l'animation coupée. Rend les quatre poses du départ et le geste joué après la pression.
-        (Quaternion[] avant, Quaternion[] coupee, Quaternion[] nouveau, Quaternion[] apres, string geste) JouerUnDepart(EtatDuHeros etat, float cible, ActionDuHeros action, int cadence)
+        // et continue l'animation coupée. Ils sont menés à la cadence ; si aucune image de la cadence ne tombe dans l'état
+        // hors du fondu (l'élan du premier coup, 0,06 s, est plus court que le fondu vers un geste, 0,04 s, plus une image
+        // à 30 images par seconde), ils sont remontés et menés à pas fin. L'image de la pression dure toujours une image de
+        // la cadence. Rend les quatre poses du départ, le geste joué après la pression et le pas de l'approche.
+        (Quaternion[] avant, Quaternion[] coupee, Quaternion[] nouveau, Quaternion[] apres, string geste, float pas) JouerUnDepart(EtatDuHeros etat, float cible, ActionDuHeros action, int cadence)
         {
             float dt = 1f / cadence;
-            var presse = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
-            var temoinDuCoup = MonterUnHerosASquelette(AILLEURS + A_COTE, enScene, aLiberer);
-            Mener(presse, etat, cible, dt);
-            Mener(temoinDuCoup, etat, cible, dt);
+            float pas = dt;
+            var (presse, temoinDuCoup) = Approcher(etat, cible, pas);
+            if (presse == null)
+            {
+                RangerLaScene();
+                pas = PAS_FIN;
+                (presse, temoinDuCoup) = Approcher(etat, cible, pas);
+                Assert.That(presse, Is.Not.Null, "le héros n'atteint pas " + etat + " à " + cible + " s sans fondu, même à pas fin : le cas ne prouve rien");
+            }
             var avant = PoseEnScene(presse);
             Assert.That(presse.Commander(action, Vector2.up), Is.True, action + " est refusée depuis " + etat);
             ImageEnScene(presse, dt);
             ImageEnScene(temoinDuCoup, dt);
             var animation = presse.Gestes.Animation;
-            return (avant, PoseEnScene(temoinDuCoup), PoseDe(animation.Geste, animation.Instant), PoseEnScene(presse), animation.Geste);
+            return (avant, PoseEnScene(temoinDuCoup), PoseDe(animation.Geste, animation.Instant), PoseEnScene(presse), animation.Geste, pas);
         }
 
-        // La durée du premier état d'une action pressée du repos (l'élan du premier coup, de la spéciale, de l'ultime, le dash,
-        // la parade) ; nulle pour un état qui n'est pas le premier de son action.
-        static float DureeDuPremierEtat(EtatDuHeros etat, ReglagesDuHeros r)
-        {
-            switch (etat)
-            {
-                case EtatDuHeros.Elan: return AttaqueDuHeros.DeLaSuite(r, 0).elan;
-                case EtatDuHeros.ElanDeLaSpeciale: return r.dureeDeLElanDeLaSpeciale;
-                case EtatDuHeros.ElanDeLUltime: return r.dureeDeLElanDeLUltime;
-                case EtatDuHeros.Dash: return r.dureeDuDash;
-                case EtatDuHeros.Parade: return r.dureeDeLaParade;
-                default: return 0;
-            }
-        }
-
-        // Vrai si, à `cadence`, une image tombe dans le premier état d'une action, à `cible` secondes au moins et après le
-        // fondu vers le geste : `Mener` y trouve son départ. L'élan du premier coup (0,06 s) est plus court que le fondu
-        // (0,04 s) plus une image à 30 images par seconde : aucune image n'y tombe hors du fondu, le départ ne s'y joue pas
-        // et se joue aux cadences plus fines. Un état qui n'est pas le premier de son action est toujours jouable.
-        static bool Jouable(EtatDuHeros etat, float cible, int cadence)
-        {
-            var r = HerosTests.ReglageLivre();
-            try
-            {
-                float duree = DureeDuPremierEtat(etat, r);
-                if (!(duree > 0)) return true;
-                float dt = 1f / cadence;
-                float apres = Mathf.Max(cible, BancDuHeros.ModelesLivres().fonduVersUnGeste);
-                int image = Mathf.Max(1, Mathf.CeilToInt(apres / dt - 1e-3f));
-                return image * dt < duree - 1e-5f;
-            }
-            finally
-            {
-                Object.DestroyImmediate(r);
-            }
-        }
-
+        // Joue chaque départ à `cadence` et rend les fautes ; `joues` compte les départs joués, aucun n'est sauté.
         List<string> FautesDesDeparts(IEnumerable<(EtatDuHeros etat, float cible, ActionDuHeros action)> departs, int cadence, out int joues)
         {
             var fautes = new List<string>();
             joues = 0;
             foreach (var (etat, cible, action) in departs)
             {
-                if (!Jouable(etat, cible, cadence))
-                {
-                    TestContext.Out.WriteLine(action + " depuis " + etat + " à " + cible + " s n'est pas jouable à " + cadence + " images par seconde : aucune image hors du fondu");
-                    Assert.That(Jouable(etat, cible, CADENCES[CADENCES.Length - 1]), Is.True, action + " depuis " + etat + " à " + cible + " s ne se joue à aucune cadence : le test ne le prouve plus");
-                    injouables++;
-                    continue;
-                }
                 var d = JouerUnDepart(etat, cible, action, cadence);
                 string attendu = AnimationDuHeros.GesteDeLEtat(CinqActionsTests.PremierEtat(action));
                 string nom = action + " depuis " + etat + " à " + cible + " s, à " + cadence + " images par seconde";
+                if (d.pas < 1f / cadence) TestContext.Out.WriteLine(nom + " : approché à pas fin, aucune image de la cadence hors du fondu");
                 if (d.geste != attendu) fautes.Add(nom + " : le squelette joue « " + d.geste + " », pas « " + attendu + " »");
                 var faute = FauteDuDepart(d.avant, d.coupee, d.nouveau, d.apres);
                 if (faute != null) fautes.Add(nom + " : " + faute);
@@ -609,21 +602,15 @@ namespace Larsen.Tests
             return fautes;
         }
 
-        // Les départs qu'une cadence ne peut pas jouer (`Jouable`), comptés par `FautesDesDeparts` ; remis à zéro à chaque
-        // test.
-        int injouables;
-
         [TestCase(30)]
         [TestCase(60)]
         [TestCase(144)]
         public void ChaqueActionPermiseQuitteLAnimationCoupeeALImageDeLaPression(int cadence)
         {
-            injouables = 0;
             var departs = CinqActionsTests.CE_QUI_PART.SelectMany(l => l.Value.Select(a => (l.Key, 0f, a))).ToList();
             var fautes = FautesDesDeparts(departs, cadence, out int joues);
             Assert.That(joues, Is.GreaterThan(0), "aucun départ joué : le test ne prouve rien");
-            Assert.That(joues + injouables, Is.EqualTo(CinqActionsTests.CE_QUI_PART.Sum(l => l.Value.Length)));
-            Assert.That(injouables, Is.LessThanOrEqualTo(CinqActionsTests.CE_QUI_PART[EtatDuHeros.Elan].Length), "d'autres départs que ceux de l'élan du premier coup ne se jouent pas");
+            Assert.That(joues, Is.EqualTo(CinqActionsTests.CE_QUI_PART.Sum(l => l.Value.Length)), "des départs ne sont pas joués");
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
         }
 
@@ -632,7 +619,6 @@ namespace Larsen.Tests
         [TestCase(144)]
         public void LeDashEtLaParadeAuMilieuDeLElanEtDuCoupPartentACetteImage(int cadence)
         {
-            injouables = 0;
             var r = HerosTests.ReglageLivre();
             enScene.Add(r);
             var a = AttaqueDuHeros.DeLaSuite(r, 0);
@@ -644,15 +630,18 @@ namespace Larsen.Tests
             };
             var departs = phases.SelectMany(p => new[] { ActionDuHeros.Dash, ActionDuHeros.Parade }.Select(action => (p.etat, p.duree / 2, action))).ToList();
             var fautes = FautesDesDeparts(departs, cadence, out int joues);
-            Assert.That(joues + injouables, Is.EqualTo(phases.Length * 2));
-            Assert.That(injouables, Is.LessThanOrEqualTo(2), "d'autres départs que ceux de l'élan du premier coup ne se jouent pas");
+            Assert.That(joues, Is.EqualTo(phases.Length * 2), "des départs ne sont pas joués");
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
         }
 
-        [Test]
-        public void UnLecteurQuiFinitLAnimationEnCoursOuQuiFigeEstVu()
+        // Rouge d'abord, depuis le coup à 60 images par seconde, et depuis l'élan du premier coup à 30, où les héros sont
+        // menés à pas fin.
+        [TestCase(EtatDuHeros.Coup, 60, false)]
+        [TestCase(EtatDuHeros.Elan, 30, true)]
+        public void UnLecteurQuiFinitLAnimationEnCoursOuQuiFigeEstVu(EtatDuHeros etat, int cadence, bool aPasFin)
         {
-            var d = JouerUnDepart(EtatDuHeros.Coup, 0, ActionDuHeros.Dash, 60);
+            var d = JouerUnDepart(etat, 0, ActionDuHeros.Dash, cadence);
+            Assert.That(d.pas < 1f / cadence, Is.EqualTo(aPasFin), aPasFin ? "l'approche se fait à la cadence : le pas fin n'est pas prouvé" : "l'approche passe au pas fin");
             Assert.That(FauteDuDepart(d.avant, d.coupee, d.nouveau, d.apres), Is.Null, "le vrai départ est refusé");
             Assert.That(FauteDuDepart(d.avant, d.coupee, d.nouveau, d.coupee), Is.Not.Null, "un lecteur qui finit l'animation coupée passe");
             Assert.That(FauteDuDepart(d.avant, d.coupee, d.nouveau, d.avant), Is.Not.Null, "un lecteur qui fige sans partir passe");
