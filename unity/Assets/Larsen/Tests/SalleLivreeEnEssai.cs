@@ -221,6 +221,14 @@ namespace Larsen.Tests
             Suivre();
         }
 
+        // Pose l'horloge audio au temps `t` du morceau (fractions comprises), sans jouer d'image : un geste pressé ensuite est
+        // jugé à cet instant.
+        public void PoserLHorloge(double t)
+        {
+            Maintenant = t;
+            source.TempsDsp = Horloge.Depart + t * DureeDUnTemps;
+        }
+
         // Les temps qu'un ennemi de ce type passe dans la neige à son entrée, sa marque puis sa sortie ; 0 pour un type qui
         // apparaît d'un coup.
         public static int TempsDansLaNeige(ReglagesDeLEnnemi reglages) =>

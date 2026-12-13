@@ -234,6 +234,9 @@ namespace Larsen.Captures
             equipement.Echanger(masse.Emplacement, masse);
             seuil.Poser(lance);
             if (!seuil.Pose || seuil.AuSol != lance) throw new InvalidOperationException("la lance n'est pas posée sur le seuil");
+            // La lance sort de la neige en `TempsDApparitionDeLaRecompense` temps de l'horloge audio : des temps entiers passent, le
+            // coup restant à un demi-temps de chaque temps, et la photo les voit passés.
+            source.TempsDsp += salle.reglages.TempsDApparitionDeLaRecompense * 60.0 / Retrouver<HorlogeDuMorceau>().reglages.tempo;
 
             // Le héros s'approche, de côté, la caméra de jeu avec lui.
             controle.Placer(new Vector3(seuil.Seuil.x, hauteurDuHeros, seuil.Seuil.z) + Vector3.right * (seuil.reglages.rayonDuButin * PART_DU_RAYON));

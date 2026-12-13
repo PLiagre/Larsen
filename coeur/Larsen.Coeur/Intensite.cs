@@ -107,7 +107,8 @@ namespace Larsen.Coeur
     /// Quand <see cref="ReglesDeLIntensite.TempsAvantLaRetombee"/> temps sont passés depuis le dernier événement, chaque
     /// temps de plus lui retire <see cref="ReglesDeLIntensite.RetombeeParTemps"/>, sans descendre sous zéro. Le temps se
     /// compte en indices de la carte, lus sur l'horloge audio : la retombée dépend du temps atteint, jamais du nombre de
-    /// lectures, donc ni des images ni de l'horloge du système. Les couches ouvertes sont les seuils atteints.
+    /// lectures, donc ni des images ni de l'horloge du système. Les couches ouvertes sont les seuils atteints. La salle
+    /// nettoyée la ramène d'un coup à zéro (<see cref="Retomber"/>).
     /// </summary>
     public sealed class Intensite
     {
@@ -174,6 +175,18 @@ namespace Larsen.Coeur
                 return;
             }
             _reference = temps;
+            _retombes = 0;
+        }
+
+        /// <summary>
+        /// La salle est nettoyée : l'intensité retombe à zéro tout de suite, sans changer les règles. Les lectures
+        /// suivantes ne retirent rien de plus ; l'événement suivant la fait remonter de son gain, et le délai de la
+        /// retombée repart de son temps.
+        /// </summary>
+        public void Retomber()
+        {
+            Valeur = 0;
+            _reference = -1;
             _retombes = 0;
         }
 

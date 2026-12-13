@@ -27,3 +27,12 @@ MonoBehaviour:
   tempsAvantLePremierCoup: 12
   tempsAvantLePremierCoupDeLaPremiereSalle: 6
   tempsDOuvertureDeLaPorte: 1
+  facteurDuRalenti: 0.3
+  facteurMinimalDuRalenti: 0.1
+  dureeDuRalenti: 0.5
+  dureeMaximaleDuRalenti: 0.8
+  dureeDuRetourDuRalenti: 0.15
+  approcheDeLaCamera: 0.85
+  approcheMinimaleDeLaCamera: 0.6
+  tempsDApparitionDeLaRecompense: 1
+  tempsMaximalDApparitionDeLaRecompense: 2

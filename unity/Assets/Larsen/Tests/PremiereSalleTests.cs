@@ -39,7 +39,7 @@ namespace Larsen.Tests
         // Un pillard sorti de la neige tombe tous les tant de temps, dans la salle jouée en entier.
         const int TEMPS_ENTRE_DEUX_CHUTES = 2;
 
-        static string TexteLivre()
+        internal static string TexteLivre()
         {
             string nom = SallesDeLaRunTests.NomDeLaPremiereSalle();
             string chemin = Path.Combine(Application.dataPath, "Larsen", "Salles", "Run", nom);
