@@ -271,6 +271,26 @@
       "outil": "meshy"
     },
     {
+      "id": "pillard",
+      "categorie": "animation",
+      "slot": "modele:pillard",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/pillard/pillard.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@repos.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@marche.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@projection.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@chute.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/provenance.txt"
+      ],
+      "recette": "assets/recettes/pillard",
+      "outil": "meshy"
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "slot": "sfx:coup_recu",

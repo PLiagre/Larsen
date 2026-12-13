@@ -311,6 +311,28 @@
       "prompt": "Tall slender upright dark-fantasy Nordic funerary standing stone monolith on a narrow vertical column silhouette, height over three times its width. Anchored in a tight narrow base of compact angular cairn stones and packed snow. Faceted fractured basalt and cold granite shaft with bold chiseled planes and rough chipped edges, rising to a split jagged peak capped with thick snow. Bound tightly by two heavy riveted dark forged-iron bands circling the stone. Front face deeply carved with a few bold original geometric recessed runes. Front-facing, solid, flat grounded base."
     },
     {
+      "id": "pillard",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/pillard/pillard.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@repos.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@marche.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@projection.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@chute.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-13",
+      "prompt": "Gaunt undead Nordic warrior standing upright in a neutral front-facing A-pose, arms angled out from body, legs slightly apart. Firmly gripping a chunky notched forged-iron short blade by its wrapped hilt in his closed right fist, blade extending downward and forward clear of his leg. Empty left hand. Emaciated angular build, narrow shoulders, wiry limbs. Sunken pale corpse face under a simple dented hornless iron helm. Short frosted shoulder fur, battered iron chest plates and dark leather straps over a tattered mid-thigh wool tunic, worn leather boots. No cape, no shield."
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "fichiers": [

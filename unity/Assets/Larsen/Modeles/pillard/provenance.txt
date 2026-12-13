@@ -1,0 +1,4 @@
+# D'où vient ce modèle, et sous quels droits. Un dossier de modèle sans ce fichier est refusé.
+outil : Meshy (API), modèle meshy-7.5 remaillé et texture meshy-7 (tâche 01a26fcf-d633-7646-af00-ec41472c254b), squelette mixamo (tâche 01a26fd0-e2ae-7791-98e3-64903de9de7c), gestes de sa bibliothèque d'animations (repos 89, marche 669, annonce 128, coup-recu 178, projection 608, chute 8, etourdi 650) ; le corps et ses gestes sont livrés tels que Meshy les a rendus
+formule : Meshy Pro, payante ; ce qu'elle crée appartient au projet, usage commercial compris
+date : 2026-12-13
