@@ -3550,13 +3550,22 @@ PC :
   à 165° et 134° du regard), le test échoue ; une lame derrière, ou dressée, est
   vue, un relevé vide échoue, et pour l'ultime la règle se dit sans objet. Une
   durée doublée sur une copie des réglages double la
-  durée jouée, et les fenêtres de coup restent celles des réglages. Le même état
-  donne la même pose aux trois cadences. Sur des héros montés comme dans
-  l'arène, avec le corps livré : pour chaque action que le tableau des cinq
-  actions permet depuis chaque état, et pour le dash et la parade au milieu de
-  l'élan puis du coup des trois coups, la pose de l'image de la pression a quitté
-  l'animation coupée et s'est rapprochée du nouveau geste ; un lecteur qui finit
-  l'animation en cours, ou qui fige, est vu. L'arrêt sur image fige le squelette ;
+  durée jouée, et les fenêtres de coup restent celles des réglages. Le héros
+  parcourt un sixième de seconde au repos, puis le premier coup de la suite, le
+  deuxième, le coup de dash (le dash, coupé par l'attaque à l'image même où il
+  part), puis la course ; à chaque sixième de seconde, la pose est relevée
+  hors de tout fondu et elle est la même à 30, 60 et 144 images par seconde. Sur
+  des héros montés comme dans l'arène, avec le corps livré : pour chaque action
+  que le tableau des cinq actions permet depuis chaque état, et pour le dash et
+  la parade au milieu de l'élan puis du coup des trois coups, la pose de l'image
+  de la pression a quitté l'animation coupée et s'est rapprochée du nouveau
+  geste ; ces départs se prouvent aux trois cadences, aucun n'est sauté ; quand
+  aucune image de la cadence ne tombe dans l'état hors du fondu (l'élan du
+  premier coup, plus court que le fondu vers un geste plus une image à 30 images
+  par seconde), les héros y sont menés à pas fin, et l'image de la pression garde
+  la durée d'une image de la cadence ; un lecteur qui finit l'animation coupée,
+  ou qui fige, est vu sur un départ pressé depuis le coup à 60 images par seconde
+  et depuis l'élan du premier coup à 30. L'arrêt sur image fige le squelette ;
   la chute tient jusqu'à la relance, où le héros est debout ; le coup reçu ne
   change ni l'état ni le geste ; la racine et le `CharacterController` ne bougent
   jamais ; le corps est ramené à la hauteur du `CharacterController`, aux pieds.
@@ -10486,9 +10495,11 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     `UnEchantillonVideOuUnPoidsChangeEstVu` : aucun tirage échoue, et un poids
     changé fait tirer d'autres objets, que la comparaison voit ;
   - `ChaqueArmePorteeDonneLAttaqueDuReglage` : le fichier du jeu n'a aucun genre, et
-    chacune des cinq armes, portée, donne à l'attaque qui part les chiffres lus
-    dans `ReglagesDuHeros.asset` (élan, coup, récupération, portée, demi-angle,
-    dégâts), sans genre, et elle enchaîne ;
+    chacune des cinq armes, portée, donne à l'attaque qui part les chiffres du
+    premier coup de la suite lus dans `ReglagesDuHeros.asset` (élan, coup,
+    récupération, portée, demi-angle, dégâts), sans genre, et elle enchaîne ;
+    chaque arme frappe une fois que le délai de la suite est passé, pour que son
+    attaque soit un premier coup et non le coup suivant de la suite ;
   - `UnFichierDuJoueurAuxOrguesSeReliALaFonderieAvecSonObjetGarde` : au lancement,
     un fichier du joueur qui avait choisi les Orgues et gardé la lance à bobine
     voit son lieu ignoré et dit au journal ; la run part à la fonderie, le morceau
