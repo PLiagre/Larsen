@@ -26,7 +26,7 @@ from pathlib import Path
 import re
 
 from . import agents as agents_mod
-from . import consignes, lots, suivi
+from . import consignes, lots, studio, suivi
 from .github import GitHub
 from .lots import Lot
 from .projet import CTO, LECTEUR, ROLES, TESTEUR, Projet
@@ -372,6 +372,9 @@ def releve(gh: GitHub, projet: Projet, maintenant: datetime, *, heures: int = 24
         r.pour_toi.append(vide)
     r.testeur, du_proprietaire = du_testeur(gh, depuis)
     r.pour_toi += du_proprietaire
+    # Un asset que le PC ne produit plus depuis des heures : seule une main sur le PC lève souvent la cause.
+    r.pour_toi += studio.attentes_longues(gh, projet, maintenant, studio.PiloteStudio.ATTENTE_LONGUE,
+                                          issues=brut_ouvertes)
     if not gh.chaine_active():
         r.pour_toi.append("La chaîne est en pause : le travail sur le jeu attend sa reprise")
     if not gh.pc_actif():
