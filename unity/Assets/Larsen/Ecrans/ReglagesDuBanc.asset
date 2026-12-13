@@ -336,7 +336,77 @@ MonoBehaviour:
     pas: 0.05
     minimum: 0.05
     maximum: 1
-    plafond: 
+    plafond:
+  - nom: coup 1, recul
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[0].impact.partDuRecul
+    pas: 0.1
+    minimum: 0.1
+    maximum: 2
+    plafond: partMaximaleDuRecul
+  - nom: coup 2, recul
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: suiteDeLAttaque[1].impact.partDuRecul
+    pas: 0.1
+    minimum: 0.1
+    maximum: 2
+    plafond: partMaximaleDuRecul
+  - nom: coup de dash, recul
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: coupDeDash.impact.partDuRecul
+    pas: 0.1
+    minimum: 0.1
+    maximum: 2
+    plafond: partMaximaleDuRecul
+  - nom: pillard, perte d'élan
+    asset: {fileID: 11400000, guid: c44724d2b4c046719d4499034ef91110, type: 2}
+    champ: dureeDeLaPerteDElan
+    pas: 0.05
+    minimum: 0.05
+    maximum: 0.5
+    plafond: dureeMaximaleDeLaPerteDElan
+  - nom: traînée de lame, durée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: dureeDeLaTraineeDeLame
+    pas: 0.01
+    minimum: 0.02
+    maximum: 0.4
+    plafond:
+  - nom: éclats, durée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: dureeDesEclats
+    pas: 0.05
+    minimum: 0.05
+    maximum: 1
+    plafond:
+  - nom: pillard, éclatement, durée
+    asset: {fileID: 11400000, guid: c44724d2b4c046719d4499034ef91110, type: 2}
+    champ: dureeDesEclatsDeLEclatement
+    pas: 0.05
+    minimum: 0.05
+    maximum: 1
+    plafond:
+  - nom: ralenti, facteur
+    asset: {fileID: 11400000, guid: 9c72c8c6b27e4f1bae3cb3d537d948fd, type: 2}
+    champ: facteurDuRalenti
+    pas: 0.05
+    minimum: 0.1
+    maximum: 1
+    plafond:
+  - nom: ralenti, durée
+    asset: {fileID: 11400000, guid: 9c72c8c6b27e4f1bae3cb3d537d948fd, type: 2}
+    champ: dureeDuRalenti
+    pas: 0.05
+    minimum: 0.1
+    maximum: 0.8
+    plafond: dureeMaximaleDuRalenti
+  - nom: caméra, approche
+    asset: {fileID: 11400000, guid: 9c72c8c6b27e4f1bae3cb3d537d948fd, type: 2}
+    champ: approcheDeLaCamera
+    pas: 0.05
+    minimum: 0.6
+    maximum: 1
+    plafond:
   margeDuBanc: 16
   largeurDuBanc: 340
   rembourrageDuBanc: 10
