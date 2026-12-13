@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Larsen
 {
-    public enum EtatDeLEnnemi { Attente, Approche, Annonce, Recuperation, Etourdi, Tombe, ATerre }
+    public enum EtatDeLEnnemi { Attente, Approche, Annonce, Recuperation, Etourdi, Tombe, ATerre, Sortie }
 
     // Ce qu'un pas de l'ennemi rend : son déplacement dans le plan du sol (x, z), et le coup qui se résout à ce pas.
     public readonly struct PasDeLEnnemi
@@ -30,11 +30,19 @@ namespace Larsen
     //   - Attente, son état de départ : il reste à sa place, ne marche pas, ne décide aucune attaque et n'a pas de zone.
     //     Il s'éveille quand le héros est à moins de `porteeDEveil` de lui, quand un coup le touche, ou quand on le lui
     //     demande (`Eveiller`), et approche au même pas. Éveillé, il ne se rendort pas, même après sa chute et son retour.
+    //   - Sortie (`SortirDeLaNeige`, pour un type qui a une marque) : sa marque se voit au sol du temps en cours jusqu'à
+    //     `tempsDeLaMarque` temps plus loin, puis il sort du sol pendant `tempsDeLaSortie` temps ; les deux bornes sont des
+    //     temps de l'horloge audio. Pendant ce temps, il est éveillé mais ne marche pas, ne décide rien, n'a pas de zone et
+    //     ne se laisse pas toucher. La pause n'arrête pas sa sortie, qui s'écoule sur l'horloge audio comme une
+    //     récupération. Sortie finie, il approche au pas suivant.
     //   - Approche : il marche droit sur le héros jusqu'à la portée de déclenchement, et décide son attaque au pas qui l'y
     //     amène. Elle
     //     frappe sur le premier temps de son motif qui laisse à l'annonce ses `tempsDAnnonce` temps, et commence ce
     //     nombre de temps avant (`AttaqueDeLEnnemi`, `MotifDeLEnnemi`). Sans morceau qui joue (horloge absente), ou avec
     //     un motif faux, il approche mais ne frappe pas.
+    //   - À plusieurs (`Meute`, que la salle donne aux types qui le règlent) : l'approche vise sa place autour du héros, ou
+    //     l'anneau d'attente, par un pas qui ne traverse pas le héros (`MeuteDesEnnemis`) ; il ne décide son attaque
+    //     qu'arrivé à sa place, si la meute le laisse annoncer, et tourne sinon. Sans meute, rien ne change.
     //   - Annonce : il reste planté. Sa zone se voit à partir du temps du début et se remplit jusqu'au temps de la frappe.
     //     Un tir part de lui une part de temps avant la frappe (`avanceDuDepart`), et court jusqu'à elle. Le coup se
     //     résout à l'instant de résolution de l'attaque, puis l'ennemi récupère.
@@ -61,8 +69,10 @@ namespace Larsen
     public sealed class Ennemi
     {
         readonly ReglagesDeLEnnemi reglage;
-        // L'instant du morceau où la récupération, l'étourdissement, la chute ou le temps à terre finit.
+        // L'instant du morceau où la récupération, l'étourdissement, la chute, le temps à terre ou la sortie finit.
         double finDeLEtat;
+        // L'instant du morceau où sa marque laisse place à la sortie du sol ; il ne vaut que dans l'état Sortie.
+        double debutDeLaSortie;
         // Le déplacement d'encaissement en cours : sa direction au sol, de longueur 1, son pas en mètres par seconde de
         // jeu, la distance et les secondes de jeu qui lui restent.
         Vector2 sensDuDeplacement;
@@ -87,6 +97,15 @@ namespace Larsen
         public float PartDuTir { get; private set; }
         // Vrai tant qu'un coup le déplace.
         public bool Repousse => tempsDuDeplacement > 0;
+        // Sa sortie de la neige, telle que le dernier pas l'a lue sur l'horloge audio : vrai pendant la marque seule, puis la
+        // part de la sortie, de 0 au début de la sortie à 1 à sa fin ; 0 pendant la marque, 1 hors de l'état Sortie.
+        public bool EnMarque { get; private set; }
+        public float PartDeLaSortie { get; private set; } = 1;
+        // Les ennemis de son type avec qui il va à plusieurs autour du héros ; nulle, il va seul droit sur le héros. Il la
+        // quitte en tombant.
+        public MeuteDesEnnemis Meute { get; set; }
+        // Vrai si son type sort de la neige : sa marque et sa sortie sont réglées.
+        public bool SortDeLaNeige => reglage.tempsDeLaMarque > 0 && reglage.tempsDeLaSortie > 0;
         // L'instant du morceau où son corps tombé est retiré ; moins l'infini sans morceau qui joue à sa chute.
         public double InstantDuCorpsRetire { get; private set; } = double.NegativeInfinity;
 
@@ -118,6 +137,38 @@ namespace Larsen
         public void Eveiller()
         {
             if (Etat == EtatDeLEnnemi.Attente) Etat = EtatDeLEnnemi.Approche;
+        }
+
+        // Le fait sortir de la neige depuis son attente : sa marque court du temps en cours (`echantillons` joués sur
+        // `horloge`) jusqu'à `tempsDeLaMarque` temps plus loin, puis il sort pendant `tempsDeLaSortie` temps. Un type sans
+        // marque, ou sans morceau qui joue, s'éveille tout de suite. Déjà éveillé, rien ne change.
+        public void SortirDeLaNeige(Horloge horloge, long echantillons)
+        {
+            if (Etat != EtatDeLEnnemi.Attente) return;
+            if (horloge == null || !SortDeLaNeige)
+            {
+                Eveiller();
+                return;
+            }
+            long temps = DernierTemps(horloge, echantillons);
+            debutDeLaSortie = InstantDuTemps(horloge, temps + reglage.tempsDeLaMarque);
+            finDeLEtat = InstantDuTemps(horloge, temps + reglage.tempsDeLaMarque + reglage.tempsDeLaSortie);
+            Etat = EtatDeLEnnemi.Sortie;
+            LireLaSortie(horloge.Instant(echantillons));
+        }
+
+        // La marque et la part de la sortie à l'instant `instant` du morceau.
+        void LireLaSortie(double instant)
+        {
+            if (Etat != EtatDeLEnnemi.Sortie)
+            {
+                EnMarque = false;
+                PartDeLaSortie = 1;
+                return;
+            }
+            EnMarque = instant < debutDeLaSortie;
+            double duree = finDeLEtat - debutDeLaSortie;
+            PartDeLaSortie = EnMarque ? 0 : duree > 0 && !double.IsInfinity(duree) ? Mathf.Clamp01((float)((instant - debutDeLaSortie) / duree)) : 0;
         }
 
         // Fait passer `dt` secondes de jeu. `horloge` est nulle quand aucun morceau ne joue, ou qu'il n'a pas commencé ;
@@ -154,6 +205,9 @@ namespace Larsen
                 case EtatDeLEnnemi.Annonce when suspendu:
                     Etat = EtatDeLEnnemi.Approche;
                     break;
+                case EtatDeLEnnemi.Approche when Meute != null:
+                    deplacement = ApprocherEnMeute(dt, ici, heros, horloge, echantillons, retardDeResolution);
+                    break;
                 case EtatDeLEnnemi.Approche:
                     var vers = heros - ici;
                     float distance = vers.magnitude;
@@ -188,6 +242,7 @@ namespace Larsen
                 case EtatDeLEnnemi.Recuperation:
                 case EtatDeLEnnemi.Etourdi:
                 case EtatDeLEnnemi.ATerre:
+                case EtatDeLEnnemi.Sortie:
                     if (instant >= finDeLEtat) Etat = EtatDeLEnnemi.Approche;
                     break;
                 case EtatDeLEnnemi.Tombe:
@@ -205,14 +260,39 @@ namespace Larsen
             PartRemplie = zone ? Attaque.PartRemplie(instant) : 0;
             TirParti = zone && Attaque.TirParti(instant);
             PartDuTir = zone ? Attaque.PartDuTir(instant) : 0;
+            LireLaSortie(instant);
             return new PasDeLEnnemi(deplacement + encaisse, frappe, resolue, revenu);
         }
 
+        // L'approche à plusieurs : il va vers le point que sa meute lui donne (sa place, la place où il passe, ou l'anneau
+        // d'attente), autour du héros sans le traverser, à la vitesse qu'elle dit. Arrivé à une place qu'il tient, il y
+        // décide son attaque au même pas si la meute le laisse annoncer ; sinon il tourne vers la place suivante. Rend son
+        // déplacement.
+        Vector2 ApprocherEnMeute(float dt, Vector2 ici, Vector2 heros, Horloge horloge, long echantillons, double retardDeResolution)
+        {
+            var but = Meute.But(this, ici, heros, out float vitesse, out bool saPlace);
+            var pas = MeuteDesEnnemis.PasAutourDuHeros(ici, heros, but, vitesse * dt, out bool arrive);
+            if (!arrive || !saPlace) return pas;
+            Meute.Arriver(this);
+            ici += pas;
+            var vers = heros - ici;
+            var direction = vers.sqrMagnitude > 0 ? vers.normalized : Vector2.up;
+            if (horloge == null) return pas;
+            if (Meute.PeutAnnoncer(this) && AttaqueDeLEnnemi.Preparer(horloge, echantillons, reglage, retardDeResolution, ici, direction, out var attaque))
+            {
+                Attaque = attaque;
+                AttaquesLancees++;
+                Etat = EtatDeLEnnemi.Annonce;
+            }
+            else Meute.Tourner(this);
+            return pas;
+        }
+
         // Son coup lui est renvoyé : l'attaque en cours est perdue, et il reste étourdi `tempsDEtourdissement` temps après
-        // le dernier temps atteint. Tombé, il reste tombé.
+        // le dernier temps atteint. Tombé, il reste tombé ; dans la neige, il n'a pas de coup à perdre.
         public void Etourdir(Horloge horloge, long echantillons)
         {
-            if (Etat == EtatDeLEnnemi.Tombe || horloge == null) return;
+            if (Etat == EtatDeLEnnemi.Tombe || Etat == EtatDeLEnnemi.Sortie || horloge == null) return;
             Etat = EtatDeLEnnemi.Etourdi;
             finDeLEtat = InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsDEtourdissement);
             EffacerLaZone();
@@ -226,7 +306,8 @@ namespace Larsen
         // après le dernier temps atteint.
         public bool Encaisser(float degats, Horloge horloge, long echantillons, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
-            if (Etat == EtatDeLEnnemi.Tombe) return false;
+            // Tombé ou encore dans la neige, il ne perd rien.
+            if (Etat == EtatDeLEnnemi.Tombe || Etat == EtatDeLEnnemi.Sortie) return false;
             Eveiller();
             PointsDeVie = Mathf.Max(0, PointsDeVie - degats);
             if (PointsDeVie > 0)
@@ -235,6 +316,7 @@ namespace Larsen
                 return false;
             }
             Etat = EtatDeLEnnemi.Tombe;
+            Meute?.Quitter(this);
             finDeLEtat = horloge != null
                 ? InstantDuTemps(horloge, DernierTemps(horloge, echantillons) + reglage.tempsAvantLeRetour)
                 : double.PositiveInfinity;

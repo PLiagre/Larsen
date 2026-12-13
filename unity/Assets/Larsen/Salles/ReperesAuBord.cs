@@ -106,7 +106,8 @@ namespace Larsen
                 {
                     if (cible == null) continue;
                     var touchable = cible.GetComponent<Cible>();
-                    if (touchable != null && !touchable.Touchable) continue;
+                    // Un ennemi qui sort de la neige ne se touche pas encore, mais il arrive : il a son repère.
+                    if (touchable != null && !touchable.Touchable && !(touchable is ControleDeLEnnemi ennemi && ennemi.SortDuSol)) continue;
                     points.Add(cible.position);
                 }
             }

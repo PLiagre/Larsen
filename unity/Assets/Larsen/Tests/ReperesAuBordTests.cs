@@ -675,12 +675,14 @@ namespace Larsen.Tests
             Assert.That(Reperes.Montres, Is.Empty, "des repères sans point");
         }
 
-        // Un ennemi tombé n'a plus de repère, même hors de l'écran.
+        // Un ennemi tombé n'a plus de repère, même hors de l'écran. Il est frappé à la première image où toute sa vague est
+        // sortie de la neige : avant, il ne se touche pas.
         [Test]
         public void UnEnnemiTombeNAPasDeRepere()
         {
             long ouverture = Lancer();
             Assert.That(JouerJusquA(ouverture, () => Salle.VaguesParties > 0), Is.True);
+            Assert.That(Salle.Ennemis.Count == 0 || Salle.Ennemis.All(e => !e.SortDuSol) || JouerJusquA(ouverture, () => Salle.Ennemis.All(e => !e.SortDuSol)), Is.True, "la première vague ne sort pas de la neige");
             Reperes.Actualiser(essai.Camera, 1600, 900);
             var repere = Salle.Ennemis.FirstOrDefault(e => Reperes.Montres.Any(m => Vector3.Distance(m.point, e.transform.position) < 1e-4f));
             Assert.That(repere, Is.Not.Null, "aucun ennemi repéré à l'entrée de la vague : le test ne prouve rien");

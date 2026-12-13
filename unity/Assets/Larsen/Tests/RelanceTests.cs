@@ -262,7 +262,15 @@ namespace Larsen.Tests
             }
         }
 
-        void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglages, ennemi.reglages.pointsDeVie);
+        // Fait tomber l'ennemi d'un coup qui lui retire toute sa vie. Un ennemi encore dans la neige ne se touche pas.
+        void Abattre(ControleDeLEnnemi ennemi)
+        {
+            Assert.That(SalleLivreeEnEssai.FinirLaSortie(ennemi), Is.True, "l'ennemi frappé est encore dans la neige : le test le frappe trop tôt");
+            ennemi.Encaisser(reglages, ennemi.reglages.pointsDeVie);
+        }
+
+        // L'ennemi de la première vague qui se touche dès son entrée : le tireur, qui ne sort pas de la neige.
+        ControleDeLEnnemi LeTireur() => salle.Ennemis.First(e => e.reglages.type == "tireur");
 
         // Le héros perd toute la vie qui lui reste, du fait du tireur.
         void Tuer() => controle.Recevoir(controle.PointsDeVie, NomDuTireur);
@@ -308,7 +316,7 @@ namespace Larsen.Tests
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             Jouer(OUVERTURE, OUVERTURE + 2);
             Assert.That(salle.VaguesParties, Is.EqualTo(1), "la première vague n'est pas entrée : le test ne prouve rien");
-            Abattre(salle.Ennemis[0]);
+            Abattre(LeTireur());
             controle.Recevoir(1, NomDuTireur);
             GestesJustes(GESTES_DU_MILIEU, OUVERTURE + 3);
             Image(OUVERTURE + 3 + GESTES_DU_MILIEU - 0.5);
@@ -1104,7 +1112,7 @@ namespace Larsen.Tests
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             Jouer(OUVERTURE, OUVERTURE + 2);
             Assert.That(salle.EnnemisVivants, Is.EqualTo(2));
-            Abattre(salle.Ennemis[0]);
+            Abattre(LeTireur());
             Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Length, Is.EqualTo(2), "l'ennemi tombé est déjà retiré : le test ne prouve rien");
 
             salle.Remettre();

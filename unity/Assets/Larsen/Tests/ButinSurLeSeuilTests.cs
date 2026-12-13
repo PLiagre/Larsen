@@ -855,8 +855,9 @@ namespace Larsen.Tests
         // ------------------------------- la salle
 
         static readonly string[] ENTREES = { "nord-est", "nord-ouest", "sud-est", "sud-ouest" };
-        // Une salle d'une vague d'un seul ennemi : il suffit de l'abattre pour la nettoyer.
-        const string SALLE = "vague apres 2 : contact@nord-est\n";
+        // Une salle d'une vague d'un seul ennemi : il suffit de l'abattre pour la nettoyer. Le tireur se touche dès son
+        // entrée : il ne sort pas de la neige.
+        const string SALLE = "vague apres 2 : tireur@nord-est\n";
         // Une run d'une série de deux salles, `premiere` et `seconde`, qui jouent toutes deux `SALLE` : la première donne
         // un objet au moins rare, puis deux portes mènent à la seconde.
         const string RUN = "serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n";

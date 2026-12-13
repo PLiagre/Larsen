@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace Larsen.Tests
 {
     // Les deux ennemis des Orgues, au catalogue livré, par leurs seuls réglages : le code est celui des trois autres.
-    //   - Le rôdeur, petit et vif : il peut frapper sur chaque temps, et son annonce est la plus courte du catalogue.
+    //   - Le rôdeur, petit et vif : il peut frapper sur chaque temps, et aucun type ne s'annonce avant lui : seul le pillard est aussi bref, et plus vif.
     //   - Le mortier pilonne de loin : il frappe au temps 2 de chaque cycle de 4, son disque tombe loin devant lui, et un
     //     héros collé à lui est à l'abri ; un héros posé à sa portée de déclenchement est dedans.
     //   - Aucune note et aucun nom à l'écran n'est porté par deux types, boss compris : on sait lequel attaque sans le voir,
@@ -93,15 +93,26 @@ namespace Larsen.Tests
             Assert.That(Attaque(rodeur).Frappe - Attaque(rodeur).Debut, Is.EqualTo(rodeur.tempsDAnnonce));
         }
 
+        // Le rôdeur s'annonce en un temps : aucun type ne s'annonce avant lui, et il s'annonce plus vite que le tireur, le lourd et
+        // le mortier. Le pillard, aussi court à s'annoncer, est plus vif que lui à l'approche.
         [Test]
-        public void LAnnonceDuRodeurEstLaPlusCourteDuCatalogue()
+        public void AucunTypeNeSAnnonceAvantLeRodeur()
         {
             var catalogue = TroisEnnemisTests.CatalogueLivre();
             var rodeur = Livre(RODEUR);
             Assert.That(rodeur.tempsDAnnonce, Is.EqualTo(1), "l'annonce du rôdeur ne dure pas un temps");
             foreach (var nom in catalogue.Noms().Where(n => n != RODEUR))
-                Assert.That(rodeur.tempsDAnnonce, Is.LessThan(catalogue.Trouver(nom).tempsDAnnonce), "le " + nom + " s'annonce aussi vite que le rôdeur");
-            Assert.That(rodeur.vitesseDApproche, Is.GreaterThan(catalogue.Noms().Where(n => n != RODEUR).Max(n => catalogue.Trouver(n).vitesseDApproche)), "le rôdeur n'est pas le plus vif");
+                Assert.That(rodeur.tempsDAnnonce, Is.LessThanOrEqualTo(catalogue.Trouver(nom).tempsDAnnonce), "le " + nom + " s'annonce avant le rôdeur");
+            var lesPlusLents = new[] { "tireur", "lourd", MORTIER };
+            foreach (var nom in lesPlusLents)
+            {
+                var autre = Livre(nom);
+                Assert.That(rodeur.tempsDAnnonce, Is.LessThan(autre.tempsDAnnonce), "le " + nom + " s'annonce aussi vite que le rôdeur");
+                Assert.That(rodeur.vitesseDApproche, Is.GreaterThan(autre.vitesseDApproche), "le " + nom + " approche aussi vite que le rôdeur");
+            }
+            var pillard = Livre("contact");
+            Assert.That(pillard.tempsDAnnonce, Is.LessThanOrEqualTo(rodeur.tempsDAnnonce), "le pillard s'annonce après le rôdeur");
+            Assert.That(pillard.vitesseDApproche, Is.GreaterThan(rodeur.vitesseDApproche), "le pillard n'est pas plus vif que le rôdeur");
         }
 
         // Le mortier pilonne de loin : son disque tombe sur un héros posé à sa portée de déclenchement, et pas sur un héros

@@ -15,9 +15,15 @@ MonoBehaviour:
   type: contact
   nomALEcran: le pillard
   porteeDEveil: 4
-  vitesseDApproche: 3.5
+  tempsDeLaMarque: 1
+  tempsDeLaSortie: 1
+  rayonDeLaMarque: 1.2
+  vitesseDApproche: 5.5
   porteeDeDeclenchement: 2.5
-  tempsDAnnonce: 2
+  ecartAutourDuHeros: 1.8
+  annoncesEnsemble: 2
+  vitesseEnTournant: 1.5
+  tempsDAnnonce: 1
   periodeDuMotif: 1
   tempsDuMotif:
   - 0
@@ -28,7 +34,7 @@ MonoBehaviour:
   longueurDeLaZone: 0
   largeurDeLaZone: 0
   degatsDuCoup: 1
-  tempsDeRecuperation: 2
+  tempsDeRecuperation: 1
   pointsDeVie: 60
   degatsDuRenvoi: 20
   tempsDEtourdissement: 2

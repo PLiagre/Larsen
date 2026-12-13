@@ -12,7 +12,8 @@ namespace Larsen.Tests
     // d'essai de la run reliée à ses vingt-quatre salles livrées et au poseur du décor :
     //   - dans chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre de la donnée ;
     //   - dans chaque salle, le héros reste immobile à sa place d'arrivée, sans aucune entrée, et n'est pas touché avant
-    //     `tempsAvantLePremierCoup` temps après l'ouverture, ce nombre étant lu dans les réglages de la salle ; ensuite la
+    //     `tempsAvantLePremierCoup` temps après l'ouverture (`tempsAvantLePremierCoupDeLaPremiereSalle` pour la première salle de la
+    //     run, celle que son lieu déclare), ce nombre étant lu dans les réglages de la salle ; ensuite la
     //     salle est nettoyée ;
     //   - chaque passage de porte (vers une salle, vers la halte, de la halte vers la salle suivante) est relevé image par
     //     image et jugé par `PassageDUnePorteTests.FautesDuPassage` ;
@@ -219,12 +220,15 @@ namespace Larsen.Tests
         }
 
         // La salle ouverte est jouée sans entrée : le héros reste à sa place `arrivee`, les ennemis avancent image par
-        // image, jusqu'à `tempsAvantLePremierCoup` temps de combat après l'ouverture ; puis la salle est nettoyée et son
+        // image, jusqu'au répit de la salle, en temps de combat après l'ouverture ; puis la salle est nettoyée et son
         // objet équipé. Rend ce que la salle a relevé.
         SalleTraversee JouerLaSalle(Vector3 arrivee)
         {
             var releve = ReleverLeDecor();
-            releve.plancher = reglagesDeLaSalle.tempsAvantLePremierCoup;
+            // La première salle de la run, celle que son lieu déclare, a son propre répit ; les autres, celui des salles.
+            releve.plancher = releve.fichier == run.Run.Lieu.PremiereSalle
+                ? reglagesDeLaSalle.tempsAvantLePremierCoupDeLaPremiereSalle
+                : reglagesDeLaSalle.tempsAvantLePremierCoup;
             long ouverture = salle.TempsDOuverture;
             Assert.That(ouverture, Is.GreaterThanOrEqualTo(0), "la salle " + releve.fichier + " n'est pas ouverte");
             int vie = controle.PointsDeVie;

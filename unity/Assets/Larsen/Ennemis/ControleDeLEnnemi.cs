@@ -23,6 +23,11 @@ namespace Larsen
     //     entrée (`Endurcir`), fois le facteur de la run.
     //   - Au départ, il attend à sa place : il ne marche ni ne frappe tant que le héros n'est pas venu à moins de
     //     `porteeDEveil`, ou qu'un coup ne l'a pas touché. Éveillé, il le reste jusqu'à ce qu'on le repose (`Poser`).
+    //   - Un type qui a une marque sort de la neige quand on le fait entrer (`SortirDeLaNeige`) : pendant sa marque, son
+    //     corps est caché et un disque plat de la matière de la marque, froide, est posé au sol sous lui ; pendant sa
+    //     sortie, son corps monte du sol, sa racine allant d'une hauteur de corps sous sa place jusqu'à elle. Tout ce temps,
+    //     son corps n'arrête rien et le coup du héros ne le touche pas. Sortie finie, il est à sa place, la marque
+    //     s'efface et il approche. Un type sans marque s'éveille tout de suite, comme avant.
     //   - Tant que le combat de son héros est suspendu (la pause ouverte, le héros tombé), il ne s'éveille pas, ne marche
     //     pas, ne décide rien, abandonne l'attaque annoncée (sa zone disparaît) et ne résout aucun coup ; à la reprise, il
     //     reprend son approche.
@@ -34,10 +39,15 @@ namespace Larsen
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDeLEnnemi : Cible
     {
+        // La moitié : du corps à sa mi-hauteur.
+        static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
+
         public ReglagesDeLEnnemi reglages;
         public ControleDuHeros heros;
         [Tooltip("le morceau sur lequel ses coups tombent ; sans lui, il approche mais ne frappe pas")]
         public HorlogeDuMorceau horloge;
+        [Tooltip("la matière de sa marque au sol quand il sort de la neige : froide, jamais celle du danger ; sans elle, la marque ne se dessine pas")]
+        public Material matiereDeLaMarque;
 
         // Un coup vient de se résoudre, avec son issue.
         public event Action<IssueDuCoup> UnCoupEstResolu;
@@ -56,8 +66,23 @@ namespace Larsen
         bool departNote;
         // Ses rendus se voient.
         bool montre = true;
+        // Il est dans sa sortie de la neige, telle que la dernière image l'a habillée, et le disque de sa marque.
+        bool enSortie;
+        Renderer marque;
 
-        public Ennemi Automate => automate ?? (automate = new Ennemi(reglages, FacteurDeVie));
+        public Ennemi Automate => automate ?? (automate = new Ennemi(reglages, FacteurDeVie) { Meute = meute });
+        // Les ennemis de son type avec qui il va à plusieurs autour du héros, que la salle lui donne à son entrée ; nulle, il
+        // va seul droit sur le héros. Son automate la garde, même neuf.
+        public MeuteDesEnnemis Meute
+        {
+            get => meute;
+            set
+            {
+                meute = value;
+                if (automate != null) automate.Meute = value;
+            }
+        }
+        MeuteDesEnnemis meute;
         // Le facteur sur la vie de départ de son automate, 1 ou plus : celui des contraintes de la run qui le fait entrer.
         public decimal FacteurDeVie { get; private set; } = 1m;
         public CharacterController CorpsDeLEnnemi => corps != null ? corps : (corps = GetComponent<CharacterController>());
@@ -72,9 +97,15 @@ namespace Larsen
         // qu'aucun coup du héros ne l'a touché.
         public ForceDuCoup DerniereForce { get; private set; } = ForceDuCoup.SansForce;
         public Vector2 DernierSens { get; private set; }
-        public override bool Touchable => Automate.Etat != EtatDeLEnnemi.Tombe;
+        public override bool Touchable => Automate.Etat != EtatDeLEnnemi.Tombe && Automate.Etat != EtatDeLEnnemi.Sortie;
         // Faux tant qu'il attend à sa place que le héros approche.
         public bool Eveille => Automate.Eveille;
+        // Vrai pendant sa sortie de la neige, marque comprise.
+        public bool SortDuSol => Automate.Etat == EtatDeLEnnemi.Sortie;
+        // La part de sa sortie : 0 pendant la marque, de 0 à 1 pendant la sortie, 1 hors d'elle.
+        public float PartDeLaSortie => Automate.PartDeLaSortie;
+        // Le disque de sa marque, nul hors de sa sortie ou sans matière de la marque.
+        public Renderer Marque => marque;
 
         void Update()
         {
@@ -100,7 +131,11 @@ namespace Larsen
         // place de départ, celle où il revient après une chute.
         public void Poser(Vector3 position)
         {
+            // L'ancien automate rend sa place autour du héros : le neuf la reprendra en approchant.
+            if (automate != null) automate.Meute?.Quitter(automate);
             automate = null;
+            enSortie = false;
+            RetirerLaMarque();
             zoneVue = false;
             tirVu = false;
             eclairRestant = 0;
@@ -120,7 +155,22 @@ namespace Larsen
         {
             ChiffresDesContraintes.VieEndurcie(0, facteur);
             FacteurDeVie = facteur;
+            if (automate != null) automate.Meute?.Quitter(automate);
             automate = null;
+        }
+
+        // Le fait entrer : un type qui a une marque sort de la neige, du temps en cours de son morceau ; un autre, ou sans
+        // morceau qui joue, s'éveille tout de suite. Son corps prend à cette image ce que sa sortie montre.
+        public void SortirDeLaNeige()
+        {
+            if (reglages == null) return;
+            if (!departNote)
+            {
+                depart = transform.position;
+                departNote = true;
+            }
+            Automate.SortirDeLaNeige(HorlogeEnCours, Echantillons);
+            Habiller();
         }
 
         // Fait passer `dt` secondes, comme une image du jeu.
@@ -141,12 +191,85 @@ namespace Larsen
             bool attendait = !Automate.Eveille;
             var pas = Automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), h, echantillons, RetardDeResolution, suspendu);
             if (pas.Deplacement != Vector2.zero && CorpsDeLEnnemi.enabled) CorpsDeLEnnemi.Move(new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y));
+            Habiller();
             if ((approchait || (attendait && Automate.Eveille)) && !suspendu) Orienter(cible);
             Annoncer();
             if (pas.Frappe && !suspendu) Resoudre(pas.Attaque, h, echantillons);
             if (Automate.Etat == EtatDeLEnnemi.Tombe) Coucher(h != null ? h.Instant(echantillons) : double.PositiveInfinity);
             if (pas.Revenu) Revenir();
             EteindreLEclair(dt);
+        }
+
+        // Habille sa sortie de la neige telle que son automate l'a lue : pendant la marque, le corps caché et le disque posé ;
+        // pendant la sortie, le corps visible, sa racine sous sa place de la part qui reste à sortir ; la sortie finie, le
+        // corps à sa place, rendu à la physique, et la marque retirée. Son corps physique reste éteint toute la sortie.
+        void Habiller()
+        {
+            if (Automate.Etat == EtatDeLEnnemi.Sortie)
+            {
+                if (!enSortie)
+                {
+                    enSortie = true;
+                    CorpsDeLEnnemi.enabled = false;
+                    PoserLaMarque();
+                }
+                MontrerLesRendus(!Automate.EnMarque);
+                var ici = transform.position;
+                transform.position = new Vector3(ici.x, depart.y - reglages.hauteurDuCorps * (1 - Automate.PartDeLaSortie), ici.z);
+                return;
+            }
+            if (!enSortie) return;
+            enSortie = false;
+            var la = transform.position;
+            transform.position = new Vector3(la.x, depart.y, la.z);
+            RetirerLaMarque();
+            Montrer(true);
+            Traverser(false);
+        }
+
+        // Le disque plat de la marque, au sol sous sa place, posé à part comme sa zone pour ne pas descendre avec son corps.
+        void PoserLaMarque()
+        {
+            RetirerLaMarque();
+            if (matiereDeLaMarque == null || !(reglages.rayonDeLaMarque > 0) || !(reglages.hauteurDeLaZone > 0)) return;
+            var disque = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disque.name = "Marque de la sortie " + reglages.type;
+            var collision = disque.GetComponent<Collider>();
+            if (collision != null)
+            {
+                collision.enabled = false;
+                Detruire(collision);
+            }
+            disque.transform.SetParent(transform.parent, false);
+            // Un cylindre de base fait deux mètres de haut et un de large : son échelle le ramène au rayon de la marque, et
+            // à la hauteur de la zone au-dessus du sol.
+            float sol = depart.y - reglages.hauteurDuCorps * MOITIE;
+            disque.transform.position = new Vector3(transform.position.x, sol + reglages.hauteurDeLaZone * MOITIE, transform.position.z);
+            disque.transform.localScale = new Vector3(reglages.rayonDeLaMarque + reglages.rayonDeLaMarque, reglages.hauteurDeLaZone * MOITIE, reglages.rayonDeLaMarque + reglages.rayonDeLaMarque);
+            marque = disque.GetComponent<Renderer>();
+            marque.sharedMaterial = matiereDeLaMarque;
+            marque.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            marque.receiveShadows = false;
+        }
+
+        void RetirerLaMarque()
+        {
+            if (marque != null) Detruire(marque.gameObject);
+            marque = null;
+        }
+
+        // Ses rendus se montrent ou se cachent, sans toucher à son corps physique.
+        void MontrerLesRendus(bool visible)
+        {
+            montre = visible;
+            foreach (var rendu in GetComponentsInChildren<Renderer>(true))
+                rendu.enabled = visible;
+        }
+
+        static void Detruire(UnityEngine.Object objet)
+        {
+            if (Application.isPlaying) Destroy(objet);
+            else DestroyImmediate(objet);
         }
 
         // Tombé : pendant sa glissade, le héros le traverse (la physique oublie la paire quand l'un des corps s'éteint, elle
@@ -197,6 +320,7 @@ namespace Larsen
                 else DestroyImmediate(note);
             }
             note = null;
+            RetirerLaMarque();
             if (Zone == null) return;
             if (Application.isPlaying) Destroy(Zone.gameObject);
             else DestroyImmediate(Zone.gameObject);

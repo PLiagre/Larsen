@@ -399,6 +399,29 @@ namespace Larsen.Tests
             Assert.That(catalogue.Trouver("dragon"), Is.Null);
             Assert.That(catalogue.matiereDuCorps, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Ennemi.mat")));
             Assert.That(catalogue.matiereDuDanger, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Danger.mat")));
+            // La marque d'un ennemi qui sort de la neige est froide : la matière de l'anneau et du cercle de départ.
+            Assert.That(catalogue.matiereDeLaMarque, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Anneau.mat")));
+        }
+
+        // Une sortie de la neige incomplète, une marque sans matière, ou une marque à la matière du danger, est une faute du
+        // catalogue.
+        [Test]
+        public void UneSortieDeLaNeigeIncompleteOuSansMatiereFroideEstUneFaute()
+        {
+            var catalogue = Object.Instantiate(CatalogueLivre());
+            aDetruire.Add(catalogue);
+            Assert.That(catalogue.Fautes(), Is.Empty, "le catalogue livré a déjà une faute : le test ne prouve rien");
+            var sansRayon = Copie("contact");
+            Assert.That(sansRayon.tempsDeLaMarque, Is.GreaterThan(0), "le pillard livré ne sort pas de la neige : le test ne prouve rien");
+            sansRayon.rayonDeLaMarque = 0;
+            catalogue.types = new[] { sansRayon };
+            Assert.That(string.Join("\n", catalogue.Fautes()), Does.Contain("contact : sa sortie de la neige"));
+
+            catalogue.types = new[] { Copie("contact") };
+            catalogue.matiereDeLaMarque = null;
+            Assert.That(string.Join("\n", catalogue.Fautes()), Does.Contain("la matière de la marque manque"));
+            catalogue.matiereDeLaMarque = catalogue.matiereDuDanger;
+            Assert.That(string.Join("\n", catalogue.Fautes()), Does.Contain("la matière de la marque est celle du danger"));
         }
 
         [Test]
@@ -630,7 +653,8 @@ namespace Larsen.Tests
 
         // Les champs sans objet pour ce type : le rayon d'un couloir, la longueur d'un disque, l'avance d'un coup qui n'est
         // pas un tir, le trait d'une zone qui n'est pas un couloir, la distance et la durée d'un recul qu'il n'a pas, le
-        // temps à terre d'un ennemi que le coup fort laisse debout.
+        // temps à terre d'un ennemi que le coup fort laisse debout, la marque et la sortie d'un type qui apparaît d'un coup
+        // (aucun des trois chiffres de sa sortie de la neige n'est réglé).
         static HashSet<string> ChampsSansObjet(ReglagesDeLEnnemi asset)
         {
             var sansObjet = new HashSet<string>(asset.formeDeLaZone == FormeDeLaZone.Couloir
@@ -638,8 +662,18 @@ namespace Larsen.Tests
                 : new[] { "longueurDeLaZone", "largeurDeLaZone", "rayonDuTrait", "avanceDuDepart" });
             if (asset.sansRecul) { sansObjet.Add("distanceDuRecul"); sansObjet.Add("dureeDuRecul"); }
             if (asset.resteDeboutAuCoupFort) sansObjet.Add("tempsATerre");
+            if (!(asset.tempsDeLaMarque > 0) && !(asset.tempsDeLaSortie > 0) && !(asset.rayonDeLaMarque > 0))
+                foreach (var champ in CHAMPS_DE_LA_SORTIE) sansObjet.Add(champ);
+            if (!(asset.ecartAutourDuHeros > 0) && !(asset.annoncesEnsemble > 0) && !(asset.vitesseEnTournant > 0))
+                foreach (var champ in CHAMPS_A_PLUSIEURS) sansObjet.Add(champ);
             return sansObjet;
         }
+
+        // Les chiffres de la sortie de la neige : tous réglés pour un type qui sort de la neige, tous à 0 pour un autre.
+        static readonly string[] CHAMPS_DE_LA_SORTIE = { "tempsDeLaMarque", "tempsDeLaSortie", "rayonDeLaMarque" };
+        // Les chiffres de l'approche à plusieurs : tous réglés pour un type qui va à plusieurs autour du héros, tous à 0 pour
+        // un type qui va seul droit sur lui.
+        static readonly string[] CHAMPS_A_PLUSIEURS = { "ecartAutourDuHeros", "annoncesEnsemble", "vitesseEnTournant" };
 
         // Les champs chiffrés qui ne sont pas sans objet et valent 0 ou moins : non réglés.
         static List<string> ChampsNonRegles(ReglagesDeLEnnemi asset)
@@ -669,7 +703,7 @@ namespace Larsen.Tests
             Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
             var noms = champs.Select(f => f.Name).ToList();
             foreach (string nom in sansObjet) Assert.That(noms, Has.Member(nom), "le champ sans objet " + nom + " n'existe plus");
-            foreach (string nom in new[] { "distanceDuRecul", "dureeDuRecul", "tempsATerre" })
+            foreach (string nom in new[] { "distanceDuRecul", "dureeDuRecul", "tempsATerre" }.Concat(CHAMPS_DE_LA_SORTIE).Concat(CHAMPS_A_PLUSIEURS))
                 Assert.That(noms, Has.Member(nom), "le champ " + nom + " n'existe plus");
             var nonRegles = ChampsNonRegles(asset);
             Assert.That(nonRegles, Is.Empty, type + " : champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));

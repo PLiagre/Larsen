@@ -16,7 +16,8 @@ namespace Larsen.Tests
     // fin, et la run
     // reliée au fichier de run du jeu (ou au fichier complet, à deux lieux, pour un test du code gelé), aux vingt-quatre salles
     // livrées et aux places des deux lieux. Les essais y jouent leurs gestes ; les ennemis sont
-    // abattus par le test, chacun à l'image qui suit son entrée.
+    // abattus par le test, chacun à la première image où il se touche : celle qui suit son entrée, ou la fin de sa sortie
+    // de la neige.
     public abstract class RunEnSceneEnEssai : InputTestFixture
     {
         public const string CHEMIN_DE_LA_RUN = "Assets/Larsen/Run/RunDuJeu.txt";
@@ -436,12 +437,17 @@ namespace Larsen.Tests
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "le héros dans le cercle ne lance pas la première salle");
         }
 
-        // Un coup qui retire à l'ennemi toute la vie qu'il a, celle du réglage ou celle qu'une contrainte a endurcie.
-        protected void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglages, ennemi.Automate.PointsDeVie);
+        // Un coup qui retire à l'ennemi toute la vie qu'il a, celle du réglage ou celle qu'une contrainte a endurcie. Un
+        // ennemi encore dans la neige à l'horloge posée ne se touche pas, et le coup ne lui fait rien.
+        protected void Abattre(ControleDeLEnnemi ennemi)
+        {
+            SalleLivreeEnEssai.FinirLaSortie(ennemi);
+            ennemi.Encaisser(reglages, ennemi.Automate.PointsDeVie);
+        }
 
-        // Joue la salle en cours image par image, chaque ennemi abattu à l'image qui suit son entrée, jusqu'à l'image qui
-        // la nettoie. Rend les ennemis abattus et le cuivre que la bourse a gagné à cette image ; avant elle, la bourse ne
-        // bouge pas.
+        // Joue la salle en cours image par image, chaque ennemi abattu à la première image où il se touche : celle qui suit
+        // son entrée, ou la fin de sa sortie de la neige. Jusqu'à l'image qui la nettoie. Rend les ennemis abattus et le
+        // cuivre que la bourse a gagné à cette image ; avant elle, la bourse ne bouge pas.
         protected (int abattus, int gain) Nettoyer()
         {
             int abattus = 0;
@@ -451,6 +457,7 @@ namespace Larsen.Tests
                 Assert.That(atteint, Is.LessThan(fin), "la salle " + salle.fichier.name + " ne se nettoie pas");
                 foreach (var ennemi in salle.Ennemis.ToList())
                 {
+                    if (!SalleLivreeEnEssai.FinirLaSortie(ennemi)) continue;
                     Abattre(ennemi);
                     abattus++;
                 }

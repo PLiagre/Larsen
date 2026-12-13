@@ -46,7 +46,9 @@ namespace Larsen.Coeur
     /// </remarks>
     /// <remarks>
     /// Tout le hasard sort d'un seul <see cref="GenerateurAGraine"/>, dans l'ordre où la run le demande : les salles
-    /// de chaque série, tirées sans remise au départ, puis les objets, les portes et les étals. Une porte ne promet
+    /// de chaque série, tirées sans remise au départ, puis les objets, les portes et les étals. Quand le lieu déclare sa
+    /// première salle (<see cref="LieuDeRun.PremiereSalle"/>), elle est placée en tête de la première série une fois les
+    /// salles tirées, sans rien demander de plus au hasard. Une porte ne promet
     /// que ce qu'elle peut tenir : un emplacement n'est proposé que s'il a un objet ni porté ni réservé (l'objet du
     /// seuil, ceux de l'étal), et ce que le héros échange ensuite ne fait que libérer des objets. Si l'objet promis
     /// ne se tire pas, rien n'est posé et le récit le dit : jamais un autre objet. Le boss ne déplace pas le hasard :
@@ -225,6 +227,26 @@ namespace Larsen.Coeur
                 }
                 _salles[s] = tirees;
             }
+            PlacerLaPremiereSalle();
+        }
+
+        // La salle que le lieu déclare ouvre la run. La première série est tirée comme sans déclaration, le hasard
+        // consommé de même : la salle déclarée change de place avec celle qui était en tête, ou la remplace si elle
+        // n'avait pas été tirée. Le reste de la run ne bouge pas.
+        private void PlacerLaPremiereSalle()
+        {
+            string? premiere = Lieu.PremiereSalle;
+            if (premiere == null)
+            {
+                return;
+            }
+            string[] serie = _salles[0];
+            int place = Array.IndexOf(serie, premiere);
+            if (place > 0)
+            {
+                serie[place] = serie[0];
+            }
+            serie[0] = premiere;
         }
 
         /// <summary>

@@ -15,7 +15,11 @@ namespace Larsen
     //   - En attente, rien n'entre : le joueur lit, essaie ses gestes, et lance la salle en entrant dans le cercle de
     //     départ. La salle s'ouvre alors sur le temps suivant du morceau.
     //   - En combat, chaque vague entre sur le temps que sa donnée dit : ses ennemis sont fabriqués par le catalogue à
-    //     leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), éveillés, tournés vers le héros. Un
+    //     leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), tournés vers le héros, et éveillés ; ceux
+    //     d'un type qui a une marque sortent de la neige (`ControleDeLEnnemi.SortirDeLaNeige`), qu'ils soient partis par
+    //     leurs temps ou par les ennemis restants. Les ennemis d'un type qui va à plusieurs reçoivent la meute de leur type
+    //     dans la salle (`MeuteDesEnnemis`, une par type, vidée à la remise) : leurs places autour du héros et leurs
+    //     annonces ensemble. Un
     //     ennemi tombé ne revient pas : il ne compte plus dès l'image du coup (les vagues, la porte et le butin n'attendent
     //     pas), et son corps est retiré de la salle quand son temps à terre est passé. Le combo et les couches du morceau ne sont pas
     //     touchés : ils continuent d'une vague à l'autre. Elle dit les temps qui restent avant la vague due par ses temps
@@ -99,6 +103,8 @@ namespace Larsen
         readonly List<Transform> allumees = new List<Transform>();
         readonly List<Transform> aReperer = new List<Transform>();
         readonly List<Transform> autresPoints = new List<Transform>();
+        // Une meute par type qui va à plusieurs, vidée à la remise.
+        readonly Dictionary<ReglagesDeLEnnemi, MeuteDesEnnemis> meutes = new Dictionary<ReglagesDeLEnnemi, MeuteDesEnnemis>();
 
         public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
         // Vrai quand le boss a retiré le cercle de départ : il ne se voit plus et n'ouvre plus la salle, jusqu'à la remise.
@@ -302,6 +308,7 @@ namespace Larsen
                 tombes.Add(ennemi);
             }
             vivants.Clear();
+            meutes.Clear();
             Balayer(true);
             if (donnees != null) deroulement = new DeroulementDeLaSalle(donnees, contraintes.FacteurDeDelai);
             prochaineEntree = 0;
@@ -466,11 +473,30 @@ namespace Larsen
 
                 var ennemi = catalogue.Fabriquer(demande.Type, auSol, heros, horloge, versLeHeros, transform);
                 if (contraintes.FacteurDeVie != 1m) ennemi.Endurcir(contraintes.FacteurDeVie);
-                ennemi.Automate.Eveiller();
+                ennemi.Meute = MeuteDe(ennemi.reglages);
+                ennemi.SortirDeLaNeige();
                 ennemi.EstTombe += Retirer;
                 vivants.Add(ennemi);
             }
             UneVagueEstPartie?.Invoke(depart);
+        }
+
+        // La meute des ennemis du type de `reglagesDuType` dans la salle, posée à son premier ennemi ; nulle pour un type qui
+        // va seul droit sur le héros.
+        MeuteDesEnnemis MeuteDe(ReglagesDeLEnnemi reglagesDuType)
+        {
+            if (!MeuteDesEnnemis.VaAPlusieurs(reglagesDuType)) return null;
+            if (!meutes.TryGetValue(reglagesDuType, out var meute)) meutes[reglagesDuType] = meute = new MeuteDesEnnemis(reglagesDuType);
+            return meute;
+        }
+
+        // La meute du type `type` dans la salle ; nulle tant qu'aucun ennemi de ce type n'y est entré, ou pour un type qui
+        // va seul.
+        public MeuteDesEnnemis Meute(string type)
+        {
+            foreach (var paire in meutes)
+                if (paire.Key != null && paire.Key.type == type) return paire.Value;
+            return null;
         }
 
         // L'entrée nommée `nom` ; sans nom, la suivante à tour de rôle.

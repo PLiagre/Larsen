@@ -1971,10 +1971,10 @@ du jeu ne les demande encore.
 
 | type | ce qui le distingue | comment y répondre |
 |---|---|---|
-| contact | il vient au corps à corps ; un disque près de lui ; il peut frapper sur chaque temps | parer, dasher, ou sortir du disque |
+| contact | il vient au corps à corps, vif ; un disque près de lui, annoncé un seul temps ; il peut frapper sur chaque temps | parer, dasher, ou sortir du disque |
 | tireur | il s'arrête loin ; un couloir droit vers le héros ; son tir part sur le contretemps et frappe sur le temps qui suit | faire un pas de côté, ou le parer : sur le temps, le tir lui est renvoyé |
 | lourd | lent, large et solide ; un grand disque, annoncé quatre temps ; il frappe un temps sur deux, et fait deux fois plus mal | sortir du disque, ou parer au bon moment : sa longue annonce laisse le temps de parer trop tôt |
-| rôdeur | petit et vif ; un petit disque près de lui, annoncé un seul temps ; il peut frapper sur chaque temps, mais n'a que peu de vie | parer sur le temps, ou le frapper avant qu'il n'arrive : son annonce, la plus courte du jeu, ne laisse guère le temps de sortir du disque |
+| rôdeur | petit et vif ; un petit disque près de lui, annoncé un seul temps ; il peut frapper sur chaque temps, mais n'a que peu de vie | parer sur le temps, ou le frapper avant qu'il n'arrive : son annonce, aussi courte que celle du pillard, ne laisse guère le temps de sortir du disque |
 | mortier | lent ; il s'arrête loin et pilonne : son disque tombe sept mètres devant lui, annoncé trois temps, au temps 2 de chaque cycle de quatre | sortir du disque, ou venir au contact : collé à lui, on est à l'abri, et on le fait taire |
 
 **Le temps de leurs coups se lit sur l'horloge audio**, comme le jugement d'un
@@ -2021,8 +2021,54 @@ tombe sur le contretemps, vu et entendu, et sa frappe sur le temps qui suit.
   musique, l'éclat de l'anneau, le jugement, le combo et son érosion jouent normalement
   pendant qu'il attend : le joueur lit, puis essaie ses gestes sur le
   mannequin, et décide du moment où le combat commence en allant à l'ennemi.
+- **La sortie de la neige.** Un type qui a une marque (`tempsDeLaMarque`,
+  `tempsDeLaSortie` et `rayonDeLaMarque` réglés : le pillard seul) sort de la
+  neige quand une salle le fait entrer, que sa vague parte par ses temps ou par
+  les ennemis restants. Du temps de l'horloge audio où il entre jusqu'à
+  `tempsDeLaMarque` temps plus loin, seule sa marque se voit : un disque plat de
+  `rayonDeLaMarque`, au sol sous sa place, dans la matière froide de l'anneau
+  (`matiereDeLaMarque` du catalogue), jamais la couleur du danger ; son corps
+  est caché. Puis, pendant `tempsDeLaSortie` temps, son corps monte du sol, sa
+  racine allant d'une hauteur de corps sous sa place jusqu'à elle, et la marque
+  s'efface à la fin. Les deux bornes sont des temps de l'horloge audio. Tout ce
+  temps, il est éveillé mais ne marche pas, ne décide aucune attaque, n'a pas
+  de zone, ne se laisse pas toucher (le coup du héros, le renvoi, le coup fort
+  ne lui font rien) et son corps n'arrête personne ; il a son repère au bord de
+  l'écran comme un ennemi debout. La pause n'arrête pas sa sortie, lue sur
+  l'horloge audio comme une récupération. Sortie finie, il est à sa place et
+  approche au pas qui suit. À 120 battements par minute, le pillard est dehors
+  1 s après son entrée. Un type sans marque, ou un ennemi entré sans morceau qui
+  joue, s'éveille tout de suite, comme avant. Le corps d'essai du pillard ne fait
+  aucun geste propre en sortant : il monte au repos.
 - **Approche.** Il marche droit sur le héros, à sa vitesse, jusqu'à la portée de
   déclenchement (de centre à centre), sans la dépasser.
+- **À plusieurs.** Un type qui règle `ecartAutourDuHeros` et `annoncesEnsemble`
+  (le pillard seul) ne fait pas la queue : dans une salle, ses ennemis forment
+  une meute (`MeuteDesEnnemis`, une par type et par salle, vidée à la remise).
+  - *Les places.* Elles sont sur un anneau autour du héros, de rayon
+    `porteeDeDeclenchement`, à angles égaux ; leur nombre est le plus grand qui
+    garde deux places voisines à au moins `ecartAutourDuHeros` l'une de l'autre,
+    soit ⌊π / asin(écart / 2 r)⌋ : 8 places pour le pillard (2,5 m, 1,8 m), à
+    1,91 m l'une de l'autre. Les places suivent le héros ; leur angle est fixe.
+  - *Prendre une place.* Le premier ennemi qui en prend une fixe l'angle de
+    l'anneau dans son axe vers le héros : seul, il marche droit sur lui, comme
+    avant. Les suivants prennent la place libre la plus proche d'eux. Chacun
+    garde la sienne jusqu'à sa chute. Sans place libre, il attend sur un anneau
+    plus large (la portée plus l'écart), dans son axe, et prend une place dès
+    qu'une se libère.
+  - *Y aller.* Il va vers sa place autour du héros sans le traverser : sa
+    distance au héros va vers la portée pendant que son angle va vers celui de
+    sa place, par le plus court, dans la même part de chaque pas.
+  - *Annoncer.* Il ne décide son attaque qu'arrivé à sa place, au pas qui l'y
+    amène, et tant que moins de `annoncesEnsemble` ennemis de sa meute sont en
+    annonce : deux pillards au plus annoncent en même temps. Son coup, lui, ne
+    change pas : il frappe sur un temps de son motif, lu sur l'horloge audio.
+  - *Tourner.* Refusé, il tourne : quand la place suivante est libre, il la
+    prend en gardant la sienne, y passe à `vitesseEnTournant`, et rend
+    l'ancienne en y arrivant ; il peut alors annoncer. Distancé de plus d'un
+    écart de sa place par un héros qui fuit, il passe à sa vitesse d'approche.
+  - Sans meute (un type qui ne la règle pas, ou un ennemi hors d'une salle),
+    rien ne change.
 - **Annonce.** À portée, il décide son attaque, au pas même qui l'y amène :
   un corps ne fait pas un déplacement plus court que son plus petit pas, et
   l'ennemi resterait sinon planté à un cheveu de sa portée devant un héros
@@ -2216,7 +2262,7 @@ sans objet pour le type : un couloir n'a pas de rayon, un disque n'a ni
 longueur ni largeur, un coup qui n'est pas un tir ne part pas en avance et n'a
 pas de trait. Ils sont à revoir manette en main ; pour le rôdeur et le mortier,
 une fois les Orgues jouées : leur annonce (un temps, 0,6 s à 100 battements par
-minute, la plus courte du jeu, pour le rôdeur), et les champs que leur fiche ne
+minute, aussi courte que celle du pillard, pour le rôdeur), et les champs que leur fiche ne
 donnait pas, repris du contact pour le rôdeur et du lourd pour le mortier
 (l'éveil, l'étourdissement, le retour, l'éclair, la zone au sol, le partiel, la
 durée et le volume de la note).
@@ -2224,9 +2270,15 @@ durée et le volume de la note).
 | réglage | champ | contact | tireur | lourd | rôdeur | mortier |
 |---|---|---|---|---|---|---|
 | portée d'éveil | `porteeDEveil` | 4 m | 4 m | 4 m | 4 m | 4 m |
-| vitesse d'approche | `vitesseDApproche` | 3,5 m/s | 2,5 m/s | 1,8 m/s | 5 m/s | 2 m/s |
+| marque au sol avant la sortie | `tempsDeLaMarque` | 1 temps | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| sortie du sol | `tempsDeLaSortie` | 1 temps | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| rayon de la marque | `rayonDeLaMarque` | 1,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| vitesse d'approche | `vitesseDApproche` | 5,5 m/s | 2,5 m/s | 1,8 m/s | 5 m/s | 2 m/s |
 | portée de déclenchement | `porteeDeDeclenchement` | 2,5 m | 9 m | 3 m | 2 m | 8 m |
-| durée de l'annonce | `tempsDAnnonce` | 2 temps | 2 temps | 4 temps | 1 temps | 3 temps |
+| écart entre deux places autour du héros | `ecartAutourDuHeros` | 1,8 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| annonces ensemble, au plus | `annoncesEnsemble` | 2 | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| vitesse en tournant | `vitesseEnTournant` | 1,5 m/s | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| durée de l'annonce | `tempsDAnnonce` | 1 temps | 2 temps | 4 temps | 1 temps | 3 temps |
 | période du motif | `periodeDuMotif` | 1 temps | 2 temps | 2 temps | 1 temps | 4 temps |
 | temps du motif | `tempsDuMotif[0]` | 0 | 1 | 0 | 0 | 2 |
 | avance du départ du coup | `avanceDuDepart` | 0 (sans objet) | 0,5 d'un temps | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
@@ -2235,7 +2287,7 @@ durée et le volume de la note).
 | longueur de la zone | `longueurDeLaZone` | 0 (sans objet) | 12 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | largeur de la zone | `largeurDeLaZone` | 0 (sans objet) | 1,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | dégâts du coup | `degatsDuCoup` | 1 de vie | 1 de vie | 2 de vie | 1 de vie | 1 de vie |
-| récupération | `tempsDeRecuperation` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
+| récupération | `tempsDeRecuperation` | 1 temps | 2 temps | 4 temps | 2 temps | 4 temps |
 | points de vie | `pointsDeVie` | 60 points | 30 points | 120 points | 30 points | 40 points |
 | dégâts d'un coup renvoyé | `degatsDuRenvoi` | 20 points | 20 points | 40 points | 20 points | 20 points |
 | étourdissement | `tempsDEtourdissement` | 2 temps | 2 temps | 4 temps | 2 temps | 4 temps |
@@ -2306,6 +2358,14 @@ PC :
   passé sous la portée l'éveille, et il annonce son coup en entier ; un coup
   reçu l'éveille ; suspendu, il ne s'éveille pas ; revenu de sa chute, il
   n'attend plus.
+- La sortie de la neige (rouge d'abord) : le pillard livré, entré au milieu du
+  temps 4, relevé tous les vingtièmes de temps jusqu'à la fin de sa sortie, le
+  héros tour à tour à portée et loin : il ne marche pas, ne frappe pas, ne
+  décide aucune attaque, n'a pas de zone, et un coup fort de toute sa vie ne lui
+  retire rien ni ne le déplace ; sa marque finit sur le temps de la grille, et la
+  part de sa sortie suit l'horloge audio. Il approche au pas qui suit la fin de
+  sa sortie. La pause n'arrête pas sa sortie ; un type sans marque, ou sans
+  morceau qui joue, s'éveille tout de suite.
 
 Les cinq types, dans les tests EditMode `Larsen.Tests` :
 
@@ -2321,8 +2381,11 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   devant le tireur, dans sa largeur, en biais ; le trait de son départ à sa
   frappe. Le catalogue : ses cinq types, ses fautes quand il est incomplet,
   un ennemi complet fabriqué pour chaque type (corps, silhouette sans
-  collision, contrôle, zone à part), un type inconnu refusé. Chaque asset est
-  entièrement réglé, sauf les champs sans objet pour sa zone. Aucun réglage
+  collision, contrôle, zone à part), un type inconnu refusé ; la matière de la
+  marque est celle de l'anneau, et une sortie de la neige sans rayon, une marque
+  sans matière ou à la matière du danger sont des fautes. Chaque asset est
+  entièrement réglé, sauf les champs sans objet pour sa zone, et la marque et la
+  sortie d'un type qui apparaît d'un coup. Aucun réglage
   d'ennemi ne retire son effet à un geste hors du temps.
 - `TirDuTireurTests`, en scène, sur une horloge audio posée : le couloir se
   dessine vers le héros et se remplit depuis le tireur, à ses mesures ; le
@@ -2352,14 +2415,28 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   types, et les réglages des corps ont leurs gestes ; le rôdeur peut frapper sur
   chaque temps, le mortier frappe aux temps 2 et 6 de huit temps lus, et une
   attaque décidée au départ du morceau frappe au temps 6, annoncée au temps 3 ;
-  l'annonce du rôdeur est plus courte que celle de chaque autre type, et il est
-  le plus vif ; le disque du mortier est posé à son avancée, touche un héros à
+  aucun type ne s'annonce avant le rôdeur, qui s'annonce plus vite que le tireur,
+  le lourd et le mortier et les dépasse à l'approche, et le pillard, aussi bref à
+  s'annoncer, est plus vif que lui ; le disque du mortier est posé à son avancée, touche un héros à
   sa portée de déclenchement, et ne touche pas un héros collé à lui, devant ou
   au flanc, alors que celui du rôdeur touche un héros collé ; aucune note n'est
   portée par deux types ou par un type et une attaque du boss, et aucun nom à
   l'écran par deux types ou par un type et le boss ; la pose armée de chaque
   type quitte le repos et tient sous `debordMaximal`, son vacillement aussi,
   dans les deux sens.
+- `PillardsAPlusieursTests` (rouge d'abord) : la première salle de la run, celle
+  que le fichier de run du jeu déclare, jouée en entier aux mesures de l'arène,
+  le héros soigné à chaque image et un pillard sorti de la neige abattu tous les
+  quatre temps, d'abord héros immobile dans le cercle, puis héros en fuite par
+  bonds sur un cercle de 4 m à 3 m/s, un temps de course puis deux d'arrêt : à chaque image, jamais plus de pillards en annonce
+  que `annoncesEnsemble`, et deux pillards à leur place (à 5 cm près) écartés
+  d'au moins `ecartAutourDuHeros`, à 1 mm près ; chaque coup frappe sur un temps
+  de son motif, jamais avant sa frappe. La limite levée dans une copie de la
+  donnée, la même salle voit trois annonces ensemble. Un relevé sans annonce,
+  sans paire en place, sans coup, sans trois pillards en vie ensemble, ou dont
+  la salle ne va pas au bout, est une faute. Les places : 8 à 2,5 m, voisines
+  à l'écart, et une de plus ne le garderait pas ; le pas autour du héros ne le
+  traverse pas et arrive au but.
 - `ReglesDuHerosTests` : les cinq colonnes du tableau ci-dessus, chacune
   contre son asset ; une colonne lue pour un autre type est vue (le tireur pour
   le lourd, le rôdeur pour le contact, le mortier pour le lourd).
@@ -3094,15 +3171,17 @@ formule (un logiciel libre) et sa date.
 
 - l'annonce dure `tempsDAnnonce` temps de son type (`Ennemis/`), au tempo du
   morceau du lieu (`Musique/ReglagesDuTemps.asset`, 120, un temps de 0,5 s) : 1 s
-  pour le pillard (2 temps), 1 s pour l'archer (2 temps), 2 s pour le
-  porte-bouclier (4 temps). L'arme touche à la fin de l'annonce, sauf pour
-  l'archer ;
+  pour l'archer (2 temps), 2 s pour le porte-bouclier (4 temps). Le corps livré
+  du pillard a été écrit quand son annonce durait 2 temps (1 s) ; elle en dure
+  maintenant 1 (0,5 s), et le jeu joue son geste sur l'annonce réelle, comme pour
+  tout type. L'arme touche à la fin de l'annonce, sauf pour l'archer ;
 - le tir de l'archer part `avanceDuDepart` (un demi-temps, 0,25 s) avant la
   frappe, donc à 0,75 s de son annonce de 1 s ;
 - l'étourdi boucle sur le `tempsDuVacillement` de son type
   (`Corps/Resources/ReglagesDesCorps.asset`), 1 temps, 0,5 s ;
-- la marche dure deux temps, 1 s, et avance de `vitesseDApproche` de son type en
-  cette durée : 3,5 m, 2,5 m, 1,8 m ;
+- la marche dure deux temps, 1 s, et avance de son cycle de calage : 3,5 m, 2,5 m,
+  1,8 m ; le jeu la joue à la vitesse de son type (`vitesseDApproche`), donc plus
+  vite que son cycle pour le pillard (5,5 m/s) ;
 - le repos (2 s), le coup reçu (0,3 s), la projection (1,2 s) et la chute (1 s, sa
   dernière pose se tient) n'ont aucun réglage : ce sont des chiffres de départ,
   à revoir manette en main.
@@ -5281,7 +5360,7 @@ sont joués par le passage du PC.
   - deux fautes sont vues : une boucle coupée **un demi-temps** trop longue, et
     une carte au tempo faussé de **0,5 battement par minute** (100,5) sortent
     des 10 ms en 80 s ;
-  - **une annonce d'ennemi de 2 temps dure 1,2 s** d'horloge audio, à une image
+  - **une annonce d'ennemi de 1 temps dure 0,6 s** d'horloge audio, à une image
     et un tampon près, et son coup tombe sur un temps qu'on entend ;
   - un geste sur les temps 0, 1, 7, 63, 64 et 70 est sur le temps, et un geste
     à un demi-temps de chacun ne l'est pas ;
@@ -6791,7 +6870,11 @@ combat atteint.
 - **En combat, chaque vague entre sur le temps que sa donnée dit**, à l'image
   qui voit ce temps atteint, jamais avant. Ses ennemis sont fabriqués par le
   catalogue (« Les ennemis ») : chacun à l'entrée qu'il nomme, sinon à la
-  suivante à tour de rôle ; éveillé, tourné vers le héros. Deux ennemis d'une
+  suivante à tour de rôle ; éveillé, tourné vers le héros. Le pillard y sort de
+  la neige (« Les ennemis », « La sortie de la neige ») : sa marque, puis sa
+  sortie, avant de se toucher et de marcher ; une vague partie par les ennemis
+  restants s'annonce de même, par ses marques. Les entrées allumées restent
+  celles d'une vague due par ses temps (« Les entrées allumées »). Deux ennemis d'une
   vague qui partagent une entrée s'écartent de `ecartALEntree`. Les types du
   fichier sont ceux du catalogue, ses entrées celles de la scène, par leur
   nom : le cœur refuse un nom que l'un ou l'autre ne connaît pas.
@@ -6847,7 +6930,7 @@ combat atteint.
 - **Une salle refusée** par le cœur est dite au journal (`SALLE : …`, avec sa
   raison et sa ligne), ne se lance jamais, et le bandeau ne promet rien d'elle.
 - **Les ennemis ne l'attendent pas.** Chaque ennemi d'une vague entre éveillé
-  et marche sur le héros.
+  et marche sur le héros ; le pillard, dès la fin de sa sortie de la neige.
 - **Le compte.** En combat, la salle dit les temps de combat qui restent avant
   la vague due par ses temps (`TempsAvantLaProchaineVague`, lu sur le temps dû
   que le cœur donne, `DeroulementDeLaSalle.TempsDuProchainDepart`). Il part du
@@ -6899,8 +6982,12 @@ combat atteint.
 - **Le répit.** Un héros qui lance la salle livrée et reste immobile dans le
   cercle n'est pas touché avant `tempsAvantLePremierCoup` temps après
   l'ouverture. Mesuré en jouant la salle livrée aux mesures de la scène : son
-  premier coup tombe 15,2 temps après l'ouverture (7,6 s à 120 battements par
-  minute).
+  premier coup se résout 15,2 temps après l'ouverture (7,6 s à 120 battements par
+  minute). Le pillard de `nord-est` entre au temps 8, sort de la neige jusqu'au
+  temps 10, est à portée 3,1 temps plus tard (11,07 m du cercle, 2,5 m de portée,
+  5,5 m/s), annonce au temps 14 et frappe au temps 15. La première salle de la run, la
+  salle des pillards, a son propre répit, plus court :
+  `tempsAvantLePremierCoupDeLaPremiereSalle` (« Les douze salles de la run »).
 - **Les contraintes de la run** (`ControleDeLaSalle.Contraintes`, que la run
   donne avant de charger chaque salle, et retire à sa clôture) : sous « vagues
   pressées », le délai `apres` de chaque vague sauf la première est pressé par le
@@ -6967,20 +7054,37 @@ pour la graine de la run. Les types sont ceux de l'arène, pris au catalogue
 (contact, tireur, lourd), les entrées celles de l'arène : chaque ennemi nomme la
 sienne.
 
-- **Série 1, elle présente.** 2 vagues, 3 à 5 ennemis. Le contact d'abord, le
-  tireur puis le lourd, chacun seul dans sa salle (salles 1 à 3) ; la salle 4
-  garde un seul type, le contact, en plus grand nombre.
+- **La première salle, celle des pillards.** `serie-1-salle-1.txt` ouvre toute
+  run (« La run », « La première salle ») et sort des bornes de sa série : 3
+  vagues, 10 pillards (3, 3, puis 4), le seul contact. La première vague part 2
+  temps après l'ouverture et n'entre que par le nord ; avec la marque et la
+  sortie de la neige du pillard (1 temps chacune), elle est dehors 4 temps après
+  l'ouverture, 2 s à 120 battements par minute ; la salle s'ouvre sur le temps
+  qui suit l'entrée dans le cercle, donc la vague est dehors 2 à 2,5 s après
+  cette entrée. Les deux suivantes partent dès
+  qu'il ne reste qu'un pillard, au plus tard 16 temps après la précédente. Son
+  répit est le sien, `tempsAvantLePremierCoupDeLaPremiereSalle` (6 temps) : le
+  joueur n'attend pas.
+- **Série 1, elle présente.** 2 vagues, 3 à 5 ennemis, hors la première salle.
+  Le contact d'abord, le tireur puis le lourd, chacun seul dans sa salle (salles
+  1 à 3) ; la salle 4 garde un seul type, le contact, en plus grand nombre.
 - **Série 2, elle mêle.** 3 vagues, 5 à 7 ennemis, deux types mêlés dans chaque
   salle.
 - **Série 3, elle presse.** 3 ou 4 vagues, 7 à 9 ennemis, les trois types, des
   délais plus courts.
 - **Chaque vague a `apres`** : aucune salle ne s'arrête sur un joueur qui fuit.
   La première vague part 8 temps après l'ouverture (4 s à 120 battements par
-  minute) ; la dernière part au plus tard 64 temps après l'ouverture (32 s à 120
+  minute), sauf dans la première salle ; la dernière part au plus tard 64 temps après l'ouverture (32 s à 120
   battements par minute). Une vague peut aussi partir par `restants`, plus tôt.
 - **Le répit.** Un héros immobile à sa place de départ, comme dans le cercle, n'est
   pas touché avant `tempsAvantLePremierCoup` temps après l'ouverture (« Les
-  réglages de la salle »). La première vague n'entre donc que par les entrées du
+  réglages de la salle »), ni avant `tempsAvantLePremierCoupDeLaPremiereSalle`
+  dans la première salle : mesuré, son premier coup se résout 9,2 temps après
+  l'ouverture (4,6 s), dans le cercle comme à la place de départ (le pillard de
+  `nord-est` dehors au temps 4, à portée 3,1 temps plus tard, annonce au temps 8,
+  frappe au temps 9) ; sa première vague est dehors 2 s après l'ouverture ; la
+  même salle, sa première vague par le sud et partie un temps plus tôt, frappe
+  5,2 temps après l'ouverture, sous le plancher. La première vague n'entre donc que par les entrées du
   nord : celles du sud, plus proches du cercle, servent aux vagues suivantes.
 
 Le tableau dit, pour chaque salle, ce que le cœur lit dans son fichier : ses
@@ -6989,7 +7093,7 @@ compté depuis l'ouverture. Un test le garde égal aux fichiers.
 
 | série | rang | fichier | vagues | ennemis | types | départs au plus tard (temps) |
 |---|---|---|---|---|---|---|
-| 1 | 1 | serie-1-salle-1.txt | 2 | 3 | contact | 8, 32 |
+| 1 | 1 | serie-1-salle-1.txt | 3 | 10 | contact | 2, 18, 34 |
 | 1 | 2 | serie-1-salle-2.txt | 2 | 3 | tireur | 8, 32 |
 | 1 | 3 | serie-1-salle-3.txt | 2 | 3 | lourd | 8, 40 |
 | 1 | 4 | serie-1-salle-4.txt | 2 | 5 | contact | 8, 32 |
@@ -7087,6 +7191,7 @@ fichier.
 | épaisseur d'un repère au bord de l'écran | `largeurDUnRepereAuBord` | 18 px |
 | marge des repères au bord de l'écran | `margeDesReperesAuBord` | 12 px |
 | de l'ouverture au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoup` | 12 temps |
+| de l'ouverture de la première salle de la run au premier coup sur un héros immobile, au moins | `tempsAvantLePremierCoupDeLaPremiereSalle` | 6 temps |
 | effacement de la porte nettoyée, en s'enfonçant dans le sol | `tempsDOuvertureDeLaPorte` | 1 temps |
 
 ### Ses preuves
@@ -7133,6 +7238,15 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     de rôle ;
   - une vague entre plus tôt dès qu'il reste assez peu d'ennemis, au temps où
     le jeu le voit, et pas avant ;
+  - le pillard d'une vague sort de la neige (rouge d'abord) : à chaque demi-pas
+    d'image de son entrée à la fin de sa sortie, il ne se touche pas, son corps
+    n'arrête rien, il n'a pas de zone, et sa marque, dans la matière froide du
+    catalogue, est au sol sous son entrée ; son corps est caché pendant la marque,
+    puis monte du sol pendant la sortie ; sorti, il se touche, son corps arrête,
+    il est à sa place et sa marque est retirée. La vague suivante, partie par les
+    ennemis restants, sort de la neige pareil ; un tireur entre d'un coup, sans
+    marque. Les ennemis que les tests frappent le sont une fois sortis de la
+    neige ;
   - un ennemi tombé ne revient pas, même après ses temps de retour ; son corps
     reste à terre, intouchable et traversé par le héros, jusqu'à son temps à
     terre, puis part avec sa zone ;
@@ -7200,15 +7314,30 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   avec son entrée ; un dossier vide ou absent, onze ou treize fichiers, un type
   ou une entrée inconnus, une vague sans `apres` sont vus. Les bornes de chaque
   série sont lues dans les fichiers (vagues, ennemis, types, première vague à 8,
-  dernière au plus tard à 64) et chaque borne dépassée est vue. Aux mesures de
+  dernière au plus tard à 64) et chaque borne dépassée est vue ; la première salle
+  de la run, celle que le fichier de run du jeu déclare, a les siennes (3 vagues,
+  10 pillards, première vague à 2 et par le nord), et chacune dépassée dans une
+  copie est vue. Aux mesures de
   l'arène, le héros immobile dans le cercle comme à sa place de départ n'est
-  touché qu'après `tempsAvantLePremierCoup` temps ; le même fichier, sa première
-  vague avancée juste au-delà de la marge mesurée (de floor(écart − plancher) + 1
+  touché qu'après `tempsAvantLePremierCoup` temps (la première salle, qu'après
+  `tempsAvantLePremierCoupDeLaPremiereSalle`) ; le même fichier, sauf la première
+  salle, sa première vague avancée juste au-delà de la marge mesurée (de floor(écart − plancher) + 1
   temps, puis d'un temps de plus tant qu'il passe, jusqu'à `apres 0`), tombe sous
   ce plancher, salle par salle ; une salle qui n'y tombe jamais est une faute.
   Le tableau des douze salles est égal à ce que le cœur lit dans les fichiers ; un tableau sans ligne, ou une cellule fausse d'un seul
   chiffre, est vu. Ces contrôles sont ceux d'un dossier de douze salles
   (`DouzeSalles`), que les salles des Orgues partagent.
+- `PremiereSalleTests` (rouge d'abord) : la première salle de la run compte trois
+  vagues de 3, 3 et 4 pillards, lus dans son fichier, et les suivantes partent dès
+  qu'il reste un pillard ; sa première vague est dehors au plus tard 2 s après
+  l'ouverture, calculé du tempo livré puis relevé en la jouant. Jouée en entier,
+  le héros soigné et un pillard abattu tous les deux temps, chaque vague après la
+  première part par les ennemis restants, quand il n'en reste qu'un ; aucun
+  pillard ne marche, ne frappe ni n'est touché pendant sa marque et sa sortie, et
+  la marque n'a jamais la matière ni la couleur du danger. Un héros immobile,
+  dans le cercle comme à sa place de départ, n'est pas touché avant
+  `tempsAvantLePremierCoupDeLaPremiereSalle` temps ; la même salle, sa première
+  vague par le sud et partie un temps plus tôt, frappe sous ce plancher.
 - `SallesDesOrguesTests` juge de même le dossier des douze salles des Orgues :
   douze fichiers aux noms attendus, chacun accepté par le cœur avec les types
   du catalogue et les entrées de la scène ; onze fichiers, un fichier mal nommé,
@@ -7278,6 +7407,17 @@ ennemi) ; si le tireur, qui tire de 9 m, tire de
 trop loin pour qu'on le voie à l'écran ; si sept ennemis font une salle trop
 courte ; si les portes ouvertes se trouvent sans lire ; si le panneau des
 commandes lui manque une fois la run partie.
+
+**La salle des pillards, dans le build figé.** Il entre dans le cercle et ne
+doit jamais attendre : deux secondes après l'ouverture (2 à 2,5 s après son
+entrée dans le cercle, la salle s'ouvrant sur le temps qui suit), trois pillards
+sont sortis de la neige et courent. Il dit si les pillards pressent sans qu'il cesse de lire leurs
+attaques (deux au plus annoncent ensemble, les autres tournent autour de lui) ;
+si les marques froides se lisent comme une sortie à venir ; si la salle dure ce
+qu'il faut ; si 5,5 m/s, l'annonce d'un temps, l'écart de 1,8 m autour de lui et
+la vitesse de 1,5 m/s de ceux qui tournent font la bonne pression. Le corps du
+pillard est encore le corps d'essai, qui monte du sol sans geste propre, et
+dont la marche est calée pour 3,5 m/s : celui de Meshy viendra avec les corps.
 
 ## La mort et la relance
 
@@ -8826,6 +8966,7 @@ font exactement 375.
 ```
 lieu <nom>
 serie <salles jouées> : <salle> …
+premiere <salle>
 gain salle <cuivre>
 gain cuivre <cuivre>
 prix <rareté> <cuivre>
@@ -8837,8 +8978,9 @@ butin <contraintes> : commun <poids> rare <poids> legendaire <poids>
 
 | ligne | unité | sens |
 |---|---|---|
-| `lieu` | un nom, une ligne par lieu | ouvre un lieu : les lignes `serie` et `boss` qui suivent sont à lui, jusqu'au `lieu` suivant |
+| `lieu` | un nom, une ligne par lieu | ouvre un lieu : les lignes `serie`, `premiere` et `boss` qui suivent sont à lui, jusqu'au `lieu` suivant |
 | `serie` | salles, un entier ≥ 1, au plus le nombre de salles listées ; puis des noms | une série : combien de salles elle joue, tirées sans remise dans sa liste |
+| `premiere` | un nom de salle de la première série du lieu, une fois au plus par lieu | la salle qui ouvre toute run du lieu ; sans la ligne, la première salle se tire comme les autres |
 | `gain salle` | cuivre, un entier ≥ 0 | le cuivre gagné par salle nettoyée |
 | `gain cuivre` | cuivre, un entier ≥ 0 | le cuivre gagné en plus derrière une porte « cuivre » |
 | `prix` | cuivre, un entier ≥ 0, une ligne par rareté | le prix à l'étal d'un objet de cette rareté |
@@ -8854,14 +8996,22 @@ en lettres, chiffres, tirets et tirets bas. Un nom de salle n'apparaît qu'une
 fois dans tout le fichier : aucune salle ne revient dans une run. Un nom de lieu
 s'écrit de même.
 
+**La première salle.** La ligne `premiere <salle>` nomme la salle qui ouvre
+toute run du lieu : l'une de sa première série, où que la ligne soit écrite
+dans le lieu. **Sans elle, rien ne change**, graine pour graine. Le fichier de
+run du jeu fait ouvrir chaque run par `serie-1-salle-1`, la salle des pillards
+(« Les douze salles de la run ») ; les fichiers d'essai du cœur n'en ont pas.
+
 **Les lieux.** Une run se joue dans un lieu. La ligne `lieu <nom>` en ouvre un :
-les lignes `serie` et `boss` qui la suivent sont à ce lieu, jusqu'au `lieu`
-suivant, et chaque lieu a donc ses séries, ses haltes et son boss. **Les gains,
+les lignes `serie`, `premiere` et `boss` qui la suivent sont à ce lieu, jusqu'au
+`lieu` suivant, et chaque lieu a donc ses séries, sa première salle, ses haltes
+et son boss. **Les gains,
 les prix, `garde`, les contraintes et les lignes `butin` restent communs à tous
 les lieux**, où qu'ils soient écrits dans le fichier. Un lieu joue au moins une
 série, et au plus un boss. **Un fichier sans ligne `lieu` se lit comme avant**,
 run pour run et graine pour graine : un seul lieu, sans nom. Dans un fichier qui
-a des lieux, aucune série ni aucun boss ne vient avant le premier.
+a des lieux, aucune série, aucune première salle ni aucun boss ne vient avant
+le premier.
 
 Le fichier d'essai, `coeur/runs/essai.txt`, sert aux tests et au relevé :
 trois séries de quatre salles, chacune tirée dans sa liste de six, puis le boss
@@ -8885,13 +9035,18 @@ aucune ligne n'est en cause). Il n'est jamais corrigé en silence. Sont refusés
 - un fichier introuvable ; un fichier vide (ni série ni réglage) ; un fichier
   sans série ;
 - une clé inconnue, majuscule comprise (un fichier de run n'a que des lignes
-  `lieu`, `serie`, `gain`, `prix`, `boss`, `garde`, `contrainte` et `butin`), ou
-  une ligne sans clé ;
+  `lieu`, `serie`, `premiere`, `gain`, `prix`, `boss`, `garde`, `contrainte` et
+  `butin`), ou une ligne sans clé ;
 - un lieu sans nom ou avec deux noms, mal écrit, nommé deux fois (le refus donne
   la ligne du premier) ; un lieu sans série (le refus donne la ligne du lieu) ; une
-  série ou un boss avant le premier lieu d'un fichier qui en a (le refus donne la
-  ligne de cette série ou de ce boss) ; deux boss dans un lieu (le refus donne la
-  ligne du premier) ;
+  série, une première salle ou un boss avant le premier lieu d'un fichier qui en
+  a (le refus donne la ligne de cette série, de cette première salle ou de ce
+  boss) ; deux boss dans un lieu (le refus donne la ligne du premier) ;
+- une première salle sans nom ou avec deux noms, mal écrite, déclarée deux fois
+  dans un lieu (le refus donne la ligne de la seconde et nomme la première), ou
+  qui n'est pas de la première série de son lieu : nommée dans une autre série,
+  dans un autre lieu, ou nulle part (le refus donne la ligne de la déclaration et
+  liste la première série) ;
 - une série vide (aucune salle après « : »), sans « : », qui ne dit pas combien
   de salles elle joue, avec deux nombres, au nombre illisible (des lettres, un
   décimal), qui joue moins d'une salle, ou qui demande plus de salles qu'elle
@@ -8942,6 +9097,14 @@ butin.
   pour graine, la même.
 - **Les séries se jouent dans l'ordre du fichier.** Les salles de chaque série
   sont tirées sans remise dans sa liste, au départ de la run.
+- **La première salle déclarée ouvre la run.** La première série est tirée
+  comme sans déclaration, le hasard consommé de même ; puis la salle déclarée
+  change de place avec celle qui était en tête, ou la remplace si la série ne
+  l'avait pas tirée (une série qui joue moins de salles qu'elle n'en liste). Les
+  autres salles de la série restent tirées, et le reste de la run (les séries
+  suivantes, les objets, les portes, les étals) est, graine pour graine, celui
+  de la run sans déclaration. L'épreuve compte comme une faute une run qui ne
+  s'ouvre pas sur la salle déclarée.
 - **Une salle nettoyée paie** le gain de la salle, plus le gain du cuivre si sa
   porte promettait du cuivre, et **pose sur le seuil l'objet que sa porte
   promettait**, tiré à cet instant (« Le tirage d'un emplacement »). Sur le
@@ -9467,13 +9630,15 @@ un objet de ceux qu'il porte à la fin d'une run (`garde 1`). Chaque série nomm
 les quatre salles livrées de sa série (« Les douze salles de la run ») et les
 joue toutes, dans l'ordre que le cœur tire pour la graine.
 
-- **`lieu fonderie`** a les trois séries de `Salles/Run/` et la ligne
-  `boss BossDuJeu` : le boss est nommé par son fichier
+- **`lieu fonderie`** a les trois séries de `Salles/Run/`, la ligne
+  `premiere serie-1-salle-1` et la ligne `boss BossDuJeu`. Toute run s'ouvre
+  sur la salle des pillards, et les trois autres salles de la première série se
+  tirent après elle. Le boss est nommé par son fichier
   (`unity/Assets/Larsen/Boss/BossDuJeu.txt`), comme une salle, et la run le joue
   après sa troisième halte. Trois haltes.
 - **Le fichier complet**, à deux lieux, est gardé hors du build, sous
   `unity/Assets/Larsen/Run/RunDesDeuxLieux.txt` : aucune scène ne le référence, et
-  il est égal à `coeur/runs/essai-lieux.txt`. Il a la fonderie, comme ci-dessus,
+  il est égal à `coeur/runs/essai-lieux.txt`, à la ligne `premiere` près. Il a la fonderie, comme ci-dessus,
   puis **`lieu orgues`**, trois séries de quatre, `orgues-1-1` à `orgues-3-4`, les
   douze salles de `Salles/Orgues/`, et la ligne **`boss BossDesOrgues`** : le
   sonneur, nommé par son fichier (`unity/Assets/Larsen/Boss/BossDesOrgues.txt`).
@@ -9484,12 +9649,14 @@ joue toutes, dans l'ordre que le cœur tire pour la graine.
 
 Avec un seul lieu, la borne des lieux ne se dresse jamais dans le build (« Les
 lieux en scène »). La run de la fonderie est, graine pour graine, celle d'avant :
-les mêmes salles, les mêmes objets sur les seuils, les mêmes étals, les mêmes
-portes et le même boss.
+les mêmes objets sur les seuils, les mêmes étals, les mêmes portes, les mêmes
+salles en séries 2 et 3 et le même boss ; seule la place des salles de la
+première série change, `serie-1-salle-1` en tête.
 
 Un test garde le fichier du jeu accepté avec les douze salles de la fonderie et le
 premier boss de la scène, et le compare à la fonderie du fichier complet : mêmes
-séries, mêmes salles dans le même ordre, même boss, trois haltes, et mêmes
+séries, mêmes salles dans le même ordre, même première salle (`serie-1-salle-1`),
+même boss, trois haltes, et mêmes
 chiffres (gains, prix, `garde`, contraintes et poids du butin). Un autre garde le
 fichier complet accepté avec les vingt-quatre fichiers de salle et les deux boss
 de la scène, et le compare à `coeur/runs/essai-lieux.txt` : les deux mêmes
@@ -9925,6 +10092,13 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
   eux, épinglé dans `coeur/Larsen.Coeur.Tests/Recits/`. Sur 300 graines, le
   joueur qui tombe fait les choix d'un joueur qui ne tombe pas jusqu'à sa chute,
   et l'échantillon compte des chutes en salle, au boss et des runs menées au bout.
+  La première salle (rouge d'abord) : le fichier d'essai qui déclare
+  `premiere forge-froide` s'ouvre sur elle pour 200 graines sur 200, chacune des
+  cinq autres salles de la série vient en deuxième au fil des graines, l'échange
+  et le remplacement sont tous deux essayés, et chaque récit passe l'épreuve ;
+  graine pour graine, son récit est celui du fichier sans déclaration aux noms
+  des salles de la première série près, et au moins un récit change. L'épreuve
+  voit un récit qui ne s'ouvre pas sur la salle déclarée.
 - `Garde` (rouge d'abord) : sans choix, la run finie garde le plus rare des
   objets portés, à rareté égale celui du premier emplacement, sur 200 graines
   dont certaines ont des égalités. Le héros tombé en salle garde le plus rare, et
@@ -9949,7 +10123,10 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- suite [run [objets [graine]]]
   prix ; acheter puis reprendre redonne l'état de départ ; la mort vide la
   bourse et l'équipement.
 - `RunRefusee` : la lecture du fichier d'essai et du format ; un cas par refus,
-  avec sa raison et sa ligne.
+  avec sa raison et sa ligne. La première salle se lit dans le lieu qui la
+  déclare, où qu'elle y soit écrite ; une salle de la deuxième série, d'un autre
+  lieu ou inconnue, une déclaration en double, sans nom, à deux noms, mal écrite
+  ou avant le premier lieu est refusée.
 - `Tirage` : le tirage d'un emplacement ne rend que ses objets ni portés ni
   réservés ; sur 10 000 tirages, la part de chaque rareté suit les poids des
   raretés restantes, à 2 points, quand le légendaire est porté et quand les
@@ -10242,8 +10419,9 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     dit « Contraintes : coups lourds, halte seche » avant le cercle puis pendant
     la run ; la rangée des quatre contraintes tient sur une seule rangée aux
     quatre tailles d'écran.
-- `SallesDeLaRunTests` : le répit de 12 temps tient sur les douze salles avec la
-  contrainte qui presse les vagues, lue dans le fichier de run du jeu.
+- `SallesDeLaRunTests` : le répit de 12 temps tient sur les onze salles après la
+  première, et celui de la première salle sur elle, avec la contrainte qui presse
+  les vagues, lue dans le fichier de run du jeu.
 - `PlaceDesEcransDeLaRunTests`, les pierres des contraintes : aux quatre tailles,
   depuis la place de départ, chaque pierre se voit en entier, sous aucun écran,
   sans couvrir le héros ni, à l'œil, les deux cercles ; au sol, aucune ne coupe
@@ -10548,7 +10726,7 @@ rien ajouter au jeu. Le décor est lu dans
   la porte du boss, pose dans chaque salle le décor de son fichier, ses places
   dans l'ordre de la donnée ; chaque passage tient ses temps, la veilleuse ne se
   voit qu'aux haltes, et le répit de `tempsAvantLePremierCoup` temps tient dans
-  chaque salle, le héros immobile à la place où le jeu le ramène après une porte.
+  chaque salle (celui de `tempsAvantLePremierCoupDeLaPremiereSalle` dans la première), le héros immobile à la place où le jeu le ramène après une porte.
 - **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors et
   `feuxParSalleAuPlus` feux ; les suivants ne se posent pas. Le plafond des feux
   ne dépasse jamais les lumières qu'un objet reçoit dans le pipeline de rendu
@@ -10654,7 +10832,8 @@ ce tableau égal à l'asset.
   chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre
   de la donnée ; le héros, immobile à la place de départ de la première scène du
   build (là où le jeu le ramène après une porte), n'est pas touché avant
-  `tempsAvantLePremierCoup` temps après l'ouverture, puis la salle est nettoyée ;
+  `tempsAvantLePremierCoup` temps après l'ouverture (`tempsAvantLePremierCoupDeLaPremiereSalle`
+  dans la première salle de la run, celle que son lieu déclare), puis la salle est nettoyée ;
   la veilleuse ne s'y voit pas. Elle se voit à chaque halte. Chaque passage, relevé
   image par image, est jugé par le juge de `PassageDUnePorteTests` sur
   `tempsDeFermeture` et `tempsDOuverture`. Les salles traversées sont autant que la

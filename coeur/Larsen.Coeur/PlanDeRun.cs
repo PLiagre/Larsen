@@ -29,8 +29,9 @@ namespace Larsen.Coeur
     }
 
     /// <summary>
-    /// Un lieu de la run : son nom, ses séries dans l'ordre où on les joue, son boss facultatif, et la ligne du texte
-    /// qui le nomme, comptée à partir de 1. Un fichier sans ligne <c>lieu</c> a un seul lieu, sans nom, à la ligne -1.
+    /// Un lieu de la run : son nom, ses séries dans l'ordre où on les joue, son boss facultatif, sa première salle
+    /// facultative, et la ligne du texte qui le nomme, comptée à partir de 1. Un fichier sans ligne <c>lieu</c> a un
+    /// seul lieu, sans nom, à la ligne -1.
     /// </summary>
     public sealed class LieuDeRun
     {
@@ -44,6 +45,12 @@ namespace Larsen.Coeur
         /// <summary>Le boss que la run de ce lieu affronte après sa dernière halte ; <c>null</c> sans ligne <c>boss</c>.</summary>
         public string? Boss { get; }
 
+        /// <summary>
+        /// La salle qui ouvre toute run de ce lieu, l'une de sa première série ; <c>null</c> sans ligne <c>premiere</c> :
+        /// la première salle se tire comme les autres.
+        /// </summary>
+        public string? PremiereSalle { get; }
+
         /// <summary>Les salles jouées dans une run de ce lieu.</summary>
         public int NombreDeSalles { get; }
 
@@ -52,11 +59,12 @@ namespace Larsen.Coeur
 
         public int Ligne { get; }
 
-        internal LieuDeRun(string? nom, SerieDeRun[] series, string? boss, int ligne)
+        internal LieuDeRun(string? nom, SerieDeRun[] series, string? boss, string? premiereSalle, int ligne)
         {
             Nom = nom;
             _series = series;
             Boss = boss;
+            PremiereSalle = premiereSalle;
             Ligne = ligne;
             int salles = 0;
             foreach (SerieDeRun serie in series)
@@ -98,7 +106,7 @@ namespace Larsen.Coeur
     /// sa raison et sa ligne.
     /// </summary>
     /// <remarks>
-    /// Les séries et le boss appartiennent à un lieu (<see cref="Lieux"/>) : chaque ligne <c>lieu</c> ouvre le sien, et une
+    /// Les séries, le boss et la première salle appartiennent à un lieu (<see cref="Lieux"/>) : chaque ligne <c>lieu</c> ouvre le sien, et une
     /// run se joue dans un seul. Les gains, les prix, la garde, les contraintes et le butin sont communs à tous les lieux.
     /// Un fichier sans ligne <c>lieu</c> a un seul lieu, sans nom. <see cref="Series"/>, <see cref="Boss"/>,
     /// <see cref="Haltes"/> et <see cref="NombreDeSalles"/> sont ceux du premier lieu.
@@ -117,6 +125,7 @@ namespace Larsen.Coeur
         public const string CleContrainte = "contrainte";
         public const string CleButin = "butin";
         public const string CleLieu = "lieu";
+        public const string ClePremiere = "premiere";
         public const string MotSalle = "salle";
         public const string MotCuivre = "cuivre";
         public const char Separateur = ':';
@@ -151,6 +160,9 @@ namespace Larsen.Coeur
         /// run finit après sa dernière série.
         /// </summary>
         public string? Boss => _lieux[0].Boss;
+
+        /// <summary>La salle qui ouvre toute run du premier lieu ; <c>null</c> sans ligne <c>premiere</c>.</summary>
+        public string? PremiereSalle => _lieux[0].PremiereSalle;
 
         /// <summary>Les salles jouées dans toute une run du premier lieu.</summary>
         public int NombreDeSalles => _lieux[0].NombreDeSalles;
@@ -388,7 +400,7 @@ namespace Larsen.Coeur
                     {
                         if (lieux.Count == 0 && sansNom.PremiereLigne > 0)
                         {
-                            throw new RunRefusee($"{sansNom.PremiereChose} vient avant le premier lieu, ligne {numero} : dans un fichier qui a des lieux, chaque {CleSerie} et chaque {CleBoss} suivent la ligne {CleLieu} de leur lieu", sansNom.PremiereLigne);
+                            throw new RunRefusee($"{sansNom.PremiereChose} vient avant le premier lieu, ligne {numero} : dans un fichier qui a des lieux, chaque {CleSerie}, chaque {CleBoss} et chaque {ClePremiere} suivent la ligne {CleLieu} de leur lieu", sansNom.PremiereLigne);
                         }
                         string[] mots = Mots(ligne);
                         if (mots.Length != 2)
@@ -496,6 +508,26 @@ namespace Larsen.Coeur
                         enCours.LigneDuBoss = numero;
                         break;
                     }
+                    case ClePremiere:
+                    {
+                        string[] mots = Mots(ligne);
+                        if (mots.Length != 2)
+                        {
+                            throw new RunRefusee($"{ClePremiere} attend un seul nom de salle : « {ClePremiere} <salle> »", numero);
+                        }
+                        if (!EstUnNom(mots[1]))
+                        {
+                            throw new RunRefusee($"la première salle « {mots[1]} » est mal écrite : des lettres, des chiffres, des tirets et des tirets bas", numero);
+                        }
+                        if (enCours.Premiere != null)
+                        {
+                            throw new RunRefusee($"la première salle est déclarée deux fois, déjà « {enCours.Premiere} » à la ligne {enCours.LigneDeLaPremiere} : une run s'ouvre sur une seule salle", numero);
+                        }
+                        enCours.Noter(numero, $"la première salle « {mots[1]} »");
+                        enCours.Premiere = mots[1];
+                        enCours.LigneDeLaPremiere = numero;
+                        break;
+                    }
                     case CleGarde:
                     {
                         string[] mots = Mots(ligne);
@@ -526,7 +558,7 @@ namespace Larsen.Coeur
                         break;
                     }
                     default:
-                        throw new RunRefusee($"la clé « {gauche[0]} » est inconnue : un fichier de run n'a que des lignes {CleLieu}, {CleSerie}, {CleGain}, {ClePrix}, {CleBoss}, {CleGarde}, {CleContrainte} et {CleButin}", numero);
+                        throw new RunRefusee($"la clé « {gauche[0]} » est inconnue : un fichier de run n'a que des lignes {CleLieu}, {CleSerie}, {ClePremiere}, {CleGain}, {ClePrix}, {CleBoss}, {CleGarde}, {CleContrainte} et {CleButin}", numero);
                 }
             }
 
@@ -545,6 +577,11 @@ namespace Larsen.Coeur
             else if (sansNom.Series.Count == 0)
             {
                 throw new RunRefusee($"aucune série : une run joue au moins une ligne {CleSerie}");
+            }
+            List<LieuEnLecture> enLecture = lieux.Count > 0 ? lieux : new List<LieuEnLecture> { sansNom };
+            foreach (LieuEnLecture lieu in enLecture)
+            {
+                PremiereDeLaPremiereSerie(lieu);
             }
             if (gainParSalle < 0)
             {
@@ -566,9 +603,9 @@ namespace Larsen.Coeur
                 throw new RunRefusee($"des lignes {CleButin} sans contrainte : le meilleur butin paie des contraintes prises, et le fichier n'en déclare aucune", lignesDuButin[0].Ligne);
             }
             var lus = new List<LieuDeRun>();
-            foreach (LieuEnLecture lieu in lieux.Count > 0 ? lieux : new List<LieuEnLecture> { sansNom })
+            foreach (LieuEnLecture lieu in enLecture)
             {
-                lus.Add(new LieuDeRun(lieu.Nom, lieu.Series.ToArray(), lieu.Boss, lieu.Ligne));
+                lus.Add(new LieuDeRun(lieu.Nom, lieu.Series.ToArray(), lieu.Boss, lieu.Premiere, lieu.Ligne));
             }
             return new PlanDeRun(lus.ToArray(), gainParSalle, gainDuCuivre, prix, garde, contraintes.ToArray(), lignesDuButin.ToArray());
         }
@@ -586,6 +623,10 @@ namespace Larsen.Coeur
             public string? Boss { get; set; }
 
             public int LigneDuBoss { get; set; }
+
+            public string? Premiere { get; set; }
+
+            public int LigneDeLaPremiere { get; set; }
 
             // La ligne d'un second boss du lieu sans nom ; 0 sans elle.
             public int SecondBoss { get; set; }
@@ -616,6 +657,22 @@ namespace Larsen.Coeur
             if (lieu.Series.Count == 0)
             {
                 throw new RunRefusee($"le lieu « {lieu.Nom} » n'a aucune série : un lieu joue au moins une ligne {CleSerie}", lieu.Ligne);
+            }
+        }
+
+        // La première salle déclarée d'un lieu est l'une de sa première série, où qu'elle soit déclarée dans le lieu : le
+        // refus donne la ligne de la déclaration.
+        private static void PremiereDeLaPremiereSerie(LieuEnLecture lieu)
+        {
+            if (lieu.Premiere == null || lieu.Series.Count == 0)
+            {
+                return;
+            }
+            IReadOnlyList<string> salles = lieu.Series[0].Salles;
+            if (!Contient(salles, lieu.Premiere))
+            {
+                string ou = lieu.Nom == null ? "" : $" du lieu « {lieu.Nom} »";
+                throw new RunRefusee($"la première salle « {lieu.Premiere} » n'est pas de la première série{ou} ({string.Join(", ", salles)}) : une run s'ouvre dans sa première série", lieu.LigneDeLaPremiere);
             }
         }
 

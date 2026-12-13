@@ -299,7 +299,13 @@ namespace Larsen.Captures
 
             // Des ennemis de la première tombent jusqu'à ce qu'il en reste assez peu : la deuxième entre aussitôt.
             var deuxieme = salle.Donnees.Vagues[1];
-            while (salle.EnnemisVivants > deuxieme.EnnemisRestants) Abattre(salle.Ennemis[0], controle);
+            while (salle.EnnemisVivants > deuxieme.EnnemisRestants)
+            {
+                // Un ennemi encore dans la neige ne se touche pas : seuls ceux qui en sont sortis tombent.
+                var cible = salle.Ennemis.FirstOrDefault(e => e.Touchable);
+                if (cible == null) throw new InvalidOperationException("aucun ennemi de la première vague ne se touche : elle est encore dans la neige");
+                Abattre(cible, controle);
+            }
             int restes = salle.EnnemisVivants;
             source.TempsDsp = horloge.Depart + (tempsDeLaPremiere + 1) * duree;
             yield return null;
@@ -372,7 +378,10 @@ namespace Larsen.Captures
 
             // Tout ce qui vit tombe, image après image : les vagues qui restent entrent, puis tombent à leur tour. La porte
             // reste fermée tant qu'un ennemi vit ou qu'une vague n'est pas partie.
-            for (int tour = 0; tour < salle.NombreDeVagues + 2 && salle.Etat == EtatDeLaSalle.Combat; tour++)
+            // Un ennemi encore dans la neige ne se touche pas : chaque vague peut demander, en plus de son temps, ceux de sa
+            // sortie.
+            int neige = salle.catalogue.types.Max(t => t.tempsDeLaMarque + t.tempsDeLaSortie);
+            for (int tour = 0; tour < salle.NombreDeVagues * (1 + neige) + 2 && salle.Etat == EtatDeLaSalle.Combat; tour++)
             {
                 if (porte.Ouverte) throw new InvalidOperationException("la porte s'ouvre alors que la salle est en combat");
                 foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi, controle);

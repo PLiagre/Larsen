@@ -18,17 +18,18 @@ namespace Larsen.Tests
     //     jugé n'est jamais lu par un cas par fichier : un dossier vide ne donnerait aucun cas, et le test passerait.
     //   - `FautesDesBornes` lit les bornes dans les fichiers : le nombre de vagues et d'ennemis, les types de la série, la
     //     première vague au temps de la règle (et par le nord, si le dossier le veut), la dernière au plus tard au temps de la
-    //     règle.
+    //     règle. La première salle de la run (`NomDeLaPremiere`) a ses propres bornes, sa première vague toujours par le nord.
     //   - `FautesDuTableau` compare le tableau de docs/REGLES.md à ce que le cœur lit dans chaque fichier, cellule par cellule.
     //   - Le répit : chaque salle jouée aux mesures de l'arène (`SalleLivreeEnEssai`), au tempo du dossier, laisse un héros
-    //     immobile sans coup pendant `tempsAvantLePremierCoup` temps ; et sa première vague avancée au-delà de sa marge tombe
-    //     sous ce plancher.
+    //     immobile sans coup pendant `tempsAvantLePremierCoup` temps (la première salle de la run, pendant le sien,
+    //     `tempsAvantLePremierCoupDeLaPremiereSalle`) ; et la première vague de chaque autre salle, avancée au-delà de sa
+    //     marge, tombe sous ce plancher.
     public sealed class DouzeSalles
     {
         public const int SERIES = 3;
         public const int SALLES_PAR_SERIE = 4;
         public const int NOMBRE_DE_SALLES = SERIES * SALLES_PAR_SERIE;
-        // La règle : la première vague part 8 temps après l'ouverture.
+        // La règle : la première vague part 8 temps après l'ouverture, sauf dans la première salle de la run.
         public const int PREMIERE_VAGUE_APRES = 8;
         // La règle : la dernière vague part au plus tard 64 temps après l'ouverture.
         public const int DERNIERE_VAGUE_AU_PLUS_TARD = 64;
@@ -65,6 +66,16 @@ namespace Larsen.Tests
         public double Tempo;
         // Vrai pour une première vague trop lente pour frapper si tôt : sa salle n'est pas avancée au-delà de sa marge.
         public Func<IEnumerable<string>, bool> PremiereVagueTropLente = _ => false;
+        // La salle qui ouvre toute run, à part des bornes de sa série : le nom de son fichier, nul sans salle à part. Elle a
+        // ses vagues, ses ennemis, le délai de sa première vague (qui n'entre que par le nord), et son propre répit,
+        // `tempsAvantLePremierCoupDeLaPremiereSalle` ; elle n'est pas avancée au-delà de sa marge, sa preuve de répit qui
+        // échoue est dans `PremiereSalleTests`.
+        public string NomDeLaPremiere;
+        public (int vagues, int ennemis, int premiereVagueApres) BornesDeLaPremiere;
+
+        // Le répit que la salle `nom` doit laisser au héros immobile : le sien pour la première salle, celui des salles sinon.
+        public int Plancher(string nom, ReglagesDeLaSalle reglages) =>
+            nom == NomDeLaPremiere ? reglages.tempsAvantLePremierCoupDeLaPremiereSalle : reglages.tempsAvantLePremierCoup;
 
         public static List<string> TypesDuCatalogue() => TroisEnnemisTests.CatalogueLivre().Noms();
 
@@ -157,6 +168,11 @@ namespace Larsen.Tests
             var lues = Lues(dossier, types, entrees);
             foreach (var (nom, serie, rang, salle) in lues)
             {
+                if (nom == NomDeLaPremiere)
+                {
+                    fautes.AddRange(FautesDeLaPremiere(nom, serie, rang, salle));
+                    continue;
+                }
                 var bornes = Bornes[serie - 1];
                 int vagues = salle.Vagues.Count;
                 if (vagues < bornes.vaguesMin || vagues > bornes.vaguesMax)
@@ -176,6 +192,29 @@ namespace Larsen.Tests
                     fautes.Add(nom + " : la dernière vague part au plus tard au temps " + auPlusTard[auPlusTard.Count - 1] + ", après le temps " + DERNIERE_VAGUE_AU_PLUS_TARD);
             }
             if (lues.Count == 0) fautes.Add("aucune salle lue dans " + dossier + " : les bornes ne prouvent rien");
+            return fautes;
+        }
+
+        // Les bornes de la première salle : ses vagues, ses ennemis, ses types (ceux de sa série), sa première vague à son
+        // délai et par le nord, sa dernière vague au plus tard au temps de la règle.
+        List<string> FautesDeLaPremiere(string nom, int serie, int rang, Salle salle)
+        {
+            var fautes = new List<string>();
+            var bornes = BornesDeLaPremiere;
+            if (salle.Vagues.Count != bornes.vagues)
+                fautes.Add(nom + " : " + salle.Vagues.Count + " vagues, la première salle de la run en veut " + bornes.vagues);
+            if (salle.NombreDEnnemis != bornes.ennemis)
+                fautes.Add(nom + " : " + salle.NombreDEnnemis + " ennemis, la première salle de la run en veut " + bornes.ennemis);
+            fautes.AddRange(FautesDesTypes(serie, rang, TypesDe(salle)).Select(f => nom + " : " + f));
+            if (salle.Vagues[0].TempsApres != bornes.premiereVagueApres)
+                fautes.Add(nom + " : la première vague part " + salle.Vagues[0].TempsApres + " temps après l'ouverture au lieu de " + bornes.premiereVagueApres);
+            foreach (var ennemi in salle.Vagues[0].Ennemis.Where(e => e.Entree == null || !e.Entree.StartsWith(NORD, StringComparison.Ordinal)))
+                fautes.Add(nom + " : la première vague fait entrer un " + ennemi.Type + " par " + (ennemi.Entree ?? "une entrée au choix") + ", hors du nord");
+            var auPlusTard = salle.DepartsAuPlusTard();
+            if (auPlusTard.Any(t => t < 0))
+                fautes.Add(nom + " : une vague ne part jamais seule : la salle s'arrête sur un joueur qui fuit");
+            else if (auPlusTard[auPlusTard.Count - 1] > DERNIERE_VAGUE_AU_PLUS_TARD)
+                fautes.Add(nom + " : la dernière vague part au plus tard au temps " + auPlusTard[auPlusTard.Count - 1] + ", après le temps " + DERNIERE_VAGUE_AU_PLUS_TARD);
             return fautes;
         }
 
@@ -402,8 +441,9 @@ namespace Larsen.Tests
                 {
                     var releve = Jouer(salle.Value, reglages, auDepart, chiffres);
                     string lieu = auDepart ? "héros à sa place de départ" : "héros dans le cercle";
-                    TestContext.WriteLine(salle.Key + " (" + lieu + ", délais ×" + chiffres.FacteurDeDelai + ") : " + releve + " ; plancher " + reglages.tempsAvantLePremierCoup + " temps");
-                    fautes.AddRange(PremierCoupTests.Fautes(releve, reglages.tempsAvantLePremierCoup).Select(f => salle.Key + " (" + lieu + ") : " + f));
+                    int plancher = Plancher(salle.Key, reglages);
+                    TestContext.WriteLine(salle.Key + " (" + lieu + ", délais ×" + chiffres.FacteurDeDelai + ") : " + releve + " ; plancher " + plancher + " temps");
+                    fautes.AddRange(PremierCoupTests.Fautes(releve, plancher).Select(f => salle.Key + " (" + lieu + ") : " + f));
                 }
             }
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
@@ -426,6 +466,7 @@ namespace Larsen.Tests
             int essayees = 0;
             foreach (var salle in Livrees().OrderBy(s => s.Key, StringComparer.Ordinal))
             {
+                if (salle.Key == NomDeLaPremiere) continue;
                 var lue = Salle.Lire(salle.Value, types, ENTREES);
                 if (PremiereVagueTropLente(lue.Vagues[0].Ennemis.Select(e => e.Type))) continue;
                 Assert.That(premiere.IsMatch(salle.Value), Is.True, salle.Key + " : la première vague n'a pas de délai « apres » à changer");

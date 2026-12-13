@@ -40,11 +40,27 @@ namespace Larsen
         [Tooltip("m, de centre à centre : tant que le héros reste plus loin, l'ennemi attend à sa place ; un coup reçu l'éveille aussi")]
         public float porteeDEveil;
 
+        [Header("La sortie de la neige")]
+        [Tooltip("temps : à son entrée, sa marque se voit au sol ce nombre de temps avant qu'il sorte ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public int tempsDeLaMarque;
+        [Tooltip("temps : puis il sort du sol en ce nombre de temps, sans marcher, frapper ni se laisser toucher ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public int tempsDeLaSortie;
+        [Tooltip("m : le rayon de la marque au sol, froide, jamais la couleur du danger ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public float rayonDeLaMarque;
+
         [Header("Approche")]
         [Tooltip("m/s : l'ennemi marche droit sur le héros")]
         public float vitesseDApproche;
         [Tooltip("m, de centre à centre : à cette distance du héros, l'ennemi s'arrête et annonce son coup")]
         public float porteeDeDeclenchement;
+
+        [Header("À plusieurs")]
+        [Tooltip("m, de centre à centre : les ennemis de ce type, dans une salle, visent chacun une place autour du héros, à leur portée de déclenchement, écartées d'au moins ceci ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public float ecartAutourDuHeros;
+        [Tooltip("ennemis : au plus ce nombre d'ennemis de ce type annoncent leur coup en même temps dans une salle ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public int annoncesEnsemble;
+        [Tooltip("m/s : un ennemi à sa place qui ne peut pas annoncer passe à la place libre suivante autour du héros à cette vitesse ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public float vitesseEnTournant;
 
         [Header("Le coup")]
         [Tooltip("temps : l'annonce commence sur un temps et le coup frappe ce nombre de temps plus loin")]
