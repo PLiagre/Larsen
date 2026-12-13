@@ -133,6 +133,16 @@ namespace Larsen.Tests
             Assert.That(MesureDeLaCadence.JugerLesEclats(120, 40, 3), Is.Empty);
         }
 
+        [Test]
+        public void UnReleveSansChiffreEcritEchoue()
+        {
+            var fautes = MesureDeLaCadence.JugerLesChiffres(0);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("aucun chiffre des dégâts écrit").And.Contain("ne prouve rien"), "la faute ne nomme pas les chiffres");
+            Assert.That(MesureDeLaCadence.JugerLesChiffres(-1), Is.Not.Empty, "un compte de chiffres écrits négatif passe");
+            Assert.That(MesureDeLaCadence.JugerLesChiffres(1), Is.Empty, "un chiffre écrit ne passe pas");
+        }
+
         static List<double> Images(int nombre, double duree) => Enumerable.Repeat(duree, nombre).ToList();
 
         [Test]

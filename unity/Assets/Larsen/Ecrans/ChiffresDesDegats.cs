@@ -63,6 +63,9 @@ namespace Larsen
         // Les chiffres vivants, du plus ancien au plus récent.
         public IReadOnlyList<ChiffreALEcran> Vivants => vivants;
 
+        // Le nombre de chiffres posés depuis la création, vivants ou non : la mesure en lit la différence entre deux instants.
+        public long Poses { get; private set; }
+
         // Le texte d'un coup porté : ses dégâts arrondis à l'entier.
         public static string TexteDUnCoupPorte(float degats) => Mathf.RoundToInt(degats).ToString();
 
@@ -86,6 +89,7 @@ namespace Larsen
             while (vivants.Count >= Mathf.Max(1, reglages.chiffresMaximaux)) vivants.RemoveAt(0);
             var nouveau = new ChiffreALEcran(cible, depart, texte, taille, couleur, Decalage(rang, reglages.decalageDeCoteDuChiffre));
             vivants.Add(nouveau);
+            Poses++;
             return nouveau;
         }
 

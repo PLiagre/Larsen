@@ -4004,16 +4004,25 @@ corps à squelette que la run peut en mettre à l'écran :
   vivant, la mesure ne commence pas (2). À la fin du relevé, la neige est
   toujours là et ses flocons sont encore vivants, sinon la mesure échoue : ses
   particules comptent dans ce que la caméra rend.
+- **Les chiffres des dégâts s'écrivent.** Le morceau de la scène prend, avant la
+  chauffe, des préférences neuves, sans le fichier du joueur : les chiffres des
+  dégâts sont affichés quoi qu'il ait choisi (« Les chiffres des dégâts »). Les
+  coups du héros sur les ennemis en écrivent ; le relevé compte ceux que le héros
+  a écrits (la différence de `ChiffresALEcran.Poses` entre le début et la fin du
+  relevé) et le plus de chiffres montrés ensemble à une image. La mesure échoue
+  si le héros n'a écrit aucun chiffre : leurs textes ne comptaient pas dans ce que
+  la caméra rend.
 - **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
   pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
   1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
   horloge audio qui n'a pas avancé de la moitié de la mesure (les corps
   n'étaient pas animés), un ennemi ou le héros hors du champ, un ennemi ou le
   héros sans squelette, un héros touché, un héros ou des ennemis qui n'ont pas
-  joué au moins deux gestes différents (le repos ne compte pas), ou une salle
-  qui se lance.
+  joué au moins deux gestes différents (le repos ne compte pas), un héros qui
+  n'a écrit aucun chiffre des dégâts, ou une salle qui se lance.
 - **Le relevé** dit le nombre de corps, le décor posé (ses décors, ses feux et
-  le nom de sa salle), la neige (ses flocons vivants au début et à la fin), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
+  le nom de sa salle), la neige (ses flocons vivants au début et à la fin), les
+  chiffres des dégâts (écrits, montrés ensemble au plus), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
   les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
@@ -4056,8 +4065,9 @@ moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
     son squelette » égaux à l'asset, une case changée dans l'un ou l'autre vue ;
     un fondu nul, une marge du fondu sous 1 dits ;
   - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, le
-    jugement des durées d'images, et celui des gestes du héros (aucun geste, ou
-    un seul, ne prouve rien) ;
+    jugement des durées d'images, celui des gestes du héros (aucun geste, ou
+    un seul, ne prouve rien) et celui des chiffres des dégâts (aucun chiffre
+    écrit ne prouve rien) ;
   - pour le héros sur son squelette, ses preuves sont dans « Le héros sur son
     squelette ».
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la
@@ -6797,6 +6807,28 @@ et le banc de réglage en montre trois : la durée, la montée, la taille.
   lisent le même jugement ; son chiffre dit les dégâts reçus.
 - La capture `-larsenScenario mannequin` (« b-chiffre-hors-du-temps ») : le nom
   tu, le chiffre « 15 » au-dessus du mannequin, hors de l'interface.
+- La capture `-larsenScenario chiffres`, regardée à l'œil, quatre photos, le temps
+  du jeu arrêté (un chiffre y reste plein) :
+  - « a-trois-coups-sur-le-mannequin » : la caméra approchée, le héros qui a porté
+    les trois coups de la suite hors du temps, le nom du mannequin tu, et les trois
+    chiffres vivants ensemble au-dessus de lui, chacun un peu plus monté que le
+    suivant : « 15 », « 15 », puis « 30 » plus gros et doré, hors du panneau des
+    commandes et du reste de l'interface ;
+  - « b-coup-recu-sur-le-heros » : le coup d'un pillard reçu, « −10 » en rouge clair
+    près du héros, hors de l'interface, la jauge de vie avec un carré éteint ;
+  - « c-pillards-et-leurs-zones » : la première salle lancée, quatre pillards autour
+    du héros (la salle en compte dix en trois vagues, jamais plus de quatre
+    ensemble), deux zones du danger visibles au sol ; un chiffre sur chaque pillard
+    qui lui trouve une place, dont un « 30 » doré, et « −10 » au-dessus du héros :
+    aucun ne coupe une zone ni l'interface ;
+  - « d-pause-sur-les-chiffres » : la pause ouverte sur sa ligne « Chiffres des
+    dégâts : affichés », choisie, sur des préférences neuves.
+  Chaque scénario échoue s'il ne voit pas ce qu'il montre : un chiffre manquant, au
+  mauvais texte, à la mauvaise taille ou teinte, hors de la photo, sur une zone qui
+  se voit ou sur un rectangle de l'interface ; un chiffre qui ne trouve aucune place ;
+  une cible hors de la photo ; moins de deux zones visibles ou de deux chiffres
+  montrés ; aucun chiffre doré montré ; une pause qui n'est pas sur la ligne des
+  chiffres, ou qui ne les dit pas affichés.
 
 ### Ce que le propriétaire essaie manette en main
 
@@ -7046,7 +7078,6 @@ De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
 ### Ses preuves
 
 - Des tests EditMode (`Larsen.Tests`) :
-- Des tests EditMode (`Larsen.Tests`) :
   - `LegendesDesCommandesTests`, les rangées : de la suite (trois appuis, trois
     coups) à la pause, chaque action du héros avec sa rangée ; une arme qui n'enchaîne
     pas montre un seul appui et un seul coup, entier comme replié ; chaque bouton dans
@@ -7136,19 +7167,38 @@ De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
   coupe un rectangle de l'interface ; le dernier, aussi si le panneau reste entier, si
   la rangée repliée ne se voit pas, si le texte n'est pas à son point du monde ou touche la
   ligne « Vie ».
-- La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
-  ennemi, le cercle de départ à droite du héros, le bandeau qui dit « Salle 1 sur
-  12 », le mannequin qui
-  porte son nom, le panneau entier en icônes et arrêté sous les trois
-  cases de l'équipement, « Vie » et les cinq carrés lisibles, la rangée
-  fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
-  mannequin d'un coup hors du temps, son nom tu et le chiffre « 15 » écrit au-dessus de lui ;
-  puis la salle lancée, un ennemi à
-  portée qui annonce son coup sur le héros, le panneau replié en une rangée d'icônes, le
-  bandeau qui dit « Salle 1 sur 12 · vague 1 dans N temps », combo affiché (le nombre flottant et la rangée
-  « Combo 6 » aux marques allumées), la zone entière visible et rien qui passe sur le
-  héros ; enfin la salle en combat sans l'ennemi, seule la rangée repliée au coin bas
-  gauche. La chute se photographie avec la mort (`-larsenScenario mort`).
+- La capture `-larsenScenario legendes`, regardée à l'œil, cinq photos avec la caméra
+  de jeu à sa distance de jeu :
+  - « arene-au-depart-a-la-manette » : l'arène au départ, sans ennemi, le cercle de
+    départ à droite du héros, le bandeau qui dit « Salle 1 sur 12 », le mannequin
+    qui porte son nom ; le panneau entier posé en icônes, sans aucune phrase, aux
+    boutons de la manette à lettres (A, B, X, Y, LB, RB, Start), aucun pictogramme
+    allumé, arrêté sous les trois cases de l'équipement, hors du disque de danger
+    et du cercle de départ ; « Vie » et les cinq carrés lisibles, la rangée fixe du
+    combo à « Combo 0 » sans marque allumée ;
+  - « arene-au-depart-au-clavier » : la même arène après une touche : les mêmes
+    rangées, les boutons devenus les touches et la souris (WASD, Espace, E, R, F,
+    Échap, la souris pour l'attaque et la parade), au même endroit ;
+  - « arene-au-depart-mannequin » : le héros qui a frappé le mannequin d'un coup
+    hors du temps, son nom tu et le chiffre « 15 » écrit au-dessus de lui, le
+    pictogramme du premier coup allumé dans le panneau ;
+  - « ennemi-a-portee » : la salle lancée, un ennemi à portée qui annonce son coup
+    sur le héros, le panneau replié en une rangée d'icônes, le bandeau qui dit
+    « Salle 1 sur 12 · vague 1 dans N temps », combo affiché (le nombre flottant et
+    la rangée « Combo 6 » aux marques allumées), la zone entière visible et rien qui
+    passe sur le héros ;
+  - « salle-en-combat-coup-allume » : la salle en combat sans l'ennemi, seule la
+    rangée repliée au coin bas gauche ; le héros lance un vrai coup, le temps du jeu
+    arrêté, et le pictogramme de ce coup, lui seul, est de l'or de l'allumage.
+  Chaque scénario échoue s'il ne voit pas ce qu'il montre : un panneau non
+  fabriqué, sans toutes ses icônes, qui porte une phrase, dont les boutons ne sont
+  pas ceux de la famille voulue (manette à lettres, clavier et souris), une icône
+  hors du panneau, un panneau qui monte jusqu'aux cases ou coupe un autre
+  rectangle de l'interface, qui couvre le héros, le disque de danger ou le cercle de
+  départ ; le dernier, aussi si la rangée repliée n'a pas toutes ses icônes dans la
+  photo, si un pictogramme reste allumé avant le coup, si l'icône allumée n'est pas
+  celle du coup lancé ou s'il y en a plusieurs. La chute se photographie avec la
+  mort (`-larsenScenario mort`).
 
 ### Ce que le propriétaire essaie manette en main
 
