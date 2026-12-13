@@ -38,16 +38,16 @@ namespace Larsen.Tests
             Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "arene-au-depart-mannequin", "ennemi-a-portee", "salle-en-combat" }));
         }
 
-        // Le nom entier à côté du panneau, puis la trace du coup, puis le nom en combat, le panneau replié : le premier
+        // Le nom entier à côté du panneau, puis le chiffre du coup, puis le nom en combat, le panneau replié : le premier
         // scénario du groupe pose le héros avant que le second ne frappe, et le troisième remet le nom avant de lancer la salle.
         [Test]
-        public void LeGroupeMannequinMontreLeNomLaTraceEtLeNomEnCombat()
+        public void LeGroupeMannequinMontreLeNomLeChiffreEtLeNomEnCombat()
         {
             var noms = Capture.ScenariosDuGroupe("mannequin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-nom-a-cote-du-panneau", "b-trace-hors-du-temps", "c-nom-en-combat" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-nom-a-cote-du-panneau", "b-chiffre-hors-du-temps", "c-nom-en-combat" }));
         }
 
-        // La salle attend, puis le mannequin garde la trace d'un coup, puis elle compte, puis le héros fait passer une entrée
+        // La salle attend, puis le mannequin porte le chiffre d'un coup, puis elle compte, puis le héros fait passer une entrée
         // allumée sous les jauges, puis sa première vague entre, puis sa deuxième, puis sa porte s'ouvre : chacun reprend la
         // salle que le précédent a laissée.
         [Test]

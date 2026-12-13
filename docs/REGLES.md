@@ -1139,13 +1139,13 @@ squelette »).
 
 **Le mannequin** encaisse sans riposter. Au-dessus de lui est écrit son nom
 (« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
-après la relance. Au premier coup, ce nom devient le nombre de coups reçus, ce
-qu'a valu le dernier et si ce coup était sur le temps (« 1 coup · dernier : 15,
-hors du temps », puis le deuxième coup de la suite, « 2 coups · dernier : 22, sur
-le temps ») ; quand aucun morceau ne juge le coup, la trace n'en dit rien de plus
-(« 1 coup · dernier : 15 »). La
-relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué au
-démarrage du jeu, jamais dans la scène en édition.
+après la relance. Au premier coup, le nom se tait : ce que vaut chaque coup
+s'écrit en chiffre au-dessus de lui, comme sur toute cible (« Les chiffres des
+dégâts » : « 15 », « 15 », puis « 30 » doré) ; plus aucune trace du dernier coup
+ne s'écrit. Il retient le nombre de coups reçus, ce qu'a valu le dernier et s'il
+était sur le temps. La relance remet les compteurs à zéro et réécrit le nom. Le
+texte est fabriqué au démarrage du jeu, jamais dans la scène en édition ; sans
+réglages posés sur le mannequin, aucun nom ne s'écrit.
 
 **Face à un boss, le mannequin se retire.** À l'image où un boss est engagé, par
 son cercle ou par la porte de la run, à la fonderie comme aux Orgues, le mannequin
@@ -1164,11 +1164,11 @@ fonction de son écran, jamais d'un chiffre recopié. Le panneau replié ne reti
 plus rien : en combat, le texte reste près de son point, au-dessus du mannequin,
 même là où le panneau entier se trouvait, au lieu d'être chassé sur la ligne
 « Vie ». Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
-l'écran ; le nom entier comme la trace la plus longue se lisent donc en entier,
-où que le héros se place. La trace et la jauge de l'ultime lisent le même
-jugement, celui de la pression du coup : une trace « sur le temps » (à 22 points
-au premier coup, avec les réglages livrés) charge l'ultime d'un cran, une trace
-« hors du temps » (15 points) ne le charge pas.
+l'écran ; le nom se lit donc en entier, où que le héros se place. Le coup que le
+mannequin retient et la jauge de l'ultime lisent le même jugement, celui de la
+pression du coup : un coup « sur le temps » (22 points au premier coup, avec les
+réglages livrés, et son chiffre « 22 ») charge l'ultime d'un cran, un coup « hors
+du temps » (15 points) ne le charge pas.
 
 ### Les réglages du héros
 
@@ -1788,13 +1788,11 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `HerosTests` couvre les phases de la parade, et `VieDuHerosTests` les
     points de vie, le coup reçu et la chute ; `HalteTests` (« La run ») prouve
     que l'entrée dans la halte rend tous les points de vie ;
-  - `MannequinTests` : le mannequin porte son nom avant le premier coup ; un
-    vrai coup hors du temps puis un sur le temps lui font écrire le nombre de
-    coups, les dégâts du dernier et « hors du temps » puis « sur le temps »,
-    d'après le coup de la suite parti (« 1 coup · dernier : 15, hors du temps »
-    puis, le deuxième coup, « 2 coups · dernier : 22, sur le temps » avec les
-    réglages livrés) ; sans
-    morceau, la trace ne dit ni l'un ni l'autre ; la relance remet les compteurs
+  - `MannequinTests` : le mannequin porte son nom avant le premier coup, qui le
+    tait ; un vrai coup hors du temps puis un sur le temps sont retenus avec leurs
+    dégâts et « hors du temps » puis « sur le temps », d'après le coup de la suite
+    parti, et leur chiffre dit « 15 » puis « 22 » avec les réglages livrés ; sans
+    morceau, le coup n'est ni l'un ni l'autre ; la relance remet les compteurs
     à zéro et le nom ; sa toile est sous la pause, sans entrée, sans parent, et
     jamais fabriquée dans la scène en édition ; le héros marche pour de vrai de sa
     place de départ jusqu'au cercle, puis le long du bord sud jusqu'aux murs
@@ -6614,6 +6612,123 @@ les zones vertes sans chercher. Au boss, voir la teinte changer quand le refrain
 que le battement reste doux et que les zones du danger se voient toujours le mieux.
 Ces sensations ne se prouvent pas par une commande.
 
+## Les chiffres des dégâts
+
+Ce que font les coups se lit d'un coup d'œil : chaque coup que le héros porte
+écrit un instant ses dégâts à côté de la cible touchée, chaque coup qu'il reçoit
+écrit ce qu'il lui coûte à côté de lui. Les chiffres montrent ce que le combat
+fait déjà : ils ne changent ni un dégât, ni une vie, ni un geste. Leur code est
+`ChiffresDesDegats` (le composant et sa toile) et `ChiffresALEcran` (le modèle,
+sans scène).
+
+**Un coup porté.** À l'image où une cible encaisse un coup du héros (un pillard,
+le mannequin, le boss : toute cible), un chiffre s'écrit, égal aux dégâts qu'elle
+reçoit, bonus du temps et du butin compris, arrondi à l'entier comme
+`Mathf.RoundToInt` (22,5 s'écrit « 22 »). Un coup qui touche plusieurs cibles en
+écrit un sur chacune. Sa taille et sa teinte viennent de la donnée du coup
+(`echelleDuChiffre` et `chiffreDore` de chaque coup de la suite et du coup de dash,
+`echelleDuChiffreDeLaSpeciale`, `chiffreDeLaSpecialeDore`,
+`echelleDuChiffreDeLUltime`, `chiffreDeLUltimeDore`), chacune sous son plafond :
+
+| coup | taille | teinte |
+|---|---|---|
+| premier et deuxième coups de la suite, spéciale | 22 points | blanc chaud |
+| troisième coup de la suite, ultime | 1,5 fois : 33 points | or |
+| coup de dash | 1,25 fois : 28 points | or |
+
+Avec les réglages livrés, la suite sur le mannequin hors du temps écrit « 15 »,
+« 15 », « 30 » ; le coup de dash « 20 » ; sur le temps, « 22 », « 22 », « 45 » et
+« 30 ». Un coup dont la donnée n'a pas d'échelle de chiffre est déclaré au
+démarrage (`ReglagesDuHeros.FautesDesChiffres`, « HÉROS : … » au journal) et
+n'écrit rien : son style ne se devine pas. Le coup reste jouable. Le coup
+qu'une parade renvoie blesse l'ennemi sans être un coup du héros : il n'écrit
+rien (à revoir à la démo).
+
+**Un coup reçu.** À l'image où le héros perd de la vie, « −N » s'écrit à côté de
+lui, en rouge clair, N étant les points de vie vraiment perdus fois
+`valeurDUnPointDeVie` (10) : un coup de pillard écrit « −10 », un coup de lourd
+« −20 », et le dernier coup n'écrit que ce qu'il restait (« −10 » pour un coup de
+lourd sur le dernier carré). La règle reste en points entiers : cinq points de
+vie, 1 ou 2 par coup, et le héros encaisse autant de coups qu'avant (cinq coups
+de pillard, trois de lourd). Un coup paré (bloqué ou renvoyé) ou traversé d'un
+dash n'écrit rien.
+
+**Le mouvement.** Un chiffre part de `hauteurDuChiffre` (0,4 m) au-dessus de la
+tête de ce qui est touché, le haut de son corps, et reste à ce point du monde
+même si la cible recule. Il monte de `monteeDuChiffre` (0,8 m) en
+`dureeDuChiffre` (0,6 s, plafond `dureeMaximaleDuChiffre`, 1 s), en ligne droite,
+en secondes de jeu : le ralenti de fin de salle le ralentit. Il est plein la
+première moitié de sa durée, s'efface en ligne droite sur
+la seconde, puis disparaît. Deux chiffres vivants de suite sur la même cible
+s'écartent de côté, sans hasard : le premier au milieu, puis
+`decalageDeCoteDuChiffre` (28 pixels) à droite, autant à gauche, deux pas à
+droite… ; le premier passé, le suivant repart du milieu. Au plus
+`chiffresMaximaux` (24) chiffres vivent ensemble : au-delà, le plus ancien cède
+sa place. Chacun a un contour sombre de `epaisseurDuContourDuChiffre` (2 pixels).
+
+**La lisibilité.** Aucune teinte de chiffre n'est de la famille du danger
+(« Les règles qui ne se négocient pas »). À chaque image, le rectangle d'un
+chiffre ne coupe ni la zone à l'écran d'une attaque qui n'est pas tombée (le
+contour de chaque zone visible d'un ennemi ou du boss, projeté sur l'écran), ni
+un rectangle de l'interface (les jauges, la rangée du combo, les cases, la
+bourse, le bandeau, le rappel de la pause, la barre du boss, chacun de la
+fonction de son écran ; le panneau des commandes entier quand il se montre ; la
+carte du butin quand elle se montre). Sinon il va à la place libre la plus
+proche, à `deplacementMaximalDuChiffre` (80 pixels) au plus ; s'il n'y en a pas,
+il ne s'écrit pas à cette image, et vit sans se voir. Un chiffre loin hors de
+l'écran ne s'écrit pas non plus.
+
+**La toile.** Elle est fabriquée au premier chiffre, par script, dans la scène du
+héros, jamais posée dans la scène ; elle passe sous la pause et ne reçoit aucune
+entrée. Le héros relevé efface ses chiffres.
+
+**Le réglage de la pause.** « Chiffres des dégâts » (affichés au départ, « Le
+jugement du temps ») : cachés, aucun chiffre n'est fabriqué, et ceux qui vivent
+s'effacent à l'image suivante.
+
+Les chiffres vivent dans `ReglagesDuHeros.asset`, sous l'en-tête « Les chiffres
+des dégâts » (leur tableau est celui des réglages du héros, avec leurs plafonds),
+et le banc de réglage en montre trois : la durée, la montée, la taille.
+
+### Ses preuves
+
+- Des tests EditMode (`Larsen.Tests`), `ChiffresDesDegatsTests` :
+  - un vrai héros frappe un pillard puis le mannequin, sur le temps et hors du
+    temps : chaque coup de la suite, le coup de dash, la spéciale et l'ultime
+    écrivent les dégâts que les données leur donnent, à leur taille et dans leur
+    teinte, sur la cible touchée ; « 15 », « 15 », « 30 » doré et « 20 » doré sur
+    le mannequin ; un relevé vide, un chiffre ou une teinte faux, un jugement
+    manqué sont vus ;
+  - un coup reçu écrit les points perdus fois 10, lus dans les dégâts du pillard
+    et du lourd, en rouge clair, au-dessus du héros ; le héros tombe en cinq coups
+    de pillard et trois de lourd ; le vrai coup d'un pillard reçu écrit « −10 »,
+    paré sur le temps, paré hors du temps ou traversé, il n'écrit rien ;
+  - la première salle jouée en entier avec ses dix pillards, aux quatre tailles
+    d'écran : à chaque image, aucun chiffre écrit ne coupe une zone en attente,
+    projetée de son disque, ni un rectangle de l'interface ; jamais plus de 24 ; la
+    preuve échoue si aucun chiffre ne s'écrit près d'une zone, si aucun coup reçu
+    ne s'écrit, ou si aucun chiffre, à sa place voulue, n'aurait coupé une zone ou
+    l'interface ; un chiffre forgé sur une zone ou sur l'interface est vu ;
+  - à 30, 60 et 144 images par seconde, un chiffre vit avant sa durée et a
+    disparu après ; il monte en ligne droite et s'efface sur la seconde moitié ;
+    le décalage de côté et le plus ancien qui cède sa place ; la place voulue, la
+    plus proche à 80 pixels au plus, ou aucune ;
+  - cachés dans les préférences, aucun chiffre n'est fabriqué, et ceux qui vivent
+    s'effacent ; la toile, fabriquée au premier chiffre, sous la pause, sans
+    entrée ; un chiffre libre s'écrit au point projeté au-dessus de la tête.
+- `MannequinTests` : le nom avant le premier coup, tu au premier coup, rien
+  au-delà ; ce que le mannequin retient de chaque coup et la charge de l'ultime
+  lisent le même jugement ; son chiffre dit les dégâts reçus.
+- La capture `-larsenScenario mannequin` (« b-chiffre-hors-du-temps ») : le nom
+  tu, le chiffre « 15 » au-dessus du mannequin, hors de l'interface.
+
+### Ce que le propriétaire essaie manette en main
+
+Il nettoie la salle et dit si les chiffres se lisent d'un coup d'œil sans gêner la
+lecture des attaques, si le troisième coup et le coup de dash se reconnaissent à
+leur chiffre, et si « −10 » se voit sans masquer Brandr. Il cache les chiffres dans
+la pause et reprend : plus un chiffre.
+
 ## Les légendes de l'arène
 
 L'arène dit au joueur ce qu'il peut faire et ce qu'il regarde, sans qu'il ait rien
@@ -6912,8 +7027,8 @@ De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
 - La capture `-larsenScenario mannequin`, regardée à l'œil : le héros placé là où
   le texte du mannequin, au point du monde, passerait sous le panneau des commandes,
   le nom « Mannequin : frappez-le pour essayer vos gestes » entier à côté du panneau ;
-  puis le coup hors du temps, « 1 coup · dernier : 15, hors du temps » entier au-dessus
-  du mannequin ; puis la salle lancée, le panneau replié sur son rappel, le héros au
+  puis le coup hors du temps, le nom tu et le chiffre « 15 » entier au-dessus du
+  mannequin ; puis la salle lancée, le panneau replié sur son rappel, le héros au
   même endroit : le nom reste à son point, au-dessus du mannequin, et ne monte pas sur
   la ligne « Vie ». Chaque scénario échoue si le rectangle du texte sort de la photo ou
   coupe un rectangle de l'interface ; le dernier, aussi si le panneau reste entier, si
@@ -6925,7 +7040,7 @@ De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
   porte son nom, le panneau réduit à ses lignes de commandes et arrêté sous les trois
   cases de l'équipement, « Vie » et les cinq carrés lisibles, la rangée
   fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
-  mannequin d'un coup hors du temps, « 1 coup · dernier : 15, hors du temps » écrit au-dessus de lui ;
+  mannequin d'un coup hors du temps, son nom tu et le chiffre « 15 » écrit au-dessus de lui ;
   puis la salle lancée, un ennemi à
   portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
   bandeau qui dit « Salle 1 sur 12 · vague 1 dans N temps », combo affiché (le nombre flottant et la rangée
@@ -7647,8 +7762,8 @@ La capture `-larsenScenario salle` joue la salle du jeu seule, la run débranch�
 de la salle, du bandeau et du panneau. Regardée à l'œil : l'arène entière au
 départ (le cercle, les quatre entrées, les deux portes fermées, le mannequin qui
 porte son nom, aucun ennemi, le bandeau caché) ; avec la caméra de jeu, le
-mannequin après un vrai coup hors du temps, « 1 coup · dernier : 15, hors du
-temps » écrit en entier au-dessus de lui, hors de l'interface ;
+mannequin après un vrai coup hors du temps, son nom tu et le chiffre « 15 »
+écrit en entier au-dessus de lui, hors de l'interface ;
 depuis le cercle, au milieu du premier temps du compte (le bandeau dit
 « Vague 1 dans 8 temps », les deux entrées de
 la première vague déjà allumées, le repère de l'entrée nord-ouest au bord
@@ -8974,7 +9089,7 @@ porte les mêmes réglages.
 - la phrase de l'ultime, à la page des règles de la pause, garde la charge du réglage
   (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
   qu'il faut ;
-- la trace du mannequin arrondit toujours à l'entier : un coup de 19,5 s'écrit
+- le chiffre d'un coup arrondit toujours à l'entier : un coup de 19,5 s'écrit
   « 20 » ;
 - l'effet de dash se fige à la pression : un objet équipé pendant le dash ne
   l'allonge pas ; l'effet de dégâts se lit au coup ;
@@ -9329,8 +9444,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - rouge d'abord, sans objet : le coup vaut 15 (22,5 sur le temps), le dash
     3,6 m, l'ultime demande 8 crans, la spéciale et l'ultime leurs dégâts ; de
     même sans équipement relié ;
-  - +3 points : le mannequin encaisse 18 hors du temps et écrit « 1 coup ·
-    dernier : 18, hors du temps », puis 27 sur le temps ; la spéciale et
+  - +3 points : le mannequin encaisse 18 hors du temps, que son chiffre écrit
+    « 18 », puis 27 sur le temps ; la spéciale et
     l'ultime ne changent pas ; l'effet ajoute autant hors du temps que sans
     morceau ;
   - +1 m : 4,6 m en 0,14 s, sur l'automate seul et sur le héros en scène ; un
@@ -9367,8 +9482,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     taille fait échouer la mesure, la paire nommée à chaque tempo ;
   - en scène : sans arme, la hache, la faux, le pic, la lance et la masse portent
     leurs dégâts exacts hors du temps, × 1,5 sur le temps ; 26 et 39 pour la
-    masse de ferraille, 8 et 12 pour la lance à bobine, la trace du mannequin
-    comprise ; masse, peau à clous et croc de fonte font 22 + 5 ; un échange au
+    masse de ferraille, 8 et 12 pour la lance à bobine, le chiffre du coup sur
+    le mannequin compris ; masse, peau à clous et croc de fonte font 22 + 5 ; un échange au
     seuil pendant l'élan ne change ni l'élan, ni la portée, ni les dégâts du
     coup parti, et la pression suivante prend l'arme portée ; sans genre, chaque
     chiffre et chaque phase est celui de l'asset ; avec un genre, chaque chiffre

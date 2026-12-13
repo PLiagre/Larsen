@@ -69,6 +69,11 @@ namespace Larsen
     //     dash (`FinDuDash`, tenu à jour tant que l'automate est en dash, donc figé là où une attaque coupe le dash), et le
     //     temps de l'image passé depuis (`DepuisLaFinDuDash`) : -1 tant qu'aucun dash n'est parti et après `Relever`, 0
     //     pendant le dash, puis le `dt` brut de chaque pas, arrêt sur image compris, que le dash ait fini ou été coupé.
+    //   - Chaque cible qu'un coup porté touche reçoit son chiffre des dégâts (`Chiffres`) : les dégâts qu'elle encaisse,
+    //     bonus du temps et du butin compris, à l'échelle et dans l'or du coup. Chaque coup reçu qui retire de la vie écrit
+    //     « −N » au-dessus du héros, N étant les points perdus fois `valeurDUnPointDeVie` : un coup bloqué, renvoyé ou
+    //     traversé ne passe pas par `Recevoir` et n'écrit rien. Les préférences du joueur qui cachent les chiffres n'en
+    //     font fabriquer aucun. Les chiffres ne changent rien à ce que fait le héros.
     //   - Ses gestes (`GestesDuHeros`) sont posés au démarrage : ils lisent l'automate et posent son squelette ou son
     //     habit, sans rien changer à ce qu'il fait, ni au corps qui touche.
     // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
@@ -191,6 +196,9 @@ namespace Larsen
             }
             _ = Gestes;
             _ = Traces;
+            var fautesDesChiffres = reglages.FautesDesChiffres();
+            if (fautesDesChiffres.Count > 0)
+                Debug.LogError("HÉROS : ces coups n'écriront pas leurs dégâts, sur " + name + " : " + string.Join(" ; ", fautesDesChiffres));
         }
 
         // Les éclats du combat : ceux de ses coups portés, et ceux des ennemis qui éclatent ; une réserve au plafond des éclats
@@ -215,6 +223,33 @@ namespace Larsen
             }
         }
         TracesDuCoup traces;
+
+        // Les chiffres des dégâts de ses coups portés et reçus, posés à part dans la scène du héros à la première demande :
+        // ils partent avec lui. `ChiffresFabriques` est nul tant qu'aucun chiffre ne s'est écrit.
+        public ChiffresDesDegats Chiffres
+        {
+            get
+            {
+                if (chiffres != null) return chiffres;
+                var objet = new GameObject("Chiffres des dégâts de " + name);
+                if (gameObject.scene.IsValid() && objet.scene != gameObject.scene) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(objet, gameObject.scene);
+                chiffres = objet.AddComponent<ChiffresDesDegats>();
+                chiffres.heros = this;
+                return chiffres;
+            }
+        }
+        public ChiffresDesDegats ChiffresFabriques => chiffres;
+        ChiffresDesDegats chiffres;
+
+        // Les préférences du joueur montrent les chiffres des dégâts ; sans morceau ou sans préférences, ils se montrent.
+        public bool ChiffresAffiches
+        {
+            get
+            {
+                var preferences = horloge != null ? horloge.Preferences : null;
+                return preferences == null || preferences.ChiffresAffiches;
+            }
+        }
 
         // Les gestes du héros sur son habit, posés au démarrage : ils suivent l'automate et ne le changent pas.
         public GestesDuHeros Gestes
@@ -257,6 +292,11 @@ namespace Larsen
         {
             entrees?.Dispose();
             entrees = null;
+            if (chiffres != null)
+            {
+                if (Application.isPlaying) Destroy(chiffres.gameObject);
+                else DestroyImmediate(chiffres.gameObject);
+            }
             if (traces == null) return;
             if (Application.isPlaying) Destroy(traces.gameObject);
             else DestroyImmediate(traces.gameObject);
@@ -464,6 +504,7 @@ namespace Larsen
             eclatRestant = 0;
             if (eclat != null) eclat.enabled = false;
             eclats?.Vider();
+            if (chiffres != null) chiffres.Vider();
             Lame.Effacer();
             numeroDesEclats = -1;
             eclatsDuCoup = 0;
@@ -564,10 +605,12 @@ namespace Larsen
             degats = contraintes.DegatsRecus(degats);
             CoupsRecus++;
             DernierCoupRecu = auteur;
+            int perdusAvant = pointsPerdus;
             pointsPerdus = Mathf.Min(reglages.pointsDeVie, pointsPerdus + degats);
             eclairRestant = reglages.dureeDeLEclairDuHeros;
             PeindreLEclair();
             Rendre(CoupRendu.Recu, null);
+            if (pointsPerdus > perdusAvant && ChiffresAffiches) Chiffres.Recevoir(pointsPerdus - perdusAvant);
             UnCoupEstRecu?.Invoke(degats);
             if (Tombe) appui.Effacer();
             if (Tombe) EstTombe?.Invoke();
@@ -699,12 +742,23 @@ namespace Larsen
             var porte = new CoupPorte(ligne.force, SensDuCoup(cible), reglages.PartDuReculBornee(ligne), ArretDe(ligne));
             DernierCoupPorte = porte;
             if (rendu == CoupRendu.Attaque) EmettreLesEclats(cible);
-            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, porte);
+            float degats = DegatsDuCoup;
+            cible.Encaisser(reglages, degats, coupJuge ? coupSurLeTemps : (bool?)null, porte);
+            if (ChiffresAffiches) EcrireLeChiffre(cible, degats, coup);
             UneCibleEstTouchee?.Invoke(cible);
             if (!cible.Touchable) UneCibleEstAbattue?.Invoke(cible);
             if (coupRendu == Automate.NumeroDAttaque) return;
             coupRendu = Automate.NumeroDAttaque;
             Rendre(rendu, cible);
+        }
+
+        // Le chiffre des `degats` que `cible` encaisse du coup `coup`, à l'échelle et dans l'or de ce coup : celui de l'attaque
+        // en cours (un coup de la suite ou le coup de dash, figé à sa pression), de la spéciale ou de l'ultime.
+        void EcrireLeChiffre(Cible cible, float degats, ActionDuHeros coup)
+        {
+            if (coup == ActionDuHeros.Speciale) Chiffres.Porter(cible, degats, reglages.echelleDuChiffreDeLaSpeciale, reglages.chiffreDeLaSpecialeDore);
+            else if (coup == ActionDuHeros.Ultime) Chiffres.Porter(cible, degats, reglages.echelleDuChiffreDeLUltime, reglages.chiffreDeLUltimeDore);
+            else Chiffres.Porter(cible, degats, Automate.AttaqueEnCours.echelleDuChiffre, Automate.AttaqueEnCours.chiffreDore);
         }
 
         // Le sens d'un coup qui touche `cible` : au sol, du héros vers elle, de longueur 1. Une cible au centre même du héros

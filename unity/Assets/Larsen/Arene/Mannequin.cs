@@ -9,12 +9,11 @@ namespace Larsen
     // Le mannequin d'entraînement : il encaisse sans riposter, compte les coups et les dégâts reçus, et s'éclaire en blanc le
     // temps de son éclair (`dureeDeLEclairDuMannequin`). L'éclair ne s'arrête pas avec l'image : il se voit pendant
     // l'arrêt sur image. Il s'inscrit au registre des cibles dans l'éditeur aussi, comme toute cible.
-    // Au-dessus de lui reste écrit son nom (« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
-    // après la relance de la salle, puis le nombre de coups reçus, ce qu'a valu le dernier et si ce coup était sur le
-    // temps (« 2 coups · dernier : 15, sur le temps », « 1 coup · dernier : 10, hors du temps »). Quand aucun morceau
-    // n'a jugé le coup, la trace n'en dit rien de plus (« 1 coup · dernier : 10 »). Le texte est sur une toile posée
-    // par-dessus le jeu, fabriquée au démarrage du jeu ou, à défaut, au premier coup, et jamais posée dans la scène : en
-    // édition, la scène ne reçoit aucune toile. Le texte suit le mannequin à l'écran, au plus près du point situé à
+    // Au-dessus de lui est écrit son nom (« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
+    // après la relance de la salle ; au premier coup il se tait : ce que vaut chaque coup s'écrit en chiffre, comme sur
+    // toute cible (`ChiffresDesDegats`). Il retient le nombre de coups reçus, ce qu'a valu le dernier et s'il était sur le
+    // temps. Le texte est sur une toile posée par-dessus le jeu, fabriquée au démarrage du jeu, et jamais posée dans la
+    // scène : en édition, la scène ne reçoit aucune toile. Le texte suit le mannequin à l'écran, au plus près du point situé à
     // `hauteurDuTexteDuMannequin` au-dessus de son milieu, jamais hors de l'écran ni sous un rectangle de l'interface
     // (`RectanglesDeLInterface` : les deux jauges, la rangée du combo, les cases de l'équipement, le bandeau, le rappel
     // de la pause, plus le panneau des commandes entier quand il se montre et la carte du butin quand elle se montre),
@@ -32,27 +31,21 @@ namespace Larsen
     //   - Face au boss, il se retire (`Retirer`) : son objet s'éteint (il ne se voit plus, ne se touche plus, ne bloque
     //     plus) et la toile de son nom aussi, qui n'est pas son enfant. `Rendre` le rallume et réécrit son nom, comme la
     //     relance ; un mannequin déjà éteint par ailleurs au moment du retrait n'est pas rallumé.
-    // Taille, hauteur et couleur viennent des réglages du héros posés sur le mannequin ; sans eux, la toile n'est
-    // fabriquée qu'au premier coup, avec le réglage du héros qui frappe.
+    // Taille, hauteur et couleur viennent des réglages du héros posés sur le mannequin ; sans eux, aucun nom ne s'écrit.
     // Après la caméra du héros, qui suit dans son LateUpdate à l'ordre par défaut.
     [ExecuteAlways]
     [DefaultExecutionOrder(1)]
     public sealed class Mannequin : Cible
     {
         public const string NOM = "Mannequin : frappez-le pour essayer vos gestes";
-        public const string PHRASE_D_UN_COUP = "{0} coup · dernier : {1}";
-        public const string PHRASE_DES_COUPS = "{0} coups · dernier : {1}";
-        public const string SUR_LE_TEMPS = ", sur le temps";
-        public const string HORS_DU_TEMPS = ", hors du temps";
 
-        [Tooltip("taille, hauteur et couleur du texte ; sans eux, le texte n'apparaît qu'au premier coup, avec le réglage du héros qui frappe")]
+        [Tooltip("taille, hauteur et couleur du nom ; sans eux, aucun nom ne s'écrit")]
         public ReglagesDuHeros reglages;
 
         MaterialPropertyBlock eclaire;
         float eclair;
         GameObject toile;
         Text texte;
-        float hauteurDuTexte;
         Relance relance;
         ControleDuHeros heros;
         PanneauDesCommandes panneau;
@@ -76,7 +69,7 @@ namespace Larsen
         // Le jugement du dernier coup : vrai s'il était sur le temps, faux hors du temps ; nul si aucun morceau ne l'a
         // jugé, ou à zéro coup.
         public bool? DernierSurLeTemps { get; private set; }
-        // Le texte montré : vide tant que rien n'est écrit, puis le nom à zéro coup, puis la trace du dernier coup.
+        // Le texte montré : le nom à zéro coup, vide sinon et tant que rien n'est écrit.
         public string Ecrit { get; private set; } = "";
         // Le rectangle du texte en pixels d'écran depuis le coin bas gauche, tel qu'il est posé ; nul avant la fabrication.
         public Rect? RectangleDuTexte => texte != null ? RectangleDe(texte.rectTransform) : (Rect?)null;
@@ -108,17 +101,10 @@ namespace Larsen
             set => carte = value;
         }
 
-        // Ce que le texte dit après `coups` coups reçus, le dernier de `derniers` points (arrondis à l'entier) : le nom
-        // à zéro coup, puis le singulier à un, le pluriel au-delà, suivis de « sur le temps » ou « hors du temps » si le
-        // coup a été jugé, de rien s'il ne l'a pas été.
-        public static string Trace(int coups, float derniers, bool? surLeTemps)
-        {
-            if (coups <= 0) return NOM;
-            string phrase = string.Format(coups == 1 ? PHRASE_D_UN_COUP : PHRASE_DES_COUPS, coups, Mathf.RoundToInt(derniers));
-            if (!surLeTemps.HasValue) return phrase;
-            return phrase + (surLeTemps.Value ? SUR_LE_TEMPS : HORS_DU_TEMPS);
-        }
+        // Ce que le texte dit après `coups` coups reçus : le nom à zéro coup, rien ensuite.
+        public static string Nom(int coups) => coups <= 0 ? NOM : "";
 
+        // Le coup compte, éclaire le mannequin et tait son nom ; son chiffre, le héros l'écrit.
         public override void Encaisser(ReglagesDuHeros reglage, float degats, bool? surLeTemps = null, ForceDuCoup force = ForceDuCoup.SansForce, Vector2 sens = default)
         {
             CoupsRecus++;
@@ -127,25 +113,21 @@ namespace Larsen
             DernierSurLeTemps = surLeTemps;
             eclair = reglage.dureeDeLEclairDuMannequin;
             Peindre();
-            hauteurDuTexte = reglage.hauteurDuTexteDuMannequin;
-            Fabriquer(reglages != null ? reglages : reglage);
-            Ecrire(Trace(CoupsRecus, DerniersDegats, DernierSurLeTemps));
-            Placer();
+            Ecrire(Nom(CoupsRecus));
         }
 
         // Fabrique la toile avec les réglages posés sur le mannequin, si elle manque, puis écrit le nom tant qu'aucun coup
-        // n'est reçu (la trace en cours sinon) et pose le texte. Sans réglages posés, ne fabrique rien : la toile attend
-        // le premier coup.
+        // n'est reçu (rien sinon) et pose le texte. Sans réglages posés, ne fabrique rien.
         public void Fabriquer()
         {
             if (reglages == null) return;
             Fabriquer(reglages);
-            Ecrire(CoupsRecus == 0 ? Trace(0, 0, null) : Ecrit);
+            Ecrire(Nom(CoupsRecus));
             Placer();
         }
 
         // Remet les compteurs à zéro, éteint l'éclair et réécrit le nom. Fabrique la toile si elle manque et que les
-        // réglages sont posés ; sans eux, le nom est retenu et s'écrira avec la toile, au premier coup.
+        // réglages sont posés ; sans eux, rien ne s'écrit.
         public void Remettre()
         {
             CoupsRecus = 0;
@@ -155,7 +137,7 @@ namespace Larsen
             eclair = 0;
             Peindre();
             if (reglages != null) Fabriquer(reglages);
-            Ecrire(Trace(0, 0, null));
+            Ecrire(Nom(0));
             Placer();
         }
 
@@ -280,18 +262,18 @@ namespace Larsen
         }
 
         // Pose le texte sur un écran de `largeur` × `hauteur` pixels vu par `camera`, au plus près du point du monde situé à
-        // la hauteur des réglages posés sur le mannequin (celle du dernier coup, sans eux) au-dessus de lui, hors des
-        // rectangles de l'interface. Si ce point est derrière la caméra, le texte reste où il est.
+        // la hauteur des réglages posés sur le mannequin au-dessus de lui, hors des rectangles de l'interface. Si ce point
+        // est derrière la caméra, le texte reste où il est.
         public void Placer(Camera camera, int largeur, int hauteur)
         {
-            if (texte == null || camera == null || largeur <= 0 || hauteur <= 0) return;
+            if (texte == null || reglages == null || camera == null || largeur <= 0 || hauteur <= 0) return;
             texte.rectTransform.sizeDelta = new Vector2(texte.preferredWidth, texte.preferredHeight);
-            float haut = reglages != null ? reglages.hauteurDuTexteDuMannequin : hauteurDuTexte;
             RemplirLInterface(largeur, hauteur);
-            var place = PlaceDuTexte(camera, largeur, hauteur, transform.position + Vector3.up * haut, texte.rectTransform.sizeDelta, interfaceDeLEcran, out bool libre);
+            var place = PlaceDuTexte(camera, largeur, hauteur, transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin, texte.rectTransform.sizeDelta, interfaceDeLEcran, out bool libre);
             if (!place.HasValue) return;
             TexteLibre = libre;
-            texte.rectTransform.anchoredPosition = place.Value.center;        }
+            texte.rectTransform.anchoredPosition = place.Value.center;
+        }
 
         // Où va le rectangle du texte, de `taille` pixels, pour le point du monde `point` sur un écran de `largeur` ×
         // `hauteur` pixels vu par `camera` : voir `AuPlusPres`. Nul si le point est derrière la caméra.

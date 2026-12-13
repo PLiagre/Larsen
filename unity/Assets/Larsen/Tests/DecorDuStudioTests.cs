@@ -244,7 +244,7 @@ namespace Larsen.Tests
                 var bloc = new MaterialPropertyBlock();
                 foreach (var rendu in rendus)
                     Assert.That(EclairDuCoup.Porte(rendu), Is.True, "le modèle du mannequin touché ne porte pas l'éclair du coup reçu : " + rendu.name);
-                Assert.That(mannequin.Ecrit, Does.StartWith("1 coup"), "le mannequin habillé ne dit plus ses coups");
+                Assert.That(mannequin.CoupsRecus, Is.EqualTo(1), "le mannequin habillé ne compte plus ses coups");
 
                 mannequin.Avancer(reglages.dureeDeLEclairDuMannequin + 0.01f);
                 Assert.That(mannequin.Eclaire, Is.False);
