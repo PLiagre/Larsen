@@ -1040,17 +1040,23 @@ renvoyé étourdit l'ennemi, comme il l'a toujours fait (« La défense »). Le
 tempo ne change pas la force : un coup hors du temps porte la même qu'un coup
 sur le temps.
 
-| coup | arrêt sur image | secousse | éclat | son | force |
-|---|---|---|---|---|---|
-| le premier coup de la suite (`suiteDeLAttaque[0].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup |
-| le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1,08 | coup |
-| le troisième coup (`suiteDeLAttaque[2].impact`) | 0,08 s | 0,16 m en 0,18 s | 0,9 m, 0,14 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
-| le coup de dash (`coupDeDash.impact`) | 0,06 s | 0,1 m en 0,14 s | 0,7 m, 0,12 s, sur la cible | `impact`, volume 0,9, hauteur 0,95 | coup |
-| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort |
-| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort |
-| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune |
-| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement |
-| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune |
+Une ligne de coup (`Coup`) dit aussi sa part du recul (`partDuRecul`) : la part
+du recul du type touché qu'elle lui donne, jamais au-delà de
+`partMaximaleDuRecul` (2) ; une part réglée au-delà est ramenée au plafond. La
+part est sans objet (0) pour un coup fort et un coup sans force. Une ligne de
+coup sans part n'est pas réglée.
+
+| coup | arrêt sur image | secousse | éclat | son | force | part du recul |
+|---|---|---|---|---|---|---|
+| le premier coup de la suite (`suiteDeLAttaque[0].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup | 1 |
+| le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1,08 | coup | 1,2 |
+| le troisième coup (`suiteDeLAttaque[2].impact`) | 0,08 s | 0,16 m en 0,18 s | 0,9 m, 0,14 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort | sans objet |
+| le coup de dash (`coupDeDash.impact`) | 0,06 s | 0,1 m en 0,14 s | 0,7 m, 0,12 s, sur la cible | `impact`, volume 0,9, hauteur 0,95 | coup | 1,6 |
+| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort | sans objet |
+| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort | sans objet |
+| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune | sans objet |
+| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement | sans objet |
+| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune | sans objet |
 
 **Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
 figé, cinq minutes (une sensation ne se prouve pas par une commande) :
@@ -1133,6 +1139,11 @@ un test garde ce tableau égal à l'asset.
 | demi-angle du premier coup de la suite | `suiteDeLAttaque[0].demiAngle` | 60 ° |
 | dégâts du premier coup de la suite | `suiteDeLAttaque[0].degats` | 15 points |
 | avancée du premier coup de la suite | `suiteDeLAttaque[0].avancee` | 0,5 m |
+| éclats par cible touchée du premier coup de la suite | `suiteDeLAttaque[0].eclatsParCible` | 6 |
+| angle de départ de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].angleDeDepartDeLaLame` | 30 °, depuis la droite du héros |
+| angle d'arrivée de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].angleDArriveeDeLaLame` | 150 °, depuis la droite du héros |
+| rayon de départ de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].rayonDeDepartDeLaLame` | 1,4 m du héros |
+| rayon d'arrivée de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].rayonDArriveeDeLaLame` | 1,4 m du héros |
 | durée de l'élan du deuxième coup de la suite | `suiteDeLAttaque[1].elan` | 0,06 s |
 | fenêtre où touche le deuxième coup de la suite | `suiteDeLAttaque[1].coup` | 0,08 s |
 | durée de la récupération du deuxième coup de la suite | `suiteDeLAttaque[1].recuperation` | 0,2 s |
@@ -1140,6 +1151,11 @@ un test garde ce tableau égal à l'asset.
 | demi-angle du deuxième coup de la suite | `suiteDeLAttaque[1].demiAngle` | 60 ° |
 | dégâts du deuxième coup de la suite | `suiteDeLAttaque[1].degats` | 15 points |
 | avancée du deuxième coup de la suite | `suiteDeLAttaque[1].avancee` | 0,5 m |
+| éclats par cible touchée du deuxième coup de la suite | `suiteDeLAttaque[1].eclatsParCible` | 6 |
+| angle de départ de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].angleDeDepartDeLaLame` | 150 °, depuis la droite du héros |
+| angle d'arrivée de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].angleDArriveeDeLaLame` | 30 °, depuis la droite du héros |
+| rayon de départ de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].rayonDeDepartDeLaLame` | 1,4 m du héros |
+| rayon d'arrivée de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].rayonDArriveeDeLaLame` | 1,4 m du héros |
 | durée de l'élan du troisième coup de la suite | `suiteDeLAttaque[2].elan` | 0,12 s |
 | fenêtre où touche le troisième coup de la suite | `suiteDeLAttaque[2].coup` | 0,1 s |
 | durée de la récupération du troisième coup de la suite | `suiteDeLAttaque[2].recuperation` | 0,3 s |
@@ -1147,6 +1163,11 @@ un test garde ce tableau égal à l'asset.
 | demi-angle du troisième coup de la suite | `suiteDeLAttaque[2].demiAngle` | 60 ° |
 | dégâts du troisième coup de la suite | `suiteDeLAttaque[2].degats` | 30 points |
 | avancée du troisième coup de la suite | `suiteDeLAttaque[2].avancee` | 0,9 m |
+| éclats par cible touchée du troisième coup de la suite | `suiteDeLAttaque[2].eclatsParCible` | 12 |
+| angle de départ de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].angleDeDepartDeLaLame` | 5 °, depuis la droite du héros |
+| angle d'arrivée de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].angleDArriveeDeLaLame` | 175 °, depuis la droite du héros |
+| rayon de départ de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].rayonDeDepartDeLaLame` | 1,6 m du héros |
+| rayon d'arrivée de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].rayonDArriveeDeLaLame` | 1,6 m du héros |
 | délai de la suite | `delaiDeLaSuite` | 0,35 s après la récupération d'un coup, pour lancer le suivant |
 | durée de l'élan du coup de dash | `coupDeDash.elan` | 0,04 s |
 | fenêtre où touche le coup de dash | `coupDeDash.coup` | 0,08 s |
@@ -1155,6 +1176,11 @@ un test garde ce tableau égal à l'asset.
 | demi-angle du coup de dash | `coupDeDash.demiAngle` | 60 ° |
 | dégâts du coup de dash | `coupDeDash.degats` | 20 points |
 | avancée du coup de dash | `coupDeDash.avancee` | 1,2 m |
+| éclats par cible touchée du coup de dash | `coupDeDash.eclatsParCible` | 8 |
+| angle de départ de la traînée de lame du coup de dash | `coupDeDash.angleDeDepartDeLaLame` | 90 °, depuis la droite du héros |
+| angle d'arrivée de la traînée de lame du coup de dash | `coupDeDash.angleDArriveeDeLaLame` | 90 °, depuis la droite du héros |
+| rayon de départ de la traînée de lame du coup de dash | `coupDeDash.rayonDeDepartDeLaLame` | 0,4 m du héros |
+| rayon d'arrivée de la traînée de lame du coup de dash | `coupDeDash.rayonDArriveeDeLaLame` | 1,7 m du héros |
 | fenêtre du coup de dash | `fenetreDuCoupDeDash` | 0,15 s après la fin du dash |
 | avancée maximale d'un coup | `avanceeMaximale` | 1,5 m, plafond de l'avancée de chaque coup |
 | fenêtre de l'appui gardé | `fenetreDeLAppuiGarde` | 0,2 s réelles |
@@ -1193,7 +1219,19 @@ un test garde ce tableau égal à l'asset.
 | arrêt sur image maximal | `arretSurImageMaximal` | 0,12 s, plafond de chaque ligne d'impact |
 | amplitude maximale du tremblement | `amplitudeMaximaleDuTremblement` | 0,3 m, plafond de chaque ligne d'impact |
 | fréquence du tremblement | `frequenceDuTremblement` | 30 tours/s, pour toutes les secousses |
+| part maximale du recul | `partMaximaleDuRecul` | 2, plafond de la part du recul de chaque ligne d'impact |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
+| durée de la traînée de lame | `dureeDeLaTraineeDeLame` | 0,12 s après la fin de la fenêtre du coup |
+| hauteur de la lame | `hauteurDeLaLame` | 1 m au-dessus des pieds |
+| largeur de la traînée de lame | `largeurDeLaTraineeDeLame` | 0,35 m |
+| vitesse des éclats | `vitesseDesEclats` | 6 m/s |
+| ouverture des éclats | `ouvertureDesEclats` | 35 °, de part et d'autre du sens du coup |
+| taille d'un éclat | `tailleDUnEclat` | 0,12 m |
+| taille maximale d'un éclat | `tailleMaximaleDUnEclat` | 0,3 m, plafond de chaque éclat |
+| durée des éclats | `dureeDesEclats` | 0,25 s |
+| éclats maximaux par coup | `eclatsMaximauxParCoup` | 16, toutes cibles comprises |
+| éclats vivants maximaux | `eclatsVivantsMaximaux` | 256 ensemble |
+| opacité maximale des traces | `opaciteMaximaleDesTraces` | 0,6, plafond de la traînée de lame et des éclats |
 | taille du texte du mannequin | `tailleDuTexteDuMannequin` | 20 points |
 | hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 2 m au-dessus de son milieu |
 | côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
@@ -2301,6 +2339,15 @@ durée et le volume de la note).
 | durée du coup fort | `dureeDuCoupFort` | 0,25 s | 0,25 s | 0,15 s | 0,25 s | 0,15 s |
 | à terre après un coup fort | `tempsATerre` | 2 temps | 2 temps | 0 (sans objet) | 2 temps | 0 (sans objet) |
 | corps à terre après la chute | `tempsDuCorpsATerre` | 3 temps | 3 temps | 3 temps | 2 temps | 2 temps |
+| perte d'élan après un recul | `dureeDeLaPerteDElan` | 0,25 s | 0,25 s | 0 (sans objet) | 0,25 s | 0 (sans objet) |
+| perte d'élan maximale | `dureeMaximaleDeLaPerteDElan` | 0,5 s | 0,5 s | 0 (sans objet) | 0,5 s | 0 (sans objet) |
+| éclate en tombant | `eclateEnTombant` | oui | non | non | non | non |
+| éclats de l'éclatement | `eclatsDeLEclatement` | 20 | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| éclats maximaux de l'éclatement | `eclatsMaximauxDeLEclatement` | 32 | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| durée des éclats de l'éclatement | `dureeDesEclatsDeLEclatement` | 0,4 s | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| vitesse des éclats de l'éclatement | `vitesseDesEclatsDeLEclatement` | 5 m/s | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| ouverture des éclats de l'éclatement | `ouvertureDesEclatsDeLEclatement` | 60 ° | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
+| taille des éclats de l'éclatement | `tailleDesEclatsDeLEclatement` | 0,2 m | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) | 0 (sans objet) |
 | hauteur de la zone | `hauteurDeLaZone` | 0,03 m | 0,03 m | 0,03 m | 0,03 m | 0,03 m |
 | épaisseur du contour | `epaisseurDuContour` | 0,06 m | 0,06 m | 0,08 m | 0,06 m | 0,08 m |
 | segments de la zone | `segmentsDeLaZone` | 48 | 24 | 64 | 48 | 64 |

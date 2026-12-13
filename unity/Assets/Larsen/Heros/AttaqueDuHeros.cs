@@ -4,7 +4,8 @@ using Larsen.Coeur;
 namespace Larsen
 {
     // Un coup de l'attaque, tel que le héros le frappe : son genre, ses trois durées, sa portée, son demi-angle, ses dégâts,
-    // s'il enchaîne, son avancée, sa ligne d'impact, son rang dans la suite et s'il est le coup de dash.
+    // s'il enchaîne, son avancée, sa ligne d'impact, son rang dans la suite, s'il est le coup de dash, ses éclats et sa
+    // traînée de lame.
     //   - Sans arme, ou avec une arme qui ne nomme aucun genre, c'est un coup de la suite des réglages du héros
     //     (`ReglagesDuHeros.suiteDeLAttaque`), ou leur coup de dash (`coupDeDash`) : chacun enchaîne, et son avancée est
     //     ramenée sous l'avancée maximale.
@@ -37,10 +38,23 @@ namespace Larsen
         public readonly int rang;
         // Vrai pour le coup de dash.
         public readonly bool duDash;
+        // Les éclats qui partent de chaque cible touchée ; ceux du premier coup de la suite pour un genre.
+        public readonly int eclatsParCible;
+        // La traînée de lame : l'angle (degrés depuis la droite du héros) et le rayon (mètres) de sa pointe au début et à la
+        // fin de la fenêtre du coup ; ceux du premier coup de la suite pour un genre.
+        public readonly float angleDeDepartDeLaLame;
+        public readonly float angleDArriveeDeLaLame;
+        public readonly float rayonDeDepartDeLaLame;
+        public readonly float rayonDArriveeDeLaLame;
 
         AttaqueDuHeros(GenreDArme genre, float elan, float coup, float recuperation, float portee, float demiAngle, float degats, bool enchaine,
-            float avancee, ImpactDUnCoup impact, int rang, bool duDash)
+            float avancee, ImpactDUnCoup impact, int rang, bool duDash, CoupDeLaSuite lame)
         {
+            eclatsParCible = lame.eclatsParCible;
+            angleDeDepartDeLaLame = lame.angleDeDepartDeLaLame;
+            angleDArriveeDeLaLame = lame.angleDArriveeDeLaLame;
+            rayonDeDepartDeLaLame = lame.rayonDeDepartDeLaLame;
+            rayonDArriveeDeLaLame = lame.rayonDArriveeDeLaLame;
             this.genre = genre;
             this.elan = elan;
             this.coup = coup;
@@ -60,7 +74,7 @@ namespace Larsen
 
         // Le coup `c` des réglages `r`, de rang `rang`.
         static AttaqueDuHeros DuCoup(ReglagesDuHeros r, CoupDeLaSuite c, int rang, bool duDash) =>
-            new AttaqueDuHeros(null, c.elan, c.coup, c.recuperation, c.portee, c.demiAngle, c.degats, true, r.AvanceeBornee(c.avancee), c.impact, rang, duDash);
+            new AttaqueDuHeros(null, c.elan, c.coup, c.recuperation, c.portee, c.demiAngle, c.degats, true, r.AvanceeBornee(c.avancee), c.impact, rang, duDash, c);
 
         // Le nombre de coups de la suite des réglages `r` ; 0 si elle n'est pas déclarée.
         public static int CoupsDeLaSuite(ReglagesDuHeros r) => r.suiteDeLAttaque != null ? r.suiteDeLAttaque.Length : 0;
@@ -76,11 +90,14 @@ namespace Larsen
         // Le coup de dash des réglages `r`.
         public static AttaqueDuHeros DuDash(ReglagesDuHeros r) => DuCoup(r, r.coupDeDash, 0, true);
 
-        // L'attaque du genre `genre` : un seul coup, sans avancée, avec la ligne d'impact du premier coup de la suite des
-        // réglages `r`, ses nombres décimaux rendus en flottants.
-        static AttaqueDuHeros Du(ReglagesDuHeros r, GenreDArme genre) =>
-            new AttaqueDuHeros(genre, (float)genre.Elan, (float)genre.Coup, (float)genre.Recuperation, (float)genre.Portee, (float)genre.DemiAngle, (float)genre.Degats, genre.Enchaine,
-                0, DeLaSuite(r, 0).impact, 0, false);
+        // L'attaque du genre `genre` : un seul coup, sans avancée, avec la ligne d'impact, les éclats et la traînée de lame du
+        // premier coup de la suite des réglages `r`, ses nombres décimaux rendus en flottants.
+        static AttaqueDuHeros Du(ReglagesDuHeros r, GenreDArme genre)
+        {
+            var premier = DeLaSuite(r, 0);
+            return new AttaqueDuHeros(genre, (float)genre.Elan, (float)genre.Coup, (float)genre.Recuperation, (float)genre.Portee, (float)genre.DemiAngle, (float)genre.Degats, genre.Enchaine,
+                0, premier.impact, 0, false, r.suiteDeLAttaque[0]);
+        }
 
         // La première attaque d'une pression fraîche : celle du genre `genre` s'il y en a un, le premier coup de la suite
         // des réglages `r` sinon.

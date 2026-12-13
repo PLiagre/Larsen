@@ -238,6 +238,22 @@ namespace Larsen.Tests
             aDetruire.Add(sansForce);
             sansForce.coupDeDash.impact.force = ForceDuCoup.SansForce;
             Assert.That(sansForce.Fautes(), Has.Some.Contain("coup de dash"), "un coup de dash sans force n'est pas une faute");
+
+            var sansEclats = HerosTests.ReglageLivre();
+            aDetruire.Add(sansEclats);
+            sansEclats.suiteDeLAttaque[2].eclatsParCible = 0;
+            Assert.That(sansEclats.Fautes(), Has.Some.Contain("coup 3"), "un coup sans éclats n'est pas une faute nommée");
+
+            var sansLame = HerosTests.ReglageLivre();
+            aDetruire.Add(sansLame);
+            sansLame.suiteDeLAttaque[0].rayonDArriveeDeLaLame = 0;
+            Assert.That(sansLame.Fautes(), Has.Some.Contain("coup 1"), "un coup sans traînée de lame n'est pas une faute nommée");
+
+            var lameDeTrop = HerosTests.ReglageLivre();
+            aDetruire.Add(lameDeTrop);
+            lameDeTrop.coupDeDash.angleDeDepartDeLaLame += lameDeTrop.suiteDeLAttaque[2].angleDArriveeDeLaLame;
+            Assert.That(lameDeTrop.coupDeDash.angleDeDepartDeLaLame, Is.GreaterThan(Mathf.PI * Mathf.Rad2Deg), "l'angle forgé reste dans le demi-tour : le test ne prouve rien");
+            Assert.That(lameDeTrop.Fautes(), Has.Some.Contain("coup de dash"), "une traînée qui passe derrière le héros n'est pas une faute");
         }
 
         // ------------------------------- en scène

@@ -678,7 +678,8 @@ namespace Larsen.Tests
         const string NOMBRE = @"(\d+(?:[.,]\d+)?)";
 
         // Le tableau « Les impacts » de la section : le champ entre backticks de la première colonne → la ligne que les cases
-        // disent (l'arrêt ou « aucun », la secousse, l'éclat ou « aucun », le son, la force ou « aucune »). Une case
+        // disent (l'arrêt ou « aucun », la secousse, l'éclat ou « aucun », le son, la force ou « aucune », la part du recul ou
+        // « sans objet »). Une case
         // illisible est une erreur de format, qui nomme la ligne. Sans tableau, rien n'est lu.
         internal static Dictionary<string, ImpactDUnCoup> TableauDesImpacts(string section)
         {
@@ -695,11 +696,11 @@ namespace Larsen.Tests
                 var cases = texte.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
                 if (!dedans)
                 {
-                    dedans = cases.Length == 6 && cases[0] == "coup" && cases[1] == "arrêt sur image" && cases[5] == "force";
+                    dedans = cases.Length == 7 && cases[0] == "coup" && cases[1] == "arrêt sur image" && cases[5] == "force" && cases[6] == "part du recul";
                     continue;
                 }
                 if (cases[0].StartsWith("---")) continue;
-                if (cases.Length != 6) throw new FormatException("la ligne « " + texte + " » n'a pas six cases");
+                if (cases.Length != 7) throw new FormatException("la ligne « " + texte + " » n'a pas sept cases");
 
                 var champ = Regex.Match(cases[0], "`([^`]+)`");
                 if (!champ.Success) throw new FormatException("la ligne « " + texte + " » n'a pas de champ entre backticks");
@@ -741,6 +742,14 @@ namespace Larsen.Tests
                 else if (cases[5] == "coup fort") ligne.force = ForceDuCoup.CoupFort;
                 else if (cases[5] == "aucune" || cases[5].StartsWith("aucune :")) ligne.force = ForceDuCoup.SansForce;
                 else throw new FormatException("`" + nom + "` : la force « " + cases[5] + " » n'est ni « coup », ni « coup fort », ni « aucune »");
+
+                if (cases[6] == "sans objet") ligne.partDuRecul = 0;
+                else
+                {
+                    var part = Regex.Match(cases[6], "^" + NOMBRE + "$");
+                    if (!part.Success) throw new FormatException("`" + nom + "` : la part du recul « " + cases[6] + " » n'est ni un nombre ni « sans objet »");
+                    ligne.partDuRecul = ReglesDuHerosTests.Nombre(part.Groups[1].Value);
+                }
 
                 tableau.Add(nom, ligne);
             }
@@ -804,6 +813,7 @@ namespace Larsen.Tests
                 if (!Egal(dit.volume, asset.volume)) fautes.Add(nom + " : le volume du tableau est " + dit.volume + ", celui de l'asset " + asset.volume);
                 if (!Egal(dit.hauteur, asset.hauteur)) fautes.Add(nom + " : la hauteur du tableau est " + dit.hauteur + ", celle de l'asset " + asset.hauteur);
                 if (dit.force != asset.force) fautes.Add(nom + " : la force du tableau est " + dit.force + ", celle de l'asset " + asset.force);
+                if (!Egal(dit.partDuRecul, asset.partDuRecul)) fautes.Add(nom + " : la part du recul du tableau est " + dit.partDuRecul + ", celle de l'asset " + asset.partDuRecul);
             }
             foreach (var nom in tableau.Keys)
                 if (!lignes.Any(l => l.nom == nom)) fautes.Add("la ligne `" + nom + "` du tableau des impacts ne répond à aucun champ des réglages");
@@ -958,6 +968,62 @@ namespace Larsen.Tests
             r.suiteDeLAttaque[0].impact.force = ForceDuCoup.NonReglee;
             Assert.That(r.suiteDeLAttaque[0].impact.EstReglee, Is.False, "une ligne sans force réglée est réglée");
             Assert.That(() => TableauDesImpacts(section.Replace("hauteur 0,85 | coup fort |", "hauteur 0,85 | fort |")), Throws.TypeOf<FormatException>(), "une force illisible n'est pas une erreur de format");
+        }
+
+        // Les deux premiers coups de la suite et le coup de dash repoussent de leur part du recul, chacune plus grande que la
+        // précédente et sous le plafond ; une ligne qui ne repousse pas n'en a pas.
+        [Test]
+        public void ChaqueLigneQuiRepousseDitSaPartDuReculSousLePlafond()
+        {
+            var asset = AssetLivre();
+            Assert.That(asset.partMaximaleDuRecul, Is.GreaterThan(0), "le plafond de la part du recul n'est pas réglé");
+            float premier = asset.suiteDeLAttaque[0].impact.partDuRecul;
+            float deuxieme = asset.suiteDeLAttaque[1].impact.partDuRecul;
+            float dash = asset.coupDeDash.impact.partDuRecul;
+            Assert.That(premier, Is.GreaterThan(0), "le premier coup de la suite ne repousse pas");
+            Assert.That(deuxieme, Is.GreaterThan(premier), "le deuxième coup ne repousse pas plus loin que le premier");
+            Assert.That(dash, Is.GreaterThan(deuxieme), "le coup de dash ne repousse pas plus loin que le deuxième coup");
+            foreach (var (nom, ligne) in LignesDImpact(asset))
+            {
+                if (ligne.force == ForceDuCoup.Coup) Assert.That(ligne.partDuRecul, Is.LessThanOrEqualTo(asset.partMaximaleDuRecul), nom + " passe le plafond de la part du recul");
+                else Assert.That(ligne.partDuRecul, Is.EqualTo(0), nom + " ne repousse pas mais règle une part du recul");
+            }
+        }
+
+        // Rouge d'abord : une ligne de coup sans part du recul n'est pas réglée ; une part changée dans le texte, ou dans
+        // l'asset, est vue et nomme sa ligne ; une part illisible est une erreur de format. Le plafond borne une part réglée
+        // au-delà.
+        [Test]
+        public void UnePartDuReculAbsenteOuFausseEstVue()
+        {
+            string section = SectionDuHeros();
+            Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(section), r), Is.Empty, "le tableau livré a des fautes : le contrôle ne prouve rien");
+
+            string faux = DansLaLigne(section, "`suiteDeLAttaque[1].impact`", "| coup | 1,2 |", "| coup | 1 |");
+            Assert.That(faux, Is.Not.EqualTo(section), "la case de la part du recul du deuxième coup n'est pas dans le tableau : le contrôle ne prouve rien");
+            var fautes = FautesDuTableauDesImpacts(TableauDesImpacts(faux), r);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("suiteDeLAttaque[1].impact").And.Contain("part du recul"), "une part fausse dans le texte n'est pas vue");
+
+            Assert.That(() => TableauDesImpacts(DansLaLigne(section, "`coupDeDash.impact`", "| coup | 1,6 |", "| coup | loin |")), Throws.TypeOf<FormatException>(), "une part illisible n'est pas une erreur de format");
+
+            r.coupDeDash.impact.partDuRecul = 0;
+            Assert.That(r.coupDeDash.impact.EstReglee, Is.False, "une ligne de coup sans part du recul est réglée");
+            Assert.That(r.coupDeDash.EstRegle, Is.False, "un coup de dash sans part du recul est réglé");
+            Assert.That(r.Fautes(), Has.Some.Contain("coup de dash"), "des réglages dont le coup de dash ne repousse de rien passent");
+            fautes = FautesDuTableauDesImpacts(TableauDesImpacts(section), r);
+            Assert.That(fautes, Has.Some.Matches<string>(f => f.Contains("coupDeDash.impact") && f.Contains("n'est pas réglée")), "une ligne de coup sans part du recul n'est pas vue :\n" + string.Join("\n", fautes));
+
+            var ligne = r.suiteDeLAttaque[0].impact;
+            ligne.partDuRecul = r.partMaximaleDuRecul * 3;
+            Assert.That(r.PartDuReculBornee(ligne), Is.EqualTo(r.partMaximaleDuRecul), "une part réglée au-delà du plafond n'est pas ramenée");
+            ligne.partDuRecul = r.partMaximaleDuRecul / 2;
+            Assert.That(r.PartDuReculBornee(ligne), Is.EqualTo(r.partMaximaleDuRecul / 2), "une part sous le plafond est changée");
+
+            var fort = r.suiteDeLAttaque[2].impact;
+            Assert.That(fort.force, Is.EqualTo(ForceDuCoup.CoupFort), "le troisième coup n'est pas un coup fort : le test ne prouve rien");
+            fort.partDuRecul = 0;
+            Assert.That(fort.EstReglee, Is.True, "un coup fort sans part du recul n'est pas réglé : la part y est sans objet");
         }
 
         // `texte` où `ancien` est remplacé par `nouveau` dans la seule ligne qui contient `repere`.

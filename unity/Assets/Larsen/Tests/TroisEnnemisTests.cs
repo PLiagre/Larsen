@@ -652,7 +652,8 @@ namespace Larsen.Tests
                 .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int)).ToList();
 
         // Les champs sans objet pour ce type : le rayon d'un couloir, la longueur d'un disque, l'avance d'un coup qui n'est
-        // pas un tir, le trait d'une zone qui n'est pas un couloir, la distance et la durée d'un recul qu'il n'a pas, le
+        // pas un tir, le trait d'une zone qui n'est pas un couloir, la distance et la durée d'un recul qu'il n'a pas et la perte
+        // d'élan qui le suivrait, les éclats d'un éclatement qu'il ne fait pas, le
         // temps à terre d'un ennemi que le coup fort laisse debout, la marque et la sortie d'un type qui apparaît d'un coup
         // (aucun des trois chiffres de sa sortie de la neige n'est réglé).
         static HashSet<string> ChampsSansObjet(ReglagesDeLEnnemi asset)
@@ -660,8 +661,11 @@ namespace Larsen.Tests
             var sansObjet = new HashSet<string>(asset.formeDeLaZone == FormeDeLaZone.Couloir
                 ? new[] { "rayonDeLaZone" }
                 : new[] { "longueurDeLaZone", "largeurDeLaZone", "rayonDuTrait", "avanceDuDepart" });
-            if (asset.sansRecul) { sansObjet.Add("distanceDuRecul"); sansObjet.Add("dureeDuRecul"); }
+            if (asset.sansRecul)
+                foreach (var champ in CHAMPS_DU_RECUL) sansObjet.Add(champ);
             if (asset.resteDeboutAuCoupFort) sansObjet.Add("tempsATerre");
+            if (!asset.eclateEnTombant)
+                foreach (var champ in CHAMPS_DE_L_ECLATEMENT) sansObjet.Add(champ);
             if (!(asset.tempsDeLaMarque > 0) && !(asset.tempsDeLaSortie > 0) && !(asset.rayonDeLaMarque > 0))
                 foreach (var champ in CHAMPS_DE_LA_SORTIE) sansObjet.Add(champ);
             if (!(asset.ecartAutourDuHeros > 0) && !(asset.annoncesEnsemble > 0) && !(asset.vitesseEnTournant > 0))
@@ -669,6 +673,15 @@ namespace Larsen.Tests
             return sansObjet;
         }
 
+        // Les chiffres du recul et de la perte d'élan qui le suit : tous réglés pour un type qui recule, tous à 0 pour un type
+        // sans recul.
+        static readonly string[] CHAMPS_DU_RECUL = { "distanceDuRecul", "dureeDuRecul", "dureeDeLaPerteDElan", "dureeMaximaleDeLaPerteDElan" };
+        // Les chiffres de l'éclatement : tous réglés pour un type qui éclate en tombant, tous à 0 pour un type qui reste couché.
+        static readonly string[] CHAMPS_DE_L_ECLATEMENT =
+        {
+            "eclatsDeLEclatement", "eclatsMaximauxDeLEclatement", "dureeDesEclatsDeLEclatement", "vitesseDesEclatsDeLEclatement",
+            "ouvertureDesEclatsDeLEclatement", "tailleDesEclatsDeLEclatement",
+        };
         // Les chiffres de la sortie de la neige : tous réglés pour un type qui sort de la neige, tous à 0 pour un autre.
         static readonly string[] CHAMPS_DE_LA_SORTIE = { "tempsDeLaMarque", "tempsDeLaSortie", "rayonDeLaMarque" };
         // Les chiffres de l'approche à plusieurs : tous réglés pour un type qui va à plusieurs autour du héros, tous à 0 pour
@@ -703,7 +716,7 @@ namespace Larsen.Tests
             Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
             var noms = champs.Select(f => f.Name).ToList();
             foreach (string nom in sansObjet) Assert.That(noms, Has.Member(nom), "le champ sans objet " + nom + " n'existe plus");
-            foreach (string nom in new[] { "distanceDuRecul", "dureeDuRecul", "tempsATerre" }.Concat(CHAMPS_DE_LA_SORTIE).Concat(CHAMPS_A_PLUSIEURS))
+            foreach (string nom in new[] { "tempsATerre" }.Concat(CHAMPS_DU_RECUL).Concat(CHAMPS_DE_L_ECLATEMENT).Concat(CHAMPS_DE_LA_SORTIE).Concat(CHAMPS_A_PLUSIEURS))
                 Assert.That(noms, Has.Member(nom), "le champ " + nom + " n'existe plus");
             var nonRegles = ChampsNonRegles(asset);
             Assert.That(nonRegles, Is.Empty, type + " : champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
@@ -726,22 +739,46 @@ namespace Larsen.Tests
             lourd.sansRecul = false;
             lourd.distanceDuRecul = 0;
             lourd.dureeDuRecul = 0;
-            Assert.That(ChampsNonRegles(lourd), Is.EquivalentTo(new[] { "distanceDuRecul", "dureeDuRecul" }),
-                "un ennemi qui peut reculer sans distance ni durée de recul passe pour réglé");
+            Assert.That(ChampsNonRegles(lourd), Is.EquivalentTo(CHAMPS_DU_RECUL),
+                "un ennemi qui peut reculer sans distance ni durée de recul, ni perte d'élan, passe pour réglé");
 
             lourd.distanceDuRecul = 0.5f;
             lourd.dureeDuRecul = 0.1f;
+            lourd.dureeDeLaPerteDElan = 0.25f;
+            Assert.That(ChampsNonRegles(lourd), Is.EquivalentTo(new[] { "dureeMaximaleDeLaPerteDElan" }),
+                "un ennemi qui perd son élan sans plafond de la perte d'élan passe pour réglé");
+            lourd.dureeMaximaleDeLaPerteDElan = 0.5f;
             lourd.resteDeboutAuCoupFort = false;
             Assert.That(ChampsNonRegles(lourd), Is.EquivalentTo(new[] { "tempsATerre" }),
                 "un ennemi projeté à terre sans temps à terre passe pour réglé");
 
             var contact = Copie("contact");
             contact.sansRecul = true;
-            Assert.That(ChampsSansObjetReglesPourRien(contact), Is.EquivalentTo(new[] { "distanceDuRecul", "dureeDuRecul" }),
-                "un recul réglé chez un ennemi qui n'en a pas passe pour juste");
+            Assert.That(ChampsSansObjetReglesPourRien(contact), Is.EquivalentTo(CHAMPS_DU_RECUL),
+                "un recul ou une perte d'élan réglés chez un ennemi qui n'en a pas passent pour justes");
             contact.resteDeboutAuCoupFort = true;
             Assert.That(ChampsSansObjetReglesPourRien(contact), Has.Member("tempsATerre"),
                 "un temps à terre réglé chez un ennemi qui reste debout passe pour juste");
+        }
+
+        // Le pillard éclate en tombant et règle ses éclats ; réglé « non », ses éclats réglés sont vus pour rien. Un type qui
+        // reste couché, réglé « oui » sans chiffres d'éclatement, est vu non réglé.
+        [Test]
+        public void UnEnnemiQuiEclateSansChiffresDEclatementNEstPasRegle()
+        {
+            var pillard = Copie("contact");
+            Assert.That(pillard.eclateEnTombant, Is.True, "le pillard livré n'éclate pas en tombant : le test ne prouve rien");
+            Assert.That(ChampsNonRegles(pillard), Is.Empty);
+            pillard.eclateEnTombant = false;
+            Assert.That(ChampsSansObjetReglesPourRien(pillard), Is.EquivalentTo(CHAMPS_DE_L_ECLATEMENT),
+                "des éclats réglés chez un ennemi qui n'éclate pas passent pour justes");
+
+            var archer = Copie("tireur");
+            Assert.That(archer.eclateEnTombant, Is.False, "l'archer livré éclate en tombant : le test ne prouve rien");
+            Assert.That(ChampsNonRegles(archer), Is.Empty);
+            archer.eclateEnTombant = true;
+            Assert.That(ChampsNonRegles(archer), Is.EquivalentTo(CHAMPS_DE_L_ECLATEMENT),
+                "un ennemi qui éclate sans chiffres d'éclatement passe pour réglé");
         }
 
         // Les noms que l'écran de mort donne aux trois premiers types.
