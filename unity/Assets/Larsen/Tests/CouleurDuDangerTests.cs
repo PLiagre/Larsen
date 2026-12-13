@@ -663,6 +663,68 @@ namespace Larsen.Tests
             }
         }
 
+        // Les couleurs qu'un sol peut montrer : celles de sa matière, et chaque couleur de sa texture (`_BaseMap`, lue dans son
+        // fichier) fois sa couleur de base.
+        static IEnumerable<(string ou, Color couleur)> CouleursDuSol(string ou, Material sol)
+        {
+            foreach (var couleur in CouleursDeLaMatiere(ou, sol)) yield return couleur;
+            var texture = sol.HasProperty("_BaseMap") ? sol.GetTexture("_BaseMap") as Texture2D : null;
+            if (texture == null) yield break;
+            var teinte = sol.GetColor("_BaseColor");
+            string chemin = AssetDatabase.GetAssetPath(texture);
+            Assert.That(chemin, Is.Not.Empty, "la texture de « " + sol.name + " » n'a pas de fichier : ses couleurs ne se lisent pas");
+            var lue = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
+            try
+            {
+                Assert.That(lue.LoadImage(System.IO.File.ReadAllBytes(chemin)), Is.True, "la texture " + chemin + " ne se lit pas");
+                foreach (var texel in new HashSet<Color32>(lue.GetPixels32()))
+                {
+                    Color c = texel;
+                    yield return (ou + " texel " + Texte(c), new Color(c.r * teinte.r, c.g * teinte.g, c.b * teinte.b, 1));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(lue);
+            }
+        }
+
+        // Le sol de chaque enclos (sa matière, et chaque couleur de sa texture fois sa couleur de base) et la matière du muret
+        // ne sont pas de la famille du danger. Rouge d'abord : la matière du sol de l'enclos forgée verte, sa texture gardée,
+        // est vue par sa couleur de base et par ses texels.
+        [Test]
+        public void LeSolDeLEnclosEtLeMuretNeSontPasDeLaFamilleDuDanger()
+        {
+            var decor = DecorDesSallesTests.DecorLivre();
+            Assert.That(decor.enclos, Is.Not.Empty, "aucun enclos livré : le contrôle ne prouve rien");
+            var lues = new List<(string ou, Color couleur)>();
+            foreach (var enclos in decor.enclos)
+            {
+                Assert.That(enclos.matiereDuSol, Is.Not.Null, "l'enclos de « " + enclos.salle + " » n'a pas de matière du sol");
+                var couleurs = CouleursDuSol("sol de l'enclos de « " + enclos.salle + " »", enclos.matiereDuSol).ToList();
+                Assert.That(couleurs.Any(c => c.ou.Contains(" texel ")), Is.True, "la texture du sol de l'enclos de « " + enclos.salle + " » n'est pas lue : le contrôle ne la juge pas");
+                lues.AddRange(couleurs);
+            }
+            var muret = decor.GabaritDe(FormesDuDecor.CLE_MURET);
+            Assert.That(muret, Is.Not.Null, "le décor n'a pas de gabarit pour " + FormesDuDecor.CLE_MURET);
+            lues.AddRange(CouleursDeLaMatiere("muret", muret.matiere));
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "le sol de l'enclos ou le muret se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var verte = Object.Instantiate(decor.enclos[0].matiereDuSol);
+            try
+            {
+                verte.SetColor("_BaseColor", UneCouleurDeLaFamille());
+                var vues = Fautes(CouleursDuSol("sol vert", verte), CouleurDuDanger());
+                Assert.That(vues, Has.Some.StartWith("sol vert _BaseColor"), "un sol d'enclos vert n'est pas vu par sa couleur de base :\n" + string.Join("\n", vues));
+                Assert.That(vues, Has.Some.StartWith("sol vert texel"), "un sol d'enclos vert n'est pas vu par ses texels :\n" + string.Join("\n", vues));
+            }
+            finally
+            {
+                Object.DestroyImmediate(verte);
+            }
+        }
+
         // Le parcours des salles sait échouer : une salle attendue qui n'a pas été posée est nommée, un parcours vide échoue, et
         // le parcours complet ne donne rien.
         [Test]

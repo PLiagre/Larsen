@@ -19,8 +19,11 @@ namespace Larsen.Tests
     //   - `decor:tertre`, `decor:feu-funeraire` et `decor:pilier-ampli` habillent chaque place du décor de chaque salle,
     //     posé par le poseur de la scène : le modèle tient dans la boîte de sa clé fois la taille de la place, en touche un
     //     côté, garde ses proportions, est posé au sol de sa place, sans collision.
+    //   - `decor:muret` habille chaque tronçon de muret de la salle du départ, posé par le même poseur : le modèle tient
+    //     dans la boîte du tronçon, tourné avec lui, en touche un côté, garde ses proportions, est posé au sol, sans forme
+    //     simple dessous ni collision.
     //   - Sans modèle au catalogue, les portes et le mannequin gardent leur forme simple, et chaque place du décor des
-    //     salles montre la sienne, dans sa boîte.
+    //     salles et chaque tronçon de muret montre la sienne, dans sa boîte.
     public class DecorDuStudioTests
     {
         public const float TOLERANCE_M = 1e-3f;
@@ -256,17 +259,18 @@ namespace Larsen.Tests
             });
         }
 
-        // La boîte d'une place posée par le décor des salles : le gabarit de sa clé fois sa taille.
+        // La boîte d'une place posée par le décor des salles : le gabarit de sa clé (côté × hauteur × épaisseur) fois sa taille.
         static Vector3 BoiteDe(DecorDesSalles decor, PlaceDuDecor place)
         {
             var gabarit = decor.GabaritDe(place.cle);
             Assert.That(gabarit, Is.Not.Null, "la clé « " + place.cle + " » n'a pas de gabarit");
-            return new Vector3(gabarit.cote, gabarit.hauteur, gabarit.cote) * place.taille;
+            return new Vector3(gabarit.cote, gabarit.hauteur, gabarit.epaisseur) * place.taille;
         }
 
         // Rouge d'abord : le décor de chaque salle, posé par le poseur de la scène avec un catalogue d'essai aux modèles non
         // cubiques sous `decor:tertre`, `decor:feu-funeraire` et `decor:pilier-ampli`, habille chaque place du modèle de sa
         // clé, dans sa boîte (le gabarit de la clé fois la taille de la place), posé au sol de sa place, sans collision.
+        // Les clés vues, celles des places et `decor:muret` quand une salle pose des murets, sont toutes les clés du décor.
         [Test]
         public void ChaquePlaceDuDecorPrendLeModeleDeSaCleDansSaBoite()
         {
@@ -282,6 +286,7 @@ namespace Larsen.Tests
                     Assert.That(poseur.Poser(decorDeLaSalle.salle), Is.True, "le décor de « " + decorDeLaSalle.salle + " » ne se pose pas");
                     Assert.That(poseur.Poses, Is.Not.Empty, "aucune place posée pour « " + decorDeLaSalle.salle + " » : le test ne prouve rien");
                     Assert.That(poseur.Racine.GetComponentsInChildren<Collider>(true), Is.Empty, "un décor de « " + decorDeLaSalle.salle + " » a une collision");
+                    if (poseur.Murets.Count > 0) clesVues.Add(FormesDuDecor.CLE_MURET);
                     for (int i = 0; i < poseur.Poses.Count; i++)
                     {
                         var pose = poseur.Poses[i];
@@ -294,8 +299,38 @@ namespace Larsen.Tests
                         if (pose.Find(FormesDuDecor.NOM_FORME) != null) fautes.Add(qui + " : sa forme simple est posée sous le modèle");
                     }
                 }
-                Assert.That(clesVues, Is.EquivalentTo(FormesDuDecor.CLES), "le décor livré ne pose pas chacune des clés : le test ne prouve rien");
+                Assert.That(clesVues, Is.EquivalentTo(FormesDuDecor.CLES), "le décor livré ne pose pas chacune des clés, places et murets compris : le test ne prouve rien");
                 Assert.That(fautes, Is.Empty, "le décor des salles n'habille pas ses places comme la règle le dit :\n" + string.Join("\n", fautes));
+            });
+        }
+
+        // Rouge d'abord : la salle du départ, posée par le poseur de la scène avec un catalogue d'essai aux modèles non
+        // cubiques sous chaque clé du décor, habille chaque tronçon de muret du modèle de `decor:muret`, dans la boîte du
+        // tronçon (sa longueur, sa hauteur, son épaisseur), tournée avec lui, posé au sol, sans forme simple dessous et sans
+        // une collision sous la racine des murets.
+        [Test]
+        public void ChaqueTronconDeMuretPrendLeModeleDeSaCleDansSaBoite()
+        {
+            DansLaScene(scene =>
+            {
+                var poseur = Unique<PoseurDuDecor>(scene);
+                Assert.That(poseur.decor, Is.Not.Null, "le poseur de la scène n'a pas de décor : le test ne prouve rien");
+                poseur.catalogue = Catalogue(FormesDuDecor.CLES, aDetruire);
+                string salle = poseur.decor.salleDuDepart;
+                Assert.That(poseur.Poser(salle), Is.True, "le décor de « " + salle + " » ne se pose pas");
+                Assert.That(poseur.Murets, Is.Not.Empty, "aucun tronçon de muret posé pour « " + salle + " » : le test ne prouve rien");
+
+                var fautes = new List<string>();
+                foreach (var m in poseur.Murets)
+                {
+                    string qui = salle + ", " + m.objet.name;
+                    fautes.AddRange(FautesDeLaBoite(m.objet, m.boite, m.objet.position, qui));
+                    var support = m.objet.Find(HabilleurStudio.NOM_MODELE);
+                    if (support != null && !support.GetComponentsInChildren<Transform>().Any(t => t.name == MARQUE + FormesDuDecor.CLE_MURET)) fautes.Add(qui + " : il ne porte pas le modèle de sa clé");
+                    if (m.objet.Find(FormesDuDecor.NOM_FORME) != null) fautes.Add(qui + " : sa forme simple est posée sous le modèle");
+                }
+                Assert.That(poseur.RacineDesMurets.GetComponentsInChildren<Collider>(true), Is.Empty, "un tronçon de muret de « " + salle + " » a une collision");
+                Assert.That(fautes, Is.Empty, "les murets de la salle n'habillent pas leurs tronçons comme la règle le dit :\n" + string.Join("\n", fautes));
             });
         }
 
@@ -318,7 +353,8 @@ namespace Larsen.Tests
         }
 
         // Sans modèle au catalogue pour le décor, les portes et le mannequin gardent leur forme simple, et chaque place du
-        // décor des salles montre la sienne, dans sa boîte, dans la matière de sa clé, sans collision.
+        // décor des salles montre la sienne, dans sa boîte, dans la matière de sa clé, sans collision ; chaque tronçon de
+        // muret de la salle du départ en fait autant dans sa propre boîte.
         [Test]
         public void SansModeleLeDecorGardeSaFormeSimple()
         {
@@ -349,6 +385,18 @@ namespace Larsen.Tests
                         fautes.AddRange(FautesDeLaForme(poseur.Poses[i], BoiteDe(poseur.decor, place), poseur.decor.GabaritDe(place.cle).matiere, qui));
                     }
                 }
+
+                // La salle du départ, qui a un enclos : chaque tronçon de muret garde sa forme simple, dans sa boîte.
+                Assert.That(poseur.Poser(poseur.decor.salleDuDepart), Is.True, "le décor de « " + poseur.decor.salleDuDepart + " » ne se pose pas");
+                Assert.That(poseur.Murets, Is.Not.Empty, "aucun tronçon de muret posé pour « " + poseur.decor.salleDuDepart + " » : le test ne prouve rien");
+                var matiereDuMuret = poseur.decor.GabaritDe(FormesDuDecor.CLE_MURET).matiere;
+                foreach (var m in poseur.Murets)
+                {
+                    string qui = poseur.decor.salleDuDepart + ", " + m.objet.name;
+                    if (m.objet.Find(HabilleurStudio.NOM_MODELE) != null) fautes.Add(qui + " : un modèle est posé sans modèle au catalogue");
+                    fautes.AddRange(FautesDeLaForme(m.objet, m.boite, matiereDuMuret, qui));
+                }
+                Assert.That(poseur.RacineDesMurets.GetComponentsInChildren<Collider>(true), Is.Empty, "une forme simple de muret a une collision");
                 Assert.That(fautes, Is.Empty, "le décor des salles ne garde pas ses formes simples :\n" + string.Join("\n", fautes));
             });
         }

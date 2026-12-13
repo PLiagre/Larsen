@@ -16,7 +16,8 @@ namespace Larsen.Tests
     //   - sur des images forgées, dont les luminances et les masques sont connus : le contraste d'une zone et d'un corps est
     //     celui qu'on calcule à la main ; une zone sans pixel n'a pas de contraste (-1) et sa faute la nomme ; un pixel de
     //     décor sur une silhouette, un pixel de la famille du danger hors d'une zone, un contraste sous son minimum et un
-    //     échantillon vide ou sans un décor attendu sont vus ;
+    //     échantillon vide ou sans un décor attendu sont vus ; l'écart de clarté du sol sur le champ est celui qu'on calcule à
+    //     la main, et jugé, un écart sous son minimum, un sol de la clarté du champ et une image sans champ sont vus ;
     //   - sur la première scène (`SurLaScene`), chaque décor du lieu est mesuré tel que le joueur le voit.
     public class LisibiliteDuLieuTests
     {
@@ -201,6 +202,54 @@ namespace Larsen.Tests
             Assert.That(LisibiliteDuLieu.FautesSousLesTraces(rien, 3), Has.Some.Contains("ne prouve rien"), "une mesure sans trace passe");
         }
 
+        static readonly Color32 NEIGE_DU_CHAMP = new Color32(108, 122, 153, 255);
+
+        // L'image forgée, ses huit lignes du haut faites de champ de neige de la couleur `champ`, loin des cibles.
+        static ImageDuLieu AvecUnChamp(Color32 champ)
+        {
+            var image = ImageForgee();
+            for (int y = HAUTEUR - 8; y < HAUTEUR; y++)
+                for (int x = 0; x < LARGEUR; x++)
+                {
+                    int i = y * LARGEUR + x;
+                    image.visibles[i] = LisibiliteDuLieu.CHAMP;
+                    image.eclairee[i] = champ;
+                }
+            return image;
+        }
+
+        // Rouge d'abord : l'écart de clarté du sol sur le champ est le rapport de leurs luminances, calculé à la main ; le champ
+        // compte les pixels à plus de la marge de sa frontière. Jugé, un écart sous son minimum est vu, un sol de la clarté du
+        // champ aussi, et une image sans champ n'a pas d'écart et sa faute le dit ; non jugé, aucun n'est une faute.
+        [Test]
+        public void LEcartDeClarteDuSolSurLeChampSeCalculeALaMain()
+        {
+            var mesure = Mesurer(AvecUnChamp(NEIGE_DU_CHAMP));
+            double attendu = LisibiliteDuLieu.Contraste(LisibiliteDuLieu.Luminance(NEIGE_DU_CHAMP), LisibiliteDuLieu.Luminance(NEIGE));
+            Assert.That(attendu, Is.GreaterThan(1.2), "le champ forgé n'est pas plus clair que le sol : l'essai ne prouve rien");
+            Assert.That(mesure.contrasteDuSol, Is.EqualTo(attendu).Within(TOLERANCE), "l'écart de clarté du sol");
+            Assert.That(mesure.luminanceDuChamp, Is.EqualTo(LisibiliteDuLieu.Luminance(NEIGE_DU_CHAMP)).Within(TOLERANCE));
+            Assert.That(mesure.luminanceDuSolDeLaSalle, Is.EqualTo(LisibiliteDuLieu.Luminance(NEIGE)).Within(TOLERANCE));
+            Assert.That(mesure.pixelsDuChamp, Is.EqualTo((8 - LisibiliteDuLieu.MARGE_DU_SOL_PX) * LARGEUR), "le champ n'a pas les pixels que la marge lui laisse");
+            Assert.That(Fautes(mesure), Is.Empty, "un écart non jugé est une faute :\n" + string.Join("\n", Fautes(mesure)));
+            Assert.That(LisibiliteDuLieu.Ligne(mesure), Does.Contain("sol sur le champ"), "la ligne du relevé ne dit pas l'écart de clarté du sol");
+
+            mesure.contrasteDuSolMinimal = (float)attendu - 0.01f;
+            Assert.That(Fautes(mesure), Is.Empty, "un écart au-dessus de son minimum est une faute :\n" + string.Join("\n", Fautes(mesure)));
+            mesure.contrasteDuSolMinimal = (float)attendu + 0.01f;
+            Assert.That(Fautes(mesure), Has.Some.Contains("écart de clarté de"), "un écart sous son minimum n'est pas vu");
+
+            var deLaClarteDuChamp = Mesurer(AvecUnChamp(NEIGE));
+            Assert.That(deLaClarteDuChamp.contrasteDuSol, Is.EqualTo(1).Within(TOLERANCE));
+            deLaClarteDuChamp.contrasteDuSolMinimal = 1.25f;
+            Assert.That(Fautes(deLaClarteDuChamp), Has.Some.Contains("écart de clarté de 1.00"), "un sol de la clarté du champ n'est pas vu");
+
+            var sansChamp = Mesurer(ImageForgee());
+            Assert.That(sansChamp.contrasteDuSol, Is.EqualTo(-1), "une image sans champ a un écart de clarté");
+            sansChamp.contrasteDuSolMinimal = 1.25f;
+            Assert.That(Fautes(sansChamp), Has.Some.Contains("l'écart de clarté du sol n'est pas mesuré"), "une image sans champ passe le jugement de l'écart");
+        }
+
         // Un échantillon vide échoue ; un échantillon où manque un décor attendu le nomme ; un décor sans zone ou sans corps
         // ne prouve rien ; un minimum qui n'est pas un rapport est une faute.
         [Test]
@@ -229,12 +278,14 @@ namespace Larsen.Tests
         //     aux quatre coins, où la caméra voit peu de sol, un type à la fois, sa zone pouvant couvrir le héros et déborder
         //     d'un mètre sur les bords, ces deux derniers seulement.
         // La scène que le lanceur des tests tient ouverte est éteinte le temps de la mesure : sa lumière n'est pas celle du jeu.
-        // Rouge d'abord : un tertre forgé haut entre la caméra et le héros, un feu forgé vert et une neige forgée opaque sont
-        // vus, chacun par sa faute.
+        // Au centre, les murets d'une salle à enclos sont du décor : aucun ne recouvre une cible. Rouge d'abord : un tertre
+        // forgé haut entre la caméra et le héros, un muret sud forgé haut devant le héros, un feu forgé vert et une neige
+        // forgée opaque sont vus, chacun par sa faute.
         public class SurLaScene
         {
             const string NOM_DU_HEROS = CiblesDuLieu.NOM_DU_HEROS;
             const string CENTRE = "centre";
+            const string NOM_DU_CHAMP = "Champ de neige";
             // Dans un coin, le sol vu est petit : une zone peut y déborder du sol de cette distance, sur les bords.
             const float DEBORD_DANS_UN_COIN_M = 1f;
             // Le temps du morceau où les ennemis décident.
@@ -277,6 +328,7 @@ namespace Larsen.Tests
                 readonly Vector3 ecart;
                 public readonly Bounds sol;
                 readonly Renderer[] rendusDuSol;
+                public readonly Renderer[] rendusDuChamp;
                 readonly SourcePosee source = new SourcePosee();
                 readonly float hauteurDuHeros;
                 CiblesDuLieu poses;
@@ -311,6 +363,10 @@ namespace Larsen.Tests
                     {
                         Preparer(out poseur, out ambiance, out neige, out heros, out gestes, out horloge, out salle, out camera, out ecart, out hauteurDuHeros,
                             out rendusDuSol, out sol, out types);
+                        var racineDuChamp = scene.GetRootGameObjects().FirstOrDefault(o => o.name == NOM_DU_CHAMP);
+                        Assert.That(racineDuChamp, Is.Not.Null, "la scène n'a pas de « " + NOM_DU_CHAMP + " »");
+                        rendusDuChamp = racineDuChamp.GetComponentsInChildren<Renderer>(true);
+                        Assert.That(rendusDuChamp, Is.Not.Empty, "le champ de neige n'a aucun rendu");
                     }
                     catch
                     {
@@ -410,15 +466,29 @@ namespace Larsen.Tests
                     return new[] { (decor == DecorDesSalles.HALTE ? Lieu.Halte : Lieu.Salle, -1) };
                 }
 
-                // Pose le décor `decor`, fige l'ambiance au plafond du battement et mesure ce que voit la caméra.
+                // Les rendus du décor que la mesure juge : ceux des places et, quand `avecLesMurets`, ceux des murets d'un
+                // enclos posé. Aux coins, le héros se tient sur le bord et une zone peut déborder dessus : les murets y sont
+                // ce que le bord était, rien de lisible, et leur géométrie se juge à part (`DecorDesSallesSurLaSceneTests` :
+                // du côté de la caméra, un muret ne sort pas de la boîte du corps qu'il habille).
+                Renderer[] RendusDuDecor(bool avecLesMurets)
+                {
+                    var rendus = poseur.Racine.GetComponentsInChildren<Renderer>(true).ToList();
+                    if (avecLesMurets && poseur.RacineDesMurets != null) rendus.AddRange(poseur.RacineDesMurets.GetComponentsInChildren<Renderer>(true));
+                    return rendus.ToArray();
+                }
+
+                // Pose le décor `decor`, fige l'ambiance au plafond du battement et mesure ce que voit la caméra. Quand le
+                // contraste est jugé (au centre), les murets d'un enclos sont du décor qui ne doit recouvrir aucune cible, et
+                // son sol doit tenir `contrasteDuSol` sur le champ.
                 public MesureDUnDecor Mesurer(string decor, Lieu lieu, int section, string place, bool contrasteJuge, IList<CibleALire> cibles)
                 {
                     if (poseur.SalleEnCours != decor || poseur.Racine == null)
                         Assert.That(poseur.Poser(decor), Is.True, "le décor de « " + decor + " » ne se pose pas");
                     ambiance.Figer(lieu, section, ambiance.reglages.amplitudeMaximale);
-                    var rendusDuDecor = poseur.Racine.GetComponentsInChildren<Renderer>(true);
-                    var mesure = LisibiliteDuLieu.Mesurer(decor, place, camera, rendusDuSol, rendusDuDecor, cibles, danger);
+                    var rendusDuDecor = RendusDuDecor(contrasteJuge);
+                    var mesure = LisibiliteDuLieu.Mesurer(decor, place, camera, rendusDuSol, rendusDuDecor, cibles, danger, rendusDuChamp);
                     mesure.contrasteJuge = contrasteJuge;
+                    if (contrasteJuge && poseur.EnclosPose != null) mesure.contrasteDuSolMinimal = poseur.decor.contrasteDuSol;
                     return mesure;
                 }
 
@@ -429,8 +499,8 @@ namespace Larsen.Tests
                     if (poseur.SalleEnCours != decor || poseur.Racine == null)
                         Assert.That(poseur.Poser(decor), Is.True, "le décor de « " + decor + " » ne se pose pas");
                     ambiance.Figer(Lieu.Salle, -1, ambiance.reglages.amplitudeMaximale);
-                    var rendusDuDecor = poseur.Racine.GetComponentsInChildren<Renderer>(true);
-                    var image = LisibiliteDuLieu.Photographier(camera, rendusDuSol, rendusDuDecor, cibles, Capture.LARGEUR, Capture.HAUTEUR, seulementSurLaPhoto);
+                    var rendusDuDecor = RendusDuDecor(true);
+                    var image = LisibiliteDuLieu.Photographier(camera, rendusDuSol, rendusDuDecor, cibles, Capture.LARGEUR, Capture.HAUTEUR, seulementSurLaPhoto, rendusDuChamp);
                     return (image, LisibiliteDuLieu.Mesurer(decor, place, image, cibles, danger));
                 }
 
@@ -507,10 +577,40 @@ namespace Larsen.Tests
                     }
                 }
                 var attendus = DecorDesSallesTests.FichiersDesSalles().Concat(DecorDesSalles.SALLES_HORS_DE_LA_RUN).ToList();
+                // La salle du départ a un enclos : son sol est jugé sur le champ, au centre.
+                string depart = DecorDesSallesTests.DecorLivre().salleDuDepart;
+                var deLEnclos = mesures.Where(m => m.decor == depart && m.contrasteDuSolMinimal > 0).ToList();
+                Assert.That(deLEnclos, Is.Not.Empty, "l'écart de clarté du sol de la salle du départ n'est pas jugé");
+                Assert.That(mesures.Where(m => m.decor != depart && m.contrasteDuSolMinimal > 0), Is.Empty, "l'écart de clarté est jugé dans une salle sans enclos");
                 var fautes = Fautes(mesures, reglages, attendus);
                 TestContext.WriteLine(string.Join("\n", mesures.Select(LisibiliteDuLieu.Ligne)));
                 Assert.That(fautes, Is.Empty, "un décor du lieu gêne la lecture :\n" + string.Join("\n", fautes)
                     + "\n\nles mesures :\n" + string.Join("\n", mesures.Select(LisibiliteDuLieu.Ligne)));
+            }
+
+            // Rouge d'abord : la salle du départ, au centre, sous son ambiance figée au plafond du battement : son sol tient
+            // `contrasteDuSol` sur le champ de neige ; le même sol forgé dans la matière du champ, de sa clarté, est vu.
+            [Test]
+            public void UnSolDEnclosDeLaClarteDuChampEstVu()
+            {
+                using (var banc = new Banc())
+                {
+                    var decor = banc.poseur.decor;
+                    string depart = decor.salleDuDepart;
+                    var (place, ou) = banc.Places()[0];
+                    Assert.That(place, Is.EqualTo(CENTRE));
+                    var cibles = banc.PoserLesCibles(ou, banc.types, true);
+                    var juste = banc.Mesurer(depart, Lieu.Salle, -1, place, true, cibles);
+                    Assert.That(juste.contrasteDuSolMinimal, Is.EqualTo(decor.contrasteDuSol), "l'écart de clarté du sol de la salle du départ n'est pas jugé");
+                    TestContext.WriteLine(LisibiliteDuLieu.Ligne(juste));
+                    Assert.That(juste.contrasteDuSol, Is.GreaterThanOrEqualTo(decor.contrasteDuSol), "le sol de l'enclos livré ne se distingue pas du champ : " + LisibiliteDuLieu.Ligne(juste));
+
+                    Assert.That(banc.poseur.sol, Is.Not.Null, "le poseur de la scène n'a pas de sol");
+                    banc.poseur.sol.sharedMaterial = banc.rendusDuChamp[0].sharedMaterial;
+                    var forge = banc.Mesurer(depart, Lieu.Salle, -1, place, true, cibles);
+                    var fautes = Fautes(new[] { forge }, banc.ambiance.reglages, new[] { depart });
+                    Assert.That(fautes, Has.Some.Contains("écart de clarté de"), "un sol de la clarté du champ passe :\n" + string.Join("\n", fautes) + "\n" + LisibiliteDuLieu.Ligne(forge));
+                }
             }
 
             // La zone pleine d'un pillard, sous la traînée de lame et les éclats du premier coup à la fin de sa fenêtre, au plus
@@ -626,6 +726,53 @@ namespace Larsen.Tests
                         var mesure = banc.Mesurer("tertre devant le héros", Lieu.Salle, -1, CENTRE, true, cibles);
                         var fautes = Fautes(new[] { mesure }, banc.ambiance.reglages, null);
                         Assert.That(fautes, Has.Some.Contains("de décor recouvrent « " + NOM_DU_HEROS + " »"), "un tertre haut devant le héros n'est pas vu :\n" + string.Join("\n", fautes));
+                    }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(forge);
+                }
+            }
+
+            // La hauteur d'un muret forgé du sud, et la distance du héros à la face intérieure du bord sud : la caméra le voit
+            // par-dessus ce bord, et un muret de cette hauteur le cache.
+            const float HAUTEUR_DU_MURET_FORGE_M = 6f;
+            const float HEROS_DEVANT_LE_MURET_M = 2.5f;
+
+            // Rouge d'abord : le héros à `HEROS_DEVANT_LE_MURET_M` de la face intérieure du bord sud, du côté de la caméra. Les
+            // murets livrés de la salle du départ ne recouvrent aucun de ses pixels ; forgés à `HAUTEUR_DU_MURET_FORGE_M`, ils
+            // le recouvrent, et la mesure sur l'image le voit comme du décor.
+            [Test]
+            public void UnMuretForgeHautDuCoteDeLaCameraEstVuSurLImage()
+            {
+                var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+                try
+                {
+                    string depart = forge.salleDuDepart;
+                    var enclos = forge.EnclosDe(depart);
+                    Assert.That(enclos, Is.Not.Null, "la salle du départ n'a pas d'enclos : le test ne prouve rien");
+                    using (var banc = new Banc())
+                    {
+                        var pivot = banc.poseur.salle.transform.position;
+                        var faces = DecorDesSallesSurLaSceneTests.CorpsDesBords(banc.poseur.bords)
+                            .Where(c => DecorDesSallesSurLaSceneTests.BordDuCorps(c.boite, pivot) == BordDeLEnclos.Sud).Select(c => c.boite.max.z).ToList();
+                        Assert.That(faces, Is.Not.Empty, "la scène n'a pas de bord sud : le test ne prouve rien");
+                        var ou = new Vector2(banc.sol.center.x, faces.Max() + HEROS_DEVANT_LE_MURET_M);
+                        var cibles = banc.PoserLesCibles(ou, banc.types, true);
+                        int heros = cibles.FindIndex(c => c.nom == NOM_DU_HEROS);
+                        Assert.That(heros, Is.GreaterThanOrEqualTo(0), "le héros n'est pas une cible : le test ne prouve rien");
+
+                        var livree = banc.Mesurer(depart, Lieu.Salle, -1, "devant le muret sud", true, cibles);
+                        Assert.That(banc.poseur.Murets.Where(m => m.bord == BordDeLEnclos.Sud), Is.Not.Empty, "aucun muret au sud : le test ne prouve rien");
+                        Assert.That(livree.cibles[heros].pixels, Is.GreaterThan(0), "le héros n'est pas dans l'image : le test ne prouve rien");
+                        Assert.That(livree.cibles[heros].recouverts, Is.EqualTo(0), "un muret livré recouvre le héros : " + LisibiliteDuLieu.Ligne(livree));
+
+                        enclos.tailleSud = HAUTEUR_DU_MURET_FORGE_M / forge.GabaritDe(FormesDuDecor.CLE_MURET).hauteur;
+                        banc.poseur.decor = forge;
+                        Assert.That(banc.poseur.Poser(depart), Is.True);
+                        var forgee = banc.Mesurer(depart, Lieu.Salle, -1, "devant le muret sud forgé", true, cibles);
+                        var fautes = Fautes(new[] { forgee }, banc.ambiance.reglages, null);
+                        Assert.That(fautes, Has.Some.Contains("de décor recouvrent « " + NOM_DU_HEROS + " »"), "un muret haut devant le héros n'est pas vu sur l'image :\n" + string.Join("\n", fautes));
                     }
                 }
                 finally
