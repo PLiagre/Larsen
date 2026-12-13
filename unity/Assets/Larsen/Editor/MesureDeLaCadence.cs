@@ -51,8 +51,8 @@ namespace Larsen
     //     rend. Seuls les ennemis d'un type qui éclate en tombant éclatent ; ceux de la mesure ne visent pas le héros (leur
     //     contrôle ne joue pas lui-même) : à l'image où leur automate éclate, la mesure leur fait verser leurs éclats
     //     d'éclatement dans la réserve du héros, comme en jeu.
-    //   - Les chiffres des dégâts se comptent pendant le relevé, sur des préférences neuves, sans fichier du joueur, qui les
-    //     affichent : les chiffres que le héros a écrits (la différence de `Poses` entre le début et la fin du relevé) et le
+    //   - Les chiffres des dégâts se comptent pendant le relevé, affichés de force dans les préférences lues (en mémoire,
+    //     sans rien enregistrer ; la fenêtre et le retard du jugement restent ceux du joueur) : les chiffres que le héros a écrits (la différence de `Poses` entre le début et la fin du relevé) et le
     //     plus de chiffres montrés ensemble à une image. La mesure échoue (`JugerLesChiffres`) si le héros n'a écrit aucun
     //     chiffre : leurs textes ne comptaient pas dans ce que la caméra rend.
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
@@ -543,9 +543,11 @@ namespace Larsen
             if (gestes.CorpsPose == null || gestes.Animation == null) throw new InvalidOperationException("le héros mène son squelette, mais n'a pas posé son corps : la mesure ne prouve rien");
             morceau = heros.horloge != null ? heros.horloge : UnityEngine.Object.FindFirstObjectByType<HorlogeDuMorceau>();
             if (morceau == null) throw new InvalidOperationException("aucun morceau dans la scène : les gestes du héros ne se règlent sur rien, la mesure ne prouve rien");
-            // Des préférences neuves, sans le fichier du joueur : les chiffres des dégâts s'affichent quoi qu'il ait choisi.
-            morceau.UtiliserLesPreferences(new PreferencesDuTemps(morceau.reglages, null));
-            if (!heros.ChiffresAffiches) throw new InvalidOperationException("les préférences neuves cachent les chiffres des dégâts : la mesure ne prouve rien");
+            // Les chiffres des dégâts s'affichent quoi que le joueur ait choisi : la préférence lue est forcée en mémoire, sans
+            // rien enregistrer, et la fenêtre et le retard du jugement restent les siens, comme avant que les chiffres existent.
+            var preferences = morceau.Preferences;
+            if (preferences != null) preferences.ChiffresAffiches = true;
+            if (!heros.ChiffresAffiches) throw new InvalidOperationException("les chiffres des dégâts restent cachés : la mesure ne prouve rien");
             rendusDuHeros = gestes.CorpsPose.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.enabled).ToArray<Renderer>();
             if (rendusDuHeros.Length == 0) throw new InvalidOperationException("le corps du héros n'a aucun rendu à squelette allumé : la mesure ne prouve rien");
             salle = UnityEngine.Object.FindFirstObjectByType<ControleDeLaSalle>();
@@ -764,7 +766,7 @@ namespace Larsen
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
                 "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis reposés après leur chute, " + ennemisRamenes + " ramenés à leur place après une glissade",
                 "éclats : " + eclatsEmis + " éclats émis, " + eclatsVivantsAuPlus + " vivants ensemble au plus (sur " + heros.Eclats.Capacite + " de réserve), " + eclatements + " ennemis éclatés",
-                "chiffres des dégâts : " + chiffresEcrits + " chiffres écrits par les coups du héros, " + chiffresMontresAuPlus + " montrés ensemble au plus, sur des préférences neuves qui les affichent",
+                "chiffres des dégâts : " + chiffresEcrits + " chiffres écrits par les coups du héros, " + chiffresMontresAuPlus + " montrés ensemble au plus, affichés de force sans toucher au jugement",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,
                 "images : " + jugement.images + ", soit " + (jugement.images / Math.Max(duree, 1e-9)).ToString("0.#", CultureInfo.InvariantCulture) + " images par seconde en moyenne ; la plus longue a duré "
                     + (plusLongue * 1000).ToString("0.#", CultureInfo.InvariantCulture) + " ms",

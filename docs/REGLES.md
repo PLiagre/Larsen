@@ -4004,9 +4004,11 @@ corps à squelette que la run peut en mettre à l'écran :
   vivant, la mesure ne commence pas (2). À la fin du relevé, la neige est
   toujours là et ses flocons sont encore vivants, sinon la mesure échoue : ses
   particules comptent dans ce que la caméra rend.
-- **Les chiffres des dégâts s'écrivent.** Le morceau de la scène prend, avant la
-  chauffe, des préférences neuves, sans le fichier du joueur : les chiffres des
-  dégâts sont affichés quoi qu'il ait choisi (« Les chiffres des dégâts »). Les
+- **Les chiffres des dégâts s'écrivent.** Avant la chauffe, les préférences que le
+  morceau de la scène a lues affichent les chiffres des dégâts, en mémoire et sans
+  rien enregistrer, quoi que le joueur ait choisi (« Les chiffres des dégâts ») ; la
+  fenêtre et le retard du jugement restent les siens, et les gestes du héros sont
+  jugés comme avant que les chiffres existent. Les
   coups du héros sur les ennemis en écrivent ; le relevé compte ceux que le héros
   a écrits (la différence de `ChiffresALEcran.Poses` entre le début et la fin du
   relevé) et le plus de chiffres montrés ensemble à une image. La mesure échoue
