@@ -311,6 +311,28 @@
       "prompt": "Tall slender upright dark-fantasy Nordic funerary standing stone monolith on a narrow vertical column silhouette, height over three times its width. Anchored in a tight narrow base of compact angular cairn stones and packed snow. Faceted fractured basalt and cold granite shaft with bold chiseled planes and rough chipped edges, rising to a split jagged peak capped with thick snow. Bound tightly by two heavy riveted dark forged-iron bands circling the stone. Front face deeply carved with a few bold original geometric recessed runes. Front-facing, solid, flat grounded base."
     },
     {
+      "id": "porte-bouclier",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@repos.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@marche.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@projection.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@chute.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-13",
+      "prompt": "Stocky hulking undead Nordic shield-bearer warrior in a neutral upright A-pose, facing forward, arms held clear of torso, legs apart, no cape or long skirt. Very broad shoulders, heavy asymmetrical riveted iron pauldrons, frosted fur collar, thick strapped iron-and-leather brigandine, short wool tunic, heavy iron-shod boots. Battered hornless geometric nasal helmet over pale corpse face. Right hand firmly grips a chunky short bearded war axe held clear of the leg. Left forearm holds a large round split-plank wood shield with riveted iron rim and central boss, clear of torso."
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "fichiers": [
