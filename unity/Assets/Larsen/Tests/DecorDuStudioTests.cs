@@ -256,12 +256,12 @@ namespace Larsen.Tests
             });
         }
 
-        // La boîte d'une place posée par le décor des salles : le gabarit de sa clé fois sa taille.
+        // La boîte d'une place posée par le décor des salles : le gabarit de sa clé (côté × hauteur × épaisseur) fois sa taille.
         static Vector3 BoiteDe(DecorDesSalles decor, PlaceDuDecor place)
         {
             var gabarit = decor.GabaritDe(place.cle);
             Assert.That(gabarit, Is.Not.Null, "la clé « " + place.cle + " » n'a pas de gabarit");
-            return new Vector3(gabarit.cote, gabarit.hauteur, gabarit.cote) * place.taille;
+            return new Vector3(gabarit.cote, gabarit.hauteur, gabarit.epaisseur) * place.taille;
         }
 
         // Rouge d'abord : le décor de chaque salle, posé par le poseur de la scène avec un catalogue d'essai aux modèles non
@@ -294,7 +294,7 @@ namespace Larsen.Tests
                         if (pose.Find(FormesDuDecor.NOM_FORME) != null) fautes.Add(qui + " : sa forme simple est posée sous le modèle");
                     }
                 }
-                Assert.That(clesVues, Is.EquivalentTo(FormesDuDecor.CLES), "le décor livré ne pose pas chacune des clés : le test ne prouve rien");
+                Assert.That(clesVues, Is.EquivalentTo(FormesDuDecor.CLES_DES_PLACES), "le décor livré ne pose pas chacune des clés de ses places : le test ne prouve rien");
                 Assert.That(fautes, Is.Empty, "le décor des salles n'habille pas ses places comme la règle le dit :\n" + string.Join("\n", fautes));
             });
         }

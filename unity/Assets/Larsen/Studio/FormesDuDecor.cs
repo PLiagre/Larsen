@@ -10,14 +10,19 @@ namespace Larsen
     //     le sol ;
     //   - `decor:feu-funeraire`, un foyer de braise : un disque bas, de la hauteur de la boîte, sans ombre portée ;
     //   - `decor:pilier-ampli`, la pierre dressée : une dalle de toute la hauteur de la boîte, moitié moins épaisse que
-    //     large.
+    //     large ;
+    //   - `decor:muret`, un tronçon de muret de pierres sèches : un pavé qui remplit sa boîte, sa longueur en x, son
+    //     épaisseur en z. Il n'est jamais posé sur une place : il habille les bords d'un enclos.
     public static class FormesDuDecor
     {
         public const string CLE_TERTRE = "decor:tertre";
         public const string CLE_FEU = "decor:feu-funeraire";
         public const string CLE_PIERRE = HabilleurStudio.CLE_PILIER;
-        // Les clés que le décor des salles pose.
-        public static readonly string[] CLES = { CLE_TERTRE, CLE_FEU, CLE_PIERRE };
+        public const string CLE_MURET = "decor:muret";
+        // Les clés que le décor des salles pose sur ses places.
+        public static readonly string[] CLES_DES_PLACES = { CLE_TERTRE, CLE_FEU, CLE_PIERRE };
+        // Les clés que le décor des salles pose : celles de ses places, et le muret de ses enclos.
+        public static readonly string[] CLES = { CLE_TERTRE, CLE_FEU, CLE_PIERRE, CLE_MURET };
         public const string NOM_FORME = "Forme simple";
 
         static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
@@ -46,6 +51,12 @@ namespace Larsen
             {
                 type = PrimitiveType.Cube;
                 echelle = new Vector3(boite.x, boite.y, boite.z * MOITIE);
+                milieu = boite.y * MOITIE;
+            }
+            else if (cle == CLE_MURET)
+            {
+                type = PrimitiveType.Cube;
+                echelle = boite;
                 milieu = boite.y * MOITIE;
             }
             else return null;

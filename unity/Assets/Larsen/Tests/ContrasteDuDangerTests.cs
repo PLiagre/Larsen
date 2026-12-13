@@ -203,7 +203,8 @@ namespace Larsen.Tests
             var r = ReglagesDeLAmbianceTests.ReglagesLivres();
             var (feux, sol) = LireLesFeux();
             Assert.That(feux.Values.Sum(f => f.Count), Is.GreaterThan(0), "aucun feu posé : le contrôle ne prouve rien");
-            Assert.That(feux[DecorDesSalles.DEPART], Is.Not.Empty, "le départ n'a pas de feu : le contrôle ne le juge pas");
+            string depart = DecorDesSallesTests.DecorLivre().salleDuDepart;
+            Assert.That(feux[depart], Is.Not.Empty, "la salle du départ n'a pas de feu : le contrôle ne la juge pas");
 
             var cas = feux.SelectMany(s => CasDesFeux(r, s.Key, s.Value, sol, scene.sol, danger, scene.cosinus)).ToList();
             TestContext.WriteLine(string.Join("\n", cas.Select(c => c.ou + " : " + c.contraste.ToString("0.00"))));
@@ -212,8 +213,8 @@ namespace Larsen.Tests
 
             // Le feu éclaire le sol : près de lui, le contraste est plus dur à tenir que sans lui.
             var sansFeu = Contraste(scene.sol, danger, EclairageDe(r, r.salle, r.salle.couleurDeLaLumiere, r.amplitudeMaximale), scene.cosinus);
-            var auDepart = cas.Where(c => c.ou.StartsWith(DecorDesSalles.DEPART + ",")).Select(c => c.contraste).ToList();
-            Assert.That(auDepart.Min(), Is.LessThan(sansFeu), "les feux du départ n'éclairent pas le sol : le contrôle ne les juge pas");
+            var auDepart = cas.Where(c => c.ou.StartsWith(depart + ",")).Select(c => c.contraste).ToList();
+            Assert.That(auDepart.Min(), Is.LessThan(sansFeu), "les feux de la salle du départ n'éclairent pas le sol : le contrôle ne les juge pas");
 
             // Le feu de l'étal est le dernier de la halte : un cas de la halte porte sur le point du sol qui lui est le plus
             // proche, et ce point est à moins d'un mètre, à plat, de sa place.

@@ -13,70 +13,68 @@ MonoBehaviour:
   m_Name: DecorDesSalles
   m_EditorClassIdentifier:
   salles:
-  - salle: depart
+  - salle: serie-1-salle-1
     places:
-    - cle: decor:tertre
-      x: 9
-      z: 14
+    - cle: decor:pilier-ampli
+      x: -9.5
+      z: 13
+      angle: -15
+      taille: 0.9
+    - cle: decor:pilier-ampli
+      x: -5.2
+      z: 12.6
+      angle: 10
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 5.4
+      z: 12.8
+      angle: -8
+      taille: 1.1
+    - cle: decor:pilier-ampli
+      x: 9.6
+      z: 13.4
+      angle: 20
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: -7.5
+      z: 11.8
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 7.5
+      z: 11.8
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 11.8
+      z: 2
       angle: 0
       taille: 1
     - cle: decor:tertre
-      x: 15
-      z: 15
+      x: -7
+      z: 17
+      angle: 0
+      taille: 1.2
+    - cle: decor:tertre
+      x: 0
+      z: 16.5
       angle: 25
       taille: 1.1
     - cle: decor:tertre
-      x: 14
-      z: 9.5
+      x: 8
+      z: 17.5
       angle: 10
-      taille: 0.9
-    - cle: decor:feu-funeraire
-      x: 12.5
-      z: 11.5
-      angle: 0
-      taille: 1
-    - cle: decor:feu-funeraire
-      x: 11
-      z: 13.5
-      angle: 0
-      taille: 1
-    - cle: decor:pilier-ampli
-      x: 16.5
-      z: 12
-      angle: 15
-      taille: 1
-  - salle: serie-1-salle-1
-    places:
-    - cle: decor:tertre
-      x: -8
-      z: 14
-      angle: 0
-      taille: 1
-    - cle: decor:tertre
-      x: -12.5
-      z: 16
-      angle: 20
-      taille: 1.2
-    - cle: decor:pilier-ampli
-      x: 7.5
-      z: 13
-      angle: 10
-      taille: 1
-    - cle: decor:pilier-ampli
-      x: 9.5
-      z: 13.5
-      angle: -15
-      taille: 0.9
-    - cle: decor:feu-funeraire
-      x: 13
-      z: 8
-      angle: 0
       taille: 1
     - cle: decor:tertre
       x: 15
-      z: -4
+      z: 9
       angle: 0
       taille: 1
+    - cle: decor:tertre
+      x: 15.5
+      z: -3
+      angle: 30
+      taille: 1.1
   - salle: serie-1-salle-2
     places:
     - cle: decor:pilier-ampli
@@ -568,21 +566,41 @@ MonoBehaviour:
       z: -16
       angle: 0
       taille: 1.2
+  salleDuDepart: serie-1-salle-1
+  enclos:
+  - salle: serie-1-salle-1
+    matiereDuSol: {fileID: 2100000, guid: 02014ddfee7b4e1fb5b1b48b8b21f513, type: 2}
+    tailleNord: 1.5
+    tailleEst: 1.5
+    tailleSud: 1
+    tailleOuest: 1
   gabarits:
   - cle: decor:tertre
     cote: 3
     hauteur: 1
+    epaisseur: 3
     matiere: {fileID: 2100000, guid: 73121ad178a34a409ff93932571a4d41, type: 2}
   - cle: decor:feu-funeraire
     cote: 1
     hauteur: 0.3
+    epaisseur: 1
     matiere: {fileID: 2100000, guid: 6f0591c55378451781874272ba2a12b9, type: 2}
   - cle: decor:pilier-ampli
     cote: 1.2
     hauteur: 4
+    epaisseur: 1.2
     matiere: {fileID: 2100000, guid: 22965f4671c44ecfb891692044abe88f, type: 2}
+  - cle: decor:muret
+    cote: 2
+    hauteur: 0.6
+    epaisseur: 0.5
+    matiere: {fileID: 2100000, guid: 8a282b0194d6471eb3c6d62ff2e90316, type: 2}
   decorsParSalleAuPlus: 12
   feuxParSalleAuPlus: 3
+  muretsAuPlus: 48
+  hauteurDUnMuretCoteCameraAuPlus: 0.6
+  hauteurDUnMuretAuPlus: 1.2
+  contrasteDuSol: 1.25
   porteeDUnFeu: 6
   intensiteDUnFeu: 4
   hauteurDeLaLumiereDUnFeu: 0.8

@@ -23,6 +23,8 @@ namespace Larsen.Tests
     public class DecorDesSallesTests
     {
         public const string CHEMIN_DU_DECOR = "Assets/Larsen/Lieu/DecorDesSalles.asset";
+        // La première salle de toute run : le départ est le même endroit.
+        public const string SALLE_DU_DEPART = "serie-1-salle-1";
 
         readonly List<Object> aDetruire = new List<Object>();
 
@@ -63,10 +65,10 @@ namespace Larsen.Tests
 
         static PlaceDuDecor Cloner(PlaceDuDecor p) => new PlaceDuDecor { cle = p.cle, x = p.x, z = p.z, angle = p.angle, taille = p.taille };
 
-        // Rouge d'abord : chaque fichier de la run, le départ, la halte et le boss ont un décor qui pose au moins une place, et
-        // la donnée livrée n'a aucune faute. Le départ a ses deux feux.
+        // Rouge d'abord : chaque fichier de la run, la halte et le boss ont un décor qui pose au moins une place, et la donnée
+        // livrée n'a aucune faute.
         [Test]
-        public void ChaqueSalleDeLaRunLeDepartLaHalteEtLeBossOntLeurDecor()
+        public void ChaqueSalleDeLaRunLaHalteEtLeBossOntLeurDecor()
         {
             var decor = DecorLivre();
             var fichiers = FichiersDesSalles();
@@ -79,7 +81,137 @@ namespace Larsen.Tests
             }
             var fautes = decor.Fautes(fichiers, LumieresParObjet());
             Assert.That(fautes, Is.Empty, "le décor des salles livré a des fautes :\n" + string.Join("\n", fautes));
-            Assert.That(decor.DecorDe(DecorDesSalles.DEPART).places.Count(p => p.cle == FormesDuDecor.CLE_FEU), Is.EqualTo(2), "le départ n'a pas ses deux feux");
+            Assert.That(decor.DecorDe("depart"), Is.Null, "le départ a encore un décor à lui : l'arrivée et la première salle seraient deux endroits");
+        }
+
+        // Rouge d'abord : le départ et la première salle de la run sont le même endroit. La salle du départ est
+        // `serie-1-salle-1`, elle a son décor et son enclos : la matière de son sol, et des murets sur ses quatre bords, au
+        // plus de la hauteur permise à chaque bord (0,6 m du côté de la caméra).
+        [Test]
+        public void LaSalleDuDepartEstLaPremiereSalleEtElleASonEnclos()
+        {
+            var decor = DecorLivre();
+            Assert.That(decor.salleDuDepart, Is.EqualTo(SALLE_DU_DEPART), "le départ n'est pas la première salle de la run");
+            Assert.That(decor.DecorDe(decor.salleDuDepart), Is.Not.Null, "la salle du départ n'a pas de décor");
+            var enclos = decor.EnclosDe(decor.salleDuDepart);
+            Assert.That(enclos, Is.Not.Null, "la salle du départ n'a pas d'enclos");
+            Assert.That(enclos.matiereDuSol, Is.Not.Null, "l'enclos de la salle du départ n'a pas de matière du sol");
+            var muret = decor.GabaritDe(FormesDuDecor.CLE_MURET);
+            Assert.That(muret, Is.Not.Null, "le décor n'a pas de gabarit pour " + FormesDuDecor.CLE_MURET);
+            foreach (var bord in DecorDesSalles.BORDS)
+            {
+                float taille = DecorDesSalles.TailleDuBord(enclos, bord);
+                Assert.That(taille, Is.GreaterThan(0f), "le bord " + bord + " de l'enclos n'a pas de murets");
+                Assert.That(muret.hauteur * taille, Is.LessThanOrEqualTo(decor.HauteurDUnMuretAuPlus(bord) + 1e-4f), "les murets du bord " + bord + " passent la hauteur permise");
+            }
+            Assert.That(decor.HauteurDUnMuretAuPlus(BordDeLEnclos.Sud), Is.EqualTo(decor.hauteurDUnMuretCoteCameraAuPlus), "le sud n'est pas jugé du côté de la caméra");
+            Assert.That(decor.HauteurDUnMuretAuPlus(BordDeLEnclos.Ouest), Is.EqualTo(decor.hauteurDUnMuretCoteCameraAuPlus), "l'ouest n'est pas jugé du côté de la caméra");
+            Assert.That(decor.HauteurDUnMuretAuPlus(BordDeLEnclos.Nord), Is.EqualTo(decor.hauteurDUnMuretAuPlus));
+            Assert.That(decor.HauteurDUnMuretAuPlus(BordDeLEnclos.Est), Is.EqualTo(decor.hauteurDUnMuretAuPlus));
+            Assert.That(decor.salles.SelectMany(s => s.places).Where(p => p.cle == FormesDuDecor.CLE_MURET), Is.Empty, "un muret est posé sur une place");
+        }
+
+        // Un muret du côté de la caméra forgé à taille 2 (1,2 m) passe la hauteur permise au sud : c'est vu, et c'est la seule
+        // faute. Au nord, la même taille tient.
+        [Test]
+        public void UnMuretForgeHautDuCoteDeLaCameraEstVu()
+        {
+            var decor = Copie();
+            var enclos = decor.EnclosDe(decor.salleDuDepart);
+            enclos.tailleSud = 2;
+            var fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("au bord Sud").And.Contain("au-dessus"));
+
+            enclos.tailleSud = 1;
+            enclos.tailleNord = 2;
+            Assert.That(decor.Fautes(FichiersDesSalles(), LumieresParObjet()), Is.Empty, "un muret nord de 1,2 m est refusé");
+            enclos.tailleNord = 2.5f;
+            Assert.That(decor.Fautes(FichiersDesSalles(), LumieresParObjet()), Has.Some.Contains("au bord Nord"), "un muret nord de 1,5 m passe");
+        }
+
+        // Un muret posé sur une place est vu : les murets habillent les bords d'un enclos, ils ne sont pas des places.
+        [Test]
+        public void UnMuretPoseCommeUnePlaceEstVu()
+        {
+            var decor = Copie();
+            decor.DecorDe("serie-2-salle-1").places[0].cle = FormesDuDecor.CLE_MURET;
+            var fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("« serie-2-salle-1 »").And.Contain("pose un muret sur une place"));
+        }
+
+        // Une salle du départ qui n'est pas un fichier de la run, ou qui n'est pas réglée, est vue.
+        [TestCase("depart")]
+        [TestCase("halte")]
+        [TestCase("")]
+        public void UneSalleDuDepartInconnueEstVue(string salle)
+        {
+            var decor = Copie();
+            decor.salleDuDepart = salle;
+            var fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain(salle == "" ? "salleDuDepart n'est pas réglée" : "« " + salle + " » n'est pas un fichier de la run"));
+        }
+
+        // Un plafond de murets à 0, une hauteur de muret ou une épaisseur de gabarit à 0 sont vus, chacun par sa faute.
+        [Test]
+        public void UnPlafondDeMuretsOuUneEpaisseurAZeroEstVu()
+        {
+            var decor = Copie();
+            decor.muretsAuPlus = 0;
+            var fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("muretsAuPlus n'est pas réglé"));
+
+            decor = Copie();
+            decor.GabaritDe(FormesDuDecor.CLE_TERTRE).epaisseur = 0;
+            fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("« decor:tertre »").And.Contain("épaisseur"));
+
+            decor = Copie();
+            decor.hauteurDUnMuretCoteCameraAuPlus = 0;
+            fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Some.StartWith("hauteurDUnMuretCoteCameraAuPlus n'est pas réglée"), string.Join("\n", fautes));
+
+            decor = Copie();
+            decor.contrasteDuSol = 1;
+            fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("contrasteDuSol"));
+        }
+
+        // Un enclos sur une salle sans décor, sans matière du sol, ou en double est vu ; sans gabarit de muret aussi.
+        [Test]
+        public void UnEnclosFauxEstVu()
+        {
+            var decor = Copie();
+            var premier = decor.EnclosDe(decor.salleDuDepart);
+            decor.enclos = decor.enclos.Concat(new[]
+            {
+                new EnclosDUneSalle { salle = "nulle-part", matiereDuSol = premier.matiereDuSol, tailleNord = 1, tailleEst = 1, tailleSud = 1, tailleOuest = 1 },
+            }).ToArray();
+            var fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("« nulle-part »").And.Contain("sans décor"));
+
+            decor = Copie();
+            decor.EnclosDe(decor.salleDuDepart).matiereDuSol = null;
+            fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("pas de matière du sol"));
+
+            decor = Copie();
+            decor.enclos = decor.enclos.Concat(decor.enclos).ToArray();
+            fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Some.Contains("a deux enclos"), string.Join("\n", fautes));
+
+            decor = Copie();
+            decor.gabarits = decor.gabarits.Where(g => g.cle != FormesDuDecor.CLE_MURET).ToArray();
+            fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("pas de gabarit de « " + FormesDuDecor.CLE_MURET + " »"));
         }
 
         [TestCase("serie-2-salle-3")]
@@ -138,14 +270,14 @@ namespace Larsen.Tests
         public void UnPlafondDepasseEstVu()
         {
             var decor = Copie();
-            decor.decorsParSalleAuPlus = decor.DecorDe(DecorDesSalles.DEPART).places.Length - 1;
+            decor.decorsParSalleAuPlus = decor.DecorDe(SALLE_DU_DEPART).places.Length - 1;
             var fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
-            Assert.That(fautes, Has.Some.Contains("« depart »").And.Some.Contains("decorsParSalleAuPlus"), string.Join("\n", fautes));
+            Assert.That(fautes, Has.Some.Contains("« " + SALLE_DU_DEPART + " »").And.Some.Contains("decorsParSalleAuPlus"), string.Join("\n", fautes));
 
             decor = Copie();
             decor.feuxParSalleAuPlus = 1;
             fautes = decor.Fautes(FichiersDesSalles(), LumieresParObjet());
-            Assert.That(fautes, Has.Some.Contains("« depart »").And.Some.Contains("feuxParSalleAuPlus"), string.Join("\n", fautes));
+            Assert.That(fautes, Has.Some.Contains("« " + SALLE_DU_DEPART + " »").And.Some.Contains("feuxParSalleAuPlus"), string.Join("\n", fautes));
             Assert.That(fautes, Has.All.Contains("feuxParSalleAuPlus"), "un plafond de feux abaissé donne une autre faute");
 
             decor = Copie();
@@ -196,10 +328,11 @@ namespace Larsen.Tests
     }
 
     // Le décor posé dans la scène d'essai de la run, par le poseur relié à sa salle, sa run et son boss :
-    //   - avant le cercle, c'est le décor du départ ;
-    //   - chaque salle que la run charge pose son décor à l'image où elle se charge, et celui d'avant est retiré : un seul
-    //     décor est dans la scène ;
-    //   - la halte et le boss posent le leur, et la relance rend celui du départ ;
+    //   - avant le cercle, c'est le décor de la salle du départ, la première de la run ; entrer dans le cercle, qui charge
+    //     cette salle, ne retire ni ne repose rien ;
+    //   - chaque salle que la run charge ensuite pose son décor à l'image où elle se charge, et celui d'avant est retiré : un
+    //     seul décor est dans la scène ;
+    //   - la halte et le boss posent le leur, et la relance rend celui de la salle du départ ;
     //   - chaque place est au sol de la salle, à x et z de son pivot, tournée de son angle ; chaque feu a sa lumière ;
     //   - une salle sans décor se dit au journal, et rien ne se pose ;
     //   - une salle imposée au poseur garde son décor quand la run part dans le cercle, et la remettre à nul rend la salle
@@ -254,24 +387,28 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void AvantLeCercleCestLeDecorDuDepart()
+        public void AvantLeCercleCestLeDecorDeLaSalleDuDepart()
         {
-            LeDecorEstCeluiDe(DecorDesSalles.DEPART, "avant le cercle");
+            LeDecorEstCeluiDe(poseur.decor.salleDuDepart, "avant le cercle");
             // Une seconde lecture ne repose rien.
             var racine = poseur.Racine;
             poseur.Actualiser();
             Assert.That(poseur.Racine, Is.SameAs(racine), "le décor est reposé sans que la salle change");
         }
 
-        // Rouge d'abord : chaque salle de la première série, chargée par la run, pose son décor à l'image où elle se charge,
+        // Rouge d'abord : la première salle, chargée par la run à l'entrée dans le cercle, est la salle du départ et garde le
+        // décor posé avant le cercle ; chaque salle suivante de la première série pose son décor à l'image où elle se charge,
         // et retire le décor d'avant.
         [Test]
         public void ChaqueSalleChargeePoseSonDecorEtRetireLAncien()
         {
             var depart = poseur.Racine;
+            Assert.That(depart, Is.Not.Null, "aucun décor n'est posé avant le cercle : le test ne prouve rien");
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             poseur.Actualiser();
-            Assert.That(depart == null, Is.True, "le décor du départ reste quand la première salle se charge");
+            Assert.That(salle.fichier.name, Is.EqualTo(run.Plan.Lieux[0].PremiereSalle), "la run n'a pas chargé sa première salle : le test ne prouve rien");
+            Assert.That(salle.fichier.name, Is.EqualTo(poseur.decor.salleDuDepart), "la première salle de la run n'est pas la salle du départ");
+            Assert.That(poseur.Racine, Is.SameAs(depart), "le décor posé avant le cercle est reposé quand la première salle se charge");
             LeDecorEstCeluiDe(salle.fichier.name, "dans la première salle");
 
             var vues = new List<string> { salle.fichier.name };
@@ -320,7 +457,7 @@ namespace Larsen.Tests
 
             relance.Relancer();
             poseur.Actualiser();
-            LeDecorEstCeluiDe(DecorDesSalles.DEPART, "après la relance");
+            LeDecorEstCeluiDe(poseur.decor.salleDuDepart, "après la relance");
         }
 
         // Une salle imposée garde son décor, sans le reposer, quand la run part dans le cercle ; remise à nul, le décor de la
@@ -345,16 +482,16 @@ namespace Larsen.Tests
             LeDecorEstCeluiDe(salle.fichier.name, "la salle imposée remise à nul");
         }
 
-        // Un décor forgé sans le départ : la salle se dit au journal, et rien ne se pose.
+        // Un décor forgé sans la halte : la salle se dit au journal, et rien ne se pose.
         [Test]
         public void UneSalleSansDecorSeDitEtNePoseRien()
         {
             var forge = Object.Instantiate(poseur.decor);
             aDetruire.Add(forge);
-            forge.salles = forge.salles.Where(s => s.salle != DecorDesSalles.DEPART).ToArray();
+            forge.salles = forge.salles.Where(s => s.salle != DecorDesSalles.HALTE).ToArray();
             poseur.decor = forge;
-            LogAssert.Expect(LogType.Warning, PoseurDuDecor.PHRASE_SANS_DECOR + DecorDesSalles.DEPART);
-            Assert.That(poseur.Poser(DecorDesSalles.DEPART), Is.False, "un décor absent se pose");
+            LogAssert.Expect(LogType.Warning, PoseurDuDecor.PHRASE_SANS_DECOR + DecorDesSalles.HALTE);
+            Assert.That(poseur.Poser(DecorDesSalles.HALTE), Is.False, "un décor absent se pose");
             Assert.That(poseur.Racine, Is.Null, "un décor reste posé pour une salle sans décor");
             Assert.That(poseur.Poses, Is.Empty);
         }
@@ -593,10 +730,11 @@ namespace Larsen.Tests
             DansLaScene(scene =>
             {
                 var poseur = Unique<PoseurDuDecor>(scene);
-                Assert.That(poseur.Poser(DecorDesSalles.DEPART), Is.True);
-                Assert.That(FautesDesCollisions(poseur, DecorDesSalles.DEPART), Is.Empty);
+                string depart = poseur.decor.salleDuDepart;
+                Assert.That(poseur.Poser(depart), Is.True);
+                Assert.That(FautesDesCollisions(poseur, depart), Is.Empty);
                 poseur.Poses[0].gameObject.AddComponent<BoxCollider>();
-                Assert.That(FautesDesCollisions(poseur, DecorDesSalles.DEPART), Has.Count.EqualTo(1), "une collision dans le décor n'est pas vue");
+                Assert.That(FautesDesCollisions(poseur, depart), Has.Count.EqualTo(1), "une collision dans le décor n'est pas vue");
             });
         }
     }

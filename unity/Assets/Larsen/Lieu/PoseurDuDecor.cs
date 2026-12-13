@@ -5,12 +5,13 @@ namespace Larsen
 {
     // Pose autour du sol le décor de la salle en cours, lu dans `DecorDesSalles`, et retire celui d'avant.
     //   - La salle en cours : `boss` tant que le combat du boss est là ; sinon `halte` quand la salle ou la run est à la
-    //     halte ; sinon `depart` quand aucune run n'est partie (avant le cercle, après la relance) ; sinon le nom du fichier
-    //     que la salle a chargé.
+    //     halte ; sinon la salle du départ de la donnée (`salleDuDepart`) quand aucune run n'est partie (avant le cercle,
+    //     après la relance) ; sinon le nom du fichier que la salle a chargé. La salle du départ est la première de la run :
+    //     entrer dans le cercle ne change pas la salle voulue, et le décor posé au lancement reste.
     //   - Elle se lit à chaque image, après la salle et la run (qui chargent la salle suivante dans leur image) et avant
     //     l'ambiance : le décor change à l'image où la salle se charge.
     //   - Chaque place se pose au sol de la salle (`MarchandDeLaHalte.SolDe`), à x et z du pivot de la salle, tournée de son
-    //     angle, dans la boîte de sa clé fois sa taille : le modèle du catalogue du Studio, ramené dans la boîte
+    //     angle, dans la boîte de sa clé (côté × hauteur × épaisseur) fois sa taille : le modèle du catalogue du Studio, ramené dans la boîte
     //     (`HabilleurStudio.Ramener`), ou sinon sa forme simple (`FormesDuDecor`). Rien n'a de collision.
     //   - Un feu porte en plus une lumière ponctuelle, sans ombre, à la portée, l'intensité et la hauteur de la donnée.
     //   - Au plus `decorsParSalleAuPlus` places et `feuxParSalleAuPlus` feux se posent ; les suivants non.
@@ -65,7 +66,7 @@ namespace Larsen
             if (SalleImposee != null) return SalleImposee;
             if (boss != null && boss.Combat != null) return DecorDesSalles.BOSS;
             if ((salle != null && salle.EnHalte) || (run != null && run.EnHalte)) return DecorDesSalles.HALTE;
-            if (run == null || !run.Partie) return DecorDesSalles.DEPART;
+            if (run == null || !run.Partie) return decor != null ? decor.salleDuDepart : null;
             return salle != null && salle.fichier != null ? salle.fichier.name : null;
         }
 
@@ -129,8 +130,19 @@ namespace Larsen
         {
             lumiere = null;
             var gabarit = decor != null ? decor.GabaritDe(cle) : null;
-            if (objet == null || gabarit == null || !(taille > 0)) return false;
-            var boite = new Vector3(gabarit.cote, gabarit.hauteur, gabarit.cote) * taille;
+            if (gabarit == null || !(taille > 0)) return false;
+            return Habiller(objet, cle, gabarit.Boite(taille), decor, catalogue, out lumiere);
+        }
+
+        // Habille `objet`, posé au sol, de la clé `cle` dans la boîte `boite` (en mètres, x × y × z dans le repère de
+        // l'objet) : le modèle du catalogue ramené dans la boîte, ou sinon la forme simple de la clé dans la matière de son
+        // gabarit ; un feu porte en plus sa lumière. Faux, rien de posé, sans gabarit pour la clé ou sans boîte au-dessus de
+        // 0 sur chaque axe. Un tronçon de muret, dont la boîte suit le bord qu'il habille, la prend.
+        public static bool Habiller(Transform objet, string cle, Vector3 boite, DecorDesSalles decor, CatalogueDesAssetsStudio catalogue, out Light lumiere)
+        {
+            lumiere = null;
+            var gabarit = decor != null ? decor.GabaritDe(cle) : null;
+            if (objet == null || gabarit == null || !(boite.x > 0) || !(boite.y > 0) || !(boite.z > 0)) return false;
             var modele = catalogue != null ? catalogue.ModeleObjet(cle) : null;
             if (modele == null || HabilleurStudio.Ramener(objet, modele, boite, Vector3.zero) == null)
                 FormesDuDecor.Fabriquer(cle, objet, boite, gabarit.matiere);

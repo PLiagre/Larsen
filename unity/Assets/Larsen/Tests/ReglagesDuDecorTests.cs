@@ -14,10 +14,11 @@ namespace Larsen.Tests
     //   - La sous-section « Les réglages du décor » a une ligne par champ chiffré de l'asset. Un champ de l'asset sans
     //     ligne, une ligne qui parle d'un champ qui n'existe pas et une valeur qui diffère sont des fautes.
     //   - Le côté et l'épaisseur du socle sont réglés : aucun n'est à 0.
-    //   - La sous-section « Le décor des salles » a une ligne par champ chiffré du décor des salles : les plafonds, la
-    //     lumière d'un feu, et le côté et la hauteur de chaque gabarit (`gabarits[<clé>].cote`, `gabarits[<clé>].hauteur`).
-    //     Les places ne sont pas dans le tableau. Mêmes fautes ; aucun plafond, aucune lumière ni aucune dimension de
-    //     gabarit n'est à 0.
+    //   - La sous-section « Le décor des salles » a une ligne par champ chiffré du décor des salles : les plafonds (décors,
+    //     feux, murets et hauteurs d'un muret), l'écart de clarté du sol d'un enclos, la lumière d'un feu, et le côté, la
+    //     hauteur et l'épaisseur de chaque gabarit (`gabarits[<clé>].cote`, `.hauteur`, `.epaisseur`). Les places et les
+    //     enclos ne sont pas dans le tableau. Mêmes fautes ; aucun plafond, aucune lumière ni aucune dimension de gabarit
+    //     n'est à 0.
     // La comparaison et le contrôle des champs positifs sont des fonctions prouvées sur le vrai tableau dont une valeur
     // est changée ou une ligne retirée, et sur une copie de l'asset altérée : le contrôle sait échouer.
     public class ReglagesDuDecorTests
@@ -34,10 +35,12 @@ namespace Larsen.Tests
         // Les champs chiffrés du décor des salles que le tableau doit porter : chacun est strictement positif.
         static readonly string[] CHAMPS_DU_DECOR_DES_SALLES =
         {
-            "decorsParSalleAuPlus", "feuxParSalleAuPlus", "porteeDUnFeu", "intensiteDUnFeu", "hauteurDeLaLumiereDUnFeu",
-            "gabarits[decor:tertre].cote", "gabarits[decor:tertre].hauteur",
-            "gabarits[decor:feu-funeraire].cote", "gabarits[decor:feu-funeraire].hauteur",
-            "gabarits[decor:pilier-ampli].cote", "gabarits[decor:pilier-ampli].hauteur",
+            "decorsParSalleAuPlus", "feuxParSalleAuPlus", "muretsAuPlus", "hauteurDUnMuretCoteCameraAuPlus", "hauteurDUnMuretAuPlus",
+            "contrasteDuSol", "porteeDUnFeu", "intensiteDUnFeu", "hauteurDeLaLumiereDUnFeu",
+            "gabarits[decor:tertre].cote", "gabarits[decor:tertre].hauteur", "gabarits[decor:tertre].epaisseur",
+            "gabarits[decor:feu-funeraire].cote", "gabarits[decor:feu-funeraire].hauteur", "gabarits[decor:feu-funeraire].epaisseur",
+            "gabarits[decor:pilier-ampli].cote", "gabarits[decor:pilier-ampli].hauteur", "gabarits[decor:pilier-ampli].epaisseur",
+            "gabarits[decor:muret].cote", "gabarits[decor:muret].hauteur", "gabarits[decor:muret].epaisseur",
         };
 
         readonly List<Object> aDetruire = new List<Object>();
@@ -197,6 +200,8 @@ namespace Larsen.Tests
 
         [TestCase("decorsParSalleAuPlus", "20", TestName = "UnPlafondFauxDuDecorDesSallesEstVu")]
         [TestCase("gabarits[decor:tertre].cote", "9 m", TestName = "UneCoteFausseDeGabaritEstVue")]
+        [TestCase("gabarits[decor:muret].epaisseur", "2 m", TestName = "UneEpaisseurFausseDuMuretEstVue")]
+        [TestCase("muretsAuPlus", "12", TestName = "UnPlafondDeMuretsFauxEstVu")]
         [TestCase("porteeDUnFeu", "beaucoup", TestName = "UneValeurSansNombreDuDecorDesSallesEstVue")]
         public void UneValeurFausseDuTableauDuDecorDesSallesEstVue(string champ, string valeur)
         {
@@ -210,6 +215,8 @@ namespace Larsen.Tests
 
         [TestCase("gabarits[decor:feu-funeraire].hauteur")]
         [TestCase("intensiteDUnFeu")]
+        [TestCase("hauteurDUnMuretCoteCameraAuPlus")]
+        [TestCase("contrasteDuSol")]
         public void UneLigneRetireeDuTableauDuDecorDesSallesEstVue(string champ)
         {
             var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree(TITRE_DU_DECOR_DES_SALLES));
@@ -261,6 +268,16 @@ namespace Larsen.Tests
             Assert.That(NonReglesDuDecorDesSalles(decor), Is.EquivalentTo(new[] { "gabarits[decor:tertre].cote", "gabarits[decor:pilier-ampli].hauteur", "feuxParSalleAuPlus" }));
         }
 
+        // Une épaisseur de gabarit ou un plafond de murets à 0 est vu.
+        [Test]
+        public void UneEpaisseurOuUnPlafondDeMuretsANulEstVu()
+        {
+            var decor = CopieDuDecorDesSalles();
+            decor.GabaritDe("decor:muret").epaisseur = 0f;
+            decor.muretsAuPlus = 0;
+            Assert.That(NonReglesDuDecorDesSalles(decor), Is.EquivalentTo(new[] { "gabarits[decor:muret].epaisseur", "muretsAuPlus" }));
+        }
+
         // ----- la lecture -----
 
         // Les champs chiffrés de l'asset, tels que la lecture générale les connaît.
@@ -270,9 +287,10 @@ namespace Larsen.Tests
         static List<string> NonRegles(ReglagesDuDecor reglages) =>
             Champs(reglages).Where(c => CHAMPS_POSITIFS.Contains(c.champ) && !(c.valeur > 0)).Select(c => c.champ).ToList();
 
-        // Les champs chiffrés du décor des salles : ceux que la lecture générale connaît (les plafonds et la lumière d'un
-        // feu ; elle ignore les tableaux de classes, `salles` et `gabarits`), puis le côté et la hauteur de chaque gabarit,
-        // nommés `gabarits[<clé>].cote` et `gabarits[<clé>].hauteur`.
+        // Les champs chiffrés du décor des salles : ceux que la lecture générale connaît (les plafonds, l'écart de clarté du
+        // sol et la lumière d'un feu ; elle ignore les textes et les tableaux de classes, `salles`, `enclos` et `gabarits`),
+        // puis le côté, la hauteur et l'épaisseur de chaque gabarit, nommés `gabarits[<clé>].cote`, `.hauteur` et
+        // `.epaisseur`.
         static List<(string champ, float valeur)> ChampsDuDecorDesSalles(DecorDesSalles decor)
         {
             var champs = ReglesDuHerosTests.ChampsChiffres(decor);
@@ -281,6 +299,7 @@ namespace Larsen.Tests
                 if (gabarit == null) continue;
                 champs.Add(("gabarits[" + gabarit.cle + "].cote", gabarit.cote));
                 champs.Add(("gabarits[" + gabarit.cle + "].hauteur", gabarit.hauteur));
+                champs.Add(("gabarits[" + gabarit.cle + "].epaisseur", gabarit.epaisseur));
             }
             return champs;
         }
