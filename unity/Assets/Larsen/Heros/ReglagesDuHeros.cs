@@ -1,10 +1,14 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Larsen
 {
-    // Les chiffres du héros : ses durées, ses distances, et la ligne d'impact de chaque coup qu'il porte, bloque, renvoie
-    // ou reçoit, sous ses plafonds. Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDuHeros.asset`, et un
-    // champ à 0 veut dire « non réglé ».
+    // Les chiffres du héros : ses durées, ses distances, les coups de la suite de son attaque et son coup de dash, et la
+    // ligne d'impact de chaque coup qu'il porte, bloque, renvoie ou reçoit, sous ses plafonds. Aucun n'a de valeur dans le
+    // code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ». Chaque chiffre qui a un
+    // plafond se lit ramené sous lui (`FenetreDeLAppuiGarde`, `AngleDAimantation`, `DureeDeLaMontee`, `DureeDeLArret`,
+    // `AvanceeBornee`, `PartDuReculBornee`, `TailleDUnEclatBornee`).
     // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés, les dégâts et la vie en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages du héros", fileName = "ReglagesDuHeros")]
     public sealed class ReglagesDuHeros : ScriptableObject
@@ -12,20 +16,40 @@ namespace Larsen
         [Header("Déplacement")]
         [Tooltip("m/s, stick poussé à fond")]
         public float vitesseDeMarche;
+        [Tooltip("s : de l'arrêt à la pleine vitesse du stick ; jamais plus que la durée maximale")]
+        public float dureeDeLaMontee;
+        [Tooltip("s : de la pleine vitesse à l'arrêt, stick lâché ; jamais plus que la durée maximale")]
+        public float dureeDeLArret;
+        [Tooltip("s : le plafond de la montée et de l'arrêt de la course ; une durée réglée au-delà est ramenée ici")]
+        public float dureeMaximaleDeLaMonteeEtDeLArret;
 
-        [Header("Attaque")]
-        [Tooltip("s : de la pression au coup, le héros reste planté")]
-        public float dureeDeLElan;
-        [Tooltip("s : la fenêtre où le coup touche")]
-        public float dureeDuCoup;
-        [Tooltip("s : après le coup, avant que le héros soit libre ; un mouvement l'abrège")]
-        public float dureeDeLaRecuperation;
-        [Tooltip("m : jusqu'où le coup touche, devant le héros")]
-        public float porteeDuCoup;
-        [Tooltip("degrés : de part et d'autre du regard du héros")]
-        public float demiAngleDuCoup;
-        [Tooltip("points de dégâts d'un coup ; un coup sur le temps y ajoute le bonus des réglages du temps")]
-        public float degatsDuCoup;
+        [Header("La suite de l'attaque")]
+        [Tooltip("les coups de la suite, dans l'ordre : le premier part d'une attaque fraîche, chacun des suivants de la récupération du précédent ou du délai qui la suit ; après le dernier, la suite repart du premier")]
+        public CoupDeLaSuite[] suiteDeLAttaque;
+        [Tooltip("s : après la récupération d'un coup de la suite, le temps où une attaque lance encore le coup suivant ; au-delà, la suite repart du premier")]
+        public float delaiDeLaSuite;
+        [Tooltip("le coup de dash : l'attaque pressée pendant le dash ou dans la fenêtre qui suit sa fin ; la suite repart ensuite du premier coup")]
+        public CoupDeLaSuite coupDeDash;
+        [Tooltip("s : après la fin du dash, le temps où une attaque devient encore le coup de dash")]
+        public float fenetreDuCoupDeDash;
+        [Tooltip("m : le plafond de l'avancée de chaque coup ; une avancée réglée au-delà est ramenée ici")]
+        public float avanceeMaximale;
+
+        [Header("L'appui gardé")]
+        [Tooltip("s réelles : une pression refusée par l'état du héros est gardée ce temps, et part à la première image où elle le peut ; au-delà, elle est perdue")]
+        public float fenetreDeLAppuiGarde;
+        [Tooltip("s : le plafond de la fenêtre de l'appui gardé ; une fenêtre réglée au-delà est ramenée ici")]
+        public float fenetreMaximaleDeLAppuiGarde;
+
+        [Header("L'aimantation")]
+        [Tooltip("m : sans visée à la souris, le coup tourne vers la cible touchable la plus proche à cette distance au plus")]
+        public float porteeDeLAimantation;
+        [Tooltip("degrés : de part et d'autre de l'axe du stick (ou du regard), le cône où une cible attire le coup ; hors du cône, rien ne tourne")]
+        public float demiAngleDuConeDAimantation;
+        [Tooltip("degrés : le coup tourne vers la cible de cet angle au plus ; jamais plus que l'angle maximal")]
+        public float angleDAimantation;
+        [Tooltip("degrés : le plafond de l'angle d'aimantation ; un angle réglé au-delà est ramené ici")]
+        public float angleMaximalDAimantation;
 
         [Header("La spéciale")]
         [Tooltip("s : de la pression au coup, le héros reste planté ; plus long que celui de l'attaque, il se lit")]
@@ -56,14 +80,6 @@ namespace Larsen
         public float rayonDeLUltime;
         [Tooltip("points de dégâts de l'ultime ; sur le temps, le bonus des réglages du temps s'y ajoute")]
         public float degatsDeLUltime;
-        [Tooltip("Hz : la note de l'ultime qui part")]
-        public float frequenceDeLUltime;
-        [Tooltip("le partiel sonne à la fréquence multipliée par ce rapport")]
-        public float rapportDuPartielDeLUltime;
-        [Tooltip("s")]
-        public float dureeDuSonDeLUltime;
-        [Tooltip("part de la pleine échelle")]
-        public float volumeDeLUltime;
 
         [Header("Les effets du héros")]
         [Tooltip("m : aucun effet du héros (l'éventail de la spéciale, l'onde de l'ultime) ne se dessine au-delà de ce rayon")]
@@ -76,7 +92,7 @@ namespace Larsen
         public int segmentsDesEffets;
         [Tooltip("m : la largeur de l'anneau de l'onde de l'ultime, son bord extérieur au rayon de l'ultime ; un anneau, pour ne pas couvrir le sol")]
         public float epaisseurDeLOnde;
-        [Tooltip("couleur des effets du héros : froide, jamais rouge, le rouge est celui du danger ; son opacité est bornée par le plafond")]
+        [Tooltip("couleur des effets du héros : froide, jamais celle du danger ; son opacité est bornée par le plafond")]
         public Color couleurDesEffets;
 
         [Header("Dash")]
@@ -84,6 +100,10 @@ namespace Larsen
         public float dureeDuDash;
         [Tooltip("m parcourus en un dash")]
         public float distanceDuDash;
+        [Tooltip("s : la traînée du dash s'éteint en ce temps après sa fin ; un effet du héros, froid et plafonné")]
+        public float dureeDeLaTraineeDuDash;
+        [Tooltip("m : la largeur de la bande de la traînée du dash, du départ du dash au héros ; elle ne dépasse jamais le plafond d'opacité des effets")]
+        public float largeurDeLaTraineeDuDash;
 
         [Header("Parade")]
         [Tooltip("s : le héros reste planté et bloque")]
@@ -106,9 +126,9 @@ namespace Larsen
         public float amplitudeMaximaleDuTremblement;
         [Tooltip("tours par seconde, pour toutes les secousses")]
         public float frequenceDuTremblement;
-        [Tooltip("le coup de l'attaque qui touche")]
-        public ImpactDUnCoup impactDeLAttaque;
-        [Tooltip("le coup de la spéciale qui touche")]
+        [Tooltip("aucune ligne ne donne une plus grande part du recul du type touché ; une part réglée au-delà est ramenée ici")]
+        public float partMaximaleDuRecul;
+        [Tooltip("le coup de la spéciale qui touche ; chaque coup de la suite et le coup de dash portent leur propre ligne")]
         public ImpactDUnCoup impactDeLaSpeciale;
         [Tooltip("le coup de l'ultime qui touche")]
         public ImpactDUnCoup impactDeLUltime;
@@ -120,6 +140,36 @@ namespace Larsen
         public ImpactDUnCoup impactDuCoupRecu;
         [Tooltip("s : le mannequin touché s'éclaire")]
         public float dureeDeLEclairDuMannequin;
+
+        [Header("La traînée de lame et les éclats")]
+        [Tooltip("s de l'image : la traînée de lame s'éteint en ce temps après la fin de la fenêtre du coup, ou quand le coup est coupé")]
+        public float dureeDeLaTraineeDeLame;
+        [Tooltip("m : au-dessus des pieds du héros, la hauteur de la traînée de lame")]
+        public float hauteurDeLaLame;
+        [Tooltip("m : la largeur du ruban de la traînée de lame")]
+        public float largeurDeLaTraineeDeLame;
+        [Tooltip("couleur de la traînée de lame : l'or du héros, jamais celle du danger ; son opacité est bornée par le plafond des traces")]
+        public Color couleurDeLaLame;
+        [Tooltip("couleur des éclats d'un coup porté : la braise du héros, jamais celle du danger ; son opacité est bornée par le plafond des traces")]
+        public Color couleurDesEclats;
+        [Tooltip("m/s : la vitesse d'un éclat d'un coup porté")]
+        public float vitesseDesEclats;
+        [Tooltip("degrés : de part et d'autre du sens du coup, le cône où partent les éclats")]
+        public float ouvertureDesEclats;
+        [Tooltip("m : le côté d'un éclat d'un coup porté ; jamais plus que la taille maximale d'un éclat")]
+        public float tailleDUnEclat;
+        [Tooltip("m : aucun éclat, d'un coup porté ou d'un ennemi qui éclate, ne se dessine plus grand ; une taille réglée au-delà est ramenée ici")]
+        public float tailleMaximaleDUnEclat;
+        [Tooltip("s de l'image : un éclat d'un coup porté s'éteint en ce temps")]
+        public float dureeDesEclats;
+        [Tooltip("éclats : un coup, toutes cibles comprises, n'en fait jamais partir plus")]
+        public int eclatsMaximauxParCoup;
+        [Tooltip("éclats : jamais plus d'éclats vivants ensemble, coups portés et ennemis qui éclatent compris ; au-delà, le plus vieux laisse sa place")]
+        public int eclatsVivantsMaximaux;
+        [Tooltip("de 0 à 1 : ni la traînée de lame ni un éclat n'est plus opaque ; ils ne masquent jamais une attaque ennemie")]
+        public float opaciteMaximaleDesTraces;
+        [Tooltip("la matière de la traînée de lame et des éclats : transparente, à la couleur de ses sommets, dessinée avant celle du danger")]
+        public Material matiereDesTraces;
 
         [Header("Le mannequin")]
         [Tooltip("points : la taille du texte qui reste écrit au-dessus du mannequin")]
@@ -134,7 +184,7 @@ namespace Larsen
         public float ecartEntreLesMarques;
         [Tooltip("pixels : la distance de la jauge au coin haut gauche de l'écran")]
         public float margeDeLaJauge;
-        [Tooltip("couleur d'une marque pour un point de vie restant : froide, jamais rouge, le rouge est celui du danger")]
+        [Tooltip("couleur d'une marque pour un point de vie restant : froide, jamais celle du danger")]
         public Color couleurDUnPointDeVie;
         [Tooltip("couleur d'une marque pour un point de vie perdu : froide et sombre, jamais rouge")]
         public Color couleurDUnPointPerdu;
@@ -144,7 +194,7 @@ namespace Larsen
         public float largeurDuMotVie;
         [Tooltip("pixels : l'espace entre le mot « Vie » et la première marque")]
         public float ecartDuMotVie;
-        [Tooltip("couleur du mot « Vie » : froide, jamais rouge, le rouge est celui du danger")]
+        [Tooltip("couleur du mot « Vie » : froide, jamais celle du danger")]
         public Color couleurDuMotVie;
 
         [Header("La jauge de l'ultime")]
@@ -178,8 +228,6 @@ namespace Larsen
         public float hauteurDUneRangeeDuPanneau;
         [Tooltip("pixels : l'espace entre deux lignes du panneau")]
         public float espaceEntreLesLignesDuPanneau;
-        [Tooltip("rangées de texte que la phrase de l'anneau se réserve")]
-        public int rangeesDeLaPhraseDeLAnneau;
         [Tooltip("rangées de texte que la phrase de la zone de l'ennemi se réserve")]
         public int rangeesDeLaPhraseDeLaZone;
         [Tooltip("rangées de texte que la phrase du hors-temps se réserve")]
@@ -190,7 +238,7 @@ namespace Larsen
         public int rangeesDeLaPhraseDuCombo;
         [Tooltip("rangées de texte que la phrase de l'ultime se réserve")]
         public int rangeesDeLaPhraseDeLUltime;
-        [Tooltip("couleur du fond du panneau : opaque, froide et sombre, jamais rouge, le rouge est celui du danger")]
+        [Tooltip("couleur du fond du panneau : opaque, froide et sombre, jamais celle du danger")]
         public Color couleurDuFondDuPanneau;
         [Tooltip("couleur du texte du panneau : froide, jamais rouge")]
         public Color couleurDuTexteDuPanneau;
@@ -209,12 +257,40 @@ namespace Larsen
         [Tooltip("rangées de texte que le bandeau se réserve")]
         public int rangeesDuBandeau;
 
-        // La ligne d'impact du coup `coup`.
+        // La fenêtre de l'appui gardé, ramenée sous son plafond.
+        public float FenetreDeLAppuiGarde => Mathf.Min(fenetreDeLAppuiGarde, fenetreMaximaleDeLAppuiGarde);
+        // L'angle dont l'aimantation tourne le coup au plus, ramené sous son plafond.
+        public float AngleDAimantation => Mathf.Min(angleDAimantation, angleMaximalDAimantation);
+        // La montée et l'arrêt de la course, ramenés sous leur plafond.
+        public float DureeDeLaMontee => Mathf.Min(dureeDeLaMontee, dureeMaximaleDeLaMonteeEtDeLArret);
+        public float DureeDeLArret => Mathf.Min(dureeDeLArret, dureeMaximaleDeLaMonteeEtDeLArret);
+        // Une avancée de coup ramenée sous son plafond.
+        public float AvanceeBornee(float avancee) => Mathf.Min(avancee, avanceeMaximale);
+        // La part du recul d'une ligne d'impact, ramenée sous son plafond.
+        public float PartDuReculBornee(ImpactDUnCoup ligne) => Mathf.Min(ligne.partDuRecul, partMaximaleDuRecul);
+        // La taille d'un éclat, ramenée sous son plafond.
+        public float TailleDUnEclatBornee(float taille) => Mathf.Min(taille, tailleMaximaleDUnEclat);
+
+        // Ce qui empêche ces réglages de jouer l'attaque : une suite vide, un coup de la suite ou le coup de dash dont un
+        // chiffre ou la ligne d'impact n'est pas réglé. Vide si l'attaque peut jouer.
+        public List<string> Fautes()
+        {
+            var fautes = new List<string>();
+            if (suiteDeLAttaque == null || suiteDeLAttaque.Length == 0) fautes.Add("la suite de l'attaque est vide");
+            else
+                for (int i = 0; i < suiteDeLAttaque.Length; i++)
+                    if (!suiteDeLAttaque[i].EstRegle) fautes.Add("le coup " + (i + 1) + " de la suite n'est pas réglé");
+            if (!coupDeDash.EstRegle) fautes.Add("le coup de dash n'est pas réglé");
+            return fautes;
+        }
+
+        // La ligne d'impact du coup `coup`. Celle de l'attaque n'est pas ici : chaque coup de la suite et le coup de dash
+        // portent la leur (`CoupDeLaSuite.impact`).
         public ImpactDUnCoup ImpactDe(CoupRendu coup)
         {
             switch (coup)
             {
-                case CoupRendu.Attaque: return impactDeLAttaque;
+                case CoupRendu.Attaque: throw new ArgumentException("la ligne d'un coup de l'attaque est celle de ce coup, dans la suite ou le coup de dash", nameof(coup));
                 case CoupRendu.Speciale: return impactDeLaSpeciale;
                 case CoupRendu.Ultime: return impactDeLUltime;
                 case CoupRendu.Bloque: return impactDuCoupBloque;

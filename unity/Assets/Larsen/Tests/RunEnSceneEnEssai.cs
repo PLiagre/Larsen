@@ -16,7 +16,8 @@ namespace Larsen.Tests
     // fin, et la run
     // reliée au fichier de run du jeu (ou au fichier complet, à deux lieux, pour un test du code gelé), aux vingt-quatre salles
     // livrées et aux places des deux lieux. Les essais y jouent leurs gestes ; les ennemis sont
-    // abattus par le test, chacun à l'image qui suit son entrée.
+    // abattus par le test, chacun à la première image où il se touche : celle qui suit son entrée, ou la fin de sa sortie
+    // de la neige.
     public abstract class RunEnSceneEnEssai : InputTestFixture
     {
         public const string CHEMIN_DE_LA_RUN = "Assets/Larsen/Run/RunDuJeu.txt";
@@ -184,7 +185,6 @@ namespace Larsen.Tests
             combo.heros = controle;
             combo.horloge = horloge;
             combo.reglages = couches;
-            combo.equipement = equipement;
             combo.Brancher();
 
             PoserLaSalle();
@@ -231,6 +231,8 @@ namespace Larsen.Tests
             Assert.That(boss.SeJoue(SonneurTests.NOM_DU_FICHIER), Is.True, "le sonneur ne se joue pas : " + boss.PourquoiIlNeSeJouePas(SonneurTests.NOM_DU_FICHIER));
             run.boss = boss;
             run.Brancher();
+            portesPassees = 0;
+            run.UnePorteEstPassee += () => portesPassees++;
             combo.run = run;
 
             marchand = Poser(new GameObject("Marchand d'essai")).AddComponent<MarchandDeLaHalte>();
@@ -241,6 +243,9 @@ namespace Larsen.Tests
             marchand.seuil = seuil;
             marchand.salle = salle;
             marchand.matiere = salle.matiereDuCercle;
+            marchand.decor = DecorDesSallesTests.DecorLivre();
+            marchand.veilleuse = AssetDatabase.LoadAssetAtPath<CorpsDeLaVeilleuse>(CorpsDeLaVeilleuseAuBuild.CHEMIN);
+            Assert.That(marchand.veilleuse, Is.Not.Null, "le corps de la veilleuse n'est pas à " + CorpsDeLaVeilleuseAuBuild.CHEMIN);
             marchand.Brancher();
 
             cases = Poser(new GameObject("Cases d'essai")).AddComponent<EmplacementsDuHeros>();
@@ -432,12 +437,17 @@ namespace Larsen.Tests
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "le héros dans le cercle ne lance pas la première salle");
         }
 
-        // Un coup qui retire à l'ennemi toute la vie qu'il a, celle du réglage ou celle qu'une contrainte a endurcie.
-        protected void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglages, ennemi.Automate.PointsDeVie);
+        // Un coup qui retire à l'ennemi toute la vie qu'il a, celle du réglage ou celle qu'une contrainte a endurcie. Un
+        // ennemi encore dans la neige à l'horloge posée ne se touche pas, et le coup ne lui fait rien.
+        protected void Abattre(ControleDeLEnnemi ennemi)
+        {
+            SalleLivreeEnEssai.FinirLaSortie(ennemi);
+            ennemi.Encaisser(reglages, ennemi.Automate.PointsDeVie);
+        }
 
-        // Joue la salle en cours image par image, chaque ennemi abattu à l'image qui suit son entrée, jusqu'à l'image qui
-        // la nettoie. Rend les ennemis abattus et le cuivre que la bourse a gagné à cette image ; avant elle, la bourse ne
-        // bouge pas.
+        // Joue la salle en cours image par image, chaque ennemi abattu à la première image où il se touche : celle qui suit
+        // son entrée, ou la fin de sa sortie de la neige. Jusqu'à l'image qui la nettoie. Rend les ennemis abattus et le
+        // cuivre que la bourse a gagné à cette image ; avant elle, la bourse ne bouge pas.
         protected (int abattus, int gain) Nettoyer()
         {
             int abattus = 0;
@@ -447,6 +457,7 @@ namespace Larsen.Tests
                 Assert.That(atteint, Is.LessThan(fin), "la salle " + salle.fichier.name + " ne se nettoie pas");
                 foreach (var ennemi in salle.Ennemis.ToList())
                 {
+                    if (!SalleLivreeEnEssai.FinirLaSortie(ennemi)) continue;
                     Abattre(ennemi);
                     abattus++;
                 }
@@ -470,14 +481,35 @@ namespace Larsen.Tests
             Assert.That(seuil.Equiper(), Is.True, "le héros sur le seuil n'équipe pas l'objet");
         }
 
-        // Le héros passe la porte `indice` (0 la première, 1 la seconde), à l'image suivante.
+        // Le héros passe la porte `indice` (0 la première, 1 la seconde) à l'image suivante, puis une image passe tous les
+        // quarts de temps jusqu'à celle du plus noir, où la run prend la porte : à la sortie, la salle a changé, le voile
+        // commence à se lever. La porte de la fin est prise à l'image même. Échoue si le passage ne part pas, ou si la salle
+        // ne change pas au bout de la fermeture.
         protected void Franchir(int indice)
         {
             var cible = indice == 0 ? porte : secondePorte;
             Assert.That(cible.Ouverte, Is.True, "la porte " + indice + " est fermée : le héros ne peut pas la passer");
+            int passees = portesPassees;
             controle.Placer(cible.transform.position + Vector3.forward * 1.5f);
             Physics.SyncTransforms();
             Image(atteint + PAS);
+            Assert.That(run.EnPassage || portesPassees > passees, Is.True, "le héros au-delà de la porte " + indice + " ne lance pas le passage");
+            int images = (int)Math.Ceiling(reglagesDeLaRun.tempsDeFermeture / PAS) + 1;
+            for (int i = 0; i < images && portesPassees == passees; i++) Image(atteint + PAS);
+            Assert.That(portesPassees, Is.EqualTo(passees + 1), "la porte " + indice + " n'est pas prise au bout de la fermeture du voile");
+        }
+
+        // Les portes que la run a prises depuis le début du test, comptées par `UnePorteEstPassee`.
+        protected int portesPassees;
+
+        // Fait monter l'intensité de cibles touchées, au temps posé, jusqu'au seuil de la couche `couche` (0 pour la première) :
+        // le morceau veut alors au moins `couche + 1` couches.
+        protected void MonterLIntensiteJusquALaCouche(int couche)
+        {
+            int seuil = combo.Intensite.Regles.Seuils[couche];
+            for (int k = 0; k < couches.intensiteMaximale && combo.Intensite.Valeur < seuil; k++) combo.Signaler(EvenementDuCombat.CibleTouchee);
+            Assert.That(combo.Intensite.Valeur, Is.GreaterThanOrEqualTo(seuil), "l'intensité n'atteint pas le seuil de la couche " + (couche + 1) + " : le test ne prouve rien");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.GreaterThanOrEqualTo(couche + 1), "le morceau ne veut pas " + (couche + 1) + " couches à ce seuil : le test ne prouve rien");
         }
 
         // `n` parades pressées chacune pile sur un temps, à partir du temps `premier` : le héros ne quitte pas sa place.
@@ -687,13 +719,11 @@ namespace Larsen.Tests
         }
 
         // Le héros ne porte que `garde` (rien s'il est nul) : sa case a la couleur de sa rareté, les autres celle d'une case
-        // vide, et le plafond des couches vaut les couches sans objet plus les siennes.
+        // vide.
         protected void SeulLeGardeEstPorte(Objet garde, string ou)
         {
             var attendus = garde != null ? new[] { garde } : new Objet[0];
             Assert.That(equipement.Equipement.Portes, Is.EqualTo(attendus), ou + " : le héros ne porte pas seulement l'objet gardé");
-            int plafond = Math.Min(couches.couchesDisponibles, Butin.CouchesSansObjet + (garde != null ? garde.Couches : 0));
-            Assert.That(combo.Plafond, Is.EqualTo(plafond), ou + " : le plafond des couches n'est pas celui de l'objet gardé");
             cases.Actualiser();
             Assert.That(cases.Cases, Has.Count.EqualTo(Butin.Emplacements.Count));
             for (int i = 0; i < Butin.Emplacements.Count; i++)

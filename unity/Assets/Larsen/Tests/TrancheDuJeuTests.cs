@@ -215,7 +215,8 @@ namespace Larsen.Tests
         }
 
         // Sur 1 000 tirages par emplacement, le fichier d'objets du jeu tire les mêmes objets que le fichier à genres, objet
-        // pour objet : ses objets, ses raretés, son départ, ses poids et ses plafonds sont les mêmes.
+        // pour objet : ses objets, ses raretés, son départ, ses poids et ses plafonds sont les mêmes. Le tirage ne lit pas
+        // les effets : le fichier à genres garde les siens, le fichier du jeu a les siens.
         [Test]
         public void LeFichierDObjetsDuJeuTireLesMemesObjetsQueLeFichierAGenres()
         {
@@ -223,9 +224,9 @@ namespace Larsen.Tests
             var aGenres = Butin.Lire(Texte(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES));
             Assert.That(aGenres.Genres, Is.Not.Empty, "le fichier à genres n'a pas de genre : la comparaison ne prouve rien");
             Assert.That(duJeu.Emplacements, Is.EqualTo(aGenres.Emplacements));
-            Assert.That(duJeu.Objets.Select(o => o.Nom + " " + o.Emplacement + " " + o.Rarete + " " + o.Couches + " " + o.Effet + " " + o.ValeurDEffet),
-                Is.EqualTo(aGenres.Objets.Select(o => o.Nom + " " + o.Emplacement + " " + o.Rarete + " " + o.Couches + " " + o.Effet + " " + o.ValeurDEffet)),
-                "les objets, leurs raretés, leurs couches ou leurs effets ont changé");
+            Assert.That(duJeu.Objets.Select(o => o.Nom + " " + o.Emplacement + " " + o.Rarete),
+                Is.EqualTo(aGenres.Objets.Select(o => o.Nom + " " + o.Emplacement + " " + o.Rarete)),
+                "les objets ou leurs raretés ont changé");
             Assert.That(duJeu.Depart.Select(o => o.Nom), Is.EqualTo(aGenres.Depart.Select(o => o.Nom)), "le départ a changé");
             foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
                 Assert.That(duJeu.Poids(rarete), Is.EqualTo(aGenres.Poids(rarete)), "le poids " + Butin.Nom(rarete) + " a changé");
@@ -234,6 +235,31 @@ namespace Larsen.Tests
 
             var fautes = FautesDesTirages(duJeu, aGenres, TIRAGES);
             Assert.That(fautes, Is.Empty, "le fichier du jeu ne tire pas les objets du fichier à genres :\n" + string.Join("\n", fautes.Take(20)));
+        }
+
+        // Le fichier d'objets à genres, gardé hors du build, garde les valeurs d'avant : un commun porte l'effet fort (4 points,
+        // 1 m, 2 crans), un rare l'effet faible (2 points, 0,5 m, 1 cran), un légendaire aucun effet. Il a des objets de chaque
+        // rareté, sans quoi le test ne prouve rien.
+        [Test]
+        public void LeFichierAGenresGardeLesValeursDEffetDAvant()
+        {
+            var aGenres = Butin.Lire(Texte(ButinSurLeSeuilTests.CHEMIN_DES_OBJETS_A_GENRES));
+            var forts = new System.Collections.Generic.Dictionary<TypeDEffet, double> { { TypeDEffet.Degats, 4 }, { TypeDEffet.Dash, 1 }, { TypeDEffet.Ultime, 2 } };
+            var faibles = new System.Collections.Generic.Dictionary<TypeDEffet, double> { { TypeDEffet.Degats, 2 }, { TypeDEffet.Dash, 0.5 }, { TypeDEffet.Ultime, 1 } };
+            foreach (Rarete rarete in Enum.GetValues(typeof(Rarete)))
+                Assert.That(aGenres.Objets.Any(o => o.Rarete == rarete), Is.True, "le fichier à genres n'a aucun objet « " + Butin.Nom(rarete) + " » : le test ne prouve rien");
+            foreach (var objet in aGenres.Objets)
+            {
+                if (objet.Rarete == Rarete.Legendaire)
+                {
+                    Assert.That(objet.Effet, Is.Null, "« " + objet.Nom + " » (légendaire) du fichier à genres a pris un effet");
+                    continue;
+                }
+                Assert.That(objet.Effet, Is.Not.Null, "« " + objet.Nom + " » du fichier à genres ne porte aucun effet");
+                var attendues = objet.Rarete == Rarete.Commun ? forts : faibles;
+                Assert.That(objet.ValeurDEffet, Is.EqualTo(attendues[objet.Effet.Value]).Within(1e-9),
+                    "« " + objet.Nom + " » du fichier à genres n'a plus la valeur d'avant de sa rareté");
+            }
         }
 
         // Rouge d'abord : aucun tirage est une faute, et un poids changé fait tirer d'autres objets, que la comparaison voit.
@@ -252,14 +278,16 @@ namespace Larsen.Tests
 
         // ------------------------------- les armes
 
-        // Rouge d'abord : chacune des cinq armes du fichier du jeu, portée, donne à l'attaque qui part les sept chiffres de
-        // `ReglagesDuHeros.asset`, lus dans l'asset : l'élan, le coup, la récupération, la portée, le demi-angle, les dégâts,
-        // et elle enchaîne ; aucune ne porte de genre.
+        // Rouge d'abord : chacune des cinq armes du fichier du jeu, portée, donne à l'attaque qui part les sept chiffres du
+        // premier coup de la suite de `ReglagesDuHeros.asset`, lus dans l'asset : l'élan, le coup, la récupération, la portée,
+        // le demi-angle, les dégâts, et elle enchaîne ; aucune ne porte de genre. Chaque arme frappe d'une attaque fraîche,
+        // le délai de la suite passé : la suite ne mêle pas un coup suivant à la comparaison.
         [Test]
         public void ChaqueArmePorteeDonneLAttaqueDuReglage()
         {
             var livre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
             Assert.That(livre, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            var premier = livre.suiteDeLAttaque[0];
             Assert.That(Butin.Genres, Is.Empty, "le fichier d'objets du jeu déclare des genres : " + string.Join(", ", Butin.Genres.Select(g => g.Nom)));
             controle.equipement = equipement;
             var armes = Butin.Objets.Where(o => o.Emplacement == ARME).ToList();
@@ -274,15 +302,19 @@ namespace Larsen.Tests
                 Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "l'attaque ne part pas avec " + arme.Nom);
                 var a = controle.Automate.AttaqueEnCours;
                 Assert.That(a.genre, Is.Null, arme.Nom + " : l'attaque porte un genre");
-                Assert.That(a.elan, Is.EqualTo(livre.dureeDeLElan), arme.Nom + " : l'élan");
-                Assert.That(a.coup, Is.EqualTo(livre.dureeDuCoup), arme.Nom + " : le coup");
-                Assert.That(a.recuperation, Is.EqualTo(livre.dureeDeLaRecuperation), arme.Nom + " : la récupération");
-                Assert.That(a.portee, Is.EqualTo(livre.porteeDuCoup), arme.Nom + " : la portée");
-                Assert.That(a.demiAngle, Is.EqualTo(livre.demiAngleDuCoup), arme.Nom + " : le demi-angle");
-                Assert.That(a.degats, Is.EqualTo(livre.degatsDuCoup), arme.Nom + " : les dégâts");
+                Assert.That(a.rang == 0 && !a.duDash, Is.True, arme.Nom + " : l'attaque n'est pas un premier coup de la suite, le test ne prouve rien");
+                Assert.That(a.elan, Is.EqualTo(premier.elan), arme.Nom + " : l'élan");
+                Assert.That(a.coup, Is.EqualTo(premier.coup), arme.Nom + " : le coup");
+                Assert.That(a.recuperation, Is.EqualTo(premier.recuperation), arme.Nom + " : la récupération");
+                Assert.That(a.portee, Is.EqualTo(premier.portee), arme.Nom + " : la portée");
+                Assert.That(a.demiAngle, Is.EqualTo(premier.demiAngle), arme.Nom + " : le demi-angle");
+                Assert.That(a.degats, Is.EqualTo(premier.degats), arme.Nom + " : les dégâts");
                 Assert.That(a.enchaine, Is.True, arme.Nom + " : l'attaque n'enchaîne pas");
                 for (int pas = 0; pas < 2000 && controle.Automate.Etat != EtatDuHeros.Libre; pas++) controle.Avancer(0.01f);
                 Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre après le coup de " + arme.Nom);
+                // Une attaque pressée dans le délai de la suite lancerait le coup suivant : le délai passe, et l'arme
+                // suivante frappe d'un premier coup.
+                controle.Avancer(livre.delaiDeLaSuite + 0.01f);
             }
         }
 

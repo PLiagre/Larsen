@@ -198,20 +198,21 @@ namespace Larsen.Tests
             var heros = HerosTests.ReglageLivre();
             aDetruire.Add(heros);
             var corps = CorpsLivres();
+            var premier = AttaqueDuHeros.DeLaSuite(heros, 0);
             var coups = new[]
             {
-                ("attaque", corps.attaque, EtatDuHeros.Elan, EtatDuHeros.Coup, EtatDuHeros.Recuperation, heros.dureeDeLElan, heros.dureeDuCoup, heros.dureeDeLaRecuperation),
+                ("attaque", corps.attaque, EtatDuHeros.Elan, EtatDuHeros.Coup, EtatDuHeros.Recuperation, premier.elan, premier.coup, premier.recuperation),
                 ("spéciale", corps.speciale, EtatDuHeros.ElanDeLaSpeciale, EtatDuHeros.CoupDeLaSpeciale, EtatDuHeros.RecuperationDeLaSpeciale, heros.dureeDeLElanDeLaSpeciale, heros.dureeDuCoupDeLaSpeciale, heros.dureeDeLaRecuperationDeLaSpeciale),
                 ("ultime", corps.ultime, EtatDuHeros.ElanDeLUltime, EtatDuHeros.CoupDeLUltime, EtatDuHeros.RecuperationDeLUltime, heros.dureeDeLElanDeLUltime, heros.dureeDuCoupDeLUltime, heros.dureeDeLaRecuperationDeLUltime),
             };
-            foreach (var (nom, geste, elan, coup, recuperation, dureeDeLElan, dureeDuCoup, dureeDeLaRecuperation) in coups)
+            foreach (var (nom, geste, elan, coup, recuperation, dureeDeLElanDuGeste, dureeDuCoupDuGeste, dureeDeLaRecuperationDuGeste) in coups)
             {
-                float auCoup = PoseDuCorps.Montee(dureeDeLElan, geste.duree);
-                SEcarte(PoseDuCorps.DuHeros(elan, dureeDeLElan / 2, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, nom + " à mi-élan");
+                float auCoup = PoseDuCorps.Montee(dureeDeLElanDuGeste, geste.duree);
+                SEcarte(PoseDuCorps.DuHeros(elan, dureeDeLElanDuGeste / 2, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, nom + " à mi-élan");
                 EstLaMeme(PoseDuCorps.DuHeros(coup, 0, heros, corps), geste.pleine * auCoup, nom + " : la pose du coup n'est pas celle de la fin de l'élan");
-                EstLaMeme(PoseDuCorps.DuHeros(recuperation, 0, heros, corps), geste.pleine * PoseDuCorps.Montee(dureeDeLElan + dureeDuCoup, geste.duree), nom + " : la récupération ne part pas de la pose du coup");
-                SEcarte(PoseDuCorps.DuHeros(recuperation, dureeDeLaRecuperation / 2, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, nom + " à mi-récupération");
-                EstAuRepos(PoseDuCorps.DuHeros(recuperation, dureeDeLaRecuperation, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, nom + " au bout de sa récupération");
+                EstLaMeme(PoseDuCorps.DuHeros(recuperation, 0, heros, corps), geste.pleine * PoseDuCorps.Montee(dureeDeLElanDuGeste + dureeDuCoupDuGeste, geste.duree), nom + " : la récupération ne part pas de la pose du coup");
+                SEcarte(PoseDuCorps.DuHeros(recuperation, dureeDeLaRecuperationDuGeste / 2, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, nom + " à mi-récupération");
+                EstAuRepos(PoseDuCorps.DuHeros(recuperation, dureeDeLaRecuperationDuGeste, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, nom + " au bout de sa récupération");
             }
             EstAuRepos(PoseDuCorps.DuHeros(EtatDuHeros.Libre, 1, heros, corps), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "le héros libre");
         }
@@ -225,7 +226,7 @@ namespace Larsen.Tests
             var heros = HerosTests.ReglageLivre();
             aDetruire.Add(heros);
             var corps = CorpsLivres();
-            var a = AttaqueDuHeros.De(ArmesDuHerosTests.GenreGarde("estoc"));
+            var a = AttaqueDuHeros.De(heros, ArmesDuHerosTests.GenreGarde("estoc"));
             var geste = corps.estoc;
             Assert.That(PoseDuCorps.GesteDeLEtat(EtatDuHeros.Elan, corps, a), Is.EqualTo(geste), "l'estoc ne prend pas son geste");
             Assert.That(geste.pleine.avancee, Is.GreaterThan(corps.attaque.pleine.avancee), "l'estoc ne se fend pas plus loin que l'attaque sans arme");
@@ -237,7 +238,7 @@ namespace Larsen.Tests
             SEcarte(PoseDuCorps.DuHeros(EtatDuHeros.Recuperation, a.recuperation / 2, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "l'estoc à mi-récupération");
             EstAuRepos(PoseDuCorps.DuHeros(EtatDuHeros.Recuperation, a.recuperation, heros, corps, a), HAUTEUR_DU_HEROS, RAYON_DU_HEROS, "l'estoc au bout de sa récupération");
             // Sa récupération dure la sienne, pas celle du réglage : à la fin de la récupération sans arme, il est déjà au repos.
-            Assert.That(a.recuperation, Is.LessThan(heros.dureeDeLaRecuperation), "l'estoc récupère aussi longtemps que l'attaque sans arme : le contrôle ne prouve rien");
+            Assert.That(a.recuperation, Is.LessThan(AttaqueDuHeros.DeLaSuite(heros, 0).recuperation), "l'estoc récupère aussi longtemps que l'attaque sans arme : le contrôle ne prouve rien");
         }
 
         // La masse se dresse puis s'abat : à la fin de son élan, l'opposé de son plein (il recule, monte, se cambre et s'étire) ;
@@ -249,7 +250,7 @@ namespace Larsen.Tests
             var heros = HerosTests.ReglageLivre();
             aDetruire.Add(heros);
             var corps = CorpsLivres();
-            var a = AttaqueDuHeros.De(ArmesDuHerosTests.GenreGarde("masse"));
+            var a = AttaqueDuHeros.De(heros, ArmesDuHerosTests.GenreGarde("masse"));
             var geste = corps.masse;
             Assert.That(PoseDuCorps.GesteDeLEtat(EtatDuHeros.Coup, corps, a), Is.EqualTo(geste), "la masse ne prend pas son geste");
 

@@ -40,11 +40,27 @@ namespace Larsen
         [Tooltip("m, de centre à centre : tant que le héros reste plus loin, l'ennemi attend à sa place ; un coup reçu l'éveille aussi")]
         public float porteeDEveil;
 
+        [Header("La sortie de la neige")]
+        [Tooltip("temps : à son entrée, sa marque se voit au sol ce nombre de temps avant qu'il sorte ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public int tempsDeLaMarque;
+        [Tooltip("temps : puis il sort du sol en ce nombre de temps, sans marcher, frapper ni se laisser toucher ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public int tempsDeLaSortie;
+        [Tooltip("m : le rayon de la marque au sol, froide, jamais la couleur du danger ; 0 et sans objet pour un type qui apparaît d'un coup")]
+        public float rayonDeLaMarque;
+
         [Header("Approche")]
         [Tooltip("m/s : l'ennemi marche droit sur le héros")]
         public float vitesseDApproche;
         [Tooltip("m, de centre à centre : à cette distance du héros, l'ennemi s'arrête et annonce son coup")]
         public float porteeDeDeclenchement;
+
+        [Header("À plusieurs")]
+        [Tooltip("m, de centre à centre : les ennemis de ce type, dans une salle, visent chacun une place autour du héros, à leur portée de déclenchement, écartées d'au moins ceci ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public float ecartAutourDuHeros;
+        [Tooltip("ennemis : au plus ce nombre d'ennemis de ce type annoncent leur coup en même temps dans une salle ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public int annoncesEnsemble;
+        [Tooltip("m/s : un ennemi à sa place qui ne peut pas annoncer passe à la place libre suivante autour du héros à cette vitesse ; 0 et sans objet pour un type qui va seul droit sur le héros")]
+        public float vitesseEnTournant;
 
         [Header("Le coup")]
         [Tooltip("temps : l'annonce commence sur un temps et le coup frappe ce nombre de temps plus loin")]
@@ -99,6 +115,28 @@ namespace Larsen
         public int tempsATerre;
         [Tooltip("temps du morceau : tué, son corps reste à terre ce nombre de temps avant d'être retiré")]
         public int tempsDuCorpsATerre;
+        [Tooltip("s de jeu : après un coup qui le repousse, il ne marche ni ne décide d'attaque ce temps ; jamais plus que la durée maximale ; 0 et sans objet s'il est sans recul")]
+        public float dureeDeLaPerteDElan;
+        [Tooltip("s de jeu : le plafond de la perte d'élan ; une durée réglée au-delà est ramenée ici ; 0 et sans objet s'il est sans recul")]
+        public float dureeMaximaleDeLaPerteDElan;
+
+        [Header("L'éclatement")]
+        [Tooltip("vrai : abattu, à la fin de sa glissade, son corps s'efface et éclate ; faux : il reste couché son temps à terre ; une valeur réglée, pas un oubli")]
+        public bool eclateEnTombant;
+        [Tooltip("éclats qui partent dans le sens du coup quand il éclate ; jamais plus que le maximum ; 0 et sans objet s'il n'éclate pas")]
+        public int eclatsDeLEclatement;
+        [Tooltip("le plafond des éclats d'un éclatement ; 0 et sans objet s'il n'éclate pas")]
+        public int eclatsMaximauxDeLEclatement;
+        [Tooltip("s de l'image : un éclat de l'éclatement s'éteint en ce temps ; 0 et sans objet s'il n'éclate pas")]
+        public float dureeDesEclatsDeLEclatement;
+        [Tooltip("m/s : la vitesse d'un éclat de l'éclatement ; 0 et sans objet s'il n'éclate pas")]
+        public float vitesseDesEclatsDeLEclatement;
+        [Tooltip("degrés : de part et d'autre du sens du coup, le cône où partent les éclats ; 0 et sans objet s'il n'éclate pas")]
+        public float ouvertureDesEclatsDeLEclatement;
+        [Tooltip("m : le côté d'un éclat de l'éclatement, sous la taille maximale d'un éclat du héros ; 0 et sans objet s'il n'éclate pas")]
+        public float tailleDesEclatsDeLEclatement;
+        [Tooltip("couleur des éclats de l'éclatement : froide, jamais celle du danger ; transparente s'il n'éclate pas")]
+        public Color couleurDesEclatsDeLEclatement;
 
         [Header("La zone au sol")]
         [Tooltip("m : au-dessus du sol, pour ne pas s'y confondre")]
@@ -127,6 +165,11 @@ namespace Larsen
         public float dureeDuSon;
         [Tooltip("part de la pleine échelle")]
         public float volumeDuSon;
+
+        // La perte d'élan, ramenée sous son plafond.
+        public float DureeDeLaPerteDElan => Mathf.Min(dureeDeLaPerteDElan, dureeMaximaleDeLaPerteDElan);
+        // Les éclats d'un éclatement, ramenés sous leur plafond ; aucun pour un type qui n'éclate pas.
+        public int EclatsDeLEclatement => eclateEnTombant ? Mathf.Min(eclatsDeLEclatement, eclatsMaximauxDeLEclatement) : 0;
 
         // La recette que le cœur fabrique en son.
         public RecetteDuSonDeReussite RecetteDuSon() => new RecetteDuSonDeReussite

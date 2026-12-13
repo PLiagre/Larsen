@@ -35,12 +35,19 @@ from .verrous import AucunVerrou
 
 
 def _marquer_attente(gh: GitHub, demande: studio.DemandeAsset, numero_pr: int | None,
-                     raison: str, recette: str, maintenant) -> None:
-    texte = (f"⏳ **PC Studio** — passage en attente : {raison}\n"
+                     raison: str, recette: str, maintenant, *, alerte: bool = False) -> None:
+    """Dit sur la PR (ou l'issue) pourquoi le passage attend. Une attente que
+    la chaîne ne lèvera pas seule et qui dure (`alerte`) s'annonce au
+    propriétaire sous son propre titre, pour ne pas se perdre parmi les
+    attentes ordinaires qui reviennent à chaque renvoi."""
+    entete = ("🚨 **PC Studio** — attente longue, à toi de trancher" if alerte
+              else "⏳ **PC Studio** — passage en attente")
+    texte = (f"{entete} : {raison}\n"
              + studio.marque_studio(
                  etat=studio.ATTENTE_PC,
                  recette=recette,
                  quand=maintenant().isoformat(timespec="seconds"),
+                 **({"alerte": True} if alerte else {}),
              ))
     if numero_pr is not None:
         gh.commenter_pr(numero_pr, texte)
@@ -328,7 +335,11 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette:
     except Exception as e:
         try:
             if demande is not None:
-                _marquer_attente(gh, demande, numero_pr, f"{type(e).__name__}: {str(e)[:260]}", recette, maintenant)
+                # Une création Meshy en suspens depuis longtemps (`OperationMeshyEnSuspens.alerte`)
+                # porte un message écrit pour le propriétaire : il passe entier, sans le nom de l'exception.
+                alerte = getattr(e, "alerte", False) is True
+                raison = str(e)[:700] if alerte else f"{type(e).__name__}: {str(e)[:500]}"
+                _marquer_attente(gh, demande, numero_pr, raison, recette, maintenant, alerte=alerte)
         except Exception:  # noqa: BLE001
             pass
         raise

@@ -131,7 +131,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void LeDepartSansLigneDepartVautToutLeButin()
         {
-            Butin butin = Butin.Lire(ButinTests.TexteMinimal + "objet a : arme commun couches 0\nobjet b : armure rare couches 1\n");
+            Butin butin = Butin.Lire(ButinTests.TexteMinimal + "objet a : arme commun\nobjet b : armure rare\n");
 
             EtatDuJoueur etat = EtatDuJoueur.Depart(butin);
 

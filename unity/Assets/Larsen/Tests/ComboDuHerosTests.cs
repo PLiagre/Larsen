@@ -8,8 +8,9 @@ namespace Larsen.Tests
 {
     // Le combo du héros en scène : il monte d'un par geste pressé sur le temps et pas hors du temps, retombe sur un coup
     // reçu, et s'érode en temps du morceau, au même compte quelle que soit la cadence des images. Sans morceau, rien ne
-    // monte ; avant son premier échantillon, rien ne s'érode. Les couches qu'il ouvre sont demandées au plan du morceau.
-    // À la masse, masse, dash et masse sur trois temps de suite font monter le combo de trois.
+    // monte ; avant son premier échantillon, rien ne s'érode. Il n'ouvre aucune couche : des gestes justes qui ne
+    // touchent rien laissent le morceau à sa première couche, quel que soit le combo. À la masse, masse, dash et masse
+    // sur trois temps de suite font monter le combo de trois.
     // L'horloge audio est posée là où le test la veut. Le héros et le morceau sont posés loin de l'arène et détruits
     // après chaque test. Tous les chiffres viennent des réglages livrés.
     public class ComboDuHerosTests
@@ -175,8 +176,8 @@ namespace Larsen.Tests
 
         // ------------------------------- la pause
 
-        // Combo monté, combat suspendu pendant 60 s d'horloge audio, lue image par image : à la reprise le combo et les
-        // couches voulues n'ont pas bougé, et l'érosion reprend après le reste de son délai, au temps près.
+        // Combo monté, combat suspendu pendant 60 s d'horloge audio, lue image par image : à la reprise le combo n'a pas
+        // bougé, et l'érosion reprend après le reste de son délai, au temps près.
         [Test]
         public void CombatSuspenduLeComboNeSErodePasEtLErosionReprendOuElleEnEtait()
         {
@@ -184,8 +185,6 @@ namespace Larsen.Tests
             const int GESTES = 6;
             long dernier = GestesJustes(GESTES);
             Assert.That(combo.Valeur, Is.EqualTo(GESTES));
-            int couchesVoulues = horloge.PlanDesCouches.CouchesVoulues;
-            Assert.That(couchesVoulues, Is.GreaterThan(1), "le combo n'a ouvert aucune couche : le test ne prouve rien");
 
             // Deux temps passent en combat, puis la pause s'ouvre.
             const int TEMPS_AVANT_LA_PAUSE = 2;
@@ -200,7 +199,6 @@ namespace Larsen.Tests
                 combo.Actualiser();
                 Assert.That(combo.Valeur, Is.EqualTo(GESTES), "le combo s'érode pendant la pause, au temps " + t / 2.0);
             }
-            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(couchesVoulues), "le morceau perd une couche pendant la pause");
 
             // La reprise : rien n'est dû pour les temps passés en pause.
             long reprise = dernier + TEMPS_AVANT_LA_PAUSE + tempsDeLaPause;
@@ -396,24 +394,23 @@ namespace Larsen.Tests
             Assert.That(combo.Valeur, Is.EqualTo(5));
         }
 
+        // Rouge d'abord : des dashs pressés sur le temps, qui ne touchent rien, montent le combo au-delà du dernier seuil
+        // des couches, et le morceau reste à sa première couche, l'intensité nulle : le combo n'ouvre plus rien.
         [Test]
-        public void LeComboDemandeSesCouchesAuMorceau()
+        public void LeComboNOuvreAucuneCouche()
         {
             Poser();
             var plan = horloge.PlanDesCouches;
             Assert.That(plan, Is.Not.Null);
-            var vues = new HashSet<int>();
-            for (int i = 0; i < couches.seuils[couches.seuils.Length - 1] + 2; i++)
+            int gestesJustes = couches.seuils[couches.seuils.Length - 1] + 2;
+            for (int i = 0; i < gestesJustes; i++)
             {
                 GestesJustes(1, PREMIER_TEMPS + i);
-                Assert.That(plan.CouchesVoulues, Is.EqualTo(combo.CouchesOuvertes), "après " + (i + 1) + " gestes justes");
-                vues.Add(plan.CouchesVoulues);
+                Assert.That(plan.CouchesVoulues, Is.EqualTo(1), "après " + (i + 1) + " gestes justes, le combo ouvre une couche");
             }
-            Assert.That(vues, Is.EquivalentTo(new[] { 1, 2, 3, 4 }), "le combo n'a pas traversé les quatre seuils");
-
-            controle.Recevoir(1);
-            Assert.That(plan.CouchesVoulues, Is.EqualTo(combo.CouchesOuvertes), "un coup reçu ne fait pas retomber les couches");
-            Assert.That(plan.CouchesVoulues, Is.LessThan(4));
+            Assert.That(combo.Valeur, Is.EqualTo(Math.Min(gestesJustes, couches.comboMaximal)), "le combo ne monte pas : le test ne prouve rien");
+            Assert.That(combo.Valeur, Is.GreaterThanOrEqualTo(couches.seuils[couches.seuils.Length - 1]), "le combo n'atteint pas le dernier seuil : le test ne prouve rien");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(0), "un geste qui ne touche rien fait monter l'intensité");
         }
     }
 }

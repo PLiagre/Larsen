@@ -283,26 +283,29 @@ namespace Larsen.Tests
         }
 
         // Ce que le build emporte de `Modeles/`, d'après `dependances` (les dépendances des scènes du build et de chaque
-        // asset rangé sous un dossier `Resources`) : le dossier du héros `nom` et chaque dossier d'ennemi de `ennemis`, chacun
-        // entier (son corps, ses gestes et son calage), et les trois assets qui les nomment (`CorpsDuHeros.asset`,
-        // `CorpsDesEnnemis.asset`, `ReglagesDesModeles.asset`) ; le code n'est pas un modèle. Une faute par fichier de
-        // `Modeles/` qui entre sans être d'un dossier nommé (le témoin), par fichier exigé qui manque, par dossier dont des
-        // gestes manquent, et pour le modèle du Studio sans squelette (`heros-guerrier.fbx`) s'il entre.
-        public static List<string> FautesDesDependances(IEnumerable<string> dependances, string nom, IReadOnlyList<string> ennemis)
+        // asset rangé sous un dossier `Resources`) : le dossier du héros `nom`, chaque dossier d'ennemi de `ennemis` et celui
+        // de la veilleuse `veilleuse`, chacun entier (son corps, ses gestes et son calage), et les quatre assets qui les
+        // nomment (`CorpsDuHeros.asset`, `CorpsDesEnnemis.asset`, `CorpsDeLaVeilleuse.asset`, `ReglagesDesModeles.asset`) ;
+        // le code n'est pas un modèle. Une faute par fichier de `Modeles/` qui entre sans être d'un dossier nommé (le
+        // témoin), par fichier exigé qui manque, par dossier dont des gestes manquent, et pour le modèle du Studio sans
+        // squelette (`heros-guerrier.fbx`) s'il entre.
+        public static List<string> FautesDesDependances(IEnumerable<string> dependances, string nom, IReadOnlyList<string> ennemis, string veilleuse)
         {
             var liste = dependances.Distinct().ToList();
             var fautes = new List<string>();
-            var dossiers = new[] { nom }.Concat(ennemis).Select(d => ImportDesModeles.DOSSIER + "/" + d + "/").ToList();
-            var permis = new HashSet<string> { CorpsDuHerosAuBuild.CHEMIN, CorpsDesEnnemisAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
+            var nommes = new[] { nom }.Concat(ennemis).Concat(new[] { veilleuse }).ToList();
+            var dossiers = nommes.Select(d => ImportDesModeles.DOSSIER + "/" + d + "/").ToList();
+            var permis = new HashSet<string> { CorpsDuHerosAuBuild.CHEMIN, CorpsDesEnnemisAuBuild.CHEMIN, CorpsDeLaVeilleuseAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
             foreach (var d in liste.Where(d => d.StartsWith(ImportDesModeles.DOSSIER + "/") && !d.EndsWith(".cs")).OrderBy(d => d, System.StringComparer.Ordinal))
                 if (!permis.Contains(d) && !dossiers.Any(d.StartsWith))
-                    fautes.Add("« " + d + " » entre dans le build sans être d'un dossier nommé (" + string.Join(", ", new[] { nom }.Concat(ennemis)) + ")");
-            var exiges = new List<string> { CorpsDuHerosAuBuild.CHEMIN, CorpsDesEnnemisAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
-            foreach (var d in new[] { nom }.Concat(ennemis))
+                    fautes.Add("« " + d + " » entre dans le build sans être d'un dossier nommé (" + string.Join(", ", nommes) + ")");
+            var exiges = new List<string> { CorpsDuHerosAuBuild.CHEMIN, CorpsDesEnnemisAuBuild.CHEMIN, CorpsDeLaVeilleuseAuBuild.CHEMIN, ControleDesModeles.CHEMIN_DES_REGLAGES };
+            foreach (var d in nommes)
             {
                 exiges.Add(CorpsDuHerosAuBuild.CheminDuCorps(d));
                 exiges.Add(CorpsDuHerosAuBuild.CheminDuCalage(d));
             }
+            exiges.Add(CorpsDuHerosAuBuild.CheminDuGeste(veilleuse, CalageDesGestes.REPOS));
             foreach (var d in exiges)
                 if (!liste.Contains(d)) fautes.Add("« " + d + " » n'entre pas dans le build");
             var manquants = CalageDesGestes.GESTES_DU_HEROS.Where(g => !liste.Contains(CorpsDuHerosAuBuild.CheminDuGeste(nom, g))).ToList();
@@ -329,28 +332,36 @@ namespace Larsen.Tests
             return AssetDatabase.GetDependencies(scenes.Concat(ressources).ToArray(), true).ToList();
         }
 
-        // Le build emporte le dossier que nomme `heros` et ceux que nomme `ennemis`, entiers, et rien d'autre de `Modeles/` :
-        // ni le témoin, ni le modèle du Studio sans squelette. Un héros ou un ennemi nommé sans un de ses gestes, ou un
-        // build qui emporterait le témoin, est vu.
+        // Le build emporte le dossier que nomme `heros`, ceux que nomme `ennemis` et celui que nomme `veilleuse`, entiers, et
+        // rien d'autre de `Modeles/` : ni le témoin, ni le modèle du Studio sans squelette. Un héros, un ennemi ou une
+        // veilleuse nommés sans un de leurs gestes, ou un build qui emporterait le témoin, est vu.
         [Test]
         public void LeBuildEmporteLesDossiersNommesEtRienDAutre()
         {
             string nom = ControleDesModeles.NomDuHeros();
             var ennemis = DossiersDesEnnemis();
             Assert.That(ennemis, Is.EquivalentTo(new[] { NOM_DU_PILLARD, ARCHER, PORTE_BOUCLIER }), "les réglages des modèles ne nomment pas les trois corps d'essai d'ennemi");
+            string veilleuse = ControleDesModeles.Reglages().veilleuse;
             var dependances = DependancesDuBuild();
             Assert.That(dependances, Is.Not.Empty);
-            var fautes = FautesDesDependances(dependances, nom, ennemis);
+            var fautes = FautesDesDependances(dependances, nom, ennemis, veilleuse);
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
 
             var sansParade = dependances.Where(d => d != CorpsDuHerosAuBuild.CheminDuGeste(nom, "parade")).ToList();
             Assert.That(sansParade.Count, Is.LessThan(dependances.Count), "la parade n'est pas dans le build : l'essai ne prouve rien");
-            Assert.That(FautesDesDependances(sansParade, nom, ennemis), Is.EqualTo(new[] { "les gestes du héros n'entrent pas tous dans le build, il manque : parade" }));
+            Assert.That(FautesDesDependances(sansParade, nom, ennemis, veilleuse), Is.EqualTo(new[] { "les gestes du héros n'entrent pas tous dans le build, il manque : parade" }));
 
             var avecLeTemoin = dependances.Append(CORPS_DU_TEMOIN).ToList();
-            Assert.That(FautesDesDependances(avecLeTemoin, nom, ennemis), Has.Count.EqualTo(1).And.Some.Contains(CORPS_DU_TEMOIN));
-            Assert.That(FautesDesDependances(dependances.Append(HEROS_ACTUEL), nom, ennemis), Has.Count.EqualTo(1).And.Some.Contains("sans squelette"));
-            Assert.That(FautesDesDependances(dependances, nom, new string[0]), Has.Some.Contains(NOM_DU_PILLARD), "un dossier d'ennemi qui entre sans être nommé passe");
+            Assert.That(FautesDesDependances(avecLeTemoin, nom, ennemis, veilleuse), Has.Count.EqualTo(1).And.Some.Contains(CORPS_DU_TEMOIN));
+            Assert.That(FautesDesDependances(dependances.Append(HEROS_ACTUEL), nom, ennemis, veilleuse), Has.Count.EqualTo(1).And.Some.Contains("sans squelette"));
+            Assert.That(FautesDesDependances(dependances, nom, new string[0], veilleuse), Has.Some.Contains(NOM_DU_PILLARD), "un dossier d'ennemi qui entre sans être nommé passe");
+
+            // Le build emporte la veilleuse de la halte entière : son corps, son repos et son calage, et l'asset qui la porte.
+            string repos = CorpsDuHerosAuBuild.CheminDuGeste(veilleuse, CalageDesGestes.REPOS);
+            foreach (var fichier in new[] { CorpsDuHerosAuBuild.CheminDuCorps(veilleuse), repos, CorpsDuHerosAuBuild.CheminDuCalage(veilleuse), CorpsDeLaVeilleuseAuBuild.CHEMIN })
+                Assert.That(dependances, Does.Contain(fichier), fichier + " n'entre pas dans le build");
+            Assert.That(FautesDesDependances(dependances.Where(d => d != repos), nom, ennemis, veilleuse), Is.EqualTo(new[] { "« " + repos + " » n'entre pas dans le build" }));
+            Assert.That(FautesDesDependances(dependances, nom, ennemis, "autre-veilleuse"), Has.Some.Contains(CorpsDuHerosAuBuild.CheminDuCorps(veilleuse)), "la veilleuse qui entre sans être nommée passe");
         }
 
         // ---- Les gestes d'un héros ----
@@ -656,9 +667,9 @@ namespace Larsen.Tests
                 Assert.That(ControleDesModeles.JeuExige(faux, NOM_DU_HEROS), Is.SameAs(CalageDesGestes.HEROS));
                 Assert.That(ControleDesModeles.JeuExige(faux, "temoin"), Is.Null);
 
-                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { NOM_DU_HEROS, "pillard-essai" }), Is.Empty);
-                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { NOM_DU_HEROS }), Is.EqualTo(new[] { "pillard-essai : refusé, aucun dossier" }));
-                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { "pillard-essai" }), Is.EqualTo(new[] { NOM_DU_HEROS + " : refusé, aucun dossier" }));
+                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { NOM_DU_HEROS, "pillard-essai", NOM_DE_LA_VEILLEUSE }), Is.Empty);
+                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { NOM_DU_HEROS, NOM_DE_LA_VEILLEUSE }), Is.EqualTo(new[] { "pillard-essai : refusé, aucun dossier" }));
+                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, new[] { "pillard-essai", NOM_DE_LA_VEILLEUSE }), Is.EqualTo(new[] { NOM_DU_HEROS + " : refusé, aucun dossier" }));
 
                 faux.ennemis.Add(new ReglagesDesModeles.DossierDUnType { type = "contact", dossier = "autre" });
                 faux.ennemis.Add(new ReglagesDesModeles.DossierDUnType { type = " ", dossier = "x" });
@@ -811,8 +822,9 @@ namespace Larsen.Tests
         {
             string nom = ControleDesModeles.NomDuHeros();
             var ennemis = DossiersDesEnnemis();
+            string veilleuse = ControleDesModeles.Reglages().veilleuse;
             var dependances = DependancesDuBuild();
-            Assert.That(FautesDesDependances(dependances, nom, ennemis), Is.Empty);
+            Assert.That(FautesDesDependances(dependances, nom, ennemis, veilleuse), Is.Empty);
             foreach (var dossier in new[] { NOM_DU_PILLARD, ARCHER, PORTE_BOUCLIER })
             {
                 var fichiers = new[] { CorpsDuHerosAuBuild.CheminDuCorps(dossier), CorpsDuHerosAuBuild.CheminDuCalage(dossier) }
@@ -820,10 +832,10 @@ namespace Larsen.Tests
                 foreach (var fichier in fichiers) Assert.That(dependances, Does.Contain(fichier), fichier + " n'entre pas dans le build");
 
                 var sansEtourdi = dependances.Where(d => d != CorpsDuHerosAuBuild.CheminDuGeste(dossier, "etourdi")).ToList();
-                Assert.That(FautesDesDependances(sansEtourdi, nom, ennemis), Is.EqualTo(new[] { "les gestes de « " + dossier + " » n'entrent pas tous dans le build, il manque : etourdi" }));
+                Assert.That(FautesDesDependances(sansEtourdi, nom, ennemis, veilleuse), Is.EqualTo(new[] { "les gestes de « " + dossier + " » n'entrent pas tous dans le build, il manque : etourdi" }));
                 string corps = CorpsDuHerosAuBuild.CheminDuCorps(dossier);
                 var sansCorps = dependances.Where(d => d != corps).ToList();
-                Assert.That(FautesDesDependances(sansCorps, nom, ennemis), Is.EqualTo(new[] { "« " + corps + " » n'entre pas dans le build" }));
+                Assert.That(FautesDesDependances(sansCorps, nom, ennemis, veilleuse), Is.EqualTo(new[] { "« " + corps + " » n'entre pas dans le build" }));
             }
         }
 
@@ -900,6 +912,199 @@ namespace Larsen.Tests
             var importeur = (ModelImporter)AssetImporter.GetAtPath(HEROS_ACTUEL);
             Assert.That(importeur, Is.Not.Null, HEROS_ACTUEL + " est introuvable");
             Assert.That(importeur.animationType, Is.Not.EqualTo(ModelImporterAnimationType.Human), "le héros actuel a pris l'import des modèles : le build changerait");
+        }
+
+        // ---- La veilleuse de la halte : son corps d'essai, son seul geste, son corps au build ----
+
+        const string NOM_DE_LA_VEILLEUSE = "veilleuse-essai";
+        const string DOSSIER_DE_LA_VEILLEUSE = ImportDesModeles.DOSSIER + "/" + NOM_DE_LA_VEILLEUSE;
+        const string CORPS_DE_LA_VEILLEUSE = DOSSIER_DE_LA_VEILLEUSE + "/" + NOM_DE_LA_VEILLEUSE + ".fbx";
+        const string REPOS_DE_LA_VEILLEUSE = DOSSIER_DE_LA_VEILLEUSE + "/" + NOM_DE_LA_VEILLEUSE + "@repos.fbx";
+
+        // Un dossier `nom` monté de pièces de la veilleuse livrée : le corps copié de `corps`, son repos copié sous chaque
+        // geste de `gestes`, sa provenance, et son calage livré ou, s'il n'est pas nul, `calage` ; contrôlé comme les
+        // réglages le demandent pour la veilleuse, puis supprimé.
+        static ControleDesModeles.Verdict ControlerUneVeilleuseMontee(string nom, string corps, string[] gestes, string calage = null)
+        {
+            string dossier = ImportDesModeles.DOSSIER + "/" + nom;
+            Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " existe déjà : un essai précédent l'a laissé");
+            try
+            {
+                AssetDatabase.CreateFolder(ImportDesModeles.DOSSIER, nom);
+                Assert.That(AssetDatabase.CopyAsset(corps, dossier + "/" + nom + ".fbx"), Is.True, corps);
+                foreach (var geste in gestes)
+                    Assert.That(AssetDatabase.CopyAsset(REPOS_DE_LA_VEILLEUSE, dossier + "/" + nom + "@" + geste + ".fbx"), Is.True, geste);
+                Assert.That(AssetDatabase.CopyAsset(DOSSIER_DE_LA_VEILLEUSE + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE, dossier + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE), Is.True);
+                string cheminDuCalage = dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
+                Assert.That(AssetDatabase.CopyAsset(DOSSIER_DE_LA_VEILLEUSE + "/" + CalageDesGestes.FICHIER_DE_CALAGE, cheminDuCalage), Is.True);
+                if (calage != null)
+                {
+                    File.WriteAllText(CheminSurLeDisque(cheminDuCalage), calage);
+                    AssetDatabase.ImportAsset(cheminDuCalage);
+                }
+                return ControleDesModeles.ControlerLeDossier(dossier, CalageDesGestes.VEILLEUSE);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(dossier);
+                Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " n'a pas été supprimé");
+            }
+        }
+
+        [Test]
+        public void LaVeilleuseDEssaiEstNommeeEtAccepteeCommeLaVeilleuse()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            Assert.That(reglages.veilleuse, Is.EqualTo(NOM_DE_LA_VEILLEUSE));
+            Assert.That(ControleDesModeles.JeuExige(reglages, NOM_DE_LA_VEILLEUSE), Is.SameAs(CalageDesGestes.VEILLEUSE), "la veilleuse n'est pas jugée sur son jeu");
+            Assert.That(CalageDesGestes.VEILLEUSE.gestes, Is.EqualTo(new[] { "repos" }));
+            Assert.That(CalageDesGestes.VEILLEUSE.Boucle("repos"), Is.True);
+            var verdict = ControleDesModeles.ControlerLeDossier(DOSSIER_DE_LA_VEILLEUSE);
+            Assert.That(verdict.Ligne, Is.EqualTo(NOM_DE_LA_VEILLEUSE + " : accepté"));
+            Assert.That(ControleDesModeles.LigneDeLaVeilleuse(NOM_DE_LA_VEILLEUSE, verdict),
+                Is.EqualTo("veilleuse : « " + NOM_DE_LA_VEILLEUSE + " », squelette humanoïde, un seul geste, « repos », qui boucle sans saut de pose"));
+        }
+
+        // Rouge d'abord : la même veilleuse montée avec un geste de plus (son repos copié en marche) est refusée, le geste
+        // nommé, et rien d'autre.
+        [Test]
+        public void UneVeilleuseAvecUnGesteEnTropEstRefuseeEtLeGesteEstNomme()
+        {
+            var verdict = ControlerUneVeilleuseMontee("essai-veilleuse-geste-en-trop", CORPS_DE_LA_VEILLEUSE, new[] { "repos", "marche" });
+            Assert.That(verdict.Accepte, Is.False, "une veilleuse qui porte une marche passe : " + verdict.Ligne);
+            Assert.That(verdict.raisons, Is.EqualTo(new[] { "des gestes ne sont pas de la veilleuse, qui n'a que repos : marche" }), verdict.Ligne);
+            Assert.That(ControleDesModeles.LigneDeLaVeilleuse("essai-veilleuse-geste-en-trop", verdict), Does.Contain("refusée"));
+        }
+
+        [Test]
+        public void UneVeilleuseSansReposEstRefuseeEtLeReposEstNomme()
+        {
+            var verdict = ControlerUneVeilleuseMontee("essai-veilleuse-sans-repos", CORPS_DE_LA_VEILLEUSE, new string[0]);
+            Assert.That(verdict.Accepte, Is.False, "une veilleuse sans repos passe : " + verdict.Ligne);
+            Assert.That(verdict.raisons, Is.EqualTo(new[] { "il manque les gestes de la veilleuse : repos" }), verdict.Ligne);
+        }
+
+        [Test]
+        public void UnReposDeVeilleuseQuiNeBouclePasEstRefuse()
+        {
+            var verdict = ControlerUneVeilleuseMontee("essai-veilleuse-repos-une-fois", CORPS_DE_LA_VEILLEUSE, new[] { "repos" }, "repos : une fois\n");
+            Assert.That(verdict.Accepte, Is.False, "un repos de veilleuse calé « une fois » passe : " + verdict.Ligne);
+            Assert.That(verdict.raisons, Is.EqualTo(new[] { "« repos » doit boucler, le calage dit « une fois »" }), verdict.Ligne);
+        }
+
+        // Le modèle du Studio sans squelette posé en corps de veilleuse : le dossier est refusé sur son squelette. L'import
+        // humanoïde d'un modèle sans os dit son échec au journal : ce message est attendu.
+        [Test]
+        public void UneVeilleuseSansSqueletteEstRefusee()
+        {
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+            var verdict = ControlerUneVeilleuseMontee("essai-veilleuse-sans-squelette", HEROS_ACTUEL, new string[0]);
+            Assert.That(verdict.Accepte, Is.False, "une veilleuse sans squelette passe : " + verdict.Ligne);
+            string corps = "essai-veilleuse-sans-squelette.fbx : ";
+            Assert.That(verdict.raisons.Any(r => r.StartsWith(corps) && (r.Contains(ControleDesModeles.AUCUN_SQUELETTE) || r.Contains("os exigés d'un humanoïde"))), Is.True,
+                "le squelette absent du corps n'est pas nommé : " + verdict.Ligne);
+        }
+
+        // Le repos entier boucle ; le même repos coupé à mi-souffle saute en repartant : la mesure du saut le voit.
+        [Test]
+        public void UnReposDeVeilleuseTronqueSauteEtEstVu()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            var clip = ControleDesModeles.AnimationDe(REPOS_DE_LA_VEILLEUSE);
+            Assert.That(clip, Is.Not.Null, "le repos de la veilleuse n'a pas d'animation");
+            var corps = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DE_LA_VEILLEUSE));
+            try
+            {
+                var poses = ControleDesModeles.PosesDe(corps.GetComponent<Animator>(), clip, true, reglages.imagesParSecondeDeLaMesure);
+                Assert.That(poses.Count, Is.GreaterThan(4), "le repos a trop peu de poses pour être coupé");
+                var entier = SautDePose.Mesurer(poses, reglages.margeDuSautDePose);
+                Assert.That(entier.fautes, Is.Empty, string.Join("\n", entier.fautes));
+                var tronque = SautDePose.Mesurer(poses.Take(poses.Count / 2).ToList(), reglages.margeDuSautDePose);
+                Assert.That(tronque.fautes, Has.Some.Contains("saut"), "un repos coupé à mi-souffle passe : saut " + tronque.saut + ", référence " + tronque.reference);
+            }
+            finally
+            {
+                Object.DestroyImmediate(corps);
+            }
+        }
+
+        // Le dossier de la veilleuse doit être là, et les réglages doivent le nommer, à part du héros et des ennemis.
+        [Test]
+        public void UnDossierDeVeilleuseAbsentOuNonNommeSortEnRefus()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            var noms = ControleDesModeles.DossiersDeModeles().Select(d => Path.GetFileName(d)).ToList();
+            Assert.That(noms, Does.Contain(NOM_DE_LA_VEILLEUSE));
+            Assert.That(ControleDesModeles.RefusDesDossiersNommes(reglages, noms), Is.Empty);
+            Assert.That(ControleDesModeles.RefusDesDossiersNommes(reglages, noms.Where(n => n != NOM_DE_LA_VEILLEUSE).ToList()),
+                Is.EqualTo(new[] { NOM_DE_LA_VEILLEUSE + " : refusé, aucun dossier" }));
+            Assert.That(ControleDesModeles.LigneDeLaVeilleuse(NOM_DE_LA_VEILLEUSE, null), Is.Null, "un dossier absent a une ligne de veilleuse en plus de son refus");
+
+            var faux = Object.Instantiate(reglages);
+            try
+            {
+                faux.veilleuse = "";
+                Assert.That(faux.Fautes(), Has.Some.StartsWith("veilleuse :"), string.Join("\n", faux.Fautes()));
+                Assert.That(ControleDesModeles.RefusDesDossiersNommes(faux, noms), Has.Some.StartsWith("veilleuse : refusé, les réglages des modèles"));
+                Assert.That(ControleDesModeles.JeuExige(faux, NOM_DE_LA_VEILLEUSE), Is.Null);
+                faux.veilleuse = NOM_DU_HEROS;
+                Assert.That(faux.Fautes(), Has.Some.Contains("est déjà le dossier du héros ou d'un ennemi"), string.Join("\n", faux.Fautes()));
+                faux.veilleuse = NOM_DU_PILLARD;
+                Assert.That(faux.Fautes(), Has.Some.Contains("est déjà le dossier du héros ou d'un ennemi"), string.Join("\n", faux.Fautes()));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
+        // Le corps de la veilleuse que le build porte vient du dossier nommé, chacun de ses fichiers, et il est sans faute.
+        // Privé de son repos, ou porté par un corps sans avatar humanoïde, il est vu ; la commande sort 1 sur un corps
+        // fautif, 0 sur le corps livré.
+        [Test]
+        public void LeCorpsDeLaVeilleuseSuitLeDossierNomme()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<CorpsDeLaVeilleuse>(CorpsDeLaVeilleuseAuBuild.CHEMIN);
+            Assert.That(corps, Is.Not.Null, CorpsDeLaVeilleuseAuBuild.CHEMIN + " ne se charge pas");
+            var reglages = ControleDesModeles.Reglages();
+            var fautes = CorpsDeLaVeilleuseAuBuild.Fautes(corps, reglages);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            Assert.That(corps.nom, Is.EqualTo(NOM_DE_LA_VEILLEUSE));
+            Assert.That(corps.Animations().Keys, Is.EqualTo(new[] { "repos" }));
+            Assert.That(CorpsDeLaVeilleuseAuBuild.CodeDeSortie(fautes), Is.EqualTo(0));
+            Assert.That(CorpsDeLaVeilleuseAuBuild.Ecarts(null, NOM_DE_LA_VEILLEUSE), Has.Count.EqualTo(1));
+            Assert.That(CorpsDeLaVeilleuseAuBuild.Fautes(corps, null), Has.Count.EqualTo(1));
+
+            var copie = Object.Instantiate(corps);
+            try
+            {
+                copie.repos = null;
+                Assert.That(copie.Fautes(), Has.Some.EqualTo("il manque les gestes de la veilleuse : repos"), string.Join("\n", copie.Fautes()));
+                var ecarts = CorpsDeLaVeilleuseAuBuild.Ecarts(copie, NOM_DE_LA_VEILLEUSE);
+                Assert.That(ecarts, Has.Count.EqualTo(1).And.Some.StartsWith("« repos »"), string.Join("\n", ecarts));
+                Assert.That(CorpsDeLaVeilleuseAuBuild.CodeDeSortie(CorpsDeLaVeilleuseAuBuild.Fautes(copie, reglages)), Is.EqualTo(1), "la commande sort 0 sur un corps fautif");
+
+                copie.repos = corps.repos;
+                copie.corps = AssetDatabase.LoadAssetAtPath<GameObject>(HEROS_ACTUEL);
+                Assert.That(copie.Fautes(), Has.Some.Contains("n'a pas d'avatar humanoïde valide"), string.Join("\n", copie.Fautes()));
+            }
+            finally
+            {
+                Object.DestroyImmediate(copie);
+            }
+        }
+
+        // Remplir le corps de la veilleuse quand il porte déjà le dossier nommé ne réécrit rien : l'asset livré est celui que
+        // l'outil rend.
+        [Test]
+        public void RemplirLeCorpsDeLaVeilleuseNeChangeRienQuandIlSuitLeDossier()
+        {
+            string fichier = Path.Combine(Application.dataPath, "..", CorpsDeLaVeilleuseAuBuild.CHEMIN);
+            Assert.That(File.Exists(fichier), Is.True, CorpsDeLaVeilleuseAuBuild.CHEMIN + " est introuvable");
+            string avant = File.ReadAllText(fichier);
+            var fautes = CorpsDeLaVeilleuseAuBuild.Remplir();
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            Assert.That(File.ReadAllText(fichier), Is.EqualTo(avant), "remplir le corps de la veilleuse a réécrit l'asset livré : il n'était pas à jour");
         }
     }
 }

@@ -221,6 +221,28 @@ namespace Larsen.Tests
             Suivre();
         }
 
+        // Pose l'horloge audio au temps `t` du morceau (fractions comprises), sans jouer d'image : un geste pressé ensuite est
+        // jugé à cet instant.
+        public void PoserLHorloge(double t)
+        {
+            Maintenant = t;
+            source.TempsDsp = Horloge.Depart + t * DureeDUnTemps;
+        }
+
+        // Les temps qu'un ennemi de ce type passe dans la neige à son entrée, sa marque puis sa sortie ; 0 pour un type qui
+        // apparaît d'un coup.
+        public static int TempsDansLaNeige(ReglagesDeLEnnemi reglages) =>
+            reglages.tempsDeLaMarque > 0 && reglages.tempsDeLaSortie > 0 ? reglages.tempsDeLaMarque + reglages.tempsDeLaSortie : 0;
+
+        // Les tests qui ne font pas avancer les ennemis à chaque image les font avancer d'une image nulle avant de les
+        // frapper : l'automate lit sur l'horloge posée la fin de sa sortie de la neige, sans marcher. Vrai si l'ennemi est
+        // sorti, donc touchable ; faux s'il est encore dans la neige à cette horloge.
+        public static bool FinirLaSortie(ControleDeLEnnemi ennemi)
+        {
+            if (ennemi.SortDuSol) ennemi.Avancer(0);
+            return !ennemi.SortDuSol;
+        }
+
         public void Dispose()
         {
             foreach (var objet in aDetruire)

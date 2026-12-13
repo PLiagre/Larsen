@@ -97,9 +97,11 @@ namespace Larsen.Tests
             Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
             var nonRegles = champs.Where(f => !(Convert.ToSingle(f.GetValue(asset)) > 0)).Select(f => f.Name).ToList();
             Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
+            // Les coups de la suite et le coup de dash ne sont pas des champs chiffrés : leur réglage se lit par leurs fautes.
+            Assert.That(asset.Fautes(), Is.Empty, "coups non réglés : " + string.Join(", ", asset.Fautes()));
         }
 
-        // Le même automate sur un réglage aux durées de l'élan et du dash allongées : il sort de ces phases plus
+        // Le même automate sur un réglage aux durées de l'élan du premier coup et du dash allongées : il sort de ces phases plus
         // tard, et à l'heure que dit chaque réglage. Une durée écrite dans le code ne suivrait pas.
         [Test]
         public void LaDureeVientDeLaDonnee()
@@ -108,12 +110,12 @@ namespace Larsen.Tests
             var allonge = HerosTests.ReglageLivre();
             try
             {
-                allonge.dureeDeLElan += livre.dureeDeLElan;
+                allonge.suiteDeLAttaque[0].elan += livre.suiteDeLAttaque[0].elan;
                 allonge.dureeDuDash += livre.dureeDuDash;
 
-                float pas = livre.dureeDuCoup / PAS_PAR_COUP;
-                Assert.That(pas, Is.GreaterThan(0), "dureeDuCoup n'est pas réglée");
-                int limite = Mathf.CeilToInt((allonge.dureeDeLElan + allonge.dureeDuDash) / pas);
+                float pas = livre.suiteDeLAttaque[0].coup / PAS_PAR_COUP;
+                Assert.That(pas, Is.GreaterThan(0), "le coup du premier coup de la suite n'est pas réglé");
+                int limite = Mathf.CeilToInt((allonge.suiteDeLAttaque[0].elan + allonge.dureeDuDash) / pas);
                 // Un pas, plus la marge d'arrondi d'une somme de flottants.
                 float ecart = pas + pas / PAS_PAR_COUP;
 
@@ -124,8 +126,8 @@ namespace Larsen.Tests
 
                 Assert.That(elanAllonge, Is.GreaterThan(elanLivre), "l'élan ne suit pas son réglage");
                 Assert.That(dashAllonge, Is.GreaterThan(dashLivre), "le dash ne suit pas son réglage");
-                Assert.That(elanLivre, Is.EqualTo(livre.dureeDeLElan).Within(ecart));
-                Assert.That(elanAllonge, Is.EqualTo(allonge.dureeDeLElan).Within(ecart));
+                Assert.That(elanLivre, Is.EqualTo(livre.suiteDeLAttaque[0].elan).Within(ecart));
+                Assert.That(elanAllonge, Is.EqualTo(allonge.suiteDeLAttaque[0].elan).Within(ecart));
                 Assert.That(dashLivre, Is.EqualTo(livre.dureeDuDash).Within(ecart));
                 Assert.That(dashAllonge, Is.EqualTo(allonge.dureeDuDash).Within(ecart));
             }

@@ -1,0 +1,3 @@
+# Le calage des gestes : une ligne « geste : valeur » par geste ; « # » ouvre un commentaire.
+# « boucle » ou « une fois ».
+repos : boucle

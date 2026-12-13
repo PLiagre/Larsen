@@ -89,15 +89,14 @@ namespace Larsen.Tests
             return fichier;
         }
 
-        // Les six phrases de règles : l'anneau, la zone, le hors-temps, la vie, le combo, dont les chiffres viennent des
+        // Les cinq phrases de règles : la zone, le hors-temps, la vie, le combo, dont les chiffres viennent des
         // réglages des couches, puis l'ultime. Elles se disent à la page de la pause : le panneau n'en porte aucune.
         (string texte, int rangees)[] PhrasesDeRegles => new[]
         {
-            (LegendesDesCommandes.PHRASE_DE_L_ANNEAU, reglages.rangeesDeLaPhraseDeLAnneau),
             (LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
             (LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, reglages.rangeesDeLaPhraseHorsDuTemps),
             (LegendesDesCommandes.PHRASE_DE_LA_VIE, reglages.rangeesDeLaPhraseDeLaVie),
-            (LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles), reglages.rangeesDeLaPhraseDuCombo),
+            (LegendesDesCommandes.PhraseDuCombo(couches), reglages.rangeesDeLaPhraseDuCombo),
             (LegendesDesCommandes.PhraseDeLUltime(reglages), reglages.rangeesDeLaPhraseDeLUltime),
         };
 
@@ -153,7 +152,7 @@ namespace Larsen.Tests
                 Assert.That(panneau.Textes.Count, Is.EqualTo(attendues.Count), "il n'y a pas un texte par ligne, et rien d'autre");
                 for (int i = 0; i < attendues.Count; i++)
                     Assert.That(panneau.Textes[i].text, Is.EqualTo(attendues[i].Rangees), "le texte " + i + " n'est pas celui de la ligne « " + attendues[i].verbe + " »");
-                Assert.That(PhrasesDeRegles, Has.Length.EqualTo(6), "la liste des phrases de règles n'a pas les six phrases : la preuve ne prouve rien");
+                Assert.That(PhrasesDeRegles, Has.Length.EqualTo(5), "la liste des phrases de règles n'a pas les cinq phrases : la preuve ne prouve rien");
                 foreach (var phrase in PhrasesDeRegles)
                     Assert.That(panneau.Textes.Select(t => t.text), Has.None.EqualTo(phrase.texte), "le panneau dit encore une règle : " + phrase.texte);
             }
@@ -213,7 +212,8 @@ namespace Larsen.Tests
         }
 
         // Une run de deux salles qui jouent la même salle d'une vague, sur l'horloge audio posée par le test.
-        const string SALLE_DE_LA_RUN = "vague apres 2 : contact@nord-est\n";
+        // Une vague d'un seul tireur, qui se touche dès son entrée : il ne sort pas de la neige.
+        const string SALLE_DE_LA_RUN = "vague apres 2 : tireur@nord-est\n";
         const string RUN_DE_DEUX_SALLES = "serie 2 : premiere seconde\ngain salle 10\ngain cuivre 30\nprix commun 20\nprix rare 45\nprix legendaire 90\n";
         const int TEMPS_DE_L_ENTREE = 8;
         const double PAS = 0.25;
@@ -596,7 +596,7 @@ namespace Larsen.Tests
             foreach (var couleur in new[] { fond, texte })
             {
                 Assert.That(couleur.b, Is.GreaterThan(couleur.r), "la couleur n'est pas froide : " + couleur);
-                Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur, qui est celle du danger : " + couleur);
+                Assert.That(couleur.r, Is.LessThan(Mathf.Max(couleur.g, couleur.b)), "le rouge domine la couleur, qui n'est pas froide : " + couleur);
             }
             Color.RGBToHSV(fond, out _, out _, out float valeurDuFond);
             Color.RGBToHSV(texte, out _, out _, out float valeurDuTexte);
@@ -634,10 +634,10 @@ namespace Larsen.Tests
             Assert.That(fond.sizeDelta, Is.EqualTo(attendu.size), "le fond n'a pas la taille du rectangle du panneau");
         }
 
-        // Sans ses phrases, le panneau s'arrête sous les cases à 720 de haut ; avec elles, ajoutées à sa hauteur, il les
-        // couvrirait : la preuve sait échouer.
+        // Le panneau, fait de ses seules lignes, s'arrête sous les cases à 720 de haut ; rallongé d'un pixel au-delà du bas
+        // des cases, il les couvre : la preuve sait échouer.
         [Test]
-        public void SansPhrasesLePanneauSArreteSousLesCasesAuxSeptCentVingtEtAvecEllesCouvrirait()
+        public void SansPhrasesLePanneauSArreteSousLesCasesAuxSeptCentVingtEtRallongeIlLesCouvrirait()
         {
             panneau.Fabriquer();
             DansLaScene(scene =>
@@ -648,9 +648,8 @@ namespace Larsen.Tests
                 Assert.That(rect.yMax, Is.EqualTo(attendu.yMax).Within(TOLERANCE), "le haut du panneau n'est pas celui des lignes seules");
                 Assert.That(rect.yMax, Is.LessThanOrEqualTo(cases.yMin + TOLERANCE), "le panneau monte jusqu'aux cases");
 
-                float desPhrases = PhrasesDeRegles.Sum(f => f.rangees) * reglages.hauteurDUneRangeeDuPanneau + PhrasesDeRegles.Length * reglages.espaceEntreLesLignesDuPanneau;
-                var avecElles = new Rect(rect.x, rect.y, rect.width, rect.height + desPhrases);
-                Assert.That(avecElles.Overlaps(cases), Is.True, "avec ses six phrases, le panneau ne couvre pas les cases : la preuve ne sait pas échouer");
+                var rallonge = new Rect(rect.x, rect.y, rect.width, cases.yMin - rect.y + 1);
+                Assert.That(rallonge.Overlaps(cases), Is.True, "rallongé jusque dans les cases, le panneau ne les couvre pas : la preuve ne sait pas échouer");
             });
         }
 

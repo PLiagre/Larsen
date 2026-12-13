@@ -35,13 +35,31 @@ namespace Larsen
     //     jauge de l'ultime se charge à plein avant sa pression). Une action refusée ne fait rien. Il reste où il est,
     //     sans stick ; le cercle de départ de la salle se retire pour qu'aucun ennemi n'entre, et la mesure échoue si la
     //     salle se lance ou si le héros est touché.
+    //   - Le décor est posé avant la chauffe : le poseur de la scène reçoit la salle du décor la plus chargée (le plus de
+    //     places, puis le plus de feux, puis la première dans l'ordre de la donnée) en `SalleImposee`, et pose son décor
+    //     tout de suite. La mesure échoue si la scène n'a pas de poseur, si aucun décor ou aucun feu n'est posé, ou si le
+    //     décor n'est plus posé à la fin : ses lumières comptent dans ce que la caméra rend.
+    //   - La neige est vérifiée avant la chauffe : la scène porte une seule `NeigeQuiTombe`, que son réveil a appliquée et
+    //     préchauffée, aux flocons vivants. La mesure ne commence pas (code 2) sans neige, avec plusieurs, sans flocons ou
+    //     sans flocon vivant, et elle échoue si la neige a disparu ou n'a plus de flocon vivant à la fin : ses particules
+    //     comptent dans ce que la caméra rend.
+    //   - Les éclats se comptent pendant le relevé : les éclats que la réserve du héros a émis (la différence de son compte
+    //     entre le début et la fin du relevé), le plus d'éclats vivants ensemble à une image, et les éclatements (un ennemi
+    //     tombé dont l'automate éclate, compté une fois, avant qu'il soit reposé). La mesure échoue (`JugerLesEclats`) si
+    //     le héros n'a émis aucun éclat ou si aucun ennemi n'a éclaté : les éclats ne comptaient pas dans ce que la caméra
+    //     rend. Seuls les ennemis d'un type qui éclate en tombant éclatent ; ceux de la mesure ne visent pas le héros (leur
+    //     contrôle ne joue pas lui-même) : à l'image où leur automate éclate, la mesure leur fait verser leurs éclats
+    //     d'éclatement dans la réserve du héros, comme en jeu.
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
     //     moins `partDesImagesTenues` des images durent au plus 1 / `imagesParSecondeAuMoins` seconde, sur les
     //     réglages de l'affichage livrés ou sur ceux de `-larsenAffichage`.
-    // Le relevé dit le nombre de corps, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont
-    // joués et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve rien (un
-    // ennemi ou le héros hors du champ, l'horloge audio arrêtée, le héros ou un ennemi sans squelette, le héros ou les
-    // ennemis qui n'ont pas joué au moins `GESTES_DISTINCTS_MIN` gestes différents), 2 si elle n'a pas pu commencer.
+    // Le relevé dit le nombre de corps, le décor posé (ses décors, ses feux et le nom de sa salle), les flocons vivants au
+    // début et à la fin, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont joués, les éclats
+    // émis, vivants au plus et éclatés, et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la
+    // mesure ne prouve rien (un ennemi ou le héros hors du champ, un décor ou un feu absent, une neige disparue ou sans
+    // flocon vivant, l'horloge audio arrêtée, le héros ou un ennemi sans squelette, le héros ou les ennemis qui n'ont pas
+    // joué au moins `GESTES_DISTINCTS_MIN` gestes différents, aucun éclat émis, aucun éclatement), 2 si elle n'a pas pu
+    // commencer.
     [InitializeOnLoad]
     public static class MesureDeLaCadence
     {
@@ -157,6 +175,17 @@ namespace Larsen
             return fautes;
         }
 
+        // Juge les éclats du relevé : `emis` éclats émis par la réserve du héros, `vivantsAuPlus` éclats vivants ensemble au
+        // plus (relevé sans être jugé), `eclatements` ennemis éclatés. Aucun éclat émis, ou aucun éclatement, est une faute
+        // qui nomme ce qui manque.
+        public static List<string> JugerLesEclats(long emis, int vivantsAuPlus, int eclatements)
+        {
+            var fautes = new List<string>();
+            if (emis <= 0) fautes.Add("aucun éclat émis par les coups du héros pendant le relevé : la mesure ne prouve rien");
+            if (eclatements <= 0) fautes.Add("aucun ennemi n'a éclaté pendant le relevé : la mesure ne prouve rien");
+            return fautes;
+        }
+
         // Les types que la mesure fabrique, chacun à son tour : ceux du catalogue qui ont un corps à squelette.
         public static List<string> TypesASquelette(CatalogueDesEnnemis catalogue)
         {
@@ -165,6 +194,28 @@ namespace Larsen
             foreach (var t in catalogue.corpsDesEnnemis.types ?? new List<CorpsDesEnnemis.CorpsDUnType>())
                 if (t != null && catalogue.Trouver(t.type) != null && !types.Contains(t.type)) types.Add(t.type);
             return types;
+        }
+
+        // La salle du décor la plus chargée : celle qui a le plus de places, puis le plus de feux à égalité, puis la première
+        // dans l'ordre de la donnée. Nulle sans décor ou sans salle.
+        public static string SalleLaPlusChargee(DecorDesSalles decor)
+        {
+            if (decor == null || decor.salles == null) return null;
+            string choisie = null;
+            int plusDePlaces = -1, plusDeFeux = -1;
+            foreach (var salle in decor.salles)
+            {
+                if (salle == null || salle.places == null) continue;
+                int places = salle.places.Count(p => p != null);
+                int feux = salle.places.Count(p => p != null && p.cle == FormesDuDecor.CLE_FEU);
+                if (places > plusDePlaces || (places == plusDePlaces && feux > plusDeFeux))
+                {
+                    choisie = salle.salle;
+                    plusDePlaces = places;
+                    plusDeFeux = feux;
+                }
+            }
+            return choisie;
         }
 
         static string Pour100(double part) => (part * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
@@ -246,9 +297,34 @@ namespace Larsen
         static readonly HashSet<string> gestesDesEnnemisVus = new HashSet<string>();
         static int ennemisReposes, ennemisRamenes, imageDeLaSortieDUnEnnemi = -1;
         static string ennemiSorti;
+        // Les éclats du relevé : le compte émis de la réserve du héros au début du relevé, le plus d'éclats vivants ensemble
+        // à une image, les éclatements d'ennemis, et les ennemis dont l'automate a éclaté sans avoir été reposé (chacun ne se
+        // compte qu'une fois par éclatement).
+        static long eclatsAuDebut;
+        static int eclatsVivantsAuPlus, eclatements;
+        static readonly HashSet<ControleDeLEnnemi> ennemisEclates = new HashSet<ControleDeLEnnemi>();
+        // Le poseur du décor de la scène, la salle dont la mesure impose le décor, et ce qu'il a posé au début : le nombre
+        // de décors et de feux.
+        static PoseurDuDecor poseurDuDecor;
+        static string salleDuDecor;
+        static int decorsPoses, feuxPoses;
+        // La neige de la scène et ses flocons vivants au début et à la fin de la mesure.
+        static NeigeQuiTombe neige;
+        static int floconsAuDebut, floconsALaFin;
+
+        // Une mesure qui ne peut pas commencer : elle sort avec `CODE_REFUS`, non avec l'échec d'une mesure commencée.
+        sealed class RefusDeLaMesure : InvalidOperationException
+        {
+            public RefusDeLaMesure(string message) : base(message) { }
+        }
 
         static void Remettre()
         {
+            poseurDuDecor = null;
+            salleDuDecor = null;
+            decorsPoses = feuxPoses = 0;
+            neige = null;
+            floconsAuDebut = floconsALaFin = 0;
             heros = null;
             morceau = null;
             salle = null;
@@ -265,6 +341,9 @@ namespace Larsen
             ennemisRamenes = 0;
             imageDeLaSortieDUnEnnemi = -1;
             ennemiSorti = null;
+            eclatsAuDebut = 0;
+            eclatsVivantsAuPlus = eclatements = 0;
+            ennemisEclates.Clear();
             imagesVues = 0;
             derniere = -1;
             camera = null;
@@ -373,6 +452,18 @@ namespace Larsen
                 if (!automate.Eveille) automate.Eveiller();
                 var ici = ennemi.transform.position;
                 var pas = automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), horloge, echantillons, 0);
+                // Un ennemi qui éclate se compte une fois, à l'image où son automate éclate, avant d'être reposé : ses éclats
+                // d'éclatement partent alors dans la réserve du héros, comme en jeu. Il ne vise pas le héros (son contrôle ne
+                // joue pas lui-même), d'où l'émission que la mesure lui demande.
+                if (automate.Eclate)
+                {
+                    if (ennemisEclates.Add(ennemi))
+                    {
+                        ennemi.EmettreSonEclatement(heros);
+                        if (releve) eclatements++;
+                    }
+                }
+                else ennemisEclates.Remove(ennemi);
                 var deplacement = new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y);
                 if (deplacement != Vector3.zero)
                 {
@@ -431,6 +522,43 @@ namespace Larsen
             if (HerosHorsDuChamp()) throw new InvalidOperationException("le héros est hors du champ de la caméra : la mesure ne prouve rien");
         }
 
+        // Impose au poseur de la scène le décor de la salle la plus chargée et le pose tout de suite : sans poseur, sans
+        // décor, ou sans aucun décor ni feu posé, la mesure ne prouve rien.
+        static void PoserLeDecor()
+        {
+            poseurDuDecor = UnityEngine.Object.FindFirstObjectByType<PoseurDuDecor>();
+            if (poseurDuDecor == null) throw new InvalidOperationException("aucun poseur de décor dans la scène : la mesure ne prouve rien");
+            if (poseurDuDecor.decor == null) throw new InvalidOperationException("le poseur de décor n'a pas de décor : la mesure ne prouve rien");
+            salleDuDecor = SalleLaPlusChargee(poseurDuDecor.decor);
+            if (salleDuDecor == null) throw new InvalidOperationException("le décor des salles n'a aucune salle : la mesure ne prouve rien");
+            poseurDuDecor.SalleImposee = salleDuDecor;
+            poseurDuDecor.Actualiser();
+            decorsPoses = poseurDuDecor.Poses.Count;
+            feuxPoses = poseurDuDecor.LumieresDesFeux.Count;
+            if (decorsPoses == 0) throw new InvalidOperationException("aucun décor posé pour la salle « " + salleDuDecor + " » : la mesure ne prouve rien");
+            if (feuxPoses == 0) throw new InvalidOperationException("aucun feu posé pour la salle « " + salleDuDecor + " » : la mesure ne prouve rien");
+        }
+
+        // Le décor imposé est toujours posé : la salle, ses décors et ses feux.
+        static bool DecorToujoursPose() =>
+            poseurDuDecor != null && poseurDuDecor.SalleEnCours == salleDuDecor
+            && poseurDuDecor.Poses.Count == decorsPoses && poseurDuDecor.LumieresDesFeux.Count == feuxPoses;
+
+        // Prend la neige de la scène : une seule, déjà appliquée par son réveil, aux flocons vivants. Sinon la mesure ne
+        // commence pas : sans neige à l'écran, elle ne compterait pas ce que la caméra rend.
+        static void PrendreLaNeige()
+        {
+            var neiges = UnityEngine.Object.FindObjectsByType<NeigeQuiTombe>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (neiges.Length != 1) throw new RefusDeLaMesure("la scène porte " + neiges.Length + " neige(s) au lieu d'une seule : la mesure ne prouve rien");
+            neige = neiges[0];
+            if (neige.Systeme == null) throw new RefusDeLaMesure("la neige de la scène n'a pas de flocons, elle n'est pas appliquée : la mesure ne prouve rien");
+            floconsAuDebut = neige.Systeme.particleCount;
+            if (floconsAuDebut == 0) throw new RefusDeLaMesure("la neige de la scène n'a aucun flocon vivant au début : la mesure ne prouve rien");
+        }
+
+        // La neige est toujours là, et ses flocons sont encore vivants.
+        static bool NeigeToujoursLa() => neige != null && neige.Systeme != null && neige.Systeme.particleCount > 0;
+
         // Vrai si l'enveloppe des rendus du corps du héros est tout entière hors du champ de la caméra du jeu.
         static bool HerosHorsDuChamp()
         {
@@ -465,6 +593,7 @@ namespace Larsen
                 }
             }
             if (!releve) return;
+            eclatsVivantsAuPlus = Math.Max(eclatsVivantsAuPlus, heros.Eclats.Vivants);
             gestesVus.Add(heros.Gestes.Animation.Geste);
             if (imageDeLaSortie < 0 && HerosHorsDuChamp()) imageDeLaSortie = durees.Count;
         }
@@ -491,6 +620,12 @@ namespace Larsen
                 }
                 Image();
             }
+            catch (RefusDeLaMesure e)
+            {
+                Debug.LogError("CADENCE : la mesure ne commence pas : " + e.Message);
+                Ecrire(new List<string> { "verdict : la mesure ne commence pas, " + e.Message });
+                Terminer(CODE_REFUS);
+            }
             catch (Exception e)
             {
                 Debug.LogError("CADENCE : la mesure a échoué : " + e);
@@ -512,6 +647,8 @@ namespace Larsen
             RenderPipelineManager.endCameraRendering += CompterUnRendu;
             // Le héros de la scène est l'un des corps : les ennemis sont les autres.
             PreparerLeHeros();
+            PoserLeDecor();
+            PrendreLaNeige();
             PoserLesEnnemis(SessionState.GetInt(Corps, 0) - 1);
             debutDeLaChauffe = Time.realtimeSinceStartupAsDouble;
             Debug.Log("CADENCE : " + ennemisPoses.Count + " ennemis posés sur leurs corps à squelette (" + string.Join(", ", ennemisPoses.Select(e => e.reglages.type)) + ") et le héros sur son squelette, la chauffe commence");
@@ -540,6 +677,7 @@ namespace Larsen
                 Debug.Log("CADENCE : la caméra du jeu a rendu " + rendus + " fois en " + imagesDeChauffe + " images de chauffe ; "
                     + (rendueParLaMesure ? "la mesure la fait rendre à chaque image" : "le moteur la rend de lui-même"));
                 debutDeLaMesure = maintenant;
+                eclatsAuDebut = heros.Eclats.Emis;
                 derniereImage = maintenant;
                 horlogeAuDebut = instant;
                 return;
@@ -558,6 +696,8 @@ namespace Larsen
                 jugement.fautes.Add("l'horloge audio n'a avancé que de " + Secondes(avanceeDeLHorloge) + " : les corps n'étaient pas animés, la mesure ne prouve rien");
             jugement.fautes.AddRange(JugerLesGestes(gestesVus));
             jugement.fautes.AddRange(JugerLesGestes(gestesDesEnnemisVus, "les ennemis"));
+            long eclatsEmis = heros.Eclats.Emis - eclatsAuDebut;
+            jugement.fautes.AddRange(JugerLesEclats(eclatsEmis, eclatsVivantsAuPlus, eclatements));
             var sansSquelette = ennemisPoses.Where((e, i) => !gestesDesEnnemis[i].MeneUnSquelette).Select(e => e.name).ToList();
             if (sansSquelette.Count > 0) jugement.fautes.Add("des ennemis ne mènent plus de squelette (" + string.Join(", ", sansSquelette) + ") : la mesure ne prouve rien");
             if (imageDeLaSortieDUnEnnemi >= 0)
@@ -566,6 +706,11 @@ namespace Larsen
                 jugement.fautes.Add("le héros ne mène plus de squelette : la mesure ne prouve rien");
             if (imageDeLaSortie >= 0)
                 jugement.fautes.Add("le héros est sorti du champ de la caméra à l'image " + imageDeLaSortie + " du relevé : la mesure ne prouve rien");
+            if (!DecorToujoursPose())
+                jugement.fautes.Add("le décor de la salle « " + salleDuDecor + " » n'est plus posé à la fin de la mesure : elle ne prouve rien");
+            floconsALaFin = neige != null && neige.Systeme != null ? neige.Systeme.particleCount : 0;
+            if (!NeigeToujoursLa())
+                jugement.fautes.Add("la neige n'est plus là ou n'a plus de flocon vivant à la fin de la mesure : elle ne prouve rien");
             int ennemis = SessionState.GetInt(Ennemis, 0);
             double plusLongue = durees.Count > 0 ? durees.Max() : 0;
             var joues = gestesVus.Where(g => g != AnimationDuHeros.REPOS).OrderBy(g => g, StringComparer.Ordinal).ToList();
@@ -574,8 +719,11 @@ namespace Larsen
             var lignes = new List<string>
             {
                 "corps : " + (ennemisPoses.Count + 1) + " corps à contours, " + ennemisPoses.Count + " ennemis sur leurs corps à squelette (" + string.Join(", ", parType) + ") et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
+                "décor : " + decorsPoses + " décors et " + feuxPoses + " feux posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
+                "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
                 "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis reposés après leur chute, " + ennemisRamenes + " ramenés à leur place après une glissade",
+                "éclats : " + eclatsEmis + " éclats émis, " + eclatsVivantsAuPlus + " vivants ensemble au plus (sur " + heros.Eclats.Capacite + " de réserve), " + eclatements + " ennemis éclatés",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,
                 "images : " + jugement.images + ", soit " + (jugement.images / Math.Max(duree, 1e-9)).ToString("0.#", CultureInfo.InvariantCulture) + " images par seconde en moyenne ; la plus longue a duré "
                     + (plusLongue * 1000).ToString("0.#", CultureInfo.InvariantCulture) + " ms",

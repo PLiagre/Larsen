@@ -38,7 +38,7 @@ namespace Larsen.Tests
         readonly List<GameObject> poses = new List<GameObject>();
         readonly List<GesteDuHeros> gestes = new List<GesteDuHeros>();
 
-        float Pas => reglages.dureeDuCoup / PAS_PAR_COUP;
+        float Pas => reglages.suiteDeLAttaque[0].coup / PAS_PAR_COUP;
         double DureeDUnTemps => 60.0 / temps.tempo;
 
         [SetUp]
@@ -58,7 +58,7 @@ namespace Larsen.Tests
             mannequin = corps.AddComponent<Mannequin>();
             Physics.SyncTransforms();
             // De centre à centre : à mi-chemin entre le contact des deux corps et le bout de la portée du coup.
-            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.porteeDuCoup + mannequin.Rayon) / 2;
+            float distance = (controle.Corps.radius + mannequin.Rayon + reglages.suiteDeLAttaque[0].portee + mannequin.Rayon) / 2;
             corps.transform.position = controle.transform.position + Vector3.forward * distance;
             Physics.SyncTransforms();
 
@@ -115,7 +115,17 @@ namespace Larsen.Tests
             return pas;
         }
 
-        float DegatsSurLeTemps => reglages.degatsDuCoup * (1 + temps.bonusDeDegats);
+        float DegatsSurLeTemps => reglages.suiteDeLAttaque[0].degats * (1 + temps.bonusDeDegats);
+
+        // Mène le héros jusqu'à être libre, puis laisse passer le délai de la suite : l'attaque suivante est le premier
+        // coup, que ces tests comparent d'une pression à l'autre.
+        void LaisserRetomberLaSuite()
+        {
+            for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
+            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            controle.Avancer(reglages.delaiDeLaSuite + Pas);
+            Assert.That(controle.Automate.Arme.rang, Is.EqualTo(0), "la suite ne repart pas du premier coup après son délai");
+        }
 
         [Test]
         public void UneAttaqueSurLeTempsPorteLeBonusDesReglages()
@@ -129,7 +139,7 @@ namespace Larsen.Tests
             Assert.That(gestes[0].SurLeTemps, Is.True);
             Assert.That(gestes[0].Jugement.Indice, Is.EqualTo(TEMPS_VISE));
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(DegatsSurLeTemps).Within(1e-4));
-            Assert.That(mannequin.DerniersDegats, Is.GreaterThan(reglages.degatsDuCoup), "le bonus ajoute");
+            Assert.That(mannequin.DerniersDegats, Is.GreaterThan(reglages.suiteDeLAttaque[0].degats), "le bonus ajoute");
         }
 
         // La preuve de la fiche : hors du temps, rien n'est retiré. L'attaque part à la pression, touche au même pas
@@ -141,8 +151,7 @@ namespace Larsen.Tests
             Assert.That(Attaquer(), Is.True);
             int pasSansMorceau = JusquAuCoup();
             float degatsSansMorceau = mannequin.DerniersDegats;
-            for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
-            Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre));
+            LaisserRetomberLaSuite();
 
             controle.horloge = horloge;
             PoserLHorloge(DemiTempsMs);
@@ -153,7 +162,7 @@ namespace Larsen.Tests
             int pasHorsDuTemps = JusquAuCoup();
 
             Assert.That(pasHorsDuTemps, Is.EqualTo(pasSansMorceau), "le coup hors du temps arrive plus tard");
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup), "un dégât est retiré hors du temps");
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats), "un dégât est retiré hors du temps");
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(degatsSansMorceau));
             Assert.That(mannequin.CoupsRecus, Is.EqualTo(2));
         }
@@ -249,12 +258,12 @@ namespace Larsen.Tests
             JusquAuCoup();
             Assert.That(mannequin.DerniersDegats, Is.EqualTo(DegatsSurLeTemps).Within(1e-4), "pressé sur le temps, touché à côté : le bonus reste");
 
-            for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
+            LaisserRetomberLaSuite();
             PoserLHorloge(DemiTempsMs);
             Assert.That(Attaquer(), Is.True);
             PoserLHorloge(DureeDUnTemps * 1000);
             JusquAuCoup();
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup), "pressé à côté, touché sur le temps suivant : pas de bonus");
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats), "pressé à côté, touché sur le temps suivant : pas de bonus");
         }
 
         [Test]
@@ -263,14 +272,14 @@ namespace Larsen.Tests
             PoserLHorloge(0);
             Attaquer();
             JusquAuCoup();
-            float gain = mannequin.DerniersDegats - reglages.degatsDuCoup;
-            for (int i = 0; i < PAS_MAX && controle.Automate.Etat != EtatDuHeros.Libre; i++) controle.Avancer(Pas);
+            float gain = mannequin.DerniersDegats - reglages.suiteDeLAttaque[0].degats;
+            LaisserRetomberLaSuite();
 
             temps.bonusDeDegats *= 2;
             Attaquer();
             JusquAuCoup();
             Assert.That(gain, Is.GreaterThan(0));
-            Assert.That(mannequin.DerniersDegats - reglages.degatsDuCoup, Is.EqualTo(2 * gain).Within(1e-4));
+            Assert.That(mannequin.DerniersDegats - reglages.suiteDeLAttaque[0].degats, Is.EqualTo(2 * gain).Within(1e-4));
         }
 
         [Test]
@@ -300,7 +309,7 @@ namespace Larsen.Tests
             JusquAuCoup();
             Assert.That(gestes[0].Juge, Is.False);
             Assert.That(gestes[0].SurLeTemps, Is.False);
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup));
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats));
         }
 
         // Le morceau programmé n'a pas encore joué son premier échantillon (son délai de départ) : le geste n'est pas
@@ -315,16 +324,19 @@ namespace Larsen.Tests
 
             Assert.That(gestes[0].Juge, Is.False, "un geste fait avant que la musique joue est jugé");
             Assert.That(gestes[0].SurLeTemps, Is.False);
-            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.degatsDuCoup));
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats));
         }
 
+        // Une pression refusée ne s'annonce pas : elle est gardée, et ne s'annoncera, avec le jugement de sa pression, que
+        // si elle part.
         [Test]
         public void UnePressionRefuseeNEstPasJugee()
         {
             PoserLHorloge(0);
             Assert.That(Attaquer(), Is.True);
             Assert.That(Attaquer(), Is.False, "une attaque pendant l'élan est refusée");
-            Assert.That(gestes, Has.Count.EqualTo(1));
+            Assert.That(controle.Appui.Garde, Is.True, "l'attaque refusée n'est pas gardée");
+            Assert.That(gestes, Has.Count.EqualTo(1), "la pression refusée s'annonce");
         }
     }
 
@@ -416,6 +428,42 @@ namespace Larsen.Tests
             var relues = PreferencesDuTemps.Lire(temps, Chemin);
             Assert.That(relues.DemiFenetreMs, Is.EqualTo(p.DemiFenetreMs));
             Assert.That(relues.DecalageMs, Is.EqualTo(p.DecalageMs));
+        }
+
+        // Le battement au sol est caché au départ ; affiché, il s'enregistre et se relit, et caché de nouveau aussi.
+        [Test]
+        public void LeBattementAuSolEstCacheAuDepartEtSEnregistre()
+        {
+            var p = new PreferencesDuTemps(temps, Chemin);
+            Assert.That(p.BattementAuSol, Is.False, "le battement au sol est affiché au départ");
+
+            p.BattementAuSol = true;
+            p.Enregistrer();
+            var relues = PreferencesDuTemps.Lire(temps, Chemin);
+            Assert.That(relues.FichierLu, Is.True);
+            Assert.That(relues.BattementAuSol, Is.True, "le battement affiché ne se relit pas");
+
+            relues.BattementAuSol = false;
+            relues.Enregistrer();
+            Assert.That(PreferencesDuTemps.Lire(temps, Chemin).BattementAuSol, Is.False, "le battement caché de nouveau ne se relit pas");
+        }
+
+        // Un fichier écrit avant que le battement s'enregistre n'a que la fenêtre et le décalage : il se lit, ses valeurs
+        // restent, et le battement y vaut « caché ».
+        [Test]
+        public void UnFichierSansLeBattementSeLitEtLeCache()
+        {
+            Directory.CreateDirectory(dossier);
+            float fenetre = temps.demiFenetreDeDepart + temps.pasDeLaFenetre;
+            float decalage = temps.decalageMax / 5;
+            File.WriteAllText(Chemin, "{\"demiFenetre\":" + fenetre.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ",\"decalage\":" + decalage.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
+
+            var p = PreferencesDuTemps.Lire(temps, Chemin);
+            Assert.That(p.FichierLu, Is.True, "un fichier d'avant le battement n'est pas lu : le premier lancement reviendrait");
+            Assert.That(p.DemiFenetreMs, Is.EqualTo(fenetre).Within(1e-4));
+            Assert.That(p.DecalageMs, Is.EqualTo(decalage).Within(1e-4));
+            Assert.That(p.BattementAuSol, Is.False, "un fichier sans la clé affiche le battement");
         }
 
         [Test]

@@ -239,12 +239,14 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void UneAnnonceDeDeuxTempsDureUneSecondeEtDeuxDixiemes()
+        public void UneAnnonceDUnTempsDureSixDixiemes()
         {
             var horloge = PartirSur(Essai());
             var reglage = EnnemiTests.ReglageLivre();
             aDetruire.Add(reglage);
-            Assert.That(reglage.tempsDAnnonce, Is.EqualTo(2), "l'ennemi livré annonce son coup sur 2 temps");
+            Assert.That(reglage.tempsDAnnonce, Is.EqualTo(1), "l'ennemi livré annonce son coup sur 1 temps");
+            double duree = reglage.tempsDAnnonce * UnTempsS;
+            Assert.That(duree, Is.EqualTo(0.6).Within(1e-9), "1 temps du morceau d'essai (100 battements par minute) ne font pas 0,6 s");
             var ennemi = new Ennemi(reglage);
             var ici = Vector2.zero;
             var heros = Vector2.right * (reglage.porteeDeDeclenchement / 2);
@@ -266,9 +268,9 @@ namespace Larsen.Tests
                 if (enCours && ennemi.ZoneVisible && apparition < 0) apparition = source.TempsDsp;
                 if (!pas.Frappe) continue;
                 Assert.That(apparition, Is.GreaterThanOrEqualTo(0), "le coup frappe sans que sa zone se soit montrée");
-                Assert.That(pas.Attaque.Frappe - pas.Attaque.Debut, Is.EqualTo(2), "l'annonce ne dure pas 2 temps du morceau");
-                Assert.That(pas.Attaque.InstantDeLaFrappe - pas.Attaque.InstantDuDebut, Is.EqualTo(2 * UnTempsS).Within(1e-9), "2 temps du morceau ne font pas 1,2 s");
-                Assert.That(source.TempsDsp - apparition, Is.EqualTo(2 * UnTempsS).Within(Tolerance), "l'annonce ne dure pas 1,2 s d'horloge audio");
+                Assert.That(pas.Attaque.Frappe - pas.Attaque.Debut, Is.EqualTo(reglage.tempsDAnnonce), "l'annonce ne dure pas 1 temps du morceau");
+                Assert.That(pas.Attaque.InstantDeLaFrappe - pas.Attaque.InstantDuDebut, Is.EqualTo(duree).Within(1e-9), "1 temps du morceau ne font pas 0,6 s");
+                Assert.That(source.TempsDsp - apparition, Is.EqualTo(duree).Within(Tolerance), "l'annonce ne dure pas 0,6 s d'horloge audio");
                 double entendu = TempsEntendu(horloge.Sorties[0].Position);
                 Assert.That(Math.Abs(entendu - Math.Round(entendu)) * UnTempsS, Is.LessThanOrEqualTo(Tolerance), "le coup ne frappe pas sur un temps qu'on entend");
                 enCours = false;

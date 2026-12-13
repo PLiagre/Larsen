@@ -12,9 +12,9 @@ namespace Larsen.Tests
     // L'objet gardé, sur la scène de la run montée loin de l'arène, avec le fichier de run du jeu (`garde 1`) et ses objets.
     //   - Le héros tombé avec trois objets : la run choisit le plus rare, à rareté égale celui du premier emplacement ; le
     //     choix fait le tour de la rangée, n'accepte qu'un objet porté, et s'enregistre à chaque changement.
-    //   - Après la relance, seule la case de l'objet gardé est pleine, la bourse est vide, le plafond des couches vaut les
-    //     couches sans objet plus les siennes et son aperçu joue ; la run suivante part en l'adoptant, sans couper l'aperçu,
-    //     et sa première salle donne un objet au moins rare.
+    //   - Après la relance, seule la case de l'objet gardé est pleine et la bourse est vide ; l'objet gardé rendu ne fait
+    //     rien entendre : le plan des couches ne date aucun changement. La run suivante part en l'adoptant, sans rien dater
+    //     non plus, et sa première salle donne un objet au moins rare.
     //   - Sans objet porté, rien n'est gardé.
     //   - Sur cinquante runs du cœur parties avec un objet gardé, aucun seuil ni aucun étal ne le pose ; un échantillon sans
     //     seuil échoue, et un gardé que l'un d'eux a posé est vu.
@@ -106,7 +106,8 @@ namespace Larsen.Tests
         // Rouge d'abord : tombé avec un commun, un rare et un légendaire, le héros se voit proposer les trois, dans l'ordre des
         // emplacements, et la run choisit le légendaire à l'image de la chute, enregistré tout de suite. Le choix fait le tour
         // de la rangée dans les deux sens, refuse un objet que le héros ne porte pas, et chaque changement s'enregistre.
-        // Après la relance, seule la case du rare choisi est pleine, la bourse est vide, le plafond vaut 3 et l'aperçu joue.
+        // Après la relance, seule la case du rare choisi est pleine, la bourse est vide, et l'objet gardé rendu ne fait rien
+        // entendre : le plan des couches ne date aucun changement, et ne veut que la première couche.
         [Test]
         public void TombeAvecTroisObjetsLaRunChoisitLePlusRareEtLaRelanceNeRendQueLui()
         {
@@ -136,16 +137,17 @@ namespace Larsen.Tests
             Assert.That(run.Choix, Is.SameAs(garde), "un choix refusé change le choix");
             Assert.That(run.EtatDuJoueurLu.Gardes, Is.EqualTo(new[] { garde }));
 
+            var changementsAvant = horloge.PlanDesCouches.Changements.ToList();
             relance.Relancer();
             Image(atteint + PAS);
             Assert.That(run.Partie, Is.False, "la relance garde la run");
             Assert.That(run.Cuivre, Is.EqualTo(0), "la relance ne vide pas la bourse");
             Assert.That(bourse.Ecrit, Is.EqualTo("0 cuivre"));
             SeulLeGardeEstPorte(garde, "après la relance");
-            Assert.That(combo.Plafond, Is.EqualTo(Butin.CouchesSansObjet + 1), "le plafond ne vaut pas 2 plus la couche du rare gardé");
             Assert.That(run.EtatDuJoueurLu.Gardes, Is.EqualTo(new[] { garde }), "l'état de la run suivante ne garde pas l'objet choisi");
             Assert.That(run.Choix, Is.Null, "le choix survit à la relance");
-            Assert.That(combo.Apercu, Is.Not.Null, "l'objet gardé rendu ne fait pas entendre son aperçu");
+            Assert.That(horloge.PlanDesCouches.Changements, Is.EqualTo(changementsAvant), "l'objet gardé rendu fait dater un changement de couches");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(1), "l'objet gardé rendu fait vouloir plus que la première couche");
         }
 
         // À rareté égale, la run choisit l'objet du premier emplacement : deux communs, l'arme et l'armure, donnent l'arme.
@@ -160,11 +162,11 @@ namespace Larsen.Tests
             SeulLeGardeEstPorte(Objet("masse-de-ferraille"), "après la relance");
         }
 
-        // Rouge d'abord : la run suivante part en adoptant l'objet gardé, sans couper son aperçu : le héros porte le même
-        // objet, dans l'équipement de la nouvelle run, au même plafond. Sa première salle nettoyée donne un objet au moins
-        // rare, qui n'est pas l'objet gardé.
+        // Rouge d'abord : la run suivante part en adoptant l'objet gardé, sans rien faire entendre : le héros porte le même
+        // objet, dans l'équipement de la nouvelle run, et le plan des couches ne date aucun changement de plus. Sa première
+        // salle nettoyée donne un objet au moins rare, qui n'est pas l'objet gardé.
         [Test]
-        public void LaRunSuivantePartEnAdoptantLObjetGardeSansCouperSonApercu()
+        public void LaRunSuivantePartEnAdoptantLObjetGardeSansRienFaireEntendre()
         {
             EntrerDansLeCercle(TEMPS_DE_L_ENTREE);
             Porter("lance-a-bobine", "gilet-de-cuir-brut");
@@ -174,8 +176,8 @@ namespace Larsen.Tests
             relance.Relancer();
             Image(atteint + PAS);
             SeulLeGardeEstPorte(garde, "après la relance");
-            var apercu = combo.Apercu;
-            Assert.That(apercu, Is.Not.Null, "l'objet gardé rendu ne fait pas entendre son aperçu : le test ne prouve rien");
+            var changements = horloge.PlanDesCouches.Changements.ToList();
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(1), "l'objet gardé rendu fait vouloir plus que la première couche");
             var avant = equipement.Equipement;
 
             EntrerDansLeCercle(System.Math.Floor(atteint) + 1);
@@ -184,7 +186,8 @@ namespace Larsen.Tests
             Assert.That(equipement.Equipement, Is.Not.SameAs(avant), "le héros n'adopte pas l'équipement de la run");
             Assert.That(equipement.Equipement, Is.SameAs(run.Run.Equipement));
             SeulLeGardeEstPorte(garde, "au départ de la run suivante");
-            Assert.That(combo.Apercu, Is.SameAs(apercu), "la run qui part en adoptant l'objet gardé coupe son aperçu");
+            Assert.That(horloge.PlanDesCouches.Changements, Is.EqualTo(changements), "la run qui part en adoptant l'objet gardé fait dater un changement de couches");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(1), "la run qui part en adoptant l'objet gardé fait vouloir plus que la première couche");
 
             Nettoyer();
             Assert.That(seuil.AuSol, Is.Not.Null, "la première salle ne donne rien");

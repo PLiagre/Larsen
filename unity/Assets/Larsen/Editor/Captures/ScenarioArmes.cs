@@ -95,7 +95,8 @@ namespace Larsen.Captures
             PoserLaPose(controle, effets);
 
             if (attaque.genre != null) throw new InvalidOperationException("l'attaque sans arme porte le genre « " + attaque.genre.Nom + " »");
-            if (Mathf.Abs(attaque.portee - r.porteeDuCoup) > TOLERANCE_M) throw new InvalidOperationException("l'attaque sans arme porte à " + attaque.portee + " m au lieu de " + r.porteeDuCoup);
+            float portee = AttaqueDuHeros.DeLaSuite(r, 0).portee;
+            if (Mathf.Abs(attaque.portee - portee) > TOLERANCE_M) throw new InvalidOperationException("l'attaque sans arme porte à " + attaque.portee + " m au lieu de " + portee + ", celle du premier coup de la suite");
             VerifierLaTrace(effets, r, attaque, "sans arme");
         }
 
@@ -233,6 +234,9 @@ namespace Larsen.Captures
             equipement.Echanger(masse.Emplacement, masse);
             seuil.Poser(lance);
             if (!seuil.Pose || seuil.AuSol != lance) throw new InvalidOperationException("la lance n'est pas posée sur le seuil");
+            // La lance sort de la neige en `TempsDApparitionDeLaRecompense` temps de l'horloge audio : des temps entiers passent, le
+            // coup restant à un demi-temps de chaque temps, et la photo les voit passés.
+            source.TempsDsp += salle.reglages.TempsDApparitionDeLaRecompense * 60.0 / Retrouver<HorlogeDuMorceau>().reglages.tempo;
 
             // Le héros s'approche, de côté, la caméra de jeu avec lui.
             controle.Placer(new Vector3(seuil.Seuil.x, hauteurDuHeros, seuil.Seuil.z) + Vector3.right * (seuil.reglages.rayonDuButin * PART_DU_RAYON));

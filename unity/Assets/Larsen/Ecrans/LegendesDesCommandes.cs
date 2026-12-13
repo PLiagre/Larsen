@@ -46,16 +46,14 @@ namespace Larsen
     //   - Une action sans verbe, une liaison sans nom en français, une action sans manette ou sans clavier, ou un jeu sans
     //     ligne lèvent une erreur qui le nomme : rien ne s'oublie en silence.
     //   - Ce que le temps donne à une action se dit sur sa ligne ; le bonus de frapper vient des réglages du temps.
-    //   - Les phrases disent ce que l'écran montre : l'anneau, la zone, le hors-temps, la vie, et le combo, dont chaque
-    //     chiffre se lit dans les réglages des couches.
+    //   - Les phrases disent ce que l'écran montre : la zone, le hors-temps, la vie, et le combo, dont chaque chiffre se
+    //     lit dans les réglages des couches.
     public static class LegendesDesCommandes
     {
-        public const string PHRASE_DE_L_ANNEAU = "L'anneau sous le héros bat sur le temps.";
         public const string PHRASE_DE_LA_ZONE = "La zone qui se remplit sous l'ennemi annonce son coup : il tombe quand elle est pleine.";
         public const string PHRASE_HORS_DU_TEMPS = "Hors du temps, rien n'est perdu : le geste part quand même.";
         public const string PHRASE_DE_LA_VIE = "Vie : chaque coup reçu éteint des carrés. Au dernier, le héros tombe : un geste relance la run, la vie pleine.";
         const string PHRASE_DU_COMBO = "Combo : +1 par geste sur le temps, −{0} par coup reçu. Sans geste juste, les carrés à côté du combo s'éteignent, un par temps ; les {1} éteints, −{2} par temps.";
-        const string PHRASE_DES_COUCHES = " À {0} de combo, le morceau gagne une couche.";
         const string PHRASE_DE_L_ULTIME = "Ultime : chaque geste sur le temps ajoute {0} à sa jauge. Pleine ({1}), il peut partir, et elle se vide.";
 
         const string PREFIXE = "LÉGENDES : ";
@@ -132,18 +130,12 @@ namespace Larsen
 
         // Ce que compte le combo, avec les chiffres de ses règles : ce qui le fait monter, ce qu'un coup reçu retire, les
         // carrés à côté du combo qui s'éteignent un par temps sans geste juste (les temps qui restent avant qu'il retombe),
-        // ce que l'érosion retire une fois tous éteints, et les combos où le morceau gagne une couche (les seuils des couches
-        // que le plafond porté ouvre, dans la limite des couches disponibles, sauf le premier, qui joue toujours). Sans couche
-        // à gagner, la phrase ne parle pas du morceau.
-        public static string PhraseDuCombo(ReglagesDesCouches couches, int plafond)
+        // et ce que l'érosion retire une fois tous éteints. Le combo n'ouvre aucune couche : la phrase ne parle pas du
+        // morceau, que le joueur entend monter en combattant.
+        public static string PhraseDuCombo(ReglagesDesCouches couches)
         {
             if (couches == null) throw new InvalidOperationException(PREFIXE + "sans les réglages des couches, ce que compte le combo n'est pas connu");
-            string phrase = string.Format(PHRASE_DU_COMBO, couches.chuteSurUnCoup, couches.tempsAvantLErosion, couches.erosionParTemps);
-            int ouvertes = Math.Min(plafond, couches.couchesDisponibles);
-            var seuils = (couches.seuils ?? new int[0]).Take(ouvertes).Skip(1).Select(s => s.ToString(CultureInfo.InvariantCulture)).ToList();
-            if (seuils.Count == 0) return phrase;
-            string liste = seuils.Count == 1 ? seuils[0] : string.Join(", ", seuils.Take(seuils.Count - 1)) + " et " + seuils[seuils.Count - 1];
-            return phrase + string.Format(PHRASE_DES_COUCHES, liste);
+            return string.Format(PHRASE_DU_COMBO, couches.chuteSurUnCoup, couches.tempsAvantLErosion, couches.erosionParTemps);
         }
 
         // Ce qui charge l'ultime et ce qu'il lui faut pour partir, avec les chiffres des réglages du héros.

@@ -212,6 +212,83 @@ namespace Larsen.Tests
             Assert.That(auTempoDesSalles, Is.Not.Empty, "les Orgues battraient aussi au tempo des salles : le relevé ne distingue rien");
         }
 
+        // ------------------------------- les feux du décor
+
+        static readonly int EMISSION = Shader.PropertyToID("_EmissionColor");
+
+        // Un feu du décor des salles, posé loin, et l'ambiance de la salle qui le fait battre sur le morceau des salles : à
+        // chaque image, l'ambiance s'applique, et la part dont la lumière du feu et l'émission de son rendu montent au-dessus de
+        // la lueur au repos est relevée. Elles sont la même, celle du battement ; chaque sommet tombe sur un temps à une image
+        // près, le premier temps de la mesure monte plus haut que les autres, et rien ne dépasse le plafond.
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(144)]
+        public void LaLueurEtLaLumiereDUnFeuBattentSurChaqueTemps(int imagesParSeconde)
+        {
+            var horloge = PoserLeMorceau();
+            var aDetruire = new List<Object>();
+            var ambianteAvant = RenderSettings.ambientLight;
+            try
+            {
+                var feu = AmbianceDeLAreneTests.PoserUnFeu(aDetruire, new Vector3(-700, -60, 700));
+                var lumiere = new GameObject("Lumière d'essai").AddComponent<Light>();
+                lumiere.type = LightType.Directional;
+                aDetruire.Add(lumiere.gameObject);
+                var a = new GameObject("Ambiance d'essai").AddComponent<AmbianceDeLArene>();
+                aDetruire.Add(a.gameObject);
+                a.reglages = ambiance;
+                a.horloge = horloge;
+                a.lumiere = lumiere;
+                a.decorDesSalles = feu;
+
+                var repos = ambiance.salle.lueurDuDecor;
+                Assert.That(repos.r, Is.GreaterThan(0), "la lueur de la salle n'a pas de rouge : la part relevée ne se lit pas");
+                var releve = new List<Image>();
+                var ecarts = new List<string>();
+                var bloc = new MaterialPropertyBlock();
+                double pas = 1.0 / imagesParSeconde;
+                int images = (int)Math.Ceiling(SECONDES_PAR_MORCEAU * imagesParSeconde);
+                for (int i = 0; i < images; i++)
+                {
+                    source.Avancer(pas);
+                    horloge.Actualiser();
+                    a.Actualiser();
+                    float parLaLumiere = feu.LumieresDesFeux[0].color.r / repos.r - 1;
+                    feu.RendusDesFeux[0].GetPropertyBlock(bloc);
+                    float parLEmission = bloc.GetColor(EMISSION).r / repos.r - 1;
+                    if (Math.Abs(parLaLumiere - parLEmission) > 1e-4) ecarts.Add("image " + i + " : la lumière monte de " + parLaLumiere + ", l'émission de " + parLEmission);
+                    if (Math.Abs(parLaLumiere - a.Battement) > 1e-4) ecarts.Add("image " + i + " : la lumière du feu monte de " + parLaLumiere + ", le battement vaut " + a.Battement);
+                    bool commence = horloge.Commence;
+                    long echantillons = commence ? horloge.EchantillonsJoues : 0;
+                    releve.Add(new Image
+                    {
+                        Morceau = horloge.NumeroDuMorceau,
+                        Commence = commence,
+                        Echantillons = echantillons,
+                        Temps = commence ? horloge.Horloge.TempsEnCours(echantillons) : -1,
+                        Amplitude = parLaLumiere,
+                    });
+                }
+                Assert.That(ecarts, Is.Empty, "le feu ne porte pas le battement :\n" + string.Join("\n", ecarts.Take(10)));
+
+                var (fautes, vus) = Sommets(releve, TempoDuMorceau, FREQUENCE);
+                Assert.That(fautes, Is.Empty, "à " + imagesParSeconde + " images par seconde, le feu :\n" + string.Join("\n", fautes));
+                Assert.That(vus[0], Is.GreaterThanOrEqualTo(TEMPS_MIN_PAR_MORCEAU), "trop peu de temps relevés pour prouver quelque chose");
+
+                Assert.That(releve.Max(im => im.Amplitude), Is.LessThanOrEqualTo(ambiance.amplitudeMaximale + 1e-4f), "le feu monte au-delà du plafond");
+                var accentues = releve.Where(im => im.Commence && im.Temps >= 0 && im.Temps % ParMesure(im.Morceau) == 0).Select(im => im.Amplitude).ToList();
+                var autres = releve.Where(im => im.Commence && im.Temps >= 0 && im.Temps % ParMesure(im.Morceau) != 0).Select(im => im.Amplitude).ToList();
+                Assert.That(accentues, Is.Not.Empty, "aucun premier temps de mesure relevé : l'accent n'est pas éprouvé");
+                Assert.That(accentues.Max(), Is.GreaterThan(autres.Max()), "le feu ne bat pas plus fort sur le premier temps de la mesure");
+            }
+            finally
+            {
+                foreach (var objet in aDetruire)
+                    if (objet != null) Object.DestroyImmediate(objet);
+                RenderSettings.ambientLight = ambianteAvant;
+            }
+        }
+
         // ------------------------------- avant le premier échantillon
 
         [TestCase(30)]

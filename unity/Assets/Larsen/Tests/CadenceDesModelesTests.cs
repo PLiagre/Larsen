@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Larsen.Coeur;
 using NUnit.Framework;
@@ -17,10 +18,17 @@ namespace Larsen.Tests
     //   - le jugement des gestes que le héros joue pendant la mesure : aucun geste, un seul nom distinct, ou le repos seul
     //     échouent ; le nombre exigé de noms distincts passe.
     //   - les ennemis de la mesure sont des types du catalogue livré qui ont un corps à squelette, et leurs gestes se jugent
-    //     comme ceux du héros : la marche seule échoue, la marche et l'annonce passent.
+    //     comme ceux du héros : la marche seule échoue, la marche et l'annonce passent ;
+    //   - le jugement des éclats : un relevé sans éclat émis, ou sans éclatement, échoue en nommant ce qui manque ; un
+    //     relevé qui a les deux passe ;
+    //   - la première salle de la run met ses dix pillards en vie ensemble, lus dans son fichier.
     public class CadenceDesModelesTests
     {
         const int SALLES_DE_LA_RUN = 12;
+        // La première salle de la run : son fichier, le type de ses ennemis et leur nombre, tous en vie ensemble.
+        const string PREMIERE_SALLE = "serie-1-salle-1.txt";
+        const string TYPE_DU_PILLARD = "contact";
+        const int PILLARDS_DE_LA_PREMIERE_SALLE = 10;
 
         static ReglagesDeLAffichage ReglagesLivres()
         {
@@ -41,6 +49,19 @@ namespace Larsen.Tests
             Assert.That(attendu, Is.GreaterThan(1), "aucun ennemi dans la run : le contrôle ne prouve rien");
             Assert.That(MesureDeLaCadence.CorpsDeLaRun(), Is.EqualTo(attendu));
             TestContext.Out.WriteLine("corps de la mesure : " + attendu);
+        }
+
+        [Test]
+        public void LaPremiereSalleDeLaRunMetDixPillardsEnVieEnsemble()
+        {
+            string fichier = Path.Combine(MesureDeLaCadence.DOSSIER_DES_SALLES, PREMIERE_SALLE);
+            Assert.That(File.Exists(fichier), Is.True, "la première salle de la run n'est pas à " + fichier);
+            var premiere = Salle.LireFichier(fichier);
+            // Le compte se lit dans le fichier : ses vagues partent par leurs temps, les dix pillards sont en vie ensemble.
+            int pillards = premiere.Vagues.SelectMany(v => v.Ennemis).Count(e => e.Type == TYPE_DU_PILLARD);
+            Assert.That(pillards, Is.EqualTo(premiere.NombreDEnnemis), "la première salle de la run ne met pas que des pillards");
+            Assert.That(pillards, Is.EqualTo(PILLARDS_DE_LA_PREMIERE_SALLE), "la première salle de la run n'a plus dix pillards");
+            Assert.That(MesureDeLaCadence.EnnemisEnVieEnsemble(premiere), Is.EqualTo(pillards));
         }
 
         [Test]
@@ -83,6 +104,33 @@ namespace Larsen.Tests
             var justeAssez = new[] { AnimationDuHeros.ATTAQUE, AnimationDuHeros.SPECIALE, AnimationDuHeros.DASH, AnimationDuHeros.PARADE, AnimationDuHeros.ULTIME }
                 .Take(MesureDeLaCadence.GESTES_DISTINCTS_MIN).ToList();
             Assert.That(MesureDeLaCadence.JugerLesGestes(justeAssez), Is.Empty, "le nombre exigé de gestes ne passe pas : la borne est comprise");
+        }
+
+        [Test]
+        public void UnReleveSansEclatEmisEchoue()
+        {
+            var fautes = MesureDeLaCadence.JugerLesEclats(0, 0, 3);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("aucun éclat émis").And.Contain("ne prouve rien"), "la faute ne nomme pas les éclats émis");
+            Assert.That(MesureDeLaCadence.JugerLesEclats(-1, 5, 3), Is.Not.Empty, "un compte d'éclats émis négatif passe");
+        }
+
+        [Test]
+        public void UnReleveSansEclatementEchoue()
+        {
+            var fautes = MesureDeLaCadence.JugerLesEclats(120, 40, 0);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("aucun ennemi n'a éclaté").And.Contain("ne prouve rien"), "la faute ne nomme pas les éclatements");
+            // Un relevé qui n'a rien du tout nomme les deux manques.
+            Assert.That(MesureDeLaCadence.JugerLesEclats(0, 0, 0), Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void UnReleveAvecDesEclatsEmisEtDesEclatementsPasse()
+        {
+            var fautes = MesureDeLaCadence.JugerLesEclats(1, 0, 1);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            Assert.That(MesureDeLaCadence.JugerLesEclats(120, 40, 3), Is.Empty);
         }
 
         static List<double> Images(int nombre, double duree) => Enumerable.Repeat(duree, nombre).ToList();

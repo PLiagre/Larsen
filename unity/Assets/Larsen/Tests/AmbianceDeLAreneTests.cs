@@ -14,15 +14,40 @@ namespace Larsen.Tests
     // L'ambiance suit l'état du jeu : la salle en combat, la halte à la halte, le boss dès l'entrée par le cercle ou par la
     // porte de la run, sa teinte celle de la section entendue (jamais celle qui n'est que demandée), et la relance rend la
     // salle tout de suite. Le fondu se compte sur l'horloge audio. Ce qui est vu au repos et ce qui est appliqué (la lumière,
-    // l'éclairage ambiant, la lueur du décor, battement compris) sont comparés aux réglages livrés ; les collisions et les
-    // places de la scène ne bougent pas quand l'ambiance change.
+    // l'éclairage ambiant, la lueur des feux et la couleur de leurs lumières, battement compris) sont comparés aux réglages
+    // livrés ; les collisions et les places de la scène ne bougent pas quand l'ambiance change.
     public class AmbianceDeLAreneTests
     {
         const float TOLERANCE = 1e-4f;
         public const string CHEMIN_DU_DECOR = "Assets/Larsen/Rendu/Decor.mat";
         static readonly int EMISSION = Shader.PropertyToID("_EmissionColor");
 
-        // L'ambiance d'essai : une lumière, un décor loin de tout, et la copie des réglages livrés.
+        public const string SALLE_DU_FEU_D_ESSAI = "feu d'essai";
+
+        // Un décor des salles d'essai, loin de tout : le décor livré, réduit à une salle d'un seul feu, posé autour d'une salle
+        // vide par un poseur.
+        public static PoseurDuDecor PoserUnFeu(List<Object> aDetruire, Vector3 loin)
+        {
+            var decor = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+            aDetruire.Add(decor);
+            decor.salles = new[]
+            {
+                new DecorDUneSalle { salle = SALLE_DU_FEU_D_ESSAI, places = new[] { new PlaceDuDecor { cle = FormesDuDecor.CLE_FEU, x = 0, z = 0, angle = 0, taille = 1 } } },
+            };
+            var salleVide = new GameObject("Salle du feu d'essai");
+            salleVide.transform.position = loin;
+            aDetruire.Add(salleVide);
+            var poseur = new GameObject("Décor d'essai").AddComponent<PoseurDuDecor>();
+            aDetruire.Add(poseur.gameObject);
+            poseur.decor = decor;
+            poseur.salle = salleVide.AddComponent<ControleDeLaSalle>();
+            Assert.That(poseur.Poser(SALLE_DU_FEU_D_ESSAI), Is.True, "le feu d'essai ne se pose pas");
+            Assert.That(poseur.RendusDesFeux, Is.Not.Empty, "le feu d'essai n'a aucun rendu");
+            Assert.That(poseur.LumieresDesFeux, Has.Count.EqualTo(1), "le feu d'essai n'a pas sa lumière");
+            return poseur;
+        }
+
+        // L'ambiance d'essai : une lumière, un feu loin de tout, et la copie des réglages livrés.
         public static AmbianceDeLArene PoserLAmbiance(List<Object> aDetruire, Vector3 loin, HorlogeDuMorceau horloge, ControleDeLaRun run, ControleDuBoss boss, Relance relance)
         {
             var reglages = Object.Instantiate(ReglagesDeLAmbianceTests.ReglagesLivres());
@@ -30,10 +55,7 @@ namespace Larsen.Tests
             var lumiere = new GameObject("Lumière d'essai").AddComponent<Light>();
             lumiere.type = LightType.Directional;
             aDetruire.Add(lumiere.gameObject);
-            var decor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            decor.name = "Décor d'essai";
-            decor.transform.position = loin + new Vector3(0, -60, 0);
-            aDetruire.Add(decor);
+            var feu = PoserUnFeu(aDetruire, loin + new Vector3(0, -60, 0));
             var objet = new GameObject("Ambiance d'essai");
             aDetruire.Add(objet);
             var ambiance = objet.AddComponent<AmbianceDeLArene>();
@@ -43,7 +65,7 @@ namespace Larsen.Tests
             ambiance.boss = boss;
             ambiance.relance = relance;
             ambiance.lumiere = lumiere;
-            ambiance.decor = new Renderer[] { decor.GetComponent<Renderer>() };
+            ambiance.decorDesSalles = feu;
             ambiance.Brancher();
             return ambiance;
         }
@@ -57,7 +79,8 @@ namespace Larsen.Tests
         static Color Monter(Color c, float b) => new Color(c.r * (1 + b), c.g * (1 + b), c.b * (1 + b), c.a);
 
         // Le fondu fini, l'ambiance est au repos celle de `lieu` (au boss, la lumière a la teinte de `section`), et ce qui est
-        // appliqué à la lumière, à l'éclairage ambiant et au décor est ce repos monté du battement lu.
+        // appliqué à la lumière, à l'éclairage ambiant, à l'émission de chaque rendu des feux et à la couleur de leurs
+        // lumières est ce repos monté du battement lu ; l'intensité d'un feu reste celle de la donnée du décor.
         public static void EstLAmbianceDe(AmbianceDeLArene a, Lieu lieu, int section, string ou)
         {
             var r = a.reglages;
@@ -77,9 +100,19 @@ namespace Larsen.Tests
             MemeCouleur(a.lumiere.color, lumiere, "la couleur de la lumière, " + ou);
             Assert.That(a.lumiere.intensity, Is.EqualTo(voulue.intensiteDeLaLumiere * (1 + b)).Within(TOLERANCE), "l'intensité de la lumière, " + ou);
             MemeCouleur(RenderSettings.ambientLight, Monter(voulue.couleurAmbiante, b), "l'éclairage ambiant de la scène, " + ou);
+            var feux = a.decorDesSalles;
+            Assert.That(feux.RendusDesFeux, Is.Not.Empty, "aucun feu ne porte la lueur : le contrôle ne prouve rien, " + ou);
             var bloc = new MaterialPropertyBlock();
-            a.decor[0].GetPropertyBlock(bloc);
-            MemeCouleur(bloc.GetColor(EMISSION), Monter(voulue.lueurDuDecor, b), "la lueur du décor, " + ou);
+            foreach (var rendu in feux.RendusDesFeux)
+            {
+                rendu.GetPropertyBlock(bloc);
+                MemeCouleur(bloc.GetColor(EMISSION), Monter(voulue.lueurDuDecor, b), "la lueur de " + rendu.name + ", " + ou);
+            }
+            foreach (var feu in feux.LumieresDesFeux)
+            {
+                MemeCouleur(feu.color, Monter(voulue.lueurDuDecor, b), "la couleur de la lumière d'un feu, " + ou);
+                Assert.That(feu.intensity, Is.EqualTo(feux.decor.intensiteDUnFeu).Within(TOLERANCE), "l'intensité de la lumière d'un feu, " + ou);
+            }
         }
 
         // Les trois ambiances livrées et les teintes des deux premières sections se distinguent : sinon, aucun test de lieu
@@ -95,9 +128,48 @@ namespace Larsen.Tests
             Assert.That(Proche(r.salle.couleurAmbiante, r.halte.couleurAmbiante) && Proche(r.salle.lueurDuDecor, r.halte.lueurDuDecor), Is.False, "la halte ne se distingue pas de la salle");
         }
 
-        // La première scène pose une ambiance, reliée aux réglages livrés, au morceau, à la run, au boss et à la relance de la
-        // scène, qui fait battre sa seule lumière directionnelle et la lueur des rendus du décor, chacun en matière à émission.
-        // Au repos, la scène est déjà celle de la salle : sa lumière et son éclairage ambiant uni en ont les couleurs.
+        // Figée, l'ambiance est au repos du lieu et de la teinte imposés, sans fondu, au battement imposé borné à 0 et au
+        // plafond, sans horloge ni jeu ; libérée, elle reprend sans fondu le lieu du jeu, la salle quand aucune run n'est là.
+        [Test]
+        public void FigeeElleEstAuReposDuLieuImposeAuBattementBorneEtLibereeElleSuitLeJeu()
+        {
+            var aDetruire = new List<Object>();
+            try
+            {
+                var a = PoserLAmbiance(aDetruire, new Vector3(0, -500, 0), null, null, null, null);
+                var r = a.reglages;
+                Assert.That(a.Figee, Is.False, "l'ambiance est figée avant tout appel");
+
+                a.Figer(Lieu.Halte, -1, r.amplitudeMaximale);
+                Assert.That(a.Figee, Is.True, "l'ambiance ne se dit pas figée");
+                Assert.That(a.Battement, Is.EqualTo(r.amplitudeMaximale).Within(TOLERANCE), "le battement imposé n'est pas appliqué");
+                EstLAmbianceDe(a, Lieu.Halte, -1, "la halte figée au sommet");
+
+                a.Figer(Lieu.Boss, 2, r.amplitudeMaximale * 4);
+                Assert.That(a.Battement, Is.EqualTo(r.amplitudeMaximale).Within(TOLERANCE), "un battement au-dessus du plafond n'est pas borné");
+                EstLAmbianceDe(a, Lieu.Boss, 2, "le boss figé à la teinte du pont");
+
+                a.Figer(Lieu.Salle, -1, -r.amplitudeMaximale);
+                Assert.That(a.Battement, Is.EqualTo(0f), "un battement négatif n'est pas borné à 0");
+                EstLAmbianceDe(a, Lieu.Salle, -1, "la salle figée au creux");
+
+                a.Figer(Lieu.Halte, -1, r.amplitudeMaximale);
+                a.Liberer();
+                Assert.That(a.Figee, Is.False, "l'ambiance libérée se dit encore figée");
+                Assert.That(a.Battement, Is.EqualTo(0f), "sans morceau, l'ambiance libérée bat encore");
+                EstLAmbianceDe(a, Lieu.Salle, -1, "libérée sans run, l'ambiance rend la salle");
+            }
+            finally
+            {
+                foreach (var objet in aDetruire)
+                    if (objet != null) Object.DestroyImmediate(objet);
+            }
+        }
+
+        // La première scène pose une ambiance, reliée aux réglages livrés, au morceau, à la run, au boss, à la relance et au
+        // décor des salles de la scène, qui fait battre sa seule lumière directionnelle et la lueur des feux. Les bords ne
+        // luisent plus : la matière du décor n'a pas d'émission. Au repos, la scène est déjà celle de la salle : sa lumière et
+        // son éclairage ambiant uni en ont les couleurs.
         [Test]
         public void LaScenePoseLAmbianceRelieeAuJeuEtDejaAuReposDeLaSalle()
         {
@@ -121,17 +193,18 @@ namespace Larsen.Tests
                 Assert.That(directionnelles, Has.Count.EqualTo(1), "la scène n'a pas une seule lumière principale");
                 Assert.That(a.lumiere, Is.SameAs(directionnelles[0]), "l'ambiance ne fait pas battre la lumière principale");
 
+                Assert.That(a.decorDesSalles, Is.SameAs(Dans<PoseurDuDecor>().Single()), "l'ambiance ne fait pas battre les feux du décor des salles de la scène");
+
                 var decor = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DU_DECOR);
                 Assert.That(decor, Is.Not.Null, "la matière du décor n'est pas à " + CHEMIN_DU_DECOR);
-                Assert.That(decor.IsKeywordEnabled("_EMISSION"), Is.True, "la matière du décor n'a pas d'émission : sa lueur ne battrait pas");
                 var enDecor = Dans<Renderer>().Where(r => r.sharedMaterials.Contains(decor)).ToList();
-                Assert.That(enDecor, Is.Not.Empty, "aucun rendu de la scène ne porte la matière du décor");
-                Assert.That(a.decor, Is.EquivalentTo(enDecor), "l'ambiance ne fait pas battre tous les rendus du décor, ou en fait battre d'autres");
+                Assert.That(enDecor, Is.Not.Empty, "aucun rendu de la scène ne porte la matière du décor : le contrôle des bords ne prouve rien");
+                Assert.That(decor.IsKeywordEnabled("_EMISSION"), Is.False, "la matière des bords a encore son émission : les bords luiraient");
+                MemeCouleur(decor.GetColor(EMISSION), Color.black, "l'émission de la matière des bords");
 
                 var salle = a.reglages.salle;
                 MemeCouleur(a.lumiere.color, salle.couleurDeLaLumiere, "la lumière de la scène au repos");
                 Assert.That(a.lumiere.intensity, Is.EqualTo(salle.intensiteDeLaLumiere).Within(TOLERANCE), "l'intensité de la lumière de la scène au repos");
-                MemeCouleur(decor.GetColor(EMISSION), salle.lueurDuDecor, "la lueur de la matière du décor au repos");
                 SceneManager.SetActiveScene(scene);
                 Assert.That(RenderSettings.ambientMode, Is.EqualTo(UnityEngine.Rendering.AmbientMode.Flat), "la scène ne s'éclaire pas d'un ambiant uni : l'ambiance ne le règle pas");
                 MemeCouleur(RenderSettings.ambientLight, salle.couleurAmbiante, "l'éclairage ambiant de la scène au repos");

@@ -1028,7 +1028,7 @@ namespace Larsen.Tests
             Rafraichir();
             Assert.That(panneau.Visible, Is.True, "le panneau n'est pas entier avant le départ : l'état n'est pas le départ");
             Assert.That(bandeau.Visible, Is.True, "le bandeau ne dit rien au départ");
-            Verifier("le départ", new[] { vie.MotVie, ultime.Mot, compteur.TexteFixe, compteur.Seuil, bourse.Texte, bandeau.Texte }.Concat(panneau.Textes).ToArray());
+            Verifier("le départ", new[] { vie.MotVie, ultime.Mot, compteur.TexteFixe, bourse.Texte, bandeau.Texte }.Concat(panneau.Textes).ToArray());
             // Rouge d'abord : le panneau entier porte un texte de la taille des réglages du héros, que l'échantillon contient.
             Assert.That(TextesActifs().Select(t => TrancheEn1280x800Tests.TailleVue(t, H).taille).Min(), Is.LessThanOrEqualTo(reglages.tailleDuTexteDuPanneau),
                 "le texte du panneau n'est pas dans l'échantillon : la plus petite taille n'est pas éprouvée");
@@ -1046,7 +1046,7 @@ namespace Larsen.Tests
             Assert.That(panneau.RappelVisible, Is.True, "le rappel ne se voit pas en combat : l'état n'est pas le combat");
             Assert.That(panneau.Visible, Is.False, "le panneau entier se voit en combat");
             Assert.That(combo.Valeur, Is.GreaterThan(0), "le combo n'a pas monté : les mots du délai ne se montrent pas");
-            Verifier("le combat", vie.MotVie, ultime.Mot, compteur.Affichage, compteur.Mot, compteur.MotRetombe, compteur.MotTemps, compteur.TexteFixe, compteur.Seuil,
+            Verifier("le combat", vie.MotVie, ultime.Mot, compteur.Affichage, compteur.Mot, compteur.MotRetombe, compteur.MotTemps, compteur.TexteFixe,
                 bourse.Texte, bandeau.Texte, panneau.Rappel);
         }
 
@@ -1139,7 +1139,8 @@ namespace Larsen.Tests
             Assert.That(pause.Ouvert, Is.True, "la pause ne s'ouvre pas");
             Assert.That(pause.PageOuverte, Is.False);
             Verifier("la pause", pause.Titre, pause.PhraseDuCombat, pause.Emplacements, pause.NomDeLaLigne(LigneDeLEcran.Tolerance), pause.PhraseDeLaLigne(LigneDeLEcran.Tolerance),
-                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.Repertoire), pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
+                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.BattementAuSol), pause.NomDeLaLigne(LigneDeLEcran.Repertoire),
+                pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
 
             pause.OuvrirLaPage();
             Rafraichir();

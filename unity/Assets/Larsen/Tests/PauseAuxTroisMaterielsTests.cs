@@ -26,6 +26,12 @@ namespace Larsen.Tests
     //     `pasDuDecalage` et l'enregistre ; la pression faite pendant la mesure l'abandonne et déplace quand même le
     //     décalage. À la fin, le fichier relu porte le décalage de départ plus les crans attendus, et la tolérance de
     //     départ.
+    //   - Le battement au sol, par matériel : rejoindre « Battement au sol », caché au départ, puis chaque pression de
+    //     gauche ou de droite (Q et D, la croix, le stick, un clic sur ◄ ou ►) le cache ou l'affiche, valider le bascule
+    //     (Entrée et Espace, le bouton du bas, un clic sur la ligne), et chaque changement est enregistré : le fichier
+    //     relu porte le même état. La molette ne le change pas : elle change la tolérance et choisit sa ligne. À la fin,
+    //     la pause est fermée, les entrées du héros rendues, et le fichier relu porte le battement attendu, le décalage
+    //     de départ et la tolérance de départ (plus le cran de la molette à la souris).
     // La souris ne sait pas ouvrir la pause : elle s'ouvre par Échap, puis tout le reste se fait à la souris. Les lettres
     // du clavier se lisent à leur place (Z est la touche W du paquet). Tous les chiffres viennent des réglages livrés,
     // copiés et détruits après chaque cas ; le fichier de préférences vit dans un dossier temporaire neuf, supprimé aussi.
@@ -405,6 +411,104 @@ namespace Larsen.Tests
             VerifierLaFinDuRetard(0);
         }
 
+        // ------------------------------- le battement au sol
+
+        // Le battement est à l'état demandé, en mémoire et dans le fichier relu.
+        bool BattementA(bool affiche) =>
+            Preferences.BattementAuSol == affiche && File.Exists(chemin) && PreferencesDuTemps.Lire(temps, chemin).BattementAuSol == affiche;
+
+        // Comme `BattementA`, et la ligne du battement est choisie.
+        bool BattementSurLaLigneA(bool affiche) => SurLaLigne(LigneDeLEcran.BattementAuSol) && BattementA(affiche);
+
+        // Le départ du battement : caché, aucun fichier enregistré, le retard et la tolérance au départ.
+        void VerifierLeDepartDuBattement()
+        {
+            VerifierLeDepart();
+            Assert.That(Preferences.BattementAuSol, Is.False, "le battement est affiché avant la première pression : le test ne prouve rien");
+            Assert.That(RetardA(0), Is.True, "le décalage n'est pas celui de départ avant la première pression");
+        }
+
+        // La fin du battement au sol : pause fermée, entrées du héros rendues, fichier relu au battement attendu, au
+        // décalage de départ et à la tolérance de départ plus `crans` crans.
+        void VerifierLaFinDuBattement(bool affiche, int crans)
+        {
+            Assert.That(pause.Ouvert, Is.False, materiel + " : la pause est encore ouverte à la fin du parcours");
+            Assert.That(controle.EntreesCoupees, Is.False, materiel + " : les entrées du héros restent coupées à la fin du parcours");
+            Assert.That(File.Exists(chemin), Is.True, materiel + " : aucun fichier de préférences enregistré");
+            var relues = PreferencesDuTemps.Lire(temps, chemin);
+            Assert.That(relues.BattementAuSol, Is.EqualTo(affiche), materiel + " : le battement enregistré n'est pas " + (affiche ? "affiché" : "caché"));
+            Assert.That(relues.DecalageMs, Is.EqualTo(temps.decalageDeDepart).Within(TOLERANCE_MS), materiel + " : le décalage enregistré n'est pas celui de départ");
+            Assert.That(relues.DemiFenetreMs, Is.EqualTo(toleranceDeDepart + crans * temps.pasDeLaFenetre).Within(TOLERANCE_MS),
+                materiel + " : la tolérance enregistrée ne vaut pas " + crans + " cran(s) de plus que celle de départ");
+        }
+
+        // Au clavier : D l'affiche, Q le cache, Entrée et Espace le basculent ; chaque état est enregistré.
+        [Test]
+        public void BattementAuSolAuClavier()
+        {
+            materiel = "clavier";
+            VerifierLeDepartDuBattement();
+            Ouvrir("Échap", clavier.escapeKey);
+
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.Tolerance), "ne descend pas à « Tolérance du geste »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.RetardDuSon), "ne descend pas à « Retard du son »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.BattementAuSol) && !Preferences.BattementAuSol,
+                "ne descend pas à « Battement au sol », ou l'affiche déjà");
+
+            Presser("D", clavier.dKey, () => BattementSurLaLigneA(true), "n'affiche pas le battement ou ne l'enregistre pas");
+            Presser("Q", clavier.aKey, () => BattementSurLaLigneA(false), "ne cache pas le battement ou ne l'enregistre pas");
+            Presser("Entrée", clavier.enterKey, () => BattementSurLaLigneA(true), "ne bascule pas le battement caché en affiché");
+            Presser("Espace", clavier.spaceKey, () => BattementSurLaLigneA(false), "ne bascule pas le battement affiché en caché");
+            Presser("D", clavier.dKey, () => BattementSurLaLigneA(true), "n'affiche pas le battement ou ne l'enregistre pas");
+
+            Presser("Échap", clavier.escapeKey, () => !pause.Ouvert, "ne reprend pas");
+            VerifierLaFinDuBattement(true, 0);
+        }
+
+        // À la souris : ► l'affiche, ◄ le cache, un clic sur la ligne le bascule ; la molette change la tolérance, pas lui.
+        [Test]
+        public void BattementAuSolALaSouris()
+        {
+            materiel = "souris";
+            VerifierLeDepartDuBattement();
+            Ouvrir("Échap", clavier.escapeKey);
+
+            Cliquer("clic sur ►", pause.FlecheDroiteDeLaLigne(LigneDeLEcran.BattementAuSol).rectTransform,
+                () => BattementSurLaLigneA(true), "ne choisit pas la ligne, n'affiche pas le battement ou ne l'enregistre pas");
+            Cliquer("clic sur ◄", pause.FlecheGaucheDeLaLigne(LigneDeLEcran.BattementAuSol).rectTransform,
+                () => BattementSurLaLigneA(false), "ne cache pas le battement ou ne l'enregistre pas");
+            Cliquer("clic sur « Battement au sol »", pause.RectDeLaLigne(LigneDeLEcran.BattementAuSol),
+                () => BattementSurLaLigneA(true), "ne bascule pas le battement caché en affiché");
+            Rouler("molette vers le haut", () => SurLaLigne(LigneDeLEcran.Tolerance) && ToleranceA(1) && BattementA(true),
+                "ne change pas la tolérance d'un cran et ne choisit pas sa ligne, ou touche au battement");
+
+            Cliquer("clic sur « Reprendre »", pause.RectDeLaLigne(LigneDeLEcran.Reprendre), () => !pause.Ouvert, "ne reprend pas");
+            VerifierLaFinDuBattement(true, 1);
+        }
+
+        // À la manette : la croix et le stick l'affichent et le cachent, le bouton du bas le bascule.
+        [Test]
+        public void BattementAuSolALaManette()
+        {
+            materiel = "manette";
+            VerifierLeDepartDuBattement();
+            Ouvrir("Start", manette.startButton);
+
+            Presser("croix bas", manette.dpad.down, () => SurLaLigne(LigneDeLEcran.Tolerance), "ne descend pas à « Tolérance du geste »");
+            Presser("croix bas", manette.dpad.down, () => SurLaLigne(LigneDeLEcran.RetardDuSon), "ne descend pas à « Retard du son »");
+            Presser("croix bas", manette.dpad.down, () => SurLaLigne(LigneDeLEcran.BattementAuSol) && !Preferences.BattementAuSol,
+                "ne descend pas à « Battement au sol », ou l'affiche déjà");
+
+            Presser("croix droite", manette.dpad.right, () => BattementSurLaLigneA(true), "n'affiche pas le battement ou ne l'enregistre pas");
+            Presser("croix gauche", manette.dpad.left, () => BattementSurLaLigneA(false), "ne cache pas le battement ou ne l'enregistre pas");
+            Pousser("stick à droite", new Vector2(1, 0), () => BattementSurLaLigneA(true), "n'affiche pas le battement ou ne l'enregistre pas");
+            Pousser("stick à gauche", new Vector2(-1, 0), () => BattementSurLaLigneA(false), "ne cache pas le battement ou ne l'enregistre pas");
+            Presser("bouton du bas", manette.buttonSouth, () => BattementSurLaLigneA(true), "ne bascule pas le battement caché en affiché");
+
+            Presser("bouton de droite", manette.buttonEast, () => !pause.Ouvert, "ne reprend pas");
+            VerifierLaFinDuBattement(true, 0);
+        }
+
         // ------------------------------- la page « Commandes et règles »
 
         // La page est ouverte à la place du panneau, la pause restée ouverte, le héros toujours arrêté.
@@ -421,6 +525,7 @@ namespace Larsen.Tests
             Ouvrir("Échap", clavier.escapeKey);
             Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.Tolerance), "ne descend pas à « Tolérance du geste »");
             Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.RetardDuSon), "ne descend pas à « Retard du son »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.BattementAuSol), "ne descend pas à « Battement au sol »");
             Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.CommandesEtRegles), "ne descend pas à « Commandes et règles »");
             Presser("Entrée", clavier.enterKey, PageOuverte, "n'ouvre pas la page des commandes");
             Presser("S", clavier.sKey, () => PageOuverte() && SurLaLigne(LigneDeLEcran.CommandesEtRegles), "change de ligne sous la page");

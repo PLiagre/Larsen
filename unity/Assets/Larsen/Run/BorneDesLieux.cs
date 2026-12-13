@@ -194,10 +194,11 @@ namespace Larsen
         }
 
         // La note du changement de lieu, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou hors
-        // du jeu lancé, elle se compte sans s'entendre.
+        // du jeu lancé, elle se compte sans s'entendre. Sa source est rangée dans l'interface dès la première note.
         void Sonner()
         {
             NotesJouees++;
+            if (voix == null) voix = SourceDuMixage.Ranger(gameObject, FamilleDuSon.Interface);
             if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(reglages.dureeDeLaNoteDeLaBorne > 0)) return;
             if (note == null)
             {
@@ -211,12 +212,6 @@ namespace Larsen
                 }, sortie);
                 note = AudioClip.Create("Note de la borne", donnees.Length, 1, sortie, false);
                 note.SetData(donnees, 0);
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
             }
             voix.PlayOneShot(note);
         }

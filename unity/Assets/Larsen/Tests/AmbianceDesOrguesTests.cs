@@ -71,8 +71,8 @@ namespace Larsen.Tests
             Assert.That(reglages.teintesDesSections, Has.Length.EqualTo(TeintesAttendues()), "l'ambiance des Orgues n'a pas une teinte par section du morceau du sonneur");
         }
 
-        // Aucune couleur ne se lit comme le danger, au repos et au sommet du battement ; un cuivre vif et une lumière orange le
-        // seraient, et un relevé vide échoue.
+        // Aucune couleur ne se lit comme le danger, au repos et au sommet du battement ; un vert-de-gris vif et une lumière
+        // verte le seraient, et un relevé vide échoue.
         [Test]
         public void AucuneCouleurDesOrguesNEstDeLaFamilleDuDanger()
         {
@@ -88,10 +88,10 @@ namespace Larsen.Tests
 
             var forgees = new List<(string ou, Color couleur)>
             {
-                ("cuivre vif", new Color(0.6f, 0.3f, 0.1f)),
-                ("lumière orange", new Color(1, 0.4f, 0.1f)),
+                ("vert-de-gris vif", new Color(0.2f, 0.7f, 0.55f)),
+                ("lumière verte", new Color(0.3f, 1, 0.5f)),
             };
-            Assert.That(CouleurDuDangerTests.Fautes(forgees, danger), Has.Count.EqualTo(2), "un cuivre vif ou une lumière orange n'est pas vu");
+            Assert.That(CouleurDuDangerTests.Fautes(forgees, danger), Has.Count.EqualTo(2), "un vert-de-gris vif ou une lumière verte n'est pas vu");
             Assert.That(CouleurDuDangerTests.Fautes(new List<(string ou, Color couleur)>(), danger), Has.Count.EqualTo(1), "un relevé vide passe");
         }
 

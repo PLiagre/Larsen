@@ -177,7 +177,7 @@ namespace Larsen.Captures
             var reglages = controle.reglages;
             if (reglages == null) throw new InvalidOperationException("le héros n'a pas de réglages");
             float contact = controle.Corps.radius + mannequin.Rayon;
-            float bout = reglages.porteeDuCoup + mannequin.Rayon;
+            float bout = AttaqueDuHeros.DeLaSuite(reglages, 0).portee + mannequin.Rayon;
             var versLeHeros = Vector3.ProjectOnPlane(controle.transform.position - mannequin.transform.position, Vector3.up);
             if (versLeHeros == Vector3.zero) versLeHeros = -Vector3.forward;
             versLeHeros.Normalize();

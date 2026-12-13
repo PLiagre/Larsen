@@ -25,10 +25,10 @@ namespace Larsen.Coeur.Tests
             ButinTests.TexteMinimal +
             LigneDeLaTaille + "\n" +
             LigneDeLaMasse + "\n" +
-            "objet hache : arme commun couches 0 genre taille\n" +
-            "objet marteau : arme rare couches 1 genre masse degats 3\n" +
-            "objet baton : arme commun couches 0\n" +
-            "objet jeton : talisman commun couches 0 dash 0.5\n";
+            "objet hache : arme commun genre taille\n" +
+            "objet marteau : arme rare genre masse degats 3\n" +
+            "objet baton : arme commun\n" +
+            "objet jeton : talisman commun dash 0.5\n";
 
         private static Objet Trouve(Butin butin, string nom) => butin.Trouver(nom) ?? throw new AssertionException($"le butin n'a pas l'objet {nom}");
 
@@ -51,12 +51,12 @@ namespace Larsen.Coeur.Tests
             Assert.That(taille.Degats, Is.EqualTo(10m));
             Assert.That(taille.Enchaine, Is.True);
             Assert.That(taille.Duree, Is.EqualTo(0.40m), "le coup entier se compte en décimal, sans arrondi");
-            Assert.That(taille.Ligne, Is.EqualTo(10));
+            Assert.That(taille.Ligne, Is.EqualTo(8));
 
             GenreDArme masse = Genre(butin, "masse");
             Assert.That(masse.Enchaine, Is.False);
             Assert.That(masse.Duree, Is.EqualTo(0.76m));
-            Assert.That(masse.Ligne, Is.EqualTo(11));
+            Assert.That(masse.Ligne, Is.EqualTo(9));
 
             Assert.That(butin.Genres, Is.EqualTo(new[] { taille, masse }), "les genres suivent l'ordre du fichier");
             Assert.That(butin.TrouverGenre("estoc"), Is.Null, "un genre non déclaré n'existe pas");
@@ -136,7 +136,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void UnFichierSansGenreNEnAAucun()
         {
-            Butin butin = Butin.Lire(ButinTests.TexteMinimal + "objet hache : arme commun couches 0 degats 1\n");
+            Butin butin = Butin.Lire(ButinTests.TexteMinimal + "objet hache : arme commun degats 1\n");
 
             Assert.That(butin.Genres, Is.Empty);
             Assert.That(butin.EmplacementDesGenres, Is.Null);
@@ -147,7 +147,7 @@ namespace Larsen.Coeur.Tests
         [Test]
         public void UnGenreQuAucunObjetNeNommeEstDeclareSansEmplacement()
         {
-            Butin butin = Butin.Lire(ButinTests.TexteMinimal + LigneDeLaTaille + "\nobjet hache : arme commun couches 0\n");
+            Butin butin = Butin.Lire(ButinTests.TexteMinimal + LigneDeLaTaille + "\nobjet hache : arme commun\n");
 
             Assert.That(butin.Genres.Select(g => g.Nom), Is.EqualTo(new[] { "taille" }));
             Assert.That(butin.EmplacementDesGenres, Is.Null, "aucun objet ne nomme de genre : aucun emplacement n'en porte");

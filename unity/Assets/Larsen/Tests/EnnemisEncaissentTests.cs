@@ -468,12 +468,14 @@ namespace Larsen.Tests
         }
 
         // Abattu, il glisse dans le sens du coup (de son recul pour un coup, de sa distance de coup fort pour un coup fort),
-        // ne marche plus, et son corps reste à terre jusqu'au dernier temps atteint plus son temps à terre.
+        // ne marche plus, et son corps reste à terre jusqu'au dernier temps atteint plus son temps à terre. L'archer, réglé
+        // « non » pour l'éclatement, le montre ; le pillard, qui éclate en tombant, a ses tests (`PillardEclateTests`).
         [TestCase(ForceDuCoup.Coup)]
         [TestCase(ForceDuCoup.CoupFort)]
         public void AbattuIlTombeDansLeSensDuCoupEtSonCorpsResteSonTempsATerre(ForceDuCoup force)
         {
-            var r = Copie("contact");
+            var r = Copie("tireur");
+            Assert.That(r.eclateEnTombant, Is.False, "l'archer livré éclate en tombant : le test ne prouve rien");
             var h = HorlogeDEssai();
             var ennemi = new Ennemi(r);
             var heros = Vector2.right * (r.porteeDeDeclenchement + 20);
@@ -502,6 +504,8 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "sa chute :\n" + string.Join("\n", fautes));
             var apres = ennemi.Avancer(PAS, ici, heros, h, echantillons + EchantillonsDe(PAS), RETARD_S);
             Assert.That(apres.Deplacement, Is.EqualTo(Vector2.zero), "tombé, il marche");
+            Assert.That(ennemi.Eclate, Is.False, "un type réglé « non » éclate en tombant");
+            Assert.That(ennemi.CorpsATerre(retire - 1e-6), Is.True, "le corps d'un type réglé « non » n'est plus à terre après sa glissade");
         }
 
         // ------------------------------- (e) en scène : les bords et le tempo

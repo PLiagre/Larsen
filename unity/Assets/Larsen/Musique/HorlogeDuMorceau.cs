@@ -45,6 +45,8 @@ namespace Larsen
     // et se recale sur la position du clip des percussions ramenée à cette fréquence. Les couches s'y ferment par leur
     // gain, comme celles de la synthèse. Au retour du boss, il repart au début de sa boucle. Vide, la synthèse joue et
     // le journal le dit une fois ; refusé, ou sans les réglages des couches, il est dit, et la synthèse joue.
+    // Chaque source du morceau, celle de cet objet comme celle de chaque enfant, est rangée dans la famille de la musique
+    // (`SourceDuMixage`) quand le morceau la programme : son volume est le niveau de la musique, pas celui de la scène.
     [RequireComponent(typeof(AudioSource))]
     public sealed class HorlogeDuMorceau : MonoBehaviour
     {
@@ -508,22 +510,18 @@ namespace Larsen
         long Rampe() => (long)Math.Round(couches.rampeDesCouches * Source.Frequence);
 
         // La source de cet objet sans nom, celle de l'objet enfant `nom` sinon, fabriqué au premier départ et repris aux
-        // suivants.
+        // suivants. Chacune est rangée dans la musique, et prend son niveau.
         AudioSource SourceNommee(string nom)
         {
-            var principale = GetComponent<AudioSource>();
-            if (nom == null) return principale;
+            if (nom == null) return SourceDuMixage.Ranger(gameObject, FamilleDuSon.Musique);
             var enfant = transform.Find(nom);
             if (enfant == null)
             {
-                var objet = new GameObject(nom, typeof(AudioSource));
+                var objet = new GameObject(nom);
                 objet.transform.SetParent(transform, false);
                 enfant = objet.transform;
             }
-            var audio = enfant.GetComponent<AudioSource>();
-            audio.playOnAwake = false;
-            audio.volume = principale.volume;
-            return audio;
+            return SourceDuMixage.Ranger(enfant.gameObject, FamilleDuSon.Musique);
         }
 
         // Transmet les plans et le départ au gain de chaque source ; sans plan des couches, les gains se débranchent et

@@ -96,10 +96,10 @@
     },
     {
       "numero": 1,
-      "titre": "Le héros en main",
-      "promesse": "Jouer cinq minutes contre le mannequin et un ennemi avec le héros définitif, ses animations et ses impacts, sans plus rien à redire sur la main.",
-      "duree_min_jours": 7,
-      "duree_max_jours": 14,
+      "titre": "Le premier combat",
+      "promesse": "Nettoyer la première salle avec Brandr contre ses pillards, et y retrouver la sensation du combat de Hades : chaque appui compte, les coups s'enchaînent et portent, on glisse d'un ennemi à l'autre.",
+      "duree_min_jours": 14,
+      "duree_max_jours": 21,
       "statut": "en_cours",
       "debut": "2026-12-05",
       "jouable_le": null,
@@ -109,34 +109,104 @@
           "titre": "Un jeu resserré sur sa tranche",
           "theme": "Finition",
           "description": "Un seul lieu, un seul boss et l'arme qui tranche restent en jeu ; le reste est mis de côté sans être perdu.",
-          "statut": "a_faire",
-          "date": null
-        },
-        {
-          "titre": "Le héros définitif et son rendu à contours",
-          "theme": "Direction artistique",
-          "description": "Brandr, le guerrier que les morts refusent, a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée de braise et d'or.",
-          "statut": "a_faire",
-          "date": null
-        },
-        {
-          "titre": "De vraies animations pour chaque geste",
-          "theme": "Combat",
-          "description": "Le repos, la course, les coups, la spéciale, l'ultime, le dash, la parade, le coup reçu et la chute ont chacun leur animation.",
-          "statut": "a_faire",
-          "date": null
+          "statut": "jouable",
+          "date": "2026-12-05"
         },
         {
           "titre": "Le héros obéit toujours",
           "theme": "Combat",
           "description": "Le dash et la parade coupent n'importe quelle attaque, tout de suite ; une animation ne retarde jamais une action.",
+          "statut": "jouable",
+          "date": "2026-12-06"
+        },
+        {
+          "titre": "Le temps en bonus discret",
+          "theme": "Combat",
+          "description": "Le geste placé sur le temps se voit et s'entend seulement quand il réussit ; plus de repère permanent sous le héros.",
+          "statut": "jouable",
+          "date": "2026-12-12"
+        },
+        {
+          "titre": "Chaque appui compte",
+          "theme": "Combat",
+          "description": "Un appui pressé pendant un coup n'est plus perdu : il part dès que le héros le peut, sans jamais rien retarder.",
+          "statut": "jouable",
+          "date": "2026-12-13"
+        },
+        {
+          "titre": "Trois coups qui s'enchaînent",
+          "theme": "Combat",
+          "description": "L'arme qui tranche frappe en trois coups, le dernier plus lourd ; chaque coup avance d'un pas, et une attaque lancée au sortir du dash devient un coup de dash.",
+          "statut": "jouable",
+          "date": "2026-12-13"
+        },
+        {
+          "titre": "On glisse d'un ennemi à l'autre",
+          "theme": "Combat",
+          "description": "Une course vive qui s'arrête net, un dash toujours là, et des coups qui partent vers l'ennemi visé, aidés d'une légère aimantation.",
+          "statut": "jouable",
+          "date": "2026-12-13"
+        },
+        {
+          "titre": "Chaque coup porte",
+          "theme": "Combat",
+          "description": "L'arrêt sur image fige le héros et sa cible ; la cible blanchit, recule et perd son élan ; une traînée de lame, des éclats et un son par coup.",
+          "statut": "en_cours",
+          "date": null
+        },
+        {
+          "titre": "Des pillards qui donnent la réplique",
+          "theme": "Combat",
+          "description": "Les pillards sortent de la neige, viennent à plusieurs, frappent tôt et éclatent en tombant ; la première salle en compte assez pour ne jamais souffler.",
+          "statut": "jouable",
+          "date": "2026-12-13"
+        },
+        {
+          "titre": "La fin de la salle",
+          "theme": "Finition",
+          "description": "Le dernier coup de la salle ralentit le temps un instant, la caméra s'approche, la musique retombe et la récompense apparaît.",
+          "statut": "en_cours",
+          "date": null
+        },
+        {
+          "titre": "Brandr et le pillard définitifs",
+          "theme": "Direction artistique",
+          "description": "Brandr et le pillard ont leur vrai corps, dessiné à contours, et chaque geste son animation, calée sur l'instant du coup.",
+          "statut": "en_cours",
+          "date": null
+        },
+        {
+          "titre": "Le son des coups",
+          "theme": "Musique",
+          "description": "Chaque coup, le dash, la parade, le coup reçu, le pillard touché et le pillard qui tombe ont leur son définitif, au-dessus de la musique.",
+          "statut": "en_cours",
+          "date": null
+        },
+        {
+          "titre": "Régler en jouant",
+          "theme": "Confort et lisibilité",
+          "description": "Une touche ouvre, dans le jeu, les chiffres de la main et des coups : je les change en jouant, je rejoue la première salle d'une touche, et je garde les chiffres qui me plaisent.",
+          "statut": "jouable",
+          "date": "2026-12-13"
+        },
+        {
+          "titre": "Je vois les dégâts",
+          "theme": "Confort et lisibilité",
+          "description": "Chaque coup porté écrit ses dégâts un instant à côté de l'ennemi touché, chaque coup reçu les siens à côté de Brandr, sans jamais cacher une attaque ; un réglage les masque.",
           "statut": "a_faire",
           "date": null
         },
         {
-          "titre": "Des impacts qui claquent",
-          "theme": "Combat",
-          "description": "L'arrêt sur image, la secousse, les éclats et le son de chaque coup sont réglés un par un.",
+          "titre": "Les enchaînements en icônes",
+          "theme": "Confort et lisibilité",
+          "description": "Un panneau montre chaque enchaînement de l'arme en icônes : les boutons de la manette, puis le coup qu'ils donnent. Il remplace les lignes de texte des commandes.",
+          "statut": "a_faire",
+          "date": null
+        },
+        {
+          "titre": "Une vraie salle, dans son style",
+          "theme": "Direction artistique",
+          "description": "La première salle devient un lieu fermé et dessiné : des murets, des tertres et des pierres dressées pour bords, un sol qui a sa matière, la lumière froide et la braise ; l'arrivée et la salle sont le même endroit.",
           "statut": "a_faire",
           "date": null
         }
@@ -144,8 +214,8 @@
     },
     {
       "numero": 2,
-      "titre": "Des ennemis à la hauteur",
-      "promesse": "Nettoyer une salle de vagues où chaque ennemi a son corps, ses annonces, ses réactions aux coups et sa chute.",
+      "titre": "La première série",
+      "promesse": "Traverser les quatre salles de la première série, où l'archer de tertre et le porte-bouclier rejoignent les pillards au niveau du premier combat, sur le vrai morceau du lieu.",
       "duree_min_jours": 5,
       "duree_max_jours": 7,
       "statut": "a_venir",
@@ -154,9 +224,9 @@
       "valide_le": null,
       "fonctionnalites": [
         {
-          "titre": "Trois ennemis du nouvel univers",
+          "titre": "L'archer et le porte-bouclier définitifs",
           "theme": "Direction artistique",
-          "description": "Trois guerriers morts ont leur corps définitif, reconnaissable d'un coup d'œil : le pillard décharné, l'archer de tertre et le porte-bouclier.",
+          "description": "Les deux autres guerriers morts ont leur corps définitif, reconnaissable d'un coup d'œil : l'archer de tertre et le porte-bouclier.",
           "statut": "a_faire",
           "date": null
         },
@@ -164,13 +234,27 @@
           "titre": "Des attaques qui se lisent sur le corps",
           "theme": "Combat",
           "description": "Chaque ennemi annonce son attaque par son geste, en plus de la zone au sol.",
-          "statut": "a_faire",
-          "date": null
+          "statut": "jouable",
+          "date": "2026-12-11"
         },
         {
           "titre": "Des ennemis qui encaissent",
           "theme": "Combat",
           "description": "Un ennemi touché recule, vole sur un coup fort, et tombe pour de bon.",
+          "statut": "jouable",
+          "date": "2026-12-11"
+        },
+        {
+          "titre": "Une musique qui suit l'intensité",
+          "theme": "Musique",
+          "description": "La batterie, les guitares et les chœurs entrent quand le combat chauffe et retombent quand il se calme ; l'équipement ne change plus la musique.",
+          "statut": "jouable",
+          "date": "2026-12-12"
+        },
+        {
+          "titre": "Le vrai morceau du lieu",
+          "theme": "Musique",
+          "description": "Un morceau folk nordique et metal remplace les sons d'essai.",
           "statut": "a_faire",
           "date": null
         }
@@ -178,51 +262,10 @@
     },
     {
       "numero": 3,
-      "titre": "Le son du combat",
-      "promesse": "Jouer cette salle sur le vrai morceau du lieu, qui monte et retombe avec le combat, et sur des sons d'impact définitifs.",
-      "duree_min_jours": 5,
-      "duree_max_jours": 7,
-      "statut": "a_venir",
-      "debut": null,
-      "jouable_le": null,
-      "valide_le": null,
-      "fonctionnalites": [
-        {
-          "titre": "Le vrai morceau du lieu",
-          "theme": "Musique",
-          "description": "Un morceau folk nordique et metal remplace les sons d'essai.",
-          "statut": "a_faire",
-          "date": null
-        },
-        {
-          "titre": "Une musique qui suit l'intensité",
-          "theme": "Musique",
-          "description": "La batterie, les guitares et les chœurs entrent quand le combat chauffe et retombent quand il se calme ; l'équipement ne change plus la musique.",
-          "statut": "a_faire",
-          "date": null
-        },
-        {
-          "titre": "Le temps en bonus discret",
-          "theme": "Combat",
-          "description": "Le geste placé sur le temps se voit et s'entend seulement quand il réussit ; plus de repère permanent sous le héros.",
-          "statut": "a_faire",
-          "date": null
-        },
-        {
-          "titre": "Des sons de combat définitifs",
-          "theme": "Musique",
-          "description": "Les coups, le dash, la parade et le coup reçu ont leur son, qui passe au-dessus de la musique.",
-          "statut": "a_faire",
-          "date": null
-        }
-      ]
-    },
-    {
-      "numero": 4,
       "titre": "Le lieu",
       "promesse": "Traverser les douze salles, les portes et la halte dans leur décor, leur lumière et leurs effets définitifs.",
-      "duree_min_jours": 7,
-      "duree_max_jours": 14,
+      "duree_min_jours": 5,
+      "duree_max_jours": 7,
       "statut": "a_venir",
       "debut": null,
       "jouable_le": null,
@@ -232,27 +275,27 @@
           "titre": "Un lieu de dark fantasy nordique",
           "theme": "Direction artistique",
           "description": "Le champ de tertres : des tombes sous la neige, des pierres dressées, des feux funéraires. Les douze salles ont leur décor.",
-          "statut": "a_faire",
+          "statut": "en_cours",
           "date": null
         },
         {
           "titre": "Des portes, une halte et un marchand habillés",
           "theme": "Direction artistique",
           "description": "Les passages entre les salles ont leur décor et leurs transitions ; la veilleuse de feu tient la halte.",
-          "statut": "a_faire",
+          "statut": "en_cours",
           "date": null
         },
         {
           "titre": "Un combat toujours lisible",
           "theme": "Confort et lisibilité",
           "description": "Dans chaque salle, le vert spectral du danger ne sert qu'aux attaques ennemies et rien ne les masque.",
-          "statut": "a_faire",
+          "statut": "en_cours",
           "date": null
         }
       ]
     },
     {
-      "numero": 5,
+      "numero": 4,
       "titre": "Le boss",
       "promesse": "Battre le boss définitif : son corps, ses animations, ses phases sur son morceau, son entrée et sa chute.",
       "duree_min_jours": 5,
@@ -286,7 +329,7 @@
       ]
     },
     {
-      "numero": 6,
+      "numero": 5,
       "titre": "Le build se voit",
       "promesse": "Monter un build d'objets dont chaque effet se voit sur les gestes, à travers des écrans définitifs.",
       "duree_min_jours": 7,
@@ -313,7 +356,7 @@
       ]
     },
     {
-      "numero": 7,
+      "numero": 6,
       "titre": "La run d'un trait",
       "promesse": "Jouer trois runs de suite sans rien trouver à redire.",
       "duree_min_jours": 5,

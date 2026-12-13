@@ -8,21 +8,40 @@ namespace Larsen
     // (un CharacterController) et porte ses coups.
     //   - Les pressions de l'image passent à l'automate avant le pas de temps : l'action part à cette image. Une
     //     pression acceptée lève l'arrêt sur image.
+    //   - Une pression que l'état du héros refuse (l'attaque, la spéciale, le dash, la parade ; l'ultime seulement
+    //     chargé) est gardée (`AppuiGarde`) : elle vieillit des secondes de l'image, arrêt sur image compris, et part à la
+    //     première image où l'automate l'accepte, après son pas, tant qu'elle n'a pas passé la fenêtre de l'appui gardé
+    //     (sous son plafond) ; au-delà, elle est perdue. Rien n'est retardé : une pression qui peut partir part dans
+    //     l'appel. Un seul appui attend, le dernier pressé ; toute action qui part l'efface, la chute, la relance et les
+    //     entrées coupées aussi.
+    //   - Sans visée à la souris, l'attaque tourne vers la cible touchable la plus proche, à la portée de l'aimantation et
+    //     dans son cône autour du stick (ou du regard), d'au plus l'angle d'aimantation sous son plafond (`Tourner`). Hors
+    //     du cône, rien ne tourne ; l'aimantation ne déplace jamais le héros. Un appui gardé s'aimante quand il part.
     //   - Le stick se lit par rapport à la caméra : pousser vers le haut fait monter le héros à l'écran.
     //   - Le pas de temps du héros passe par l'arrêt sur image : pendant l'arrêt, il ne bouge ni ne vieillit.
     //   - Pendant le dash, le corps du héros ignore celui des cibles (il les traverse), jamais celui des bords.
     //   - Pendant la fenêtre d'un coup, chaque cible à portée est touchée une fois par coup : l'attaque dans sa part de
     //     disque, la spéciale dans la sienne, plus longue et plus large, l'ultime tout autour du héros, dans son rayon.
-    //   - Chaque coup a sa ligne d'impact (`ReglagesDuHeros.ImpactDe`) : l'attaque, la spéciale et l'ultime portés, le coup
-    //     ennemi bloqué ou renvoyé (`Defendre`) et le coup reçu (`Recevoir`). Elle arrête l'image (sauf « aucun arrêt »),
-    //     fait trembler la caméra et allume l'éclat d'impact là où elle le dit (sauf « aucun éclat »), blanc atténué :
+    //   - Chaque coup a sa ligne d'impact (`LigneDe`) : le coup de l'attaque en cours, qui porte la sienne, la spéciale et
+    //     l'ultime portés (`ReglagesDuHeros.ImpactDe`), le coup ennemi bloqué ou renvoyé (`Defendre`) et le coup reçu
+    //     (`Recevoir`). Elle arrête l'image (sauf « aucun arrêt »), fait trembler la caméra et allume l'éclat d'impact
+    //     là où elle le dit (sauf « aucun éclat »), blanc atténué :
     //     jamais la couleur du danger, réservée aux attaques ennemies. L'arrêt et la secousse sont bornés par leurs
     //     plafonds, l'éclat par la taille maximale des effets. Un coup porté rend son impact une fois, à l'image où il
     //     touche pour la première fois, sur la première cible touchée ; chaque cible touchée compte un coup porté. Deux
     //     impacts de suite ne s'additionnent pas. Chaque impact rendu est annoncé (`UnImpactEstRendu`), avec sa ligne. Le
     //     temps n'entre pas dans le choix d'une ligne : un coup hors du temps a la même qu'un coup sur le temps.
-    //   - Chaque pression acceptée est jugée sur l'horloge du morceau à l'image de la pression, puis annoncée
-    //     (`UnGesteEstJuge`). Le jugement ne retarde, n'annule ni n'abrège rien : l'action est déjà partie. L'attaque,
+    //   - Chaque cible qu'un coup porté touche reçoit, avec ses dégâts, ce que la ligne du coup fait à son corps (`CoupPorte`) :
+    //     la force, le sens, la part du recul sous son plafond et l'arrêt sous son plafond. L'arrêt est partagé : la cible se
+    //     fige comme le héros, et une pression acceptée ne lève que l'arrêt du héros.
+    //   - Le coup de l'attaque fait partir de chaque cible touchée ses éclats par cible (`Eclats`), dans le sens du coup, sans
+    //     que le coup entier passe le plafond d'éclats par coup ; sa traînée de lame (`Lame`) suit le coup figé à la
+    //     pression. Leur rendu (`Traces`) est posé à part dans le monde. Ils ne changent rien à ce que fait le héros.
+    //   - Chaque cible qu'un coup porté touche est annoncée (`UneCibleEstTouchee`) ; celle qu'un coup porté ou renvoyé
+    //     vient de rendre intouchable (un ennemi tombé, le boss vaincu) l'est aussi (`UneCibleEstAbattue`).
+    //   - Chaque pression est jugée sur l'horloge du morceau à l'image de la pression, et annoncée (`UnGesteEstJuge`)
+    //     quand son action part : un appui gardé porte le jugement de sa pression, pas celui de l'image où il part. Le
+    //     jugement ne retarde, n'annule ni n'abrège rien. L'attaque,
     //     la spéciale et l'ultime gardent le jugement de leur pression jusqu'à leur coup : sur le temps, il porte ses
     //     dégâts plus le bonus des réglages du temps ; hors du temps, ou sans morceau, ses dégâts, entiers.
     //   - Un geste sur le temps charge l'ultime d'un cran, sauf l'ultime lui-même, qui se vide en partant ; un geste
@@ -45,9 +64,16 @@ namespace Larsen
     //     pas : un objet équipé au seuil compte dès le geste suivant, et l'attaque déjà partie garde ce qui était porté à
     //     sa pression. Le hors-temps n'est jamais puni : l'effet s'ajoute pareil sur le temps et hors du temps. Sans
     //     équipement, ou sans genre porté, chaque chiffre est celui de `reglages`.
+    //   - Il retient de quoi dessiner la traînée du dash (`EffetsDuHeros`), sans rien changer à ce qu'il fait : d'où le dash
+    //     est parti (`DepartDuDash`, posé quand un dash part, un dash gardé compris), où le héros était à son dernier pas de
+    //     dash (`FinDuDash`, tenu à jour tant que l'automate est en dash, donc figé là où une attaque coupe le dash), et le
+    //     temps de l'image passé depuis (`DepuisLaFinDuDash`) : -1 tant qu'aucun dash n'est parti et après `Relever`, 0
+    //     pendant le dash, puis le `dt` brut de chaque pas, arrêt sur image compris, que le dash ait fini ou été coupé.
     //   - Ses gestes (`GestesDuHeros`) sont posés au démarrage : ils lisent l'automate et posent son squelette ou son
     //     habit, sans rien changer à ce qu'il fait, ni au corps qui touche.
     // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
+    // Des réglages dont l'attaque ne peut pas jouer (`ReglagesDuHeros.Fautes` : une suite vide, un coup non réglé) sont
+    // refusés au démarrage, nommés au journal, et le héros reste éteint.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
     {
@@ -69,8 +95,13 @@ namespace Larsen
         public event Action EstTombe;
         // Un coup vient de rendre son impact, avec sa ligne telle que les réglages la donnent.
         public event Action<CoupRendu, ImpactDUnCoup> UnImpactEstRendu;
+        // Un coup du héros vient de toucher cette cible : chaque cible touchée l'annonce, une fois par coup.
+        public event Action<Cible> UneCibleEstTouchee;
+        // Cette cible vient de ne plus pouvoir être touchée sous un coup du héros, porté ou renvoyé : elle est abattue.
+        public event Action<Cible> UneCibleEstAbattue;
 
         Heros automate;
+        readonly AppuiGarde appui = new AppuiGarde();
         bool coupSurLeTemps;
         // Un morceau a jugé la pression du coup en cours : sans lui, le coup n'est ni sur le temps ni hors du temps.
         bool coupJuge;
@@ -97,6 +128,9 @@ namespace Larsen
         public int CoupsRecus { get; private set; }
         // Le dernier coup qui a rendu son impact ; nul avant le premier et après la relance.
         public CoupRendu? DernierImpact { get; private set; }
+        // Ce que le dernier coup porté a fait au corps de la dernière cible touchée : sa force, son sens, sa part du recul et
+        // son arrêt, sous leurs plafonds ; sans force (`NonReglee`) avant le premier et après la relance.
+        public CoupPorte DernierCoupPorte { get; private set; }
         // Ce qui a porté le dernier coup reçu, tel que l'écran le nomme ; nul si personne ne l'a dit.
         public string DernierCoupRecu { get; private set; }
         public int PointsDeVie => Mathf.Max(0, reglages.pointsDeVie - pointsPerdus);
@@ -109,6 +143,13 @@ namespace Larsen
         public long TempsDuDernierDash => DuMorceauEnCours(tempsDuDash, morceauDuDash);
         long tempsDeLaParade = -1;
         long tempsDuDash = -1;
+        // Où le dernier dash est parti, où le héros était à son dernier pas de dash, et le temps de l'image passé depuis
+        // (-1 : aucun dash). La traînée du dash les lit ; ils vivent en temps de l'image, comme l'éclat.
+        public Vector3 DepartDuDash { get; private set; }
+        public Vector3 FinDuDash { get; private set; }
+        public float DepuisLaFinDuDash { get; private set; } = -1;
+        // Un dash gardé vient de partir dans ce pas : son départ se pose une fois le corps déplacé.
+        bool departDuDashGardeAPoser;
         // Le numéro du morceau sur lequel chacun a été pressé.
         int morceauDeLaParade;
         int morceauDuDash;
@@ -141,8 +182,39 @@ namespace Larsen
                 enabled = false;
                 return;
             }
+            var fautes = reglages.Fautes();
+            if (fautes.Count > 0)
+            {
+                Debug.LogError("HÉROS : réglages refusés sur " + name + " : " + string.Join(" ; ", fautes));
+                enabled = false;
+                return;
+            }
             _ = Gestes;
+            _ = Traces;
         }
+
+        // Les éclats du combat : ceux de ses coups portés, et ceux des ennemis qui éclatent ; une réserve au plafond des éclats
+        // vivants, fabriquée à la première demande.
+        public EclatsDuCombat Eclats => eclats ?? (eclats = new EclatsDuCombat(reglages.eclatsVivantsMaximaux));
+        EclatsDuCombat eclats;
+        // La traînée de lame de son attaque, menée par l'automate.
+        public TraineeDeLame Lame { get; } = new TraineeDeLame();
+
+        // Le rendu de la traînée et des éclats, posé à part dans le monde, dans la scène du héros, à la première demande : ni
+        // son éclair ni ses gestes ne le touchent. Il part avec le héros.
+        public TracesDuCoup Traces
+        {
+            get
+            {
+                if (traces != null) return traces;
+                var objet = new GameObject("Traces du coup de " + name);
+                if (gameObject.scene.IsValid() && objet.scene != gameObject.scene) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(objet, gameObject.scene);
+                traces = objet.AddComponent<TracesDuCoup>();
+                traces.heros = this;
+                return traces;
+            }
+        }
+        TracesDuCoup traces;
 
         // Les gestes du héros sur son habit, posés au démarrage : ils suivent l'automate et ne le changent pas.
         public GestesDuHeros Gestes
@@ -169,6 +241,7 @@ namespace Larsen
         public void CouperLesEntrees(bool coupees)
         {
             EntreesCoupees = coupees;
+            if (coupees) appui.Effacer();
             if (coupees) Entrees.Couper();
             else if (isActiveAndEnabled) Entrees.Activer();
         }
@@ -184,6 +257,9 @@ namespace Larsen
         {
             entrees?.Dispose();
             entrees = null;
+            if (traces == null) return;
+            if (Application.isPlaying) Destroy(traces.gameObject);
+            else DestroyImmediate(traces.gameObject);
         }
 
         void Update() => JouerUneImage(Time.deltaTime);
@@ -207,21 +283,39 @@ namespace Larsen
             Avancer(dt);
         }
 
-        // Presse `action` tout de suite, comme le bouton du joueur : l'automate change d'état dans l'appel. `visee`,
-        // dans le plan du sol, oriente l'attaque ; zéro sinon. Vrai si l'action part ; le héros tombé n'en lance aucune.
+        // Presse `action` tout de suite, comme le bouton du joueur : la pression est jugée sur l'horloge du morceau à cet
+        // instant, et l'automate change d'état dans l'appel. `visee`, dans le plan du sol, oriente l'attaque ; zéro sinon.
+        // Vrai si l'action part. Refusée par l'état du héros, la pression est gardée (`Appui`) et partira à la première
+        // image où elle le peut, avant la fin de la fenêtre ; l'ultime ne se garde que chargé. Le héros tombé ne lance ni ne
+        // garde rien.
         public bool Commander(ActionDuHeros action, Vector2 visee = default)
         {
             if (Tombe) return false;
             PoserLesEffets();
-            if (!Automate.Presser(action, visee)) return false;
             var geste = Juger(action);
+            int morceau = NumeroDuMorceau;
+            if (Partir(action, visee, geste, morceau)) return true;
+            if (action != ActionDuHeros.Ultime || Automate.UltimePret) appui.Garder(action, visee, geste, morceau);
+            return false;
+        }
+
+        // La pression qui attend de partir ; rien n'attend tant que `Appui.Garde` est faux.
+        public AppuiGarde Appui => appui;
+
+        // Lance `action` si l'automate l'accepte, avec le jugement `geste` de sa pression et le morceau qui jouait alors :
+        // l'attaque sans visée s'aimante d'abord vers la cible de son cône. Une action qui part efface l'appui gardé (la
+        // dernière pression l'emporte), lève l'arrêt sur image, porte le bonus et la charge de sa pression, et s'annonce.
+        bool Partir(ActionDuHeros action, Vector2 visee, GesteDuHeros geste, int morceau)
+        {
+            if (action == ActionDuHeros.Attaque && visee == Vector2.zero) visee = Aimanter();
+            if (!Automate.Presser(action, visee)) return false;
+            appui.Effacer();
             long temps = geste.SurLeTemps ? geste.Jugement.Indice : -1;
             if (action == ActionDuHeros.Attaque || action == ActionDuHeros.Speciale || action == ActionDuHeros.Ultime)
             {
                 coupSurLeTemps = geste.SurLeTemps;
                 coupJuge = geste.Juge;
             }
-            int morceau = NumeroDuMorceau;
             if (action == ActionDuHeros.Parade)
             {
                 tempsDeLaParade = temps;
@@ -231,12 +325,64 @@ namespace Larsen
             {
                 tempsDuDash = temps;
                 morceauDuDash = morceau;
+                DepartDuDash = transform.position;
+                FinDuDash = DepartDuDash;
+                DepuisLaFinDuDash = 0;
             }
             if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
             arret.Lever();
             Orienter();
             UnGesteEstJuge?.Invoke(geste);
             return true;
+        }
+
+        // L'appui gardé vieillit de `dt` secondes de l'image ; s'il est encore dans sa fenêtre et que l'automate l'accepte,
+        // il part, avec le jugement de sa pression.
+        void LancerLAppuiGarde(float dt)
+        {
+            if (!appui.Garde) return;
+            appui.Vieillir(dt, reglages.FenetreDeLAppuiGarde);
+            if (!appui.Garde) return;
+            var action = appui.Action;
+            // Le corps ne se déplace qu'après : un dash gardé part d'où le héros sera à la fin de ce pas.
+            if (Partir(action, appui.Visee, appui.Geste, appui.Morceau) && action == ActionDuHeros.Dash) departDuDashGardeAPoser = true;
+        }
+
+        // La visée aimantée d'une attaque pressée maintenant, sans souris : l'axe du stick, sinon le regard, tourné vers la
+        // cible touchable la plus proche à la portée de l'aimantation et dans son cône, d'au plus l'angle d'aimantation. Zéro
+        // quand aucune cible n'attire le coup : l'automate vise alors comme il le fait toujours.
+        Vector2 Aimanter()
+        {
+            var axe = Automate.Direction.sqrMagnitude > 0 ? Automate.Direction.normalized : Automate.Regard;
+            var ici = transform.position;
+            Vector2 meilleure = Vector2.zero;
+            float plusPres = float.PositiveInfinity;
+            foreach (var cible in Cible.Toutes)
+            {
+                if (cible == null || !cible.isActiveAndEnabled || !cible.Touchable) continue;
+                var vers3 = cible.transform.position - ici;
+                var vers = new Vector2(vers3.x, vers3.z);
+                float distance = vers.magnitude;
+                if (!(distance > 0) || distance > reglages.porteeDeLAimantation || distance >= plusPres) continue;
+                if (Mathf.Abs(Vector2.SignedAngle(axe, vers)) > reglages.demiAngleDuConeDAimantation) continue;
+                plusPres = distance;
+                meilleure = vers;
+            }
+            return meilleure == Vector2.zero ? Vector2.zero : Tourner(axe, meilleure, reglages.demiAngleDuConeDAimantation, reglages.AngleDAimantation);
+        }
+
+        // `axe` tourné vers `versLaCible` d'au plus `angleMaximal` degrés, si la cible est à `demiAngleDuCone` degrés de
+        // l'axe au plus ; l'axe tel quel sinon. Rend une direction de longueur 1.
+        public static Vector2 Tourner(Vector2 axe, Vector2 versLaCible, float demiAngleDuCone, float angleMaximal)
+        {
+            var depart = axe.normalized;
+            if (versLaCible == Vector2.zero) return depart;
+            float angle = Vector2.SignedAngle(depart, versLaCible);
+            if (Mathf.Abs(angle) > demiAngleDuCone) return depart;
+            float tour = Mathf.Clamp(angle, -angleMaximal, angleMaximal) * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(tour);
+            float sin = Mathf.Sin(tour);
+            return new Vector2(cos * depart.x - sin * depart.y, sin * depart.x + cos * depart.y).normalized;
         }
 
         // Le numéro du morceau qui joue ; 0 sans morceau.
@@ -296,6 +442,7 @@ namespace Larsen
         public void Relever(Vector3 position, Quaternion rotation)
         {
             automate = null;
+            appui.Effacer();
             coupSurLeTemps = false;
             coupJuge = false;
             pointsPerdus = 0;
@@ -303,14 +450,23 @@ namespace Larsen
             CoupsRecus = 0;
             DernierCoupRecu = null;
             DernierImpact = null;
+            DernierCoupPorte = default;
             coupRendu = 0;
             tempsDeLaParade = -1;
             tempsDuDash = -1;
+            DepartDuDash = Vector3.zero;
+            FinDuDash = Vector3.zero;
+            DepuisLaFinDuDash = -1;
+            departDuDashGardeAPoser = false;
             arret.Lever();
             eclairRestant = 0;
             PeindreLEclair();
             eclatRestant = 0;
             if (eclat != null) eclat.enabled = false;
+            eclats?.Vider();
+            Lame.Effacer();
+            numeroDesEclats = -1;
+            eclatsDuCoup = 0;
             Placer(position);
             transform.rotation = rotation;
             PoserLesCorps(false);
@@ -330,15 +486,72 @@ namespace Larsen
         public void Avancer(float dt)
         {
             PoserLesEffets();
+            bool enDash = Automate.Etat == EtatDuHeros.Dash;
             var deplacement = Automate.Avancer(arret.Filtrer(dt));
+            if (Tombe) appui.Effacer();
+            else LancerLAppuiGarde(dt);
             PoserLesCorps(Automate.TraverseLesCorps);
             if (deplacement != Vector2.zero && Corps.enabled) Corps.Move(new Vector3(deplacement.x, 0, deplacement.y));
             Orienter();
+            SuivreLeDash(enDash, dt);
             // L'éclat d'avant s'éteint avant que le coup de cette image n'en allume un : un coup porté garde son
-            // éclat toute sa durée, même sur une image longue.
+            // éclat toute sa durée, même sur une image longue. Les éclats du combat volent de même avant que le coup de cette
+            // image n'en fasse partir d'autres, et la traînée de lame suit l'automate, en temps de l'image.
             Eteindre(dt);
             EteindreLEclair(dt);
+            Eclats.Avancer(dt);
+            Lame.Suivre(Automate, Pieds, reglages.dureeDeLaTraineeDeLame, dt);
             Frapper();
+        }
+
+        // Les pieds du héros : le bas de son corps.
+        Vector3 Pieds
+        {
+            get
+            {
+                var ici = transform.position;
+                return Corps.enabled ? new Vector3(ici.x, Corps.bounds.min.y, ici.z) : ici;
+            }
+        }
+
+        // Le numéro de l'attaque dont les éclats se comptent, et ceux qu'elle a déjà fait partir.
+        int numeroDesEclats = -1;
+        int eclatsDuCoup;
+
+        // Le coup de l'attaque en cours touche `cible` : ses éclats par cible partent du bord de la cible du côté du héros,
+        // à mi-hauteur de son corps, dans le sens du coup, sans que le coup entier passe le plafond d'éclats par coup ; à la
+        // braise du héros sous le plafond d'opacité des traces, à la taille d'un éclat sous son plafond.
+        void EmettreLesEclats(Cible cible)
+        {
+            if (numeroDesEclats != Automate.NumeroDAttaque)
+            {
+                numeroDesEclats = Automate.NumeroDAttaque;
+                eclatsDuCoup = 0;
+            }
+            int nombre = Mathf.Min(Automate.AttaqueEnCours.eclatsParCible, reglages.eclatsMaximauxParCoup - eclatsDuCoup);
+            if (nombre <= 0) return;
+            eclatsDuCoup += nombre;
+            var sens = SensDuCoup(cible);
+            var la = cible.Corps != null ? cible.Corps.bounds.center : cible.transform.position;
+            var origine = la - new Vector3(sens.x, 0, sens.y) * cible.Rayon;
+            var couleur = reglages.couleurDesEclats;
+            couleur.a = Mathf.Min(couleur.a, reglages.opaciteMaximaleDesTraces);
+            Eclats.Emettre(origine, sens, nombre, reglages.vitesseDesEclats, reglages.ouvertureDesEclats, reglages.TailleDUnEclatBornee(reglages.tailleDUnEclat), reglages.dureeDesEclats, couleur);
+        }
+
+        // La traînée du dash vit en temps de l'image : un pas où le héros dashait (au début ou à la fin du pas, le pas qui
+        // finit le dash compris) tient `FinDuDash` à la place du héros et remet le temps passé à 0 ; tout autre pas, dash
+        // fini ou coupé, y ajoute `dt`, sans filtre de l'arrêt sur image. Rien ne court tant qu'aucun dash n'est parti.
+        void SuivreLeDash(bool enDash, float dt)
+        {
+            if (departDuDashGardeAPoser) DepartDuDash = transform.position;
+            departDuDashGardeAPoser = false;
+            if (enDash || Automate.Etat == EtatDuHeros.Dash)
+            {
+                FinDuDash = transform.position;
+                DepuisLaFinDuDash = 0;
+            }
+            else if (DepuisLaFinDuDash >= 0) DepuisLaFinDuDash += dt;
         }
 
         // Le héros reçoit un coup de `degats` points, plus les points des contraintes de la run quand le coup en coûte : ils
@@ -356,30 +569,46 @@ namespace Larsen
             PeindreLEclair();
             Rendre(CoupRendu.Recu, null);
             UnCoupEstRecu?.Invoke(degats);
+            if (Tombe) appui.Effacer();
             if (Tombe) EstTombe?.Invoke();
         }
 
         // Un coup ennemi de `qui` vient de se résoudre sur la défense du héros : bloqué, il rend la ligne du coup bloqué,
-        // l'éclat au bord du héros du côté de `qui` ; renvoyé, celle du coup renvoyé, l'éclat au bord de `qui`. Les autres
-        // issues ne rendent rien ici : le coup reçu passe par `Recevoir`. Tombé, le héros ne rend plus rien.
+        // l'éclat au bord du héros du côté de `qui` ; renvoyé, celle du coup renvoyé, l'éclat au bord de `qui`, et `qui`
+        // abattu par le renvoi (que le coup du héros ne touche plus) l'annonce. Les autres issues ne rendent rien ici : le
+        // coup reçu passe par `Recevoir`. Tombé, le héros ne rend plus rien.
         public void Defendre(IssueDuCoup issue, Cible qui)
         {
             if (Tombe) return;
             if (issue == IssueDuCoup.Bloque) Rendre(CoupRendu.Bloque, qui);
-            else if (issue == IssueDuCoup.Renvoye) Rendre(CoupRendu.Renvoye, qui);
+            else if (issue == IssueDuCoup.Renvoye)
+            {
+                Rendre(CoupRendu.Renvoye, qui);
+                if (qui != null && !qui.Touchable) UneCibleEstAbattue?.Invoke(qui);
+            }
         }
 
         // Rend la ligne d'impact de `coup` : l'arrêt sur image et la secousse sous leurs plafonds, l'éclat là où la ligne
-        // le pose, par rapport à `cible`, sous la taille maximale des effets, puis l'annonce.
+        // le pose, par rapport à `cible`, sous la taille maximale des effets, puis l'annonce. La secousse d'un coup porté est
+        // dirigée : son premier écart va dans le sens du coup vers `cible`, vu à l'écran de la caméra du héros.
         void Rendre(CoupRendu coup, Cible cible)
         {
-            var ligne = reglages.ImpactDe(coup);
-            if (!ligne.sansArret) arret.Declencher(Mathf.Min(ligne.arret, reglages.arretSurImageMaximal));
-            Tremblement.Declencher(Mathf.Min(ligne.amplitudeDeLaSecousse, reglages.amplitudeMaximaleDuTremblement), ligne.dureeDeLaSecousse, reglages.frequenceDuTremblement);
+            var ligne = LigneDe(coup);
+            if (!ligne.sansArret) arret.Declencher(ArretDe(ligne));
+            bool porte = coup == CoupRendu.Attaque || coup == CoupRendu.Speciale || coup == CoupRendu.Ultime;
+            var sens = porte && cible != null ? SensALEcran(SensDuCoup(cible)) : Vector2.zero;
+            Tremblement.Declencher(Mathf.Min(ligne.amplitudeDeLaSecousse, reglages.amplitudeMaximaleDuTremblement), ligne.dureeDeLaSecousse, reglages.frequenceDuTremblement, sens);
             PoserLEclat(ligne, cible);
             DernierImpact = coup;
             UnImpactEstRendu?.Invoke(coup, ligne);
         }
+
+        // L'arrêt sur image de `ligne`, sous son plafond ; 0 si la ligne n'arrête pas l'image.
+        float ArretDe(ImpactDUnCoup ligne) => ligne.sansArret ? 0 : Mathf.Min(ligne.arret, reglages.arretSurImageMaximal);
+
+        // La ligne d'impact de `coup` : celle du coup de l'attaque en cours (un coup de la suite ou le coup de dash, figé à
+        // sa pression), celle des réglages pour les autres.
+        public ImpactDUnCoup LigneDe(CoupRendu coup) => coup == CoupRendu.Attaque ? Automate.AttaqueEnCours.impact : reglages.ImpactDe(coup);
 
         // L'éclat de `ligne` : au bord du héros du côté de `cible` pour un coup bloqué ; au bord de `cible`, du côté du
         // héros, sinon. Sans cible, au milieu du corps du héros.
@@ -458,13 +687,21 @@ namespace Larsen
             return Frappe.Touche(ici, Automate.Regard, ou, cible.Rayon, attaque.portee, attaque.demiAngle);
         }
 
-        // Le coup `coup` touche `cible` : elle encaisse, avec la force de la ligne d'impact du coup et son sens, et le coup
-        // rend son impact s'il ne l'a pas déjà rendu.
+        // Le coup `coup` touche `cible` : elle encaisse, avec la force de la ligne d'impact du coup, son sens, sa part du recul
+        // (sous son plafond) et son arrêt sur image (sous son plafond ; aucun si la ligne n'arrête pas l'image) : chaque cible
+        // touchée se fige comme le héros. Le coup l'annonce, puis annonce la cible abattue si elle ne peut plus être touchée,
+        // et rend son impact s'il ne l'a pas déjà rendu.
         void Impact(Cible cible, ActionDuHeros coup)
         {
             CoupsPortes++;
             var rendu = coup == ActionDuHeros.Speciale ? CoupRendu.Speciale : coup == ActionDuHeros.Ultime ? CoupRendu.Ultime : CoupRendu.Attaque;
-            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, reglages.ImpactDe(rendu).force, SensDuCoup(cible));
+            var ligne = LigneDe(rendu);
+            var porte = new CoupPorte(ligne.force, SensDuCoup(cible), reglages.PartDuReculBornee(ligne), ArretDe(ligne));
+            DernierCoupPorte = porte;
+            if (rendu == CoupRendu.Attaque) EmettreLesEclats(cible);
+            cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, porte);
+            UneCibleEstTouchee?.Invoke(cible);
+            if (!cible.Touchable) UneCibleEstAbattue?.Invoke(cible);
             if (coupRendu == Automate.NumeroDAttaque) return;
             coupRendu = Automate.NumeroDAttaque;
             Rendre(rendu, cible);
@@ -477,6 +714,17 @@ namespace Larsen
             var vers = cible.transform.position - transform.position;
             var sens = new Vector2(vers.x, vers.z);
             return sens != Vector2.zero ? sens.normalized : Automate.Regard.normalized;
+        }
+
+        // Un sens au sol vu à l'écran : sa part sur la droite et sur le haut de la caméra, de longueur 1 ; nul sans caméra, ou
+        // s'il ne se voit pas à l'écran.
+        Vector2 SensALEcran(Vector2 auSol)
+        {
+            var camera = Vue;
+            if (camera == null) return Vector2.zero;
+            var monde = new Vector3(auSol.x, 0, auSol.y);
+            var ecran = new Vector2(Vector3.Dot(monde, camera.transform.right), Vector3.Dot(monde, camera.transform.up));
+            return ecran.sqrMagnitude > 0 ? ecran.normalized : Vector2.zero;
         }
 
         // L'éclat vit en temps de l'image, pas du héros : il reste visible pendant l'arrêt sur image.

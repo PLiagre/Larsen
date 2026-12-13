@@ -49,7 +49,9 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
   le CTO propose s'ouvre au tour suivant, que le testeur ait joué ou non ;
   ce que le propriétaire écrit sur l'issue de l'étape la fait reproposer, et
   son « oui » l'ouvre tout de suite. Après deux « non tenue » de suite, le
-  CTO tranche : l'étape suivante part, avec les défauts qui restent.
+  CTO tranche : l'étape suivante part, avec les défauts qui restent. Le
+  premier combat seul ne se quitte que sur le « oui » du propriétaire
+  ([CAP.md](CAP.md), « Le premier combat d'abord »).
 - **Ce que le propriétaire écrit sur une issue suit le lot** : le chef et le
   relecteur le reçoivent comme une consigne, avec ses raisons.
 - Les rôles, leurs modèles et leurs délais : `python3 -m atelier agents`.

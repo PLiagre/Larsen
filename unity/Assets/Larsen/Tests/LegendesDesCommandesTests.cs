@@ -375,10 +375,43 @@ namespace Larsen.Tests
         [Test]
         public void LesPhrasesDitesAuJoueurSontEcrites()
         {
-            Assert.That(LegendesDesCommandes.PHRASE_DE_L_ANNEAU, Does.Contain("anneau").And.Contain("héros").And.Contain("temps"));
             Assert.That(LegendesDesCommandes.PHRASE_DE_LA_ZONE, Does.Contain("zone").And.Contain("ennemi").And.Contain("pleine"));
             Assert.That(LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, Does.Contain("rien n'est perdu"));
             Assert.That(LegendesDesCommandes.PHRASE_DE_LA_VIE, Does.Contain("carré").And.Contain("tombe"));
+        }
+
+        // Les phrases qui disent « anneau », sans égard à la casse.
+        static List<string> PhrasesQuiParlentDeLAnneau(IEnumerable<string> phrases) =>
+            phrases.Where(p => p.IndexOf("anneau", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+
+        // L'anneau ne se montre qu'à la réussite : le joueur découvre le temps en jouant, aucune phrase de la page ne le lui
+        // explique. Les phrases rendues pour les réglages livrés sont exactement cinq, et aucune ne dit « anneau ».
+        [Test]
+        public void AucunePhraseDeLaPageNeParleDeLAnneau()
+        {
+            var reglagesDuHeros = HerosTests.ReglageLivre();
+            var couches = CouchesEnSceneTests.CouchesLivrees();
+            try
+            {
+                var phrases = PanneauDesCommandes.PhrasesDuPanneau(reglagesDuHeros, couches).Select(p => p.texte).ToList();
+                Assert.That(phrases, Has.Count.EqualTo(5), "la page ne dit pas exactement cinq phrases : la preuve ne prouve rien");
+                Assert.That(phrases, Has.All.Not.Empty, "une phrase de la page est vide");
+                Assert.That(PhrasesQuiParlentDeLAnneau(phrases), Is.Empty, "une phrase de la page parle de l'anneau");
+            }
+            finally
+            {
+                Object.DestroyImmediate(reglagesDuHeros);
+                Object.DestroyImmediate(couches);
+            }
+        }
+
+        [Test]
+        public void LeControleDeLAnneauSaitEchouer()
+        {
+            const string ancienne = "L'anneau sous le héros bat sur le temps.";
+            Assert.That(PhrasesQuiParlentDeLAnneau(new[] { ancienne }), Is.Not.Empty, "une phrase sur l'anneau passe : le contrôle ne sait pas échouer");
+            Assert.That(PhrasesQuiParlentDeLAnneau(new[] { ancienne.ToUpperInvariant() }), Is.Not.Empty, "une phrase en capitales passe : le contrôle est sensible à la casse");
+            Assert.That(PhrasesQuiParlentDeLAnneau(new[] { LegendesDesCommandes.PHRASE_DE_LA_ZONE }), Is.Empty, "une phrase sans anneau est vue fautive à tort");
         }
 
         [Test]
@@ -432,26 +465,21 @@ namespace Larsen.Tests
             Assert.That(FautesDeLaPhraseDeLaVie(ancienne, new List<int> { 1, 1, 1 }), Is.Empty, "avec des dégâts tous à 1, « un carré » est vu fautif à tort");
         }
 
-        // La sous-phrase qui cite `seuils` : « À 4 de combo, … » pour un seuil, « À 4 et 10 de combo, … » pour deux.
-        static string PhraseDesSeuils(params int[] seuils) => "À " + string.Join(" et ", seuils) + " de combo, le morceau gagne une couche.";
-
         [Test]
         public void LaPhraseDuComboDitLesChiffresDesReglagesDesCouches()
         {
             var couches = CouchesEnSceneTests.CouchesLivrees();
             try
             {
-                string combo = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
+                string combo = LegendesDesCommandes.PhraseDuCombo(couches);
                 Assert.That(combo, Does.StartWith("Combo"));
                 Assert.That(combo, Does.Contain("+1 par geste sur le temps"), "la phrase ne dit pas ce qui fait monter le combo");
                 Assert.That(combo, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."), "la phrase ne dit pas ce qu'un coup reçu retire");
                 Assert.That(combo, Does.Contain("Sans geste juste, les carrés à côté du combo s'éteignent, un par temps"), "la phrase ne nomme pas les carrés du combo");
                 Assert.That(combo, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."),
                     "la phrase ne dit pas le nombre de carrés et l'érosion");
-                Assert.That(combo, Does.Contain("le morceau gagne une couche"), "la phrase ne dit pas que le combo fait monter le morceau");
-                Assert.That(couches.seuils.Skip(1), Is.Not.Empty, "les couches livrées n'ont aucun seuil : la preuve ne prouve rien");
-                foreach (int seuil in couches.seuils.Skip(1))
-                    Assert.That(combo, Does.Contain(seuil.ToString()), "la phrase ne dit pas le seuil " + seuil);
+                Assert.That(combo, Does.Not.Contain("couche"), "la phrase du combo nomme une couche : le combo n'en ouvre aucune");
+                Assert.That(combo, Does.Not.Contain("morceau"), "la phrase du combo parle du morceau : le combo ne le fait pas monter");
             }
             finally
             {
@@ -465,16 +493,14 @@ namespace Larsen.Tests
             var couches = CouchesEnSceneTests.CouchesLivrees();
             try
             {
-                string avant = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
+                string avant = LegendesDesCommandes.PhraseDuCombo(couches);
                 couches.chuteSurUnCoup += 3;
                 couches.tempsAvantLErosion += 2;
                 couches.erosionParTemps += 2;
-                couches.seuils[1] += 1;
-                string apres = LegendesDesCommandes.PhraseDuCombo(couches, couches.couchesDisponibles);
+                string apres = LegendesDesCommandes.PhraseDuCombo(couches);
                 Assert.That(apres, Is.Not.EqualTo(avant));
                 Assert.That(apres, Does.Contain("−" + couches.chuteSurUnCoup + " par coup reçu."));
                 Assert.That(apres, Does.Contain("les " + couches.tempsAvantLErosion + " éteints, −" + couches.erosionParTemps + " par temps."));
-                Assert.That(apres, Does.Contain("À " + couches.seuils[1] + ","), "le premier seuil dit n'est pas celui de la donnée");
             }
             finally
             {
@@ -483,28 +509,33 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void LaPhraseDuComboNeDitQueLesCouchesDuPlafond()
+        public void LaPhraseDuComboNeNommeAucuneCoucheQuelsQueSoientLesSeuils()
         {
             var couches = CouchesEnSceneTests.CouchesLivrees();
             try
             {
-                Assert.That(couches.couchesDisponibles, Is.EqualTo(4), "les réglages livrés n'ont pas quatre couches disponibles");
-                string phrase = LegendesDesCommandes.PhraseDuCombo(couches, 2);
-                Assert.That(phrase, Does.Contain(PhraseDesSeuils(couches.seuils[1])));
-                Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que le plafond n'ouvre pas");
-                Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 3), Does.Contain(PhraseDesSeuils(couches.seuils[1], couches.seuils[2])), "un plafond de trois couches ne cite pas deux seuils");
+                string livree = LegendesDesCommandes.PhraseDuCombo(couches);
+                Assert.That(livree, Does.Not.Contain("couche"), "la phrase livrée nomme une couche");
+                Assert.That(couches.seuils, Has.Length.GreaterThan(1), "les réglages livrés n'ont qu'un seuil : le test ne prouve rien");
 
-                // Un plafond plus haut que les couches disponibles est borné par elles.
-                couches.couchesDisponibles = 2;
-                couches.comboMaximal = couches.seuils[1] + couches.chuteSurUnCoup;
-                phrase = LegendesDesCommandes.PhraseDuCombo(couches, 3);
-                Assert.That(phrase, Does.Contain(PhraseDesSeuils(couches.seuils[1])));
-                Assert.That(phrase, Does.Not.Contain(" et "), "la phrase annonce une couche que les couches disponibles n'ont pas");
-
-                // Sans couche à gagner, la phrase ne parle pas du morceau.
-                Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 1), Does.Not.Contain("couche"), "avec un plafond d'une couche, la phrase parle encore du morceau");
-                couches.couchesDisponibles = 1;
-                Assert.That(LegendesDesCommandes.PhraseDuCombo(couches, 3), Does.Not.Contain("couche"), "avec une couche disponible, la phrase parle encore du morceau");
+                var livres = couches.seuils;
+                // Des seuils plus bas, plus hauts, plus nombreux ou moins nombreux, et l'intensité plus haute : la phrase ne bouge pas.
+                var autres = new[]
+                {
+                    new[] { 0 },
+                    new[] { 0, 1 },
+                    couches.seuils.Select(s => s == 0 ? 0 : s + 5).ToArray(),
+                    couches.seuils.Concat(new[] { couches.seuils[couches.seuils.Length - 1] + 7 }).ToArray(),
+                };
+                foreach (var seuils in autres)
+                {
+                    Assert.That(seuils, Is.Not.EqualTo(livres), "des seuils identiques aux livrés : le test ne prouve rien");
+                    couches.seuils = seuils;
+                    couches.intensiteMaximale = seuils[seuils.Length - 1] + 20;
+                    string phrase = LegendesDesCommandes.PhraseDuCombo(couches);
+                    Assert.That(phrase, Is.EqualTo(livree), "des seuils de " + string.Join(", ", seuils) + " changent la phrase du combo");
+                    Assert.That(phrase, Does.Not.Contain("couche"));
+                }
             }
             finally
             {
@@ -515,7 +546,7 @@ namespace Larsen.Tests
         [Test]
         public void SansLesReglagesDesCouchesLaPhraseDuComboEchoue()
         {
-            Assert.That(() => LegendesDesCommandes.PhraseDuCombo(null, 2), Throws.InvalidOperationException.With.Message.Contains("couches"));
+            Assert.That(() => LegendesDesCommandes.PhraseDuCombo(null), Throws.InvalidOperationException.With.Message.Contains("couches"));
         }
 
         // ------------------------------- la disposition du joueur

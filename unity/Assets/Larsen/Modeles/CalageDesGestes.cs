@@ -14,7 +14,9 @@ namespace Larsen
     //   - Un jeu de gestes (`JeuDeGestes`) dit ce que le calage doit dire. Le héros (`HEROS`) : ses neuf gestes ; `repos` et
     //     `course` bouclent, et eux seuls ; `course` dit ses mètres par cycle ; `attaque`, `speciale` et `ultime` disent
     //     leur coup par son début et sa fin, `parade` sa garde. Un ennemi (`ENNEMI`) : ses sept gestes ; `repos`, `marche`
-    //     et `etourdi` bouclent, et eux seuls ; `marche` dit ses mètres par cycle ; `annonce` dit l'instant de son coup.
+    //     et `etourdi` bouclent, et eux seuls ; `marche` dit ses mètres par cycle ; `annonce` dit l'instant de son coup. La
+    //     veilleuse de la halte (`VEILLEUSE`) : son seul geste, `repos`, qui boucle, sans cycle ni repère ; son jeu est
+    //     exclusif : son dossier ne porte aucun autre geste.
     //     Aucun autre geste n'a de repère ; un repère tient dans son animation, et une fin vient après son début.
     // Lire et juger sont des fonctions pures d'un texte et des durées des animations : aucune ne lit de fichier.
     public static class CalageDesGestes
@@ -33,6 +35,9 @@ namespace Larsen
         public static readonly string[] GESTES_EN_BOUCLE_D_UN_ENNEMI = { "repos", "marche", "etourdi" };
         public const string GESTE_A_CYCLE_D_UN_ENNEMI = "marche";
         public const string GESTE_A_INSTANT = "annonce";
+        // Le seul geste de la veilleuse, qui boucle.
+        public const string REPOS = "repos";
+        public static readonly string[] GESTES_DE_LA_VEILLEUSE = { REPOS };
         public const string COUP = "coup";
         public const string GARDE = "garde";
         // L'écart toléré entre un repère et le bout de son animation, en secondes.
@@ -56,6 +61,8 @@ namespace Larsen
             public string[] aCoup = new string[0];
             public string aGarde;
             public string[] aInstant = new string[0];
+            // Vrai si le dossier ne porte que ces gestes : un autre `<nom>@<geste>.fbx` est une faute.
+            public bool exclusif;
 
             public bool Boucle(string geste) => enBoucle.Contains(geste);
             // Les gestes qui ont un instant de coup : le début du coup, ou l'instant seul.
@@ -81,6 +88,15 @@ namespace Larsen
             enBoucle = GESTES_EN_BOUCLE_D_UN_ENNEMI,
             aCycle = GESTE_A_CYCLE_D_UN_ENNEMI,
             aInstant = new[] { GESTE_A_INSTANT },
+        };
+
+        public static readonly JeuDeGestes VEILLEUSE = new JeuDeGestes
+        {
+            qui = "de la veilleuse",
+            ceQueDitLeCalage = "la boucle du repos",
+            gestes = GESTES_DE_LA_VEILLEUSE,
+            enBoucle = GESTES_DE_LA_VEILLEUSE,
+            exclusif = true,
         };
 
         // Ce que le calage dit d'un geste ; -1 veut dire « non dit ».

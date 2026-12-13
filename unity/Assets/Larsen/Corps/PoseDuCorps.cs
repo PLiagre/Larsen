@@ -136,10 +136,10 @@ namespace Larsen
         public static float Bosse(float temps, float duree) =>
             duree > 0 && temps > 0 && temps < duree ? Mathf.Sin(Mathf.PI * temps / duree) : 0;
 
-        // La pose du héros dans l'état `etat`, `temps` secondes de jeu après y être entré, sans arme : le geste de l'état, à
-        // sa part.
+        // La pose du héros dans l'état `etat`, `temps` secondes de jeu après y être entré, sans arme, au premier coup
+        // de la suite : le geste de l'état, à sa part.
         public static PoseDuCorps DuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps) =>
-            DuHeros(etat, temps, heros, corps, AttaqueDuHeros.De(heros));
+            DuHeros(etat, temps, heros, corps, AttaqueDuHeros.DeLaSuite(heros, 0));
 
         // La pose du héros dans l'état `etat`, `temps` secondes de jeu après y être entré, l'attaque en cours étant `attaque`
         // (son genre choisit le geste, ses durées sont celles des phases) : le geste de l'état, à sa part.
@@ -183,9 +183,9 @@ namespace Larsen
         //   - le dash monte en la durée de son geste et redescend de même avant sa fin ;
         //   - la parade monte en la durée de son geste ; sa récupération rend le repos en sa durée ;
         //   - libre, 0.
-        // Les durées des états sont celles de `heros` ; les montées, celles de `corps`. Sans arme.
+        // Les durées des états sont celles de `heros` ; les montées, celles de `corps`. Sans arme, au premier coup de la suite.
         public static float PartDuHeros(EtatDuHeros etat, float temps, ReglagesDuHeros heros, ReglagesDesCorps corps) =>
-            PartDuHeros(etat, temps, heros, corps, AttaqueDuHeros.De(heros));
+            PartDuHeros(etat, temps, heros, corps, AttaqueDuHeros.DeLaSuite(heros, 0));
 
         // La même part, l'attaque en cours étant `attaque` : ses phases durent ce qu'elle dit. La masse se dresse puis
         // s'abat, sa part allant de 0 à −1 puis de −1 à 1 (`PartDeLaMasse`) ; les autres armes suivent la loi de l'attaque.

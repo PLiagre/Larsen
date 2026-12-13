@@ -11,7 +11,8 @@ namespace Larsen.Tests
     // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
     // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, l'écran du
     // temps, fermé, un ennemi loin de lui avec sa zone cachée, la relance et l'écran de mort, la jauge de vie, le
-    // combo qui ouvre les couches du morceau, et le panneau des commandes. Sa salle a deux portes dans le bord nord, et
+    // combo qui ouvre les couches du morceau, le panneau des commandes et le banc de réglage, relié au héros, à la
+    // relance et à ses réglages livrés. Sa salle a deux portes dans le bord nord, et
     // une run la fait jouer salle après salle. Le boss y a son contrôle, son cercle en miroir du cercle de départ, son
     // arrivée au nord et sa barre, sans corps ni zone : il n'entre que par son cercle. Aucune toile n'y est posée.
     public class AreneTests
@@ -131,7 +132,8 @@ namespace Larsen.Tests
                 Assert.That(anneaux[0].heros, Is.SameAs(heros[0]), "l'anneau ne suit pas le héros de la scène");
                 Assert.That(anneaux[0].horloge, Is.SameAs(horloges[0]), "l'anneau ne bat pas sur le morceau de la scène");
                 Assert.That(anneaux[0].GetComponent<MeshRenderer>().sharedMaterial, Is.SameAs(matiere), "l'anneau n'a pas sa matière");
-                Assert.That(anneaux[0].GetComponent<AudioSource>().playOnAwake, Is.False, "le son de réussite sonnerait à l'éveil");
+                // Le son d'un geste juste est la banque du Studio : l'anneau n'en a pas à lui.
+                Assert.That(anneaux[0].GetComponent<AudioSource>(), Is.Null, "l'anneau a une source audio : un second son partirait sur un geste juste");
             });
         }
 
@@ -308,6 +310,10 @@ namespace Larsen.Tests
                 Assert.That(marchand.salle, Is.SameAs(salle), "le marchand ne pose pas l'étal devant les portes de la salle de la scène");
                 Assert.That(marchand.reglages, Is.SameAs(AssetDatabase.LoadAssetAtPath<ReglagesDeLaRun>(RunEnSceneTests.CHEMIN_DES_REGLAGES_DE_LA_RUN)), "le marchand n'a pas les réglages de la run livrés");
                 Assert.That(marchand.matiere, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>("Assets/Larsen/Rendu/Butin.mat")), "les objets de l'étal n'ont pas la matière du butin");
+                var poseurDuDecor = Dans<PoseurDuDecor>(scene).Single();
+                Assert.That(marchand.decor, Is.Not.Null.And.SameAs(poseurDuDecor.decor), "le feu de la veilleuse n'a pas le décor des salles livré");
+                Assert.That(marchand.catalogue, Is.SameAs(poseurDuDecor.catalogue), "le feu de la veilleuse n'est pas habillé par le catalogue du décor");
+                Assert.That(marchand.veilleuse, Is.SameAs(AssetDatabase.LoadAssetAtPath<CorpsDeLaVeilleuse>(CorpsDeLaVeilleuseAuBuild.CHEMIN)), "la halte n'a pas le corps livré de la veilleuse");
                 Assert.That(marchand.transform.childCount, Is.EqualTo(0), "l'étal est posé dans la scène : il se fabrique en jeu");
                 var lesPierres = Dans<PierresDesContraintes>(scene);
                 Assert.That(lesPierres, Has.Length.EqualTo(1), "l'arène doit porter une seule rangée de pierres des contraintes");
@@ -425,7 +431,7 @@ namespace Larsen.Tests
                 Assert.That(duHeros.magnitude, Is.GreaterThan(2 * rayon), "le héros part dans le cercle ou à son bord : la salle se lancerait pendant que le joueur lit");
 
                 Assert.That(mannequin.Rayon, Is.GreaterThan(0), "le mannequin n'a pas de rayon : la borne ne prouve rien");
-                float portee = Mathf.Max(herosLivre.porteeDuCoup, herosLivre.porteeDeLaSpeciale);
+                float portee = Mathf.Max(herosLivre.suiteDeLAttaque[0].portee, herosLivre.porteeDeLaSpeciale);
                 float plusPres = PlusPresDuCercleEnFrappantLeMannequin(mannequin.transform.position, mannequin.Rayon, salle.depart.position, portee);
                 Assert.That(plusPres, Is.GreaterThan(rayon), "frapper le mannequin peut lancer la salle : on peut s'approcher à " + plusPres + " m du centre du cercle, de rayon " + rayon + " m");
 
@@ -568,7 +574,7 @@ namespace Larsen.Tests
                 var duHeros = heros.transform.position - boss.cercle.position;
                 duHeros.y = 0;
                 Assert.That(duHeros.magnitude, Is.GreaterThan(2 * rayon), "le héros part dans le cercle du boss ou à son bord : le boss arriverait pendant que le joueur lit");
-                float portee = Mathf.Max(herosLivre.porteeDuCoup, herosLivre.porteeDeLaSpeciale);
+                float portee = Mathf.Max(herosLivre.suiteDeLAttaque[0].portee, herosLivre.porteeDeLaSpeciale);
                 float plusPres = PlusPresDuCercleEnFrappantLeMannequin(mannequin.transform.position, mannequin.Rayon, boss.cercle.position, portee);
                 Assert.That(plusPres, Is.GreaterThan(rayon), "frapper le mannequin peut faire entrer dans le cercle du boss : on peut s'approcher à " + plusPres + " m de son centre");
             });
@@ -612,6 +618,24 @@ namespace Larsen.Tests
                 var jauges = Dans<JaugeDeVie>(scene);
                 Assert.That(jauges, Has.Length.EqualTo(1), "l'arène doit porter une seule jauge de vie");
                 Assert.That(jauges[0].heros, Is.SameAs(heros), "la jauge ne montre pas la vie du héros de la scène");
+            });
+        }
+
+        [Test]
+        public void LeBancDeReglageEstRelieAuHerosALaRelanceEtAuxReglagesLivresAllumes()
+        {
+            DansLaScene(scene =>
+            {
+                var bancs = Dans<BancDeReglage>(scene);
+                Assert.That(bancs, Has.Length.EqualTo(1), "l'arène doit porter un seul banc de réglage");
+                var relances = Dans<Relance>(scene);
+                Assert.That(relances, Has.Length.EqualTo(1), "l'arène doit porter une seule relance");
+                Assert.That(bancs[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "le banc ne règle pas le héros de la scène");
+                Assert.That(bancs[0].relance, Is.SameAs(relances[0]), "le banc ne rejoue pas par la relance de la scène");
+                var livres = AssetDatabase.LoadAssetAtPath<ReglagesDuBanc>("Assets/Larsen/Ecrans/ReglagesDuBanc.asset");
+                Assert.That(livres, Is.Not.Null, "les réglages du banc ne sont pas livrés");
+                Assert.That(bancs[0].reglages, Is.SameAs(livres), "le banc n'a pas les réglages livrés");
+                Assert.That(livres.allume, Is.True, "les réglages livrés du banc sont éteints : la touche ne ferait rien");
             });
         }
 
@@ -689,7 +713,8 @@ namespace Larsen.Tests
             });
         }
 
-        // Le butin de l'arène : un seul équipement, lu du fichier du jeu, que le combo suit pour son plafond ; un seul seuil,
+        // Le butin de l'arène : un seul équipement, lu du fichier du jeu ; le combo a son héros, son morceau, ses réglages des couches
+        // et la run ; un seul seuil,
         // relié à la salle (donc à sa porte), au héros, au morceau, à l'équipement et à sa matière ; la relance garde ou vide
         // cet équipement et retire ce seuil ; la salle évite ses cases pour les repères ; la pause, les cases et la carte
         // lisent le même équipement, le même combo et le même seuil. Rien n'est fabriqué dans la scène.
@@ -713,7 +738,11 @@ namespace Larsen.Tests
                 Assert.That(equipements, Has.Length.EqualTo(1), "l'arène doit porter un seul équipement");
                 var equipement = equipements[0];
                 Assert.That(equipement.fichier, Is.SameAs(fichier), "l'équipement ne lit pas le fichier des objets du jeu");
-                Assert.That(combo.equipement, Is.SameAs(equipement), "le plafond du combo ne suit pas l'équipement de la scène");
+                var horloge = Dans<HorlogeDuMorceau>(scene)[0];
+                Assert.That(combo.heros, Is.SameAs(heros), "le combo ne suit pas le héros de la scène");
+                Assert.That(combo.horloge, Is.SameAs(horloge), "le combo ne lit pas l'horloge du morceau de la scène");
+                Assert.That(combo.reglages, Is.Not.Null.And.SameAs(horloge.couches), "le combo ne lit pas les réglages des couches du morceau de la scène");
+                Assert.That(combo.run, Is.SameAs(Dans<ControleDeLaRun>(scene)[0]), "le combo ne lit pas la run de la scène : ses temps ne s'arrêteraient pas à la halte");
                 Assert.That(heros.equipement, Is.SameAs(equipement), "les gestes du héros ne lisent pas les effets de l'équipement de la scène");
 
                 var seuils = Dans<ButinDuSeuil>(scene);

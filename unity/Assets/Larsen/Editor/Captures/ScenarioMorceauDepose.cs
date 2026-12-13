@@ -14,7 +14,8 @@ namespace Larsen.Captures
     //     projet, se relèvent comme la commande d'éditeur les relève, puis le dossier est effacé. La photo met les deux
     //     relevés côte à côte : le premier est accepté, le second refusé.
     //   - « 2-anneau-sur-l-essai » : l'horloge de l'arène joue le morceau d'essai en mémoire, sur des sources muettes et
-    //     une horloge audio que le scénario mène d'une part de temps par image. L'anneau du temps bat sur ce morceau : le
+    //     une horloge audio que le scénario mène d'une part de temps par image. Le battement au sol affiché, l'anneau du
+    //     temps bat sur ce morceau : le
     //     scénario arrête l'horloge juste après un temps, où l'anneau est plus grand que son repos, et la ligne de la
     //     toile dit le tempo et le temps lus sur l'horloge du morceau.
     // Le temps ne se lit que sur l'horloge du morceau ; les couleurs de la toile restent froides ou neutres, la couleur du
@@ -100,8 +101,11 @@ namespace Larsen.Captures
             var anneau = Object.FindFirstObjectByType<AnneauDuTemps>();
             if (anneau == null) throw new InvalidOperationException("la scène n'a pas d'AnneauDuTemps");
             if (!anneau.isActiveAndEnabled) throw new InvalidOperationException("l'anneau du temps n'est pas actif dans la scène");
-            var rendu = anneau.GetComponent<MeshRenderer>();
-            if (rendu == null || !rendu.enabled) throw new InvalidOperationException("l'anneau du temps n'a pas de rendu actif");
+            if (anneau.GetComponent<MeshRenderer>() == null) throw new InvalidOperationException("l'anneau du temps n'a pas de rendu");
+
+            // Le battement au sol affiché, sur des préférences sans fichier : c'est le réglage sous lequel l'anneau bat sur
+            // chaque temps, et le fichier du joueur n'y change rien.
+            horloge.UtiliserLesPreferences(new PreferencesDuTemps(horloge.reglages, null) { BattementAuSol = true });
 
             // L'essai en mémoire : les sorties se règlent avant tout départ, puis l'horloge repart sur lui, sur une horloge
             // audio que le scénario mène.
@@ -154,6 +158,7 @@ namespace Larsen.Captures
 
             if (horloge.Horloge.TempsEnCours(horloge.EchantillonsJoues) != enCours)
                 throw new InvalidOperationException("l'horloge a bougé pendant la pose");
+            if (!anneau.Allume) throw new InvalidOperationException("l'anneau du temps, battement affiché, ne se dessine pas");
             if (!(anneau.Taille > 1f)) throw new InvalidOperationException("l'anneau ne bat pas sur le morceau d'essai : sa taille est " + anneau.Taille);
         }
 

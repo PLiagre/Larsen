@@ -21,8 +21,9 @@ namespace Larsen.Captures
     //   - « f-pillard-projete » : un coup fort met le pillard à terre ; il glisse, et l'horloge est à mi-chemin de son
     //     relevé : son corps joue `projection`.
     //   - « g-pillard-etourdi » : le pillard, étourdi en pleine annonce, joue `etourdi`, à mi-étourdissement.
-    //   - « h-corps-a-terre » : le pillard abattu a glissé, sa chute jouée en entier : son corps à terre tient la dernière
-    //     pose de `chute`, avant d'être retiré.
+    //   - « h-corps-a-terre » : l'archer abattu, réglé « non » pour l'éclatement, a glissé, sa chute jouée en entier : son
+    //     corps à terre tient la dernière pose de `chute`, avant d'être retiré. Le pillard, lui, éclate en tombant
+    //     (groupe « coup-porte »).
     //   - « i-vague-autour-du-heros » : deux ennemis de chacun des trois types, posés en arc hors de leur portée,
     //     marchent vers le héros, chacun d'une autre distance : chacun est à un autre moment de sa marche.
     // Chaque photo exige que chaque ennemi mène son squelette, que son corps se voie, et qu'il joue le geste attendu. Le
@@ -225,9 +226,9 @@ namespace Larsen.Captures
         [ScenarioDeCapture("ennemis-animes", "h-corps-a-terre")]
         static IEnumerator CorpsATerre(Camera camera)
         {
-            const string nom = "le pillard";
+            const string nom = "l'archer";
             var s = Commencer();
-            var ennemi = E.PoserAPortee(s.catalogue, PILLARD, s.controle, s.horloge, E.DroiteDeLaCamera(camera));
+            var ennemi = E.PoserAPortee(s.catalogue, ARCHER, s.controle, s.horloge, E.DroiteDeLaCamera(camera));
             var pasDeLAnnonce = Annoncer(s, ennemi, nom);
             while (pasDeLAnnonce.MoveNext()) yield return pasDeLAnnonce.Current;
             var attaque = ennemi.Automate.Attaque;

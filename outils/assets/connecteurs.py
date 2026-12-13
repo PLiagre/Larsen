@@ -13,6 +13,7 @@ Trois règles tiennent ici :
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -65,6 +66,10 @@ def _executer_cmd(argv: list[str], cwd: Path, env: dict[str, str], delai: int) -
         return 127, "", f"binaire introuvable : {argv[0]}"
     except subprocess.TimeoutExpired:
         return 124, "", f"délai dépassé après {delai} s"
+
+
+def _maintenant() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _lire_jeton(chemin: Path) -> str:
@@ -141,12 +146,27 @@ def binaire_meshy() -> list[str]:
 
 
 def appeler_meshy(args: list[str], *, executeur: Executeur = _executer_cmd, env: dict[str, str] | None = None,
-                  cwd: Path | None = None, delai: int = 120) -> dict:
+                  cwd: Path | None = None, delai: int = 120, reglages: ReglagesAssets | None = None) -> dict:
     """Lance une commande du CLI Meshy et rend son `result`. Lève
     `ConnecteurIndisponible` quand l'outil ou le compte manque,
-    `GenerationRefusee` quand la demande est refusée ou que la tâche échoue."""
-    code, out, err = executeur([*binaire_meshy(), *args, "--format", "json", "--no-update-check"],
-                               Path(cwd or Path.cwd()), env if env is not None else dict(os.environ), delai)
+    `GenerationRefusee` quand la demande est refusée ou que la tâche échoue.
+    Une création dont Meshy n'a pas dit si elle est partie (code 10) se
+    réconcilie d'abord (`reconcilier_operation_meshy`), puis se rejoue une
+    fois sous le même `--operation-id` : elle rend la tâche retrouvée, ou
+    repart si Meshy n'en avait créé aucune. Tant que ce n'est pas sûr, elle
+    lève `OperationMeshyEnSuspens` sans rien recréer."""
+    argv = [*binaire_meshy(), *args, "--format", "json", "--no-update-check"]
+    cwd = Path(cwd or Path.cwd())
+    env = env if env is not None else dict(os.environ)
+    code, out, err = executeur(argv, cwd, env, delai)
+    if code == 10 and "--operation-id" in args[:-1]:
+        reconcilier_operation_meshy(args[args.index("--operation-id") + 1], reglages=reglages,
+                                    executeur=executeur, env=env, cwd=cwd)
+        code, out, err = executeur(argv, cwd, env, delai)
+    return _lire_reponse_meshy(code, out, err)
+
+
+def _lire_reponse_meshy(code: int, out: str, err: str) -> dict:
     enveloppe = _enveloppe_meshy(out)
     if code == 0 and enveloppe.get("ok") is True:
         resultat = enveloppe.get("result")
@@ -156,6 +176,160 @@ def appeler_meshy(args: list[str], *, executeur: Executeur = _executer_cmd, env:
         raise GenerationRefusee(f"{_MESHY_REFUS[code]} : {detail}")
     raison = _MESHY_INDISPONIBLE.get(code, f"meshy a rendu le code {code}")
     raise ConnecteurIndisponible(f"{raison} : {detail}")
+
+
+# ------------------------------------------- Meshy : une création en suspens
+# Le CLI note chaque création dans son journal avant de l'envoyer. Quand le
+# passage qui l'envoyait est coupé, le journal la garde `started`, sans tâche,
+# même si Meshy l'a créée : chaque rejeu du même `--operation-id` rend alors le
+# code 10. La chaîne la tranche comme `meshy operations resolve --help` le
+# demande, d'après la liste des tâches du compte.
+
+# Le type de tâche qu'une création fait naître, tel que `meshy tasks list` le nomme.
+_TYPE_DE_TACHE_MESHY = {"text-to-3d.create": "text-to-3d", "rigging.create": "rig", "animations.create": "animate"}
+# Les états du journal où l'issue d'une création reste inconnue.
+_ETATS_EN_SUSPENS = ("started", "unknown")
+# `meshy tasks list` rend au plus 100 tâches par page, et 255 pages.
+_TAILLE_PAGE_MESHY = 100
+_PAGES_MAX_MESHY = 255
+
+
+class OperationMeshyEnSuspens(ConnecteurIndisponible):
+    """Meshy n'a pas dit si une création est partie, et la chaîne ne peut pas
+    encore trancher : l'asset attend, rien n'est écrit ni recréé. Son message
+    dit pourquoi ; `alerte` dit que l'attente a passé le seuil où le
+    propriétaire doit la voir, ou que sa durée ne se mesure pas."""
+
+    def __init__(self, message: str, *, operation: str, depuis_s: float, alerte: bool):
+        super().__init__(message)
+        self.operation = operation
+        self.depuis_s = depuis_s
+        self.alerte = alerte
+
+
+def _instant_iso(valeur) -> datetime | None:
+    if not isinstance(valeur, str) or not valeur.strip():
+        return None
+    try:
+        quand = datetime.fromisoformat(valeur.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return quand if quand.tzinfo else quand.replace(tzinfo=timezone.utc)
+
+
+def _instant_ms(valeur) -> datetime | None:
+    """Une date de `meshy tasks list` : des millisecondes depuis l'époque Unix."""
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or valeur <= 0:
+        return None
+    return datetime.fromtimestamp(valeur / 1000, tz=timezone.utc)
+
+
+def _duree(secondes: float) -> str:
+    minutes = max(0, int(secondes // 60))
+    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d}"
+
+
+def _taches_autour(debut: datetime, ecart: timedelta, appel: Callable[[list[str]], dict]) -> tuple[list[dict], bool]:
+    """Les tâches du compte créées à moins de `ecart` de `debut`, lues page
+    après page, la plus récente d'abord, jusqu'à passer `debut - ecart`. Rend
+    aussi vrai quand la lecture est allée jusque-là : sinon, une absence ne
+    prouve rien. Une tâche sans date lisible arrête tout."""
+    trouvees: list[dict] = []
+    for page in range(1, _PAGES_MAX_MESHY + 1):
+        res = appel(["tasks", "list", "--page-size", str(_TAILLE_PAGE_MESHY), "--page-num", str(page),
+                     "--sort-by", "-created_at"])
+        donnees = res.get("data")
+        if not isinstance(donnees, list):
+            raise ConnecteurIndisponible(f"`meshy tasks list` n'a pas rendu de liste à la page {page}")
+        plus_ancienne = None
+        for tache in donnees:
+            quand = _instant_ms(tache.get("created_at")) if isinstance(tache, dict) else None
+            if quand is None:
+                raise ConnecteurIndisponible(f"une tâche de la page {page} n'a pas de date de création lisible")
+            plus_ancienne = quand if plus_ancienne is None else min(plus_ancienne, quand)
+            if abs(quand - debut) <= ecart:
+                trouvees.append(tache)
+        if res.get("has_more") is not True or (plus_ancienne is not None and plus_ancienne < debut - ecart):
+            return trouvees, True
+    return trouvees, False
+
+
+def reconcilier_operation_meshy(operation: str, *, reglages: ReglagesAssets | None = None,
+                                executeur: Executeur = _executer_cmd, env: dict[str, str] | None = None,
+                                cwd: Path | None = None, maintenant: Callable[[], datetime] | None = None) -> str:
+    """Tranche la création `operation`, dont Meshy n'a pas dit si elle est
+    partie, et rend ce qui a été écrit au journal du CLI : `--task-id <tâche>`
+    quand une seule tâche lui revient, `--not-created` quand, passé
+    `[meshy].reconcilier_absente_apres_min`, la liste relue jusqu'à son début
+    n'en montre aucune. Les lectures et la résolution passent par
+    l'identifiant de la création (`env`). Dans tout autre cas, lève
+    `OperationMeshyEnSuspens` sans rien écrire : la création ne se rejoue pas."""
+    m = (reglages or charger()).meshy
+    instant = (maintenant or _maintenant)()
+    depuis = -1.0
+    ressource = "?"
+
+    def appel(args: list[str]) -> dict:
+        return appeler_meshy(args, executeur=executeur, env=env, cwd=cwd)
+
+    def suspendre(raison: str) -> OperationMeshyEnSuspens:
+        alerte = depuis < 0 or depuis >= m.reconcilier_alerte_apres_h * 3600
+        duree = f"depuis {_duree(depuis)}" if depuis >= 0 else "depuis un temps qui ne se mesure pas"
+        if not alerte:
+            texte = (f"création Meshy `{operation}` ({ressource}) en suspens {duree} : {raison}. "
+                     "L'asset attend, sans rien recréer.")
+        else:
+            texte = (f"🚨 création Meshy `{operation}` ({ressource}) en suspens {duree} "
+                     f"(seuil {m.reconcilier_alerte_apres_h} h) : {raison}. Pour trancher à la main, avec le "
+                     f"compte du PC : `meshy operations show {operation}`, puis "
+                     f"`meshy operations resolve {operation} --task-id <tâche>` si Meshy l'a créée, "
+                     "`--not-created` sinon.")
+        return OperationMeshyEnSuspens(texte, operation=operation, depuis_s=depuis, alerte=alerte)
+
+    try:
+        op = appel(["operations", "show", operation]).get("operation")
+    except (ConnecteurIndisponible, GenerationRefusee) as e:
+        raise suspendre(f"son journal ne se lit pas ({e})") from e
+    if not isinstance(op, dict):
+        raise suspendre("le journal du CLI ne la connaît pas")
+    ressource = str(op.get("resource") or "?")
+    debut = _instant_iso(op.get("started_at"))
+    if debut is not None:
+        depuis = (instant - debut).total_seconds()
+    if op.get("state") not in _ETATS_EN_SUSPENS:
+        raise suspendre(f"son journal la dit `{op.get('state')}` : rien à réconcilier")
+    genre = _TYPE_DE_TACHE_MESHY.get(ressource)
+    if genre is None:
+        raise suspendre(f"aucun type de tâche connu pour `{ressource}`")
+    if debut is None:
+        raise suspendre("son journal n'a pas de début lisible")
+    ecart = m.reconcilier_ecart_s
+    try:
+        portees = {str(o["task_id"]) for o in appel(["operations", "list"]).get("operations") or []
+                   if isinstance(o, dict) and o.get("task_id") and o.get("operation_id") != operation}
+        autour, complete = _taches_autour(debut, timedelta(seconds=ecart), appel)
+    except (ConnecteurIndisponible, GenerationRefusee) as e:
+        raise suspendre(f"la liste des tâches ne se lit pas ({e})") from e
+    # Une tâche créée pendant la lecture décale les pages : la même peut s'y lire deux fois.
+    possibles = list(dict.fromkeys(str(t["id"]) for t in autour
+                                   if t.get("type") == genre and t.get("id") and str(t["id"]) not in portees))
+    if len(possibles) > 1:
+        raise suspendre(f"{len(possibles)} tâches `{genre}` créées à moins de {ecart} s de son début, qu'aucune autre "
+                        f"opération ne porte ({', '.join(possibles)}) : la chaîne ne choisit pas")
+    if possibles:
+        resolution = ["--task-id", possibles[0]]
+    elif not complete:
+        raise suspendre(f"la liste des tâches ne se relit pas jusqu'à son début en {_PAGES_MAX_MESHY} pages")
+    elif depuis < m.reconcilier_absente_apres_min * 60:
+        raise suspendre(f"aucune tâche `{genre}` autour de son début, mais trop tôt pour conclure : Meshy peut "
+                        f"encore la créer ({_duree(depuis)} sur {m.reconcilier_absente_apres_min} min)")
+    else:
+        resolution = ["--not-created"]
+    try:
+        appel(["operations", "resolve", operation, *resolution])
+    except (ConnecteurIndisponible, GenerationRefusee) as e:
+        raise suspendre(f"`meshy operations resolve {' '.join(resolution)}` est refusé ({e})") from e
+    return " ".join(resolution)
 
 
 def _env_meshy(fichier_jeton: Path) -> dict[str, str]:
@@ -356,7 +530,7 @@ def generer_meshy(prompt: str, sortie: Path, *, id_asset: str, classe: str, budg
     resultat = appeler_meshy(
         [*_args_modele(demande), "--wait", "--timeout", str(attente), "-o", str(sortie),
          "--operation-id", _id_operation(id_asset, empreinte)],
-        executeur=executeur, env=env, cwd=dossier, delai=attente + 300,
+        executeur=executeur, env=env, cwd=dossier, delai=attente + 300, reglages=reglages,
     )
     tache = _id_tache(resultat)
     if not sortie.is_file():
@@ -425,7 +599,7 @@ def rigger_et_animer_meshy(tache_modele: str, dossier_sortie: Path, nom: str, *,
         res_rig = appeler_meshy(
             [*args_rig, "--wait", "--timeout", str(attente), "-o", str(corps),
              "--operation-id", _id_operation(nom, "rig", empreinte)],
-            executeur=executeur, env=env, cwd=dossier_squelette, delai=attente + 300,
+            executeur=executeur, env=env, cwd=dossier_squelette, delai=attente + 300, reglages=reglages,
         )
         tache_rig = _id_tache(res_rig)
         if not corps.is_file() or not tache_rig:
@@ -443,7 +617,7 @@ def rigger_et_animer_meshy(tache_modele: str, dossier_sortie: Path, nom: str, *,
                 ["animations", "create", "--rig-task-id", tache_rig, "--action-id", str(action),
                  "--wait", "--timeout", str(attente), "-o", str(brut),
                  "--operation-id", _id_operation(nom, geste, str(action), empreinte)],
-                executeur=executeur, env=env, cwd=dossier_squelette, delai=attente + 300,
+                executeur=executeur, env=env, cwd=dossier_squelette, delai=attente + 300, reglages=reglages,
             )
             if not brut.is_file():
                 raise ConnecteurIndisponible(f"Meshy n'a pas rendu le geste `{geste}` (clip {action})")

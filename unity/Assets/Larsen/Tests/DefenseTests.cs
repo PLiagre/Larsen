@@ -343,18 +343,31 @@ namespace Larsen.Tests
             Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.right), Is.True);
             Assert.That(gestes[0].SurLeTemps, Is.True);
             float degats = controle.DegatsDuCoup;
-            Assert.That(degats, Is.GreaterThan(reglages.degatsDuCoup), "le coup sur le temps n'a pas son bonus : le test ne prouve rien");
-            for (int i = 0; i < 100 && controle.CoupsPortes == 0; i++) controle.Avancer(reglages.dureeDuCoup / 4);
+            Assert.That(degats, Is.GreaterThan(reglages.suiteDeLAttaque[0].degats), "le coup sur le temps n'a pas son bonus : le test ne prouve rien");
+            for (int i = 0; i < 100 && controle.CoupsPortes == 0; i++) controle.Avancer(reglages.suiteDeLAttaque[0].coup / 4);
             Assert.That(controle.CoupsPortes, Is.EqualTo(1), "le coup du héros ne touche pas l'ennemi");
             Assert.That(ennemi.Automate.PointsDeVie, Is.EqualTo(reglagesDeLEnnemi.pointsDeVie - degats).Within(1e-4));
             Assert.That(ennemi.Eclaire, Is.True, "l'ennemi touché ne s'éclaire pas");
             Assert.That(EclairDuCoup.Porte(ennemi.GetComponent<Renderer>()), Is.True, "l'ennemi touché ne porte pas l'éclair du coup reçu");
         }
 
-        // Tombé, son corps reste à terre son temps, traversé par le héros, puis disparaît ; il revient ensuite à sa place.
+        // L'archer livré, réglé « non » pour l'éclatement, posé à la place de l'ennemi d'essai.
+        ReglagesDeLEnnemi PoserLArcher()
+        {
+            var archer = Object.Instantiate(TroisEnnemisTests.CatalogueLivre().Trouver("tireur"));
+            Assert.That(archer.eclateEnTombant, Is.False, "l'archer livré éclate en tombant : le test ne prouve rien");
+            Object.DestroyImmediate(reglagesDeLEnnemi);
+            reglagesDeLEnnemi = archer;
+            ennemi.reglages = archer;
+            return archer;
+        }
+
+        // Tombé, le corps d'un type réglé « non » (l'archer) reste à terre son temps, traversé par le héros, puis disparaît ; il
+        // revient ensuite à sa place.
         [Test]
         public void TombeLEnnemiResteATerreNeSeTouchePlusPuisRevientASaPlace()
         {
+            PoserLArcher();
             PoserLHorloge(TEMPS_DU_DEBUT * EchantillonsParTemps);
             ennemi.Avancer(0);
             var place = ennemi.transform.position;
@@ -383,6 +396,35 @@ namespace Larsen.Tests
             Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.True);
             Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.True);
             Assert.That(Vector3.Distance(ennemi.transform.position, place), Is.LessThan(1e-4), "l'ennemi ne revient pas à sa place");
+        }
+
+        // Tombé sans glissade, le pillard, qui éclate en tombant, s'efface à sa première image après le coup, bien avant son
+        // temps à terre ; il revient à sa place, visible et entier, à son temps de retour.
+        [Test]
+        public void TombeLePillardEclatePuisRevientASaPlace()
+        {
+            Assert.That(reglagesDeLEnnemi.eclateEnTombant, Is.True, "le pillard livré n'éclate pas en tombant : le test ne prouve rien");
+            PoserLHorloge(TEMPS_DU_DEBUT * EchantillonsParTemps);
+            ennemi.Avancer(0);
+            var place = ennemi.transform.position;
+            PoserLEnnemi(place + Vector3.forward * 3);
+
+            ennemi.Encaisser(reglages, reglagesDeLEnnemi.pointsDeVie);
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Tombe));
+            Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.True, "le pillard s'efface à l'image même du coup, avant la fin de son arrêt");
+            PoserLHorloge(TEMPS_DU_DEBUT * EchantillonsParTemps + DemiTemps / 4);
+            ennemi.Avancer(0);
+            Assert.That(ennemi.Automate.Eclate, Is.True, "le pillard tombé sans glissade n'éclate pas");
+            Assert.That(ennemi.Automate.CorpsATerre(horloge.Horloge.Instant(horloge.EchantillonsJoues)), Is.False, "le corps du pillard éclaté reste à terre");
+            Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.False, "le corps du pillard éclaté se voit encore");
+            Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.False, "le corps du pillard éclaté touche encore");
+
+            PoserLHorloge((TEMPS_DU_DEBUT + reglagesDeLEnnemi.tempsAvantLeRetour) * EchantillonsParTemps);
+            ennemi.Avancer(0);
+            Assert.That(ennemi.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Approche));
+            Assert.That(ennemi.Automate.Eclate, Is.False, "le pillard revenu est encore éclaté");
+            Assert.That(ennemi.GetComponent<Renderer>().enabled, Is.True, "le pillard revenu ne se voit pas");
+            Assert.That(Vector3.Distance(ennemi.transform.position, place), Is.LessThan(1e-4), "le pillard ne revient pas à sa place");
         }
 
         // Posé de dos, l'ennemi qui décide son attaque dès son premier pas se tourne quand même vers le héros.

@@ -17,8 +17,8 @@ namespace Larsen.Tests
     //     répit de trois temps dans la donnée est vue fautive.
     //   - La frappe et la salve visent le héros au début de l'annonce, puis ne bougent plus ; l'onde est centrée sur le boss.
     //   - Le cercle du boss se voit tant que la run n'est pas partie, à la matière froide ; y entrer le cache et retire le
-    //     cercle de départ de la salle, qui ne s'ouvre plus jusqu'à sa remise. Sans run, le héros ne porte rien : deux
-    //     couches au plus.
+    //     cercle de départ de la salle, qui ne s'ouvre plus jusqu'à sa remise. Le morceau du boss suit l'intensité du combat :
+    //     le plan veut les couches qu'elle ouvre, ou la première si le héros est tombé.
     //   - Seules les zones portent la matière du danger : ni le corps, ni le cercle.
     //   - Le boss marche sur le héros à sa vitesse, et s'arrête au contact.
     public class BossEnSceneTests : BossEnSceneEnEssai
@@ -281,15 +281,24 @@ namespace Larsen.Tests
             Assert.That(boss.Entrees, Is.EqualTo(0));
         }
 
-        // Sans run, le héros ne porte rien : le morceau du boss n'ouvre que deux couches au plus.
+        // Les couches que le plan du morceau doit vouloir, tirées des seuils des réglages livrés sans passer par le code du jeu :
+        // autant que de seuils que l'intensité atteint, au plus les couches du morceau ; la première seule si le héros est tombé.
+        int CouchesVoulues() => controle.Tombe ? 1 : Math.Min(couches.seuils.Count(s => s <= combo.Intensite.Valeur), horloge.PlanDesCouches.NombreDeCouches);
+
+        // Le morceau du boss suit l'intensité du combat : à son entrée, puis à sa première phase, le plan ne veut que les
+        // couches que l'intensité ouvre, et rien d'autre ne change ce nombre. L'intensité montée avant l'entrée en ouvre plus
+        // que la première : le contrôle sait échouer.
         [Test]
-        public void SansRunLeBossNOuvreQueDeuxCouchesAuPlus()
+        public void LeMorceauDuBossSuitLIntensiteDuCombat()
         {
             Monter();
+            MonterLIntensiteJusquALaCouche(1);
+            Assert.That(CouchesVoulues(), Is.GreaterThan(1), "l'intensité n'atteint que le premier seuil : le test ne prouve rien");
             Entrer();
+            JouerJusqua(() => horloge.Commence && horloge.PlanDesCouches != null, 5, "le morceau du boss ne commence pas");
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(CouchesVoulues()), "à l'entrée du boss, le plan ne veut pas les couches de l'intensité");
             AttendreLaPremierePhase();
-            Assert.That(combo.Plafond, Is.LessThanOrEqualTo(2), "le héros sans run ouvre plus de deux couches");
-            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.LessThanOrEqualTo(2));
+            Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(CouchesVoulues()), "à la première phase du boss, le plan ne veut pas les couches de l'intensité");
         }
 
         // Seules les zones portent la matière du danger : le corps et le cercle sont froids.

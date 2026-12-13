@@ -11,15 +11,18 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Les impacts du héros : la ligne de chaque coup qu'il porte, bloque, renvoie ou reçoit, en scène.
+    // Les impacts du héros : la ligne de chaque coup qu'il porte, bloque, renvoie ou reçoit, en scène. L'attaque lancée
+    // fraîche est le premier coup de la suite : c'est sa ligne que lisent les cas qui disent « l'attaque ».
     //   - Chaque coup rend sa ligne à l'image où il part : l'arrêt sur image, la secousse, l'éclat (de sa taille, à sa
     //     place) et l'annonce. Les coups portés touchent un mannequin ; le coup bloqué et le coup renvoyé sont résolus par
     //     un vrai ennemi, contre une parade posée sur le temps ou hors du temps ; le coup reçu passe par `Recevoir`.
     //   - Les plafonds bornent une ligne réglée trop haut, aucune ligne livrée n'en passe un, deux coups de suite ne
     //     s'additionnent pas, une pression acceptée lève l'arrêt, et l'éclat est blanc et atténué.
     //   - Le temps ne change rien : le même coup, sur le temps et hors du temps, rend la même ligne.
-    //   - Le héros s'arrête net quand le stick est lâché, à toute cadence, arrêt sur image compris.
-    //   - Le tableau « Les impacts » de docs/REGLES.md dit, case par case, ce que l'asset dit.
+    //   - Le héros s'arrête en la durée de l'arrêt quand le stick est lâché, sans glisser plus que son aire, à toute
+    //     cadence, arrêt sur image compris.
+    //   - Le tableau « Les impacts » de docs/REGLES.md dit, case par case, ce que l'asset dit : chaque champ d'impact de
+    //     tête, chaque coup de la suite et le coup de dash y ont leur ligne.
     //   - Les sons : la banque de la ligne part une fois par impact, à l'image du coup, à son volume et à sa hauteur ;
     //     une banque absente laisse le coup muet et se dit une fois au journal.
     // Tous les chiffres viennent des réglages livrés ; seul un cas change une ligne dans une copie des réglages.
@@ -175,11 +178,11 @@ namespace Larsen.Tests
             return mannequin;
         }
 
-        // Le héros, et un mannequin devant lui, à portée de l'attaque, de la spéciale et de l'ultime.
+        // Le héros, et un mannequin devant lui, à portée du premier coup de la suite, de la spéciale et de l'ultime.
         Mannequin PoserLeHerosEtUnMannequin()
         {
             PoserLeHeros();
-            return PoserUnMannequin(r.porteeDuCoup * 0.8f, 0);
+            return PoserUnMannequin(r.suiteDeLAttaque[0].portee * 0.8f, 0);
         }
 
         // Un vrai ennemi à mi-portée de déclenchement : il frappe sans approcher, et sa zone couvre le héros.
@@ -257,6 +260,11 @@ namespace Larsen.Tests
 
         static readonly CoupRendu[] LES_SIX_COUPS = (CoupRendu[])Enum.GetValues(typeof(CoupRendu));
 
+        // La ligne d'impact de `coup` dans `reglages` : pour l'attaque, celle du premier coup de la suite, que lance une
+        // attaque fraîche ; pour les autres, celle que dit `ImpactDe`.
+        static ImpactDUnCoup Ligne(ReglagesDuHeros reglages, CoupRendu coup) =>
+            coup == CoupRendu.Attaque ? reglages.suiteDeLAttaque[0].impact : reglages.ImpactDe(coup);
+
         static float Horizontale(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
 
         // Ce que la ligne de `coup` pose à l'annonce : l'annonce porte la ligne des réglages, l'arrêt (sous son plafond)
@@ -264,7 +272,7 @@ namespace Larsen.Tests
         // (sous son plafond) sauf « aucun éclat ».
         void AssertLaLigne(Instantane s, CoupRendu coup)
         {
-            var ligne = r.ImpactDe(coup);
+            var ligne = Ligne(r, coup);
             Assert.That(s.coup, Is.EqualTo(coup), "l'annonce ne dit pas le bon coup");
             Assert.That(controle.DernierImpact, Is.EqualTo(coup), "le héros ne retient pas le bon coup");
             Assert.That(s.ligne, Is.EqualTo(ligne), "l'annonce de " + coup + " ne porte pas sa ligne");
@@ -315,6 +323,37 @@ namespace Larsen.Tests
             var herosAuCentre = controle.Corps.bounds.center;
             Assert.That(Horizontale(impacts[0].placeDeLEclat, centre), Is.EqualTo(mannequin.Rayon).Within(0.01f), "l'éclat n'est pas au bord du mannequin");
             Assert.That(Horizontale(impacts[0].placeDeLEclat, herosAuCentre), Is.LessThan(Horizontale(centre, herosAuCentre)), "l'éclat n'est pas du côté du héros");
+        }
+
+        // Chaque coup de la suite, enchaîné sur le précédent, puis le coup de dash rendent leur propre ligne, celle de la
+        // donnée : le troisième coup claque plus fort que le premier.
+        [Test]
+        public void ChaqueCoupDeLaSuiteEtLeCoupDeDashRendentLeurLigne()
+        {
+            var mannequin = PoserLeHerosEtUnMannequin();
+            Assert.That(r.suiteDeLAttaque[2].impact.arret, Is.GreaterThan(r.suiteDeLAttaque[0].impact.arret), "le troisième coup n'arrête pas plus que le premier : le test ne distingue pas les lignes");
+            for (int rang = 0; rang < r.suiteDeLAttaque.Length; rang++)
+            {
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "le coup " + (rang + 1) + " est refusé");
+                Assert.That(controle.Automate.AttaqueEnCours.rang, Is.EqualTo(rang));
+                for (int i = 0; i < 1000 && impacts.Count == rang; i++) controle.Avancer(PAS);
+                Assert.That(impacts, Has.Count.EqualTo(rang + 1), "le coup " + (rang + 1) + " ne rend pas son impact");
+                Assert.That(impacts[rang].coup, Is.EqualTo(CoupRendu.Attaque));
+                Assert.That(impacts[rang].ligne, Is.EqualTo(r.suiteDeLAttaque[rang].impact), "le coup " + (rang + 1) + " ne rend pas sa ligne");
+                for (int i = 0; i < 1000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++) controle.Avancer(PAS);
+            }
+            FinirLeGeste();
+            controle.Avancer(r.delaiDeLaSuite + r.fenetreDuCoupDeDash);
+
+            // Le dash part, et l'attaque pressée à la même image le coupe : le coup de dash, d'où le héros se tient.
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            Assert.That(controle.Automate.AttaqueEnCours.duDash, Is.True, "l'attaque qui coupe le dash n'est pas le coup de dash");
+            int avant = impacts.Count;
+            for (int i = 0; i < 1000 && impacts.Count == avant; i++) controle.Avancer(PAS);
+            Assert.That(impacts, Has.Count.EqualTo(avant + 1), "le coup de dash ne rend pas son impact");
+            Assert.That(impacts[avant].ligne, Is.EqualTo(r.coupDeDash.impact), "le coup de dash ne rend pas sa ligne");
+            Assert.That(mannequin.CoupsRecus, Is.EqualTo(r.suiteDeLAttaque.Length + 1));
         }
 
         // Le coup bloqué (parade hors du temps) et le coup renvoyé (parade sur le temps) sont résolus par un vrai ennemi, qui
@@ -401,11 +440,12 @@ namespace Larsen.Tests
 
         // ------------------------------- (b) les plafonds
 
+        // Pose `ligne` dans les réglages d'essai : pour l'attaque, sur le premier coup de la suite.
         void PoserLaLigne(CoupRendu coup, ImpactDUnCoup ligne)
         {
             switch (coup)
             {
-                case CoupRendu.Attaque: r.impactDeLAttaque = ligne; break;
+                case CoupRendu.Attaque: r.suiteDeLAttaque[0].impact = ligne; break;
                 case CoupRendu.Speciale: r.impactDeLaSpeciale = ligne; break;
                 case CoupRendu.Ultime: r.impactDeLUltime = ligne; break;
                 case CoupRendu.Bloque: r.impactDuCoupBloque = ligne; break;
@@ -425,7 +465,7 @@ namespace Larsen.Tests
             foreach (var coup in LES_SIX_COUPS)
             {
                 RangerLaScene();
-                var ligne = r.ImpactDe(coup);
+                var ligne = Ligne(r, coup);
                 ligne.sansArret = false;
                 ligne.arret = 1;
                 ligne.amplitudeDeLaSecousse = 2;
@@ -460,17 +500,16 @@ namespace Larsen.Tests
             var livre = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
             Assert.That(livre, Is.Not.Null);
             int vues = 0;
-            foreach (var coup in LES_SIX_COUPS)
+            foreach (var (nom, ligne) in LignesDImpact(livre))
             {
-                var ligne = livre.ImpactDe(coup);
                 if (!ligne.sansArret)
-                    Assert.That(ligne.arret, Is.LessThanOrEqualTo(livre.arretSurImageMaximal), "l'arrêt de " + coup + " passe le plafond");
-                Assert.That(ligne.amplitudeDeLaSecousse, Is.LessThanOrEqualTo(livre.amplitudeMaximaleDuTremblement), "la secousse de " + coup + " passe le plafond");
+                    Assert.That(ligne.arret, Is.LessThanOrEqualTo(livre.arretSurImageMaximal), "l'arrêt de " + nom + " passe le plafond");
+                Assert.That(ligne.amplitudeDeLaSecousse, Is.LessThanOrEqualTo(livre.amplitudeMaximaleDuTremblement), "la secousse de " + nom + " passe le plafond");
                 if (ligne.AUnEclat)
-                    Assert.That(ligne.tailleDeLEclat, Is.LessThanOrEqualTo(livre.tailleMaximaleDesEffets), "l'éclat de " + coup + " passe le plafond");
+                    Assert.That(ligne.tailleDeLEclat, Is.LessThanOrEqualTo(livre.tailleMaximaleDesEffets), "l'éclat de " + nom + " passe le plafond");
                 vues++;
             }
-            Assert.That(vues, Is.EqualTo(6), "les six lignes n'ont pas été lues : le contrôle ne prouve rien");
+            Assert.That(vues, Is.EqualTo(NombreDeLignesAttendues(livre)), "toutes les lignes n'ont pas été lues : le contrôle ne prouve rien");
         }
 
         [Test]
@@ -478,10 +517,10 @@ namespace Larsen.Tests
         {
             var mannequin = PoserLeHerosEtUnMannequin();
             var premier = Rendre(CoupRendu.Attaque, mannequin);
-            float a = r.impactDeLAttaque.arret;
+            float a = Ligne(r, CoupRendu.Attaque).arret;
             float b = r.impactDuCoupRenvoye.arret;
-            Assert.That(premier.arret, Is.EqualTo(a).Within(1e-5f), "le premier arrêt n'est pas celui de l'attaque : le test ne prouve rien");
-            Assert.That(b, Is.GreaterThan(a), "le coup renvoyé n'arrête pas plus longtemps que l'attaque : le test ne prouve rien");
+            Assert.That(premier.arret, Is.EqualTo(a).Within(1e-5f), "le premier arrêt n'est pas celui du premier coup de la suite : le test ne prouve rien");
+            Assert.That(b, Is.GreaterThan(a), "le coup renvoyé n'arrête pas plus longtemps que le premier coup de la suite : le test ne prouve rien");
 
             var second = Rendre(CoupRendu.Renvoye, mannequin);
             Assert.That(second.arret, Is.LessThanOrEqualTo(Mathf.Max(a, b) + 1e-6f), "deux impacts de suite s'additionnent");
@@ -558,12 +597,20 @@ namespace Larsen.Tests
             Assert.That(vus[0].s.taille, Is.EqualTo(vus[1].s.taille), "le temps change l'éclat");
         }
 
-        // ------------------------------- (d) s'arrêter net
+        // ------------------------------- (d) s'arrêter en la durée de l'arrêt
 
+        // Le plus long chemin que le héros glisse, stick lâché à pleine course : l'aire de l'arrêt, plus la tolérance.
+        float GlissadeMaximale => r.vitesseDeMarche * r.DureeDeLArret / 2 + 1e-4f;
+
+        // Les images qu'il faut pour que l'arrêt soit fini à `dt` par image, plus une.
+        int ImagesDeLArret(float dt) => Mathf.CeilToInt(r.DureeDeLArret / dt) + 1;
+
+        // Le stick lâché, le héros glisse au plus l'aire de l'arrêt, puis ne bouge plus : il s'arrête en la durée de
+        // l'arrêt, à toute cadence.
         [TestCase(30)]
         [TestCase(60)]
         [TestCase(144)]
-        public void LeHerosSArreteNetQuandLeStickEstLache(int images)
+        public void LeHerosSArreteEnSaDureeQuandLeStickEstLache(int images)
         {
             PoserLeHeros();
             float dt = 1f / images;
@@ -574,16 +621,19 @@ namespace Larsen.Tests
 
             controle.Automate.Diriger(Vector2.zero);
             var ici = controle.transform.position;
-            controle.Avancer(dt);
-            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThan(1e-5f), "le héros glisse après le stick lâché, à " + images + " images/s");
+            for (int i = 0; i < ImagesDeLArret(dt); i++) controle.Avancer(dt);
+            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThanOrEqualTo(GlissadeMaximale), "le héros glisse plus que l'aire de l'arrêt après le stick lâché, à " + images + " images/s");
+            var arrete = controle.transform.position;
             for (int i = 0; i < 3; i++) controle.Avancer(dt);
-            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThan(1e-5f));
+            Assert.That(Vector3.Distance(arrete, controle.transform.position), Is.LessThan(1e-5f), "le héros glisse encore après la durée de l'arrêt, à " + images + " images/s");
         }
 
         [TestCase(30)]
         [TestCase(60)]
         [TestCase(144)]
-        public void LeHerosSArreteNetQuandLeStickEstLachePendantUnArretSurImage(int images)
+        // Le stick lâché pendant un arrêt sur image : le héros ne bouge pas tant que l'arrêt dure, puis glisse au plus
+        // l'aire de l'arrêt et ne bouge plus.
+        public void LeHerosSArreteEnSaDureeQuandLeStickEstLachePendantUnArretSurImage(int images)
         {
             PoserLeHeros();
             float dt = 1f / images;
@@ -598,16 +648,20 @@ namespace Larsen.Tests
             controle.Automate.Diriger(Vector2.zero);
             var ici = controle.transform.position;
             int pendant = 0;
-            for (int i = 0; i < 400 && (controle.Arret.EnCours || i < 3); i++)
+            for (int i = 0; i < 400; i++)
             {
                 controle.Avancer(dt);
-                if (controle.Arret.EnCours) pendant++;
+                if (!controle.Arret.EnCours) break;
+                pendant++;
                 Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThan(1e-5f), "le héros bouge après le stick lâché pendant l'arrêt, à " + images + " images/s, image " + i);
             }
             Assert.That(pendant, Is.GreaterThan(0), "aucune image ne s'est jouée pendant l'arrêt : le test ne prouve rien");
             Assert.That(controle.Arret.EnCours, Is.False, "l'arrêt ne finit pas");
+            for (int i = 0; i < ImagesDeLArret(dt); i++) controle.Avancer(dt);
+            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThanOrEqualTo(GlissadeMaximale), "le héros glisse plus que l'aire de l'arrêt après l'arrêt sur image, le stick lâché");
+            var arrete = controle.transform.position;
             for (int i = 0; i < 3; i++) controle.Avancer(dt);
-            Assert.That(Vector3.Distance(ici, controle.transform.position), Is.LessThan(1e-5f), "le héros repart après l'arrêt, le stick lâché");
+            Assert.That(Vector3.Distance(arrete, controle.transform.position), Is.LessThan(1e-5f), "le héros repart après l'arrêt, le stick lâché");
         }
 
         // ------------------------------- (e) le tableau des impacts
@@ -624,7 +678,8 @@ namespace Larsen.Tests
         const string NOMBRE = @"(\d+(?:[.,]\d+)?)";
 
         // Le tableau « Les impacts » de la section : le champ entre backticks de la première colonne → la ligne que les cases
-        // disent (l'arrêt ou « aucun », la secousse, l'éclat ou « aucun », le son, la force ou « aucune »). Une case
+        // disent (l'arrêt ou « aucun », la secousse, l'éclat ou « aucun », le son, la force ou « aucune », la part du recul ou
+        // « sans objet »). Une case
         // illisible est une erreur de format, qui nomme la ligne. Sans tableau, rien n'est lu.
         internal static Dictionary<string, ImpactDUnCoup> TableauDesImpacts(string section)
         {
@@ -641,11 +696,11 @@ namespace Larsen.Tests
                 var cases = texte.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
                 if (!dedans)
                 {
-                    dedans = cases.Length == 6 && cases[0] == "coup" && cases[1] == "arrêt sur image" && cases[5] == "force";
+                    dedans = cases.Length == 7 && cases[0] == "coup" && cases[1] == "arrêt sur image" && cases[5] == "force" && cases[6] == "part du recul";
                     continue;
                 }
                 if (cases[0].StartsWith("---")) continue;
-                if (cases.Length != 6) throw new FormatException("la ligne « " + texte + " » n'a pas six cases");
+                if (cases.Length != 7) throw new FormatException("la ligne « " + texte + " » n'a pas sept cases");
 
                 var champ = Regex.Match(cases[0], "`([^`]+)`");
                 if (!champ.Success) throw new FormatException("la ligne « " + texte + " » n'a pas de champ entre backticks");
@@ -688,6 +743,14 @@ namespace Larsen.Tests
                 else if (cases[5] == "aucune" || cases[5].StartsWith("aucune :")) ligne.force = ForceDuCoup.SansForce;
                 else throw new FormatException("`" + nom + "` : la force « " + cases[5] + " » n'est ni « coup », ni « coup fort », ni « aucune »");
 
+                if (cases[6] == "sans objet") ligne.partDuRecul = 0;
+                else
+                {
+                    var part = Regex.Match(cases[6], "^" + NOMBRE + "$");
+                    if (!part.Success) throw new FormatException("`" + nom + "` : la part du recul « " + cases[6] + " » n'est ni un nombre ni « sans objet »");
+                    ligne.partDuRecul = ReglesDuHerosTests.Nombre(part.Groups[1].Value);
+                }
+
                 tableau.Add(nom, ligne);
             }
             return tableau;
@@ -695,25 +758,43 @@ namespace Larsen.Tests
 
         static bool Egal(float a, float b) => Mathf.Abs(a - b) <= 1e-4f;
 
-        // Les champs de `ReglagesDuHeros` qui portent une ligne d'impact : les champs publics de ce type.
-        static List<FieldInfo> ChampsDImpact() =>
+        // Les lignes d'impact de `reglages`, avec le nom que le tableau leur donne : les champs de tête de type
+        // `ImpactDUnCoup` (`impactDeLaSpeciale`…), puis chaque coup de la suite (`suiteDeLAttaque[0].impact`…) et le coup
+        // de dash (`coupDeDash.impact`).
+        static List<(string nom, ImpactDUnCoup ligne)> LignesDImpact(ReglagesDuHeros reglages)
+        {
+            var lignes = ChampsDImpactDeTete()
+                .Select(f => (f.Name, (ImpactDUnCoup)f.GetValue(reglages)))
+                .ToList();
+            var suite = reglages.suiteDeLAttaque ?? new CoupDeLaSuite[0];
+            for (int i = 0; i < suite.Length; i++)
+                lignes.Add(("suiteDeLAttaque[" + i + "].impact", suite[i].impact));
+            lignes.Add(("coupDeDash.impact", reglages.coupDeDash.impact));
+            return lignes;
+        }
+
+        // Les champs de tête de `ReglagesDuHeros` qui portent une ligne d'impact : les champs publics de ce type.
+        static List<FieldInfo> ChampsDImpactDeTete() =>
             typeof(ReglagesDuHeros).GetFields(BindingFlags.Public | BindingFlags.Instance).Where(f => f.FieldType == typeof(ImpactDUnCoup)).ToList();
 
-        // Les fautes entre le tableau lu et l'asset : un champ d'impact sans ligne, une ligne pour un champ qui n'existe
+        // Le nombre de lignes qu'un tableau doit avoir : les champs de tête, un par coup de la suite et le coup de dash.
+        static int NombreDeLignesAttendues(ReglagesDuHeros reglages) =>
+            ChampsDImpactDeTete().Count + (reglages.suiteDeLAttaque?.Length ?? 0) + 1;
+
+        // Les fautes entre le tableau lu et l'asset : une ligne d'impact sans ligne, une ligne pour un champ qui n'existe
         // pas, une case qui diffère de l'asset, une ligne de l'asset qui n'est pas réglée. Chaque faute nomme la ligne.
         static List<string> FautesDuTableauDesImpacts(Dictionary<string, ImpactDUnCoup> tableau, ReglagesDuHeros reglages)
         {
             var fautes = new List<string>();
-            var champs = ChampsDImpact();
-            if (champs.Count == 0) fautes.Add("aucun champ d'impact lu dans les réglages : le contrôle ne prouve rien");
+            var lignes = LignesDImpact(reglages);
+            if (lignes.Count == 0) fautes.Add("aucune ligne d'impact lue dans les réglages : le contrôle ne prouve rien");
             if (tableau.Count == 0) fautes.Add("le tableau des impacts est vide : le contrôle ne prouve rien");
 
-            foreach (var champ in champs)
+            foreach (var (champ, asset) in lignes)
             {
-                var asset = (ImpactDUnCoup)champ.GetValue(reglages);
-                string nom = "`" + champ.Name + "`";
+                string nom = "`" + champ + "`";
                 if (!asset.EstReglee) fautes.Add("la ligne " + nom + " de l'asset n'est pas réglée");
-                if (!tableau.TryGetValue(champ.Name, out var dit))
+                if (!tableau.TryGetValue(champ, out var dit))
                 {
                     fautes.Add("la ligne " + nom + " manque dans le tableau des impacts");
                     continue;
@@ -732,9 +813,10 @@ namespace Larsen.Tests
                 if (!Egal(dit.volume, asset.volume)) fautes.Add(nom + " : le volume du tableau est " + dit.volume + ", celui de l'asset " + asset.volume);
                 if (!Egal(dit.hauteur, asset.hauteur)) fautes.Add(nom + " : la hauteur du tableau est " + dit.hauteur + ", celle de l'asset " + asset.hauteur);
                 if (dit.force != asset.force) fautes.Add(nom + " : la force du tableau est " + dit.force + ", celle de l'asset " + asset.force);
+                if (!Egal(dit.partDuRecul, asset.partDuRecul)) fautes.Add(nom + " : la part du recul du tableau est " + dit.partDuRecul + ", celle de l'asset " + asset.partDuRecul);
             }
             foreach (var nom in tableau.Keys)
-                if (!champs.Any(c => c.Name == nom)) fautes.Add("la ligne `" + nom + "` du tableau des impacts ne répond à aucun champ des réglages");
+                if (!lignes.Any(l => l.nom == nom)) fautes.Add("la ligne `" + nom + "` du tableau des impacts ne répond à aucun champ des réglages");
             return fautes;
         }
 
@@ -749,8 +831,10 @@ namespace Larsen.Tests
         public void LeTableauDesImpactsEstCeluiDeLAsset()
         {
             var tableau = TableauDesImpacts(SectionDuHeros());
-            Assert.That(tableau.Count, Is.GreaterThanOrEqualTo(6), "le tableau des impacts n'a pas ses six lignes : " + string.Join(" / ", tableau.Keys));
-            var fautes = FautesDuTableauDesImpacts(tableau, AssetLivre());
+            var asset = AssetLivre();
+            int attendues = NombreDeLignesAttendues(asset);
+            Assert.That(tableau.Count, Is.GreaterThanOrEqualTo(attendues), "le tableau des impacts n'a pas ses " + attendues + " lignes : " + string.Join(" / ", tableau.Keys));
+            var fautes = FautesDuTableauDesImpacts(tableau, asset);
             Assert.That(fautes, Is.Empty, "le tableau des impacts de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
         }
 
@@ -762,7 +846,7 @@ namespace Larsen.Tests
             var recu = tableau["impactDuCoupRecu"];
             Assert.That(recu.sansArret, Is.True, "« aucun » n'est pas lu comme « aucun arrêt »");
             Assert.That(recu.eclat, Is.EqualTo(PlaceDeLEclat.Aucun), "« aucun » n'est pas lu comme « aucun éclat »");
-            Assert.That(tableau["impactDeLAttaque"].eclat, Is.EqualTo(PlaceDeLEclat.SurLaCible));
+            Assert.That(tableau["suiteDeLAttaque[0].impact"].eclat, Is.EqualTo(PlaceDeLEclat.SurLaCible));
             Assert.That(tableau["impactDuCoupBloque"].eclat, Is.EqualTo(PlaceDeLEclat.SurLeHeros));
             Assert.That(tableau["impactDuCoupRenvoye"].eclat, Is.EqualTo(PlaceDeLEclat.SurLEnnemi));
         }
@@ -776,8 +860,8 @@ namespace Larsen.Tests
             Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(section), asset), Is.Empty, "le tableau livré a des fautes : le contrôle ne prouve rien");
 
             string faux = section.Replace("| 0,05 s |", "| 0,06 s |");
-            Assert.That(faux, Is.Not.EqualTo(section), "la case de l'arrêt de l'attaque n'est pas dans le tableau : le contrôle ne prouve rien");
-            Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(faux), asset), Has.Some.Contain("impactDeLAttaque"), "un arrêt faux dans le texte n'est pas vu");
+            Assert.That(faux, Is.Not.EqualTo(section), "la case de l'arrêt du premier coup de la suite n'est pas dans le tableau : le contrôle ne prouve rien");
+            Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(faux), asset), Has.Some.Contain("suiteDeLAttaque[0].impact"), "un arrêt faux dans le texte n'est pas vu");
 
             var lu = TableauDesImpacts(section);
             var ligne = lu["impactDuCoupRenvoye"];
@@ -800,7 +884,7 @@ namespace Larsen.Tests
         public void UneLigneEnTropEstVue()
         {
             var tableau = TableauDesImpacts(SectionDuHeros());
-            tableau["impactDeLaFantaisie"] = tableau["impactDeLAttaque"];
+            tableau["impactDeLaFantaisie"] = tableau["suiteDeLAttaque[0].impact"];
             Assert.That(FautesDuTableauDesImpacts(tableau, AssetLivre()), Has.Some.Contain("impactDeLaFantaisie"), "une ligne pour un champ qui n'existe pas n'est pas vue");
         }
 
@@ -823,21 +907,31 @@ namespace Larsen.Tests
             int vues = 0;
             foreach (var coup in LES_SIX_COUPS)
             {
-                Assert.That(asset.ImpactDe(coup).EstReglee, Is.True, "la ligne de " + coup + " n'est pas réglée");
+                Assert.That(Ligne(asset, coup).EstReglee, Is.True, "la ligne de " + coup + " n'est pas réglée");
                 vues++;
             }
             Assert.That(vues, Is.EqualTo(6));
-            Assert.That(ChampsDImpact(), Has.Count.EqualTo(6), "les réglages n'ont pas six champs d'impact");
+            Assert.That(ChampsDImpactDeTete(), Has.Count.EqualTo(5), "les réglages n'ont pas cinq champs d'impact de tête");
+            Assert.That(asset.suiteDeLAttaque, Is.Not.Null.And.Not.Empty, "les réglages n'ont aucun coup de suite : le contrôle ne prouve rien");
+            var lignes = LignesDImpact(asset);
+            Assert.That(lignes, Has.Count.EqualTo(NombreDeLignesAttendues(asset)), "les réglages n'ont pas une ligne par champ de tête, par coup de la suite et pour le coup de dash");
+            foreach (var (nom, ligne) in lignes)
+                Assert.That(ligne.EstReglee, Is.True, "la ligne `" + nom + "` n'est pas réglée");
         }
 
         // ------------------------------- (e bis) la force de chaque coup
 
-        // L'attaque est un coup, la spéciale et l'ultime des coups forts ; les coups que le héros ne porte pas sont sans force.
+        // Les deux premiers coups de la suite et le coup de dash sont des coups, le troisième coup de la suite, la spéciale et
+        // l'ultime des coups forts ; les coups que le héros ne porte pas sont sans force.
         [Test]
         public void ChaqueLigneDeLAssetDitSaForce()
         {
             var asset = AssetLivre();
-            Assert.That(asset.ImpactDe(CoupRendu.Attaque).force, Is.EqualTo(ForceDuCoup.Coup), "l'attaque n'est pas un coup");
+            Assert.That(Ligne(asset, CoupRendu.Attaque).force, Is.EqualTo(ForceDuCoup.Coup), "le premier coup de la suite n'est pas un coup");
+            Assert.That(asset.suiteDeLAttaque, Has.Length.EqualTo(3), "la suite n'a pas trois coups : le contrôle ne prouve rien");
+            Assert.That(asset.suiteDeLAttaque[1].impact.force, Is.EqualTo(ForceDuCoup.Coup), "le deuxième coup de la suite n'est pas un coup");
+            Assert.That(asset.suiteDeLAttaque[2].impact.force, Is.EqualTo(ForceDuCoup.CoupFort), "le troisième coup de la suite n'est pas un coup fort");
+            Assert.That(asset.coupDeDash.impact.force, Is.EqualTo(ForceDuCoup.Coup), "le coup de dash n'est pas un coup");
             Assert.That(asset.ImpactDe(CoupRendu.Speciale).force, Is.EqualTo(ForceDuCoup.CoupFort), "la spéciale n'est pas un coup fort");
             Assert.That(asset.ImpactDe(CoupRendu.Ultime).force, Is.EqualTo(ForceDuCoup.CoupFort), "l'ultime n'est pas un coup fort");
             foreach (var coup in new[] { CoupRendu.Bloque, CoupRendu.Renvoye, CoupRendu.Recu })
@@ -852,7 +946,8 @@ namespace Larsen.Tests
             string section = SectionDuHeros();
             Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(section), r), Is.Empty, "le tableau livré a des fautes : le contrôle ne prouve rien");
 
-            string faux = section.Replace("hauteur 0,85 | coup fort |", "hauteur 0,85 | coup |");
+            // Le troisième coup de la suite a la même hauteur et la même force que la spéciale : seule sa ligne est changée.
+            string faux = DansLaLigne(section, "`impactDeLaSpeciale`", "hauteur 0,85 | coup fort |", "hauteur 0,85 | coup |");
             Assert.That(faux, Is.Not.EqualTo(section), "la case de la force de la spéciale n'est pas dans le tableau : le contrôle ne prouve rien");
             var fautes = FautesDuTableauDesImpacts(TableauDesImpacts(faux), r);
             Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
@@ -866,13 +961,79 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
             Assert.That(fautes[0], Does.Contain("impactDuCoupRenvoye"), "la faute ne nomme pas la ligne");
 
-            r.impactDeLAttaque.force = ForceDuCoup.CoupFort;
+            r.suiteDeLAttaque[0].impact.force = ForceDuCoup.CoupFort;
             fautes = FautesDuTableauDesImpacts(TableauDesImpacts(section), r);
-            Assert.That(fautes, Has.Some.Matches<string>(f => f.Contains("impactDeLAttaque") && f.Contains("force")), "une force changée dans l'asset n'est pas vue :\n" + string.Join("\n", fautes));
+            Assert.That(fautes, Has.Some.Matches<string>(f => f.Contains("suiteDeLAttaque[0].impact") && f.Contains("force")), "une force changée dans l'asset n'est pas vue :\n" + string.Join("\n", fautes));
 
-            r.impactDeLAttaque.force = ForceDuCoup.NonReglee;
-            Assert.That(r.impactDeLAttaque.EstReglee, Is.False, "une ligne sans force réglée est réglée");
+            r.suiteDeLAttaque[0].impact.force = ForceDuCoup.NonReglee;
+            Assert.That(r.suiteDeLAttaque[0].impact.EstReglee, Is.False, "une ligne sans force réglée est réglée");
             Assert.That(() => TableauDesImpacts(section.Replace("hauteur 0,85 | coup fort |", "hauteur 0,85 | fort |")), Throws.TypeOf<FormatException>(), "une force illisible n'est pas une erreur de format");
+        }
+
+        // Les deux premiers coups de la suite et le coup de dash repoussent de leur part du recul, chacune plus grande que la
+        // précédente et sous le plafond ; une ligne qui ne repousse pas n'en a pas.
+        [Test]
+        public void ChaqueLigneQuiRepousseDitSaPartDuReculSousLePlafond()
+        {
+            var asset = AssetLivre();
+            Assert.That(asset.partMaximaleDuRecul, Is.GreaterThan(0), "le plafond de la part du recul n'est pas réglé");
+            float premier = asset.suiteDeLAttaque[0].impact.partDuRecul;
+            float deuxieme = asset.suiteDeLAttaque[1].impact.partDuRecul;
+            float dash = asset.coupDeDash.impact.partDuRecul;
+            Assert.That(premier, Is.GreaterThan(0), "le premier coup de la suite ne repousse pas");
+            Assert.That(deuxieme, Is.GreaterThan(premier), "le deuxième coup ne repousse pas plus loin que le premier");
+            Assert.That(dash, Is.GreaterThan(deuxieme), "le coup de dash ne repousse pas plus loin que le deuxième coup");
+            foreach (var (nom, ligne) in LignesDImpact(asset))
+            {
+                if (ligne.force == ForceDuCoup.Coup) Assert.That(ligne.partDuRecul, Is.LessThanOrEqualTo(asset.partMaximaleDuRecul), nom + " passe le plafond de la part du recul");
+                else Assert.That(ligne.partDuRecul, Is.EqualTo(0), nom + " ne repousse pas mais règle une part du recul");
+            }
+        }
+
+        // Rouge d'abord : une ligne de coup sans part du recul n'est pas réglée ; une part changée dans le texte, ou dans
+        // l'asset, est vue et nomme sa ligne ; une part illisible est une erreur de format. Le plafond borne une part réglée
+        // au-delà.
+        [Test]
+        public void UnePartDuReculAbsenteOuFausseEstVue()
+        {
+            string section = SectionDuHeros();
+            Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(section), r), Is.Empty, "le tableau livré a des fautes : le contrôle ne prouve rien");
+
+            string faux = DansLaLigne(section, "`suiteDeLAttaque[1].impact`", "| coup | 1,2 |", "| coup | 1 |");
+            Assert.That(faux, Is.Not.EqualTo(section), "la case de la part du recul du deuxième coup n'est pas dans le tableau : le contrôle ne prouve rien");
+            var fautes = FautesDuTableauDesImpacts(TableauDesImpacts(faux), r);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("suiteDeLAttaque[1].impact").And.Contain("part du recul"), "une part fausse dans le texte n'est pas vue");
+
+            Assert.That(() => TableauDesImpacts(DansLaLigne(section, "`coupDeDash.impact`", "| coup | 1,6 |", "| coup | loin |")), Throws.TypeOf<FormatException>(), "une part illisible n'est pas une erreur de format");
+
+            r.coupDeDash.impact.partDuRecul = 0;
+            Assert.That(r.coupDeDash.impact.EstReglee, Is.False, "une ligne de coup sans part du recul est réglée");
+            Assert.That(r.coupDeDash.EstRegle, Is.False, "un coup de dash sans part du recul est réglé");
+            Assert.That(r.Fautes(), Has.Some.Contain("coup de dash"), "des réglages dont le coup de dash ne repousse de rien passent");
+            fautes = FautesDuTableauDesImpacts(TableauDesImpacts(section), r);
+            Assert.That(fautes, Has.Some.Matches<string>(f => f.Contains("coupDeDash.impact") && f.Contains("n'est pas réglée")), "une ligne de coup sans part du recul n'est pas vue :\n" + string.Join("\n", fautes));
+
+            var ligne = r.suiteDeLAttaque[0].impact;
+            ligne.partDuRecul = r.partMaximaleDuRecul * 3;
+            Assert.That(r.PartDuReculBornee(ligne), Is.EqualTo(r.partMaximaleDuRecul), "une part réglée au-delà du plafond n'est pas ramenée");
+            ligne.partDuRecul = r.partMaximaleDuRecul / 2;
+            Assert.That(r.PartDuReculBornee(ligne), Is.EqualTo(r.partMaximaleDuRecul / 2), "une part sous le plafond est changée");
+
+            var fort = r.suiteDeLAttaque[2].impact;
+            Assert.That(fort.force, Is.EqualTo(ForceDuCoup.CoupFort), "le troisième coup n'est pas un coup fort : le test ne prouve rien");
+            fort.partDuRecul = 0;
+            Assert.That(fort.EstReglee, Is.True, "un coup fort sans part du recul n'est pas réglé : la part y est sans objet");
+        }
+
+        // `texte` où `ancien` est remplacé par `nouveau` dans la seule ligne qui contient `repere`.
+        static string DansLaLigne(string texte, string repere, string ancien, string nouveau)
+        {
+            var lignes = texte.Split('\n');
+            int cible = Array.FindIndex(lignes, l => l.Contains(repere));
+            Assert.That(cible, Is.GreaterThanOrEqualTo(0), "aucune ligne ne contient " + repere);
+            lignes[cible] = lignes[cible].Replace(ancien, nouveau);
+            return string.Join("\n", lignes);
         }
 
         // Un vrai ennemi, sans morceau, à `distance` du héros et à `angle` degrés de son regard (vers +z).
@@ -900,7 +1061,7 @@ namespace Larsen.Tests
         public void UnCoupPorteSaForceEtSonSensJusquALEnnemi(CoupRendu coup, float angle)
         {
             PoserLeHeros();
-            float portee = coup == CoupRendu.Attaque ? r.porteeDuCoup : coup == CoupRendu.Speciale ? r.porteeDeLaSpeciale : r.rayonDeLUltime;
+            float portee = coup == CoupRendu.Attaque ? r.suiteDeLAttaque[0].portee : coup == CoupRendu.Speciale ? r.porteeDeLaSpeciale : r.rayonDeLUltime;
             Assert.That(portee, Is.GreaterThan(0), "la portée de " + coup + " n'est pas réglée");
             var cible = PoserUnEnnemi(portee * 0.8f, angle);
             Assert.That(cible.DerniereForce, Is.EqualTo(ForceDuCoup.SansForce), "l'ennemi a une force avant tout coup");
@@ -909,7 +1070,7 @@ namespace Larsen.Tests
             Lancer(coup);
             JusquALaTouche();
 
-            var attendue = r.ImpactDe(coup).force;
+            var attendue = Ligne(r, coup).force;
             Assert.That(attendue, Is.Not.EqualTo(ForceDuCoup.SansForce).And.Not.EqualTo(ForceDuCoup.NonReglee), "la ligne de " + coup + " n'a pas de force : le test ne prouve rien");
             Assert.That(cible.DerniereForce, Is.EqualTo(attendue), coup + " n'arrive pas avec la force de sa ligne");
             var sens = cible.DernierSens;
@@ -917,6 +1078,105 @@ namespace Larsen.Tests
             Assert.That(sens.magnitude, Is.EqualTo(1).Within(1e-4f), "le sens de " + coup + " n'est pas de longueur 1");
             Assert.That(Vector2.Dot(sens, cote), Is.GreaterThan(0.95f), "le sens de " + coup + " (" + sens + ") ne va pas du héros vers l'ennemi (" + cote + ")");
             if (angle != 0) Assert.That(Vector2.Dot(sens, controle.Automate.Regard.normalized), Is.LessThan(0.5f), "le sens de " + coup + " est le regard du héros, pas sa direction vers l'ennemi");
+        }
+
+        // ------------------------------- (e ter) le recul selon le coup
+
+        // Le héros enchaîne la suite entière puis un coup de dash sur un mannequin devant lui ; rend, pour chaque coup, le nom de
+        // sa ligne, sa ligne et ce que le coup a donné au corps touché.
+        List<(string nom, ImpactDUnCoup ligne, CoupPorte porte)> LaSuiteEtLeCoupDeDash()
+        {
+            PoserLeHeros();
+            PoserUnMannequin(r.suiteDeLAttaque[0].portee * 0.8f, 0);
+            var portes = new List<(string nom, ImpactDUnCoup ligne, CoupPorte porte)>();
+            for (int rang = 0; rang <= r.suiteDeLAttaque.Length; rang++)
+            {
+                bool dash = rang == r.suiteDeLAttaque.Length;
+                if (rang > 0)
+                {
+                    for (int i = 0; i < 2000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++) controle.Avancer(PAS);
+                    Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Recuperation), "le coup " + rang + " ne récupère pas : le test ne prouve rien");
+                }
+                if (dash) Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True, "le dash est refusé");
+                int avant = controle.CoupsPortes;
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "l'attaque est refusée");
+                Assert.That(controle.Automate.AttaqueEnCours.duDash, Is.EqualTo(dash), dash ? "l'attaque au sortir du dash n'est pas le coup de dash" : "le coup de dash part dans la suite");
+                if (!dash) Assert.That(controle.Automate.RangDansLaSuite, Is.EqualTo(rang), "la suite ne lance pas le coup " + (rang + 1));
+                for (int i = 0; i < 2000 && controle.CoupsPortes == avant; i++) controle.Avancer(PAS);
+                Assert.That(controle.CoupsPortes, Is.GreaterThan(avant), (dash ? "le coup de dash" : "le coup " + (rang + 1)) + " ne touche pas le mannequin : le test ne prouve rien");
+                portes.Add(dash ? ("coupDeDash", r.coupDeDash.impact, controle.DernierCoupPorte) : ("suiteDeLAttaque[" + rang + "]", r.suiteDeLAttaque[rang].impact, controle.DernierCoupPorte));
+            }
+            return portes;
+        }
+
+        // Le recul qu'un automate de `reglage`, éveillé loin du héros, fait sous `porte` donné dans le sens +x : ses pas
+        // tant que le coup le déplace, à 60 images par seconde. L'arrêt n'y entre pas : il a ses tests.
+        static EnnemisEncaissentTests.ReleveDuRecul Recul(ReglagesDeLEnnemi reglage, CoupPorte porte)
+        {
+            var ennemi = new Ennemi(reglage);
+            ennemi.Eveiller();
+            var ici = Vector2.zero;
+            var heros = Vector2.left * (reglage.porteeDeDeclenchement + 50);
+            ennemi.Encaisser(1, null, 0, porte.force, Vector2.right, porte.partDuRecul, 0);
+            var releve = new EnnemisEncaissentTests.ReleveDuRecul();
+            const float image = 1f / 60;
+            for (int i = 0; i < 10000 && ennemi.Repousse; i++)
+            {
+                var pas = ennemi.Avancer(image, ici, heros, null, 0, 0);
+                ici += pas.Deplacement;
+                releve.Pas.Add((image, pas.Deplacement));
+            }
+            Assert.That(ennemi.Repousse, Is.False, "le coup déplace l'ennemi sans fin");
+            return releve;
+        }
+
+        // Chaque coup de la suite et le coup de dash donnent au corps touché la part du recul de leur ligne et son arrêt, sous
+        // leurs plafonds ; le pillard recule de cette part fois son recul (0,5, 0,6 et 0,8 m livrés), le troisième coup le
+        // projette de sa distance de coup fort, et le porte-bouclier ne bouge pas.
+        [Test]
+        public void LePillardReculeDeLaPartDeLaLigneDeChaqueCoupFoisSonRecul()
+        {
+            var portes = LaSuiteEtLeCoupDeDash();
+            Assert.That(portes, Has.Count.EqualTo(r.suiteDeLAttaque.Length + 1), "chaque coup n'a pas été joué");
+            var lourd = TroisEnnemisTests.CatalogueLivre().Trouver("lourd");
+            Assert.That(lourd.sansRecul, Is.True, "le porte-bouclier livré recule : le test ne prouve rien");
+            var distances = new List<float>();
+            foreach (var (nom, ligne, porte) in portes)
+            {
+                Assert.That(porte.force, Is.EqualTo(ligne.force), nom + " ne donne pas la force de sa ligne");
+                Assert.That(porte.partDuRecul, Is.EqualTo(Mathf.Min(ligne.partDuRecul, r.partMaximaleDuRecul)).Within(1e-6f), nom + " ne donne pas la part de sa ligne");
+                Assert.That(porte.arret, Is.EqualTo(ligne.sansArret ? 0 : Mathf.Min(ligne.arret, r.arretSurImageMaximal)).Within(1e-6f), nom + " ne donne pas l'arrêt de sa ligne");
+                bool fort = ligne.force == ForceDuCoup.CoupFort;
+                float attendue = fort ? reglagesDeLEnnemi.distanceDuCoupFort : porte.partDuRecul * reglagesDeLEnnemi.distanceDuRecul;
+                float duree = fort ? reglagesDeLEnnemi.dureeDuCoupFort : reglagesDeLEnnemi.dureeDuRecul;
+                var releve = Recul(reglagesDeLEnnemi, porte);
+                var fautes = EnnemisEncaissentTests.FautesDuRecul(releve, Vector2.right, attendue, duree);
+                Assert.That(fautes, Is.Empty, nom + " sur le pillard :\n" + string.Join("\n", fautes));
+                if (!fort) distances.Add(releve.Total.magnitude);
+                if (!fort) Assert.That(Recul(lourd, porte).Pas, Is.Empty, nom + " déplace le porte-bouclier");
+            }
+            Assert.That(distances, Has.Count.EqualTo(3), "la suite et le coup de dash n'ont pas trois coups qui repoussent : le test ne prouve rien");
+            Assert.That(distances[1], Is.GreaterThan(distances[0] + 1e-3f), "le deuxième coup ne repousse pas plus loin que le premier");
+            Assert.That(distances[2], Is.GreaterThan(distances[1] + 1e-3f), "le coup de dash ne repousse pas plus loin que le deuxième coup");
+        }
+
+        // Rouge d'abord : une part réglée au-delà du plafond est ramenée au plafond avant d'arriver au corps touché, qui recule
+        // du plafond fois son recul, pas de la part réglée.
+        [Test]
+        public void UnePartRegleeAuDelaDuPlafondArriveRameneeAuCorps()
+        {
+            r.suiteDeLAttaque[0].impact.partDuRecul = r.partMaximaleDuRecul * 3;
+            PoserLeHeros();
+            PoserUnMannequin(r.suiteDeLAttaque[0].portee * 0.8f, 0);
+            Lancer(CoupRendu.Attaque);
+            JusquALaTouche();
+            var porte = controle.DernierCoupPorte;
+            Assert.That(porte.partDuRecul, Is.EqualTo(r.partMaximaleDuRecul).Within(1e-6f), "la part réglée au-delà du plafond n'est pas ramenée");
+            var releve = Recul(reglagesDeLEnnemi, porte);
+            Assert.That(EnnemisEncaissentTests.FautesDuRecul(releve, Vector2.right, r.partMaximaleDuRecul * reglagesDeLEnnemi.distanceDuRecul, reglagesDeLEnnemi.dureeDuRecul), Is.Empty,
+                "le pillard ne recule pas du plafond fois son recul");
+            Assert.That(EnnemisEncaissentTests.FautesDuRecul(releve, Vector2.right, r.suiteDeLAttaque[0].impact.partDuRecul * reglagesDeLEnnemi.distanceDuRecul, reglagesDeLEnnemi.dureeDuRecul), Is.Not.Empty,
+                "le recul de la part réglée passe : le contrôle ne distingue pas le plafond");
         }
 
         // ------------------------------- (f) les sons
@@ -951,7 +1211,7 @@ namespace Larsen.Tests
         {
             PoserLeHerosEtUnMannequin();
             PoserLHabilleur();
-            var ligne = r.ImpactDe(coup);
+            var ligne = Ligne(r, coup);
             Assert.That(ligne.banque, Is.EqualTo(HabilleurStudio.SON_IMPACT), "la ligne de " + coup + " n'a pas la banque impact : le test ne prouve rien");
 
             Lancer(coup);
@@ -973,7 +1233,7 @@ namespace Larsen.Tests
         {
             var mannequin = PoserLeHerosEtUnMannequin();
             PoserLHabilleur();
-            var ligne = r.ImpactDe(coup);
+            var ligne = Ligne(r, coup);
             Assert.That(ligne.banque, Is.EqualTo(HabilleurStudio.SON_PARADE), "la ligne de " + coup + " n'a pas la banque parade : le test ne prouve rien");
 
             controle.Defendre(issue, mannequin);
@@ -1000,6 +1260,35 @@ namespace Larsen.Tests
             Assert.That(impacts, Has.Count.EqualTo(1), "l'ultime rend son impact plus d'une fois");
             Assert.That(habilleur.Joues(HabilleurStudio.SON_IMPACT), Is.EqualTo(1), "l'ultime fait partir plus d'un son");
             Assert.That(habilleur.SonsPartis, Has.Count.EqualTo(1));
+        }
+
+        // Un geste ne sonne qu'une fois : l'ultime lancé dans le vide, hors du temps, ne fait partir que la banque `ultime`
+        // du catalogue livré, et le héros ne porte aucune source audio qui puisse en faire partir un second.
+        [Test]
+        public void LUltimeLanceDansLeVideNeFaitPartirQuUnSonCeluiDeSaBanque()
+        {
+            var catalogue = Resources.Load<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.NOM_RESSOURCE);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas livré");
+            Assert.That(catalogue.ClipsSon(HabilleurStudio.SON_ULTIME), Is.Not.Empty, "la banque ultime est vide : le test ne prouve rien");
+            PoserLeHeros();
+            var hote = new GameObject("Habilleur d'essai");
+            aDetruire.Add(hote);
+            habilleur = hote.AddComponent<HabilleurStudio>();
+            habilleur.catalogue = catalogue;
+            habilleur.Suivre(controle);
+
+            Lancer(CoupRendu.Ultime);
+            FinirLeGeste();
+
+            Assert.That(gestes.Count(g => g.Action == ActionDuHeros.Ultime), Is.EqualTo(1), "l'ultime n'est pas jugé une fois : le test ne prouve rien");
+            Assert.That(gestes[gestes.Count - 1].SurLeTemps, Is.False, "l'ultime est sur le temps : le test ne prouve rien");
+            Assert.That(controle.CoupsPortes, Is.EqualTo(0), "l'ultime lancé dans le vide touche une cible");
+            Assert.That(impacts, Is.Empty, "l'ultime lancé dans le vide rend un impact");
+            Assert.That(habilleur.SonsPartis, Has.Count.EqualTo(1), "l'ultime fait partir plus d'un son, ou aucun");
+            var parti = habilleur.SonsPartis[0];
+            Assert.That(parti.cle, Is.EqualTo(HabilleurStudio.SON_ULTIME), "le son de l'ultime ne vient pas de la banque ultime");
+            Assert.That(parti.famille, Is.EqualTo(FamilleDuSon.Coups), "le son de l'ultime ne part pas dans la famille des coups");
+            Assert.That(controle.GetComponentsInChildren<AudioSource>(true), Is.Empty, "le héros porte une source audio : un second son partirait de lui");
         }
 
         [Test]

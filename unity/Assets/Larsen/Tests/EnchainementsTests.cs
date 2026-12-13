@@ -11,7 +11,10 @@ namespace Larsen.Tests
     // Deux animations du héros s'enchaînent sans saut de pose. Sur le corps livré, mené par son animation et son lecteur à
     // `imagesParSecondeDeLaMesure` images par seconde, chaque passage est joué, coupé au début, au milieu et à la fin de
     // l'état d'où il part :
-    //   - chaque action que le tableau des cinq actions (`CinqActionsTests.CE_QUI_PART`) permet depuis chaque état ;
+    //   - chaque action que le tableau des cinq actions (`CinqActionsTests.CE_QUI_PART`) permet depuis chaque état : depuis
+    //     la récupération du premier coup, l'attaque est le passage du coup 1 au coup 2, et depuis le dash, celui du dash
+    //     au coup de dash ;
+    //   - le coup 2 vers le coup 3, l'attaque pressée dans la récupération du deuxième coup de la suite ;
     //   - le repos vers la course et la course vers le repos ;
     //   - chaque état vers la chute ;
     //   - et, une fois chacune, la fin naturelle de chaque geste qui rend le héros libre.
@@ -33,6 +36,8 @@ namespace Larsen.Tests
             public float temps;
             public Sorte sorte;
             public ActionDuHeros action;
+            // Le rang du coup de la suite d'où part le passage, quand il part d'un coup après le premier ; 0 sinon.
+            public int rang;
         }
 
         static readonly EtatDuHeros[] FINS_NATURELLES =
@@ -84,7 +89,7 @@ namespace Larsen.Tests
         // durée de l'animation qu'il joue.
         static (float avant, float duree) Phase(EtatDuHeros etat, bool court, ReglagesDuHeros r, IReadOnlyDictionary<string, float> durees)
         {
-            var a = AttaqueDuHeros.De(r);
+            var a = AttaqueDuHeros.DeLaSuite(r, 0);
             switch (etat)
             {
                 case EtatDuHeros.Elan: return (0, a.elan);
@@ -141,6 +146,18 @@ namespace Larsen.Tests
                 var (_, duree) = Phase(etat, false, r, durees);
                 passages.Add(new Passage { nom = etat + ", sa fin naturelle", depuis = etat, temps = duree - image, sorte = Sorte.FinNaturelle });
             }
+            // Le deuxième coup de la suite vers le troisième, pressé dans sa récupération ; le premier vers le deuxième et le
+            // dash vers le coup de dash sont les passages du tableau depuis la récupération de l'attaque et depuis le dash.
+            for (int rang = 1; rang < AttaqueDuHeros.CoupsDeLaSuite(r) - 1; rang++)
+            {
+                var coup = AttaqueDuHeros.DeLaSuite(r, rang);
+                foreach (var (coupe, temps) in Coupes(coup.recuperation, image))
+                    passages.Add(new Passage
+                    {
+                        nom = "le coup " + (rang + 1) + " en récupération " + coupe + ", par Attaque : le coup " + (rang + 2),
+                        depuis = EtatDuHeros.Recuperation, temps = temps, sorte = Sorte.Action, action = ActionDuHeros.Attaque, rang = rang,
+                    });
+            }
             return passages;
         }
 
@@ -163,16 +180,12 @@ namespace Larsen.Tests
             float image = 1f / banc.modeles.imagesParSecondeDeLaMesure;
             banc.Recommencer();
             if (p.court) banc.Stick = Vector2.right;
-            var (avant, _) = Phase(p.depuis, p.court, banc.reglages, banc.corps.Durees());
-            var depart = Depart(p.depuis);
-            double reste = avant + p.temps;
-            bool premiere = true;
-            while (reste > 1e-6)
+            if (p.rang > 0) MenerAuCoupDeLaSuite(banc, p, image);
+            else
             {
-                float dt = (float)Math.Min(image, reste);
-                Assert.That(banc.Image(dt, premiere ? depart : null), Is.True, p.nom + " : " + depart + " ne part pas de Libre");
-                premiere = false;
-                reste -= dt;
+                var (avant, _) = Phase(p.depuis, p.court, banc.reglages, banc.corps.Durees());
+                var depart = Depart(p.depuis);
+                Avancer(banc, depart, avant + p.temps, image, p.nom + " : " + depart + " ne part pas de Libre");
             }
             Assert.That(banc.Automate.Etat, Is.EqualTo(p.depuis), p.nom + " : le héros n'est pas dans l'état voulu, le passage ne prouve rien");
             string parti = banc.Animation.Geste;
@@ -195,6 +208,37 @@ namespace Larsen.Tests
             Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
             float reference = Mathf.Max(references[parti], references[banc.Animation.Geste]);
             return SautDePose.MesurerLePassage(poses, reference, banc.modeles.margeDuFondu);
+        }
+
+        // Presse `pression` (s'il y en a une) à la première image, puis fait passer `duree` secondes par images d'au plus
+        // `image` secondes.
+        static void Avancer(BancDuHeros banc, ActionDuHeros? pression, double duree, float image, string refus)
+        {
+            double reste = duree;
+            bool premiere = true;
+            while (reste > 1e-6)
+            {
+                float dt = (float)Math.Min(image, reste);
+                Assert.That(banc.Image(dt, premiere ? pression : null), Is.True, refus);
+                premiere = false;
+                reste -= dt;
+            }
+        }
+
+        // Mène le héros jusqu'au coup de rang `p.rang` de la suite, chaque coup pressé dans la récupération du précédent,
+        // puis jusqu'à `p.temps` secondes dans la récupération de ce coup.
+        static void MenerAuCoupDeLaSuite(BancDuHeros banc, Passage p, float image)
+        {
+            Assert.That(banc.Image(image, ActionDuHeros.Attaque), Is.True, p.nom + " : le premier coup ne part pas");
+            for (int rang = 1; rang <= p.rang; rang++)
+            {
+                for (int i = 0; i < 100000 && banc.Automate.Etat != EtatDuHeros.Recuperation; i++) banc.Image(image);
+                Assert.That(banc.Automate.Etat, Is.EqualTo(EtatDuHeros.Recuperation), p.nom + " : le coup " + rang + " n'arrive pas à sa récupération");
+                var coup = AttaqueDuHeros.DeLaSuite(banc.reglages, rang);
+                double jusqua = coup.elan + coup.coup + (rang == p.rang ? p.temps : 0);
+                Avancer(banc, ActionDuHeros.Attaque, jusqua, image, p.nom + " : le coup " + (rang + 1) + " est refusé dans la récupération du précédent");
+                Assert.That(banc.Automate.AttaqueEnCours.rang, Is.EqualTo(rang), p.nom + " : la pression ne lance pas le coup " + (rang + 1));
+            }
         }
 
         // Chaque passage refusé, une faute par passage, commençant par son nom ; une liste vide est une faute : elle ne
@@ -229,7 +273,12 @@ namespace Larsen.Tests
                 int actions = CinqActionsTests.CE_QUI_PART.Sum(l => l.Value.Length);
                 int etats = CinqActionsTests.CE_QUI_PART.Count;
                 Assert.That(actions, Is.GreaterThan(0), "le tableau des cinq actions est vide : la liste ne prouve rien");
-                Assert.That(passages.Count(p => p.sorte == Sorte.Action), Is.EqualTo(actions * 3));
+                Assert.That(passages.Count(p => p.sorte == Sorte.Action && p.rang == 0), Is.EqualTo(actions * 3));
+                int suite = AttaqueDuHeros.CoupsDeLaSuite(banc.reglages);
+                Assert.That(suite, Is.GreaterThan(2), "la suite n'a pas de coup après le deuxième : le passage du deuxième au troisième ne se joue pas");
+                Assert.That(passages.Count(p => p.sorte == Sorte.Action && p.rang > 0), Is.EqualTo((suite - 2) * 3), "les passages d'un coup de la suite au suivant ne sont pas tous joués");
+                Assert.That(CinqActionsTests.CE_QUI_PART[EtatDuHeros.Recuperation], Does.Contain(ActionDuHeros.Attaque), "le premier coup ne passe pas au deuxième par le tableau");
+                Assert.That(CinqActionsTests.CE_QUI_PART[EtatDuHeros.Dash], Does.Contain(ActionDuHeros.Attaque), "le dash ne passe pas au coup de dash par le tableau");
                 Assert.That(passages.Count(p => p.sorte == Sorte.Chute), Is.EqualTo(etats * 3));
                 Assert.That(passages.Count(p => p.sorte == Sorte.VersLaCourse), Is.EqualTo(3));
                 Assert.That(passages.Count(p => p.sorte == Sorte.VersLeRepos), Is.EqualTo(3));

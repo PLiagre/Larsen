@@ -1,7 +1,5 @@
 # Les objets d'essai : trois emplacements, quinze objets, les trois raretés,
 # trois genres d'arme portés par les armes seulement.
-# Les couches d'un objet sont une donnée de l'objet : ici 0 pour un commun,
-# 1 pour un rare, 2 pour un légendaire.
 
 emplacements arme armure talisman
 
@@ -10,12 +8,6 @@ emplacements arme armure talisman
 genre estoc : elan 0.04 coup 0.06 recuperation 0.09 portee 3 demi-angle 12 degats 6 enchaine oui
 genre taille : elan 0.08 coup 0.10 recuperation 0.22 portee 1.8 demi-angle 60 degats 10 enchaine oui
 genre masse : elan 0.26 coup 0.12 recuperation 0.38 portee 2.2 demi-angle 80 degats 22 enchaine non
-
-# Les couches que le morceau rend disponibles quand on ne porte rien.
-couches-sans-objet 2
-# Les mesures pendant lesquelles le morceau joue toutes les couches du
-# nouveau plafond, après un changement d'équipement.
-apercu 2
 
 # Le poids de chaque rareté au tirage.
 poids commun 60
@@ -33,20 +25,20 @@ plafond ultime 3
 # l'étal.
 depart hache-rouillee marteau-ampli fendoir-hurlant cotte-de-fil cuirasse-a-rivets armure-des-choeurs jeton-de-cuivre corne-de-signal crane-a-lampes
 
-objet hache-rouillee : arme commun couches 0 degats 1 genre taille
-objet tambour-de-poing : arme commun couches 0 ultime 1 genre masse
-objet marteau-ampli : arme rare couches 1 degats 3 genre masse
-objet lame-de-cable : arme rare couches 1 dash 1 genre estoc
-objet fendoir-hurlant : arme legendaire couches 2 degats 3 genre estoc
+objet hache-rouillee : arme commun degats 1 genre taille
+objet tambour-de-poing : arme commun ultime 1 genre masse
+objet marteau-ampli : arme rare degats 3 genre masse
+objet lame-de-cable : arme rare dash 1 genre estoc
+objet fendoir-hurlant : arme legendaire degats 3 genre estoc
 
-objet cotte-de-fil : armure commun couches 0
-objet plastron-de-tole : armure commun couches 0 dash 0.5
-objet cuirasse-a-rivets : armure rare couches 1 degats 3
-objet armure-des-choeurs : armure legendaire couches 2 ultime 2
+objet cotte-de-fil : armure commun
+objet plastron-de-tole : armure commun dash 0.5
+objet cuirasse-a-rivets : armure rare degats 3
+objet armure-des-choeurs : armure legendaire ultime 2
 
-objet jeton-de-cuivre : talisman commun couches 0
-objet dent-de-loup : talisman commun couches 0 degats 1
-objet rune-felee : talisman commun couches 0 ultime 1
-objet corne-de-signal : talisman rare couches 1 dash 0.5
-objet os-grave : talisman rare couches 1 ultime 1
-objet crane-a-lampes : talisman legendaire couches 2 degats 3
+objet jeton-de-cuivre : talisman commun
+objet dent-de-loup : talisman commun degats 1
+objet rune-felee : talisman commun ultime 1
+objet corne-de-signal : talisman rare dash 0.5
+objet os-grave : talisman rare ultime 1
+objet crane-a-lampes : talisman legendaire degats 3

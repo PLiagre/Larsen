@@ -214,7 +214,7 @@ namespace Larsen.Captures
                 s.heros.Gestes.Actualiser(0);
 
                 VerifierLAttaqueDuReglage(s.heros.reglages, attaque, arme);
-                VerifierLaTrace(effets, s.heros.reglages, arme);
+                VerifierLaTrace(effets, s.heros.reglages, attaque, arme);
                 foreach (var (quoi, point) in ScenarioOrgues.PointsDuHeros(s)) ScenarioAmbiance.VerifierQueCelaSeVoit(camera, quoi, point);
                 ScenarioAmbiance.VerifierQueCelaSeVoit(camera, "la pointe de la trace", s.heros.transform.position + vers * effets.RayonDeLaTrace);
             }
@@ -263,37 +263,39 @@ namespace Larsen.Captures
             return -1;
         }
 
-        // L'attaque partie avec `arme` portée est celle du réglage du héros : sans genre, ses trois durées, sa portée, son
-        // demi-angle, ses dégâts, et elle enchaîne.
+        // L'attaque partie avec `arme` portée est un coup de la suite du réglage du héros, celui de son rang : sans genre,
+        // ses trois durées, sa portée, son demi-angle, ses dégâts, et elle enchaîne.
         static void VerifierLAttaqueDuReglage(ReglagesDuHeros r, AttaqueDuHeros a, Objet arme)
         {
             string avec = "avec « " + arme.Nom + " »";
             if (a.genre != null) throw new InvalidOperationException("l'attaque " + avec + " porte le genre « " + a.genre.Nom + " »");
+            if (a.duDash) throw new InvalidOperationException("l'attaque " + avec + " est le coup de dash, pas un coup de la suite");
+            var c = AttaqueDuHeros.DeLaSuite(r, a.rang);
             var ecarts = new List<string>();
-            if (a.elan != r.dureeDeLElan) ecarts.Add("élan " + a.elan + " au lieu de " + r.dureeDeLElan);
-            if (a.coup != r.dureeDuCoup) ecarts.Add("coup " + a.coup + " au lieu de " + r.dureeDuCoup);
-            if (a.recuperation != r.dureeDeLaRecuperation) ecarts.Add("récupération " + a.recuperation + " au lieu de " + r.dureeDeLaRecuperation);
-            if (a.portee != r.porteeDuCoup) ecarts.Add("portée " + a.portee + " au lieu de " + r.porteeDuCoup);
-            if (a.demiAngle != r.demiAngleDuCoup) ecarts.Add("demi-angle " + a.demiAngle + " au lieu de " + r.demiAngleDuCoup);
-            if (a.degats != r.degatsDuCoup) ecarts.Add("dégâts " + a.degats + " au lieu de " + r.degatsDuCoup);
+            if (a.elan != c.elan) ecarts.Add("élan " + a.elan + " au lieu de " + c.elan);
+            if (a.coup != c.coup) ecarts.Add("coup " + a.coup + " au lieu de " + c.coup);
+            if (a.recuperation != c.recuperation) ecarts.Add("récupération " + a.recuperation + " au lieu de " + c.recuperation);
+            if (a.portee != c.portee) ecarts.Add("portée " + a.portee + " au lieu de " + c.portee);
+            if (a.demiAngle != c.demiAngle) ecarts.Add("demi-angle " + a.demiAngle + " au lieu de " + c.demiAngle);
+            if (a.degats != c.degats) ecarts.Add("dégâts " + a.degats + " au lieu de " + c.degats);
             if (!a.enchaine) ecarts.Add("elle n'enchaîne pas");
-            if (ecarts.Count > 0) throw new InvalidOperationException("l'attaque " + avec + " n'est pas celle du réglage : " + string.Join(", ", ecarts));
+            if (ecarts.Count > 0) throw new InvalidOperationException("l'attaque " + avec + " n'est pas le coup " + a.rang + " de la suite du réglage : " + string.Join(", ", ecarts));
         }
 
-        // La trace du coup se voit, entière : le rayon de la portée du réglage, plafonné, et son demi-angle.
-        static void VerifierLaTrace(EffetsDuHeros effets, ReglagesDuHeros r, Objet arme)
+        // La trace du coup `a` se voit, entière : le rayon de sa portée, plafonné, et son demi-angle.
+        static void VerifierLaTrace(EffetsDuHeros effets, ReglagesDuHeros r, AttaqueDuHeros a, Objet arme)
         {
             string avec = "avec « " + arme.Nom + " »";
             if (!effets.TraceVisible) throw new InvalidOperationException("la trace du coup " + avec + " ne se voit pas");
             if (effets.RenduDeLaTrace == null || !effets.RenduDeLaTrace.enabled || effets.MaillageDeLaTrace == null || effets.MaillageDeLaTrace.vertexCount < 2)
                 throw new InvalidOperationException("la trace du coup " + avec + " n'a ni rendu ni maillage");
-            float rayon = EffetsDuHeros.RayonDessine(r.porteeDuCoup, r);
+            float rayon = EffetsDuHeros.RayonDessine(a.portee, r);
             if (Mathf.Abs(effets.RayonDeLaTrace - rayon) > TOLERANCE_M)
                 throw new InvalidOperationException("la trace du coup " + avec + " est dessinée sur " + effets.RayonDeLaTrace + " m au lieu de " + rayon + " m");
             var sommets = effets.MaillageDeLaTrace.vertices;
             float angle = sommets.Skip(1).Max(p => Vector3.Angle(Vector3.forward, p));
-            if (Mathf.Abs(angle - r.demiAngleDuCoup) > TOLERANCE_DE_L_ANGLE)
-                throw new InvalidOperationException("la trace du coup " + avec + " s'ouvre sur " + angle + "° de part et d'autre au lieu de " + r.demiAngleDuCoup + "°");
+            if (Mathf.Abs(angle - a.demiAngle) > TOLERANCE_DE_L_ANGLE)
+                throw new InvalidOperationException("la trace du coup " + avec + " s'ouvre sur " + angle + "° de part et d'autre au lieu de " + a.demiAngle + "°");
         }
 
         static void Nettoyer()

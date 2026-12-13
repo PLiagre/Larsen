@@ -34,7 +34,7 @@ namespace Larsen.Captures
             var vers = PlacerLeMannequin(camera, controle, mannequin);
 
             if (!controle.Commander(ActionDuHeros.Attaque, vers)) throw new InvalidOperationException("l'attaque ne part pas");
-            PorterLeCoup(controle, CoupRendu.Attaque, controle.reglages.impactDeLAttaque, "l'attaque");
+            PorterLeCoup(controle, CoupRendu.Attaque, controle.LigneDe(CoupRendu.Attaque), "l'attaque");
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
             VerifierQueLEclatReste(controle, "l'attaque");
@@ -64,8 +64,9 @@ namespace Larsen.Captures
             FinirLeGeste(controle);
             var vers = PlacerLeMannequin(camera, controle, mannequin);
 
-            // Les trois éclats grandissent de l'attaque à l'ultime : sinon la photo ne prouve rien.
-            float attaque = TailleDeLEclat(r, r.impactDeLAttaque);
+            // Les trois éclats grandissent de l'attaque (son premier coup, celui de la photo) à l'ultime : sinon la photo ne
+            // prouve rien.
+            float attaque = TailleDeLEclat(r, AttaqueDuHeros.DeLaSuite(r, 0).impact);
             float speciale = TailleDeLEclat(r, r.impactDeLaSpeciale);
             float ultime = TailleDeLEclat(r, r.impactDeLUltime);
             if (!(ultime > speciale && speciale > attaque))
@@ -132,7 +133,7 @@ namespace Larsen.Captures
         static Vector2 PlacerLeMannequin(Camera camera, ControleDuHeros controle, Mannequin mannequin)
         {
             var vers = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
-            mannequin.transform.position = controle.transform.position + vers * (PART_DE_LA_PORTEE * controle.reglages.porteeDuCoup);
+            mannequin.transform.position = controle.transform.position + vers * (PART_DE_LA_PORTEE * AttaqueDuHeros.DeLaSuite(controle.reglages, 0).portee);
             Physics.SyncTransforms();
             return new Vector2(vers.x, vers.z);
         }

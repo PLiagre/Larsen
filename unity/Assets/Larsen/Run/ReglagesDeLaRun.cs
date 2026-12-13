@@ -3,11 +3,12 @@ using UnityEngine;
 namespace Larsen
 {
     // Les chiffres de la run à l'écran : le compteur de la bourse à droite des cases de l'équipement, la note qui sonne
-    // quand la bourse gagne, les mots qui se lisent au-dessus des portes, l'étal de la halte, les pierres des contraintes
-    // devant le cercle et la borne des lieux. Aucun n'a de valeur dans le code : ils vivent
-    // dans `ReglagesDeLaRun.asset`, et un champ à 0 veut dire « non réglé ». Ce que gagne la bourse vit dans le fichier de
-    // run, lu par le cœur. Les distances sont en mètres, les tailles d'écran en pixels, les tailles de texte en points, la
-    // note en hertz.
+    // quand la bourse gagne, les mots qui se lisent au-dessus des portes, l'étal de la halte avec le feu et la veilleuse qui
+    // le tiennent, les pierres des contraintes devant le cercle, la borne des lieux et le voile du passage d'une porte. Aucun
+    // n'a de valeur dans le code : ils vivent dans `ReglagesDeLaRun.asset`, et un champ à 0 veut dire « non réglé ». Ce que
+    // gagne la bourse vit dans le fichier de run, lu par le cœur. Les distances sont en mètres, les tailles d'écran en pixels,
+    // les tailles de texte en points, la note en hertz, les durées du voile en temps de combat, le regard de la veilleuse en
+    // degrés par seconde de l'horloge audio.
     [CreateAssetMenu(menuName = "Larsen/Réglages de la run", fileName = "ReglagesDeLaRun")]
     public sealed class ReglagesDeLaRun : ScriptableObject
     {
@@ -60,6 +61,16 @@ namespace Larsen
         public float debordDuPlateau;
         [Tooltip("la couleur du plateau : froide et sombre, jamais celle du danger")]
         public Color couleurDuPlateau;
+        [Tooltip("m : du milieu de l'étal au feu de la veilleuse, vers les portes")]
+        public float reculDuFeu;
+        [Tooltip("m : du feu à la veilleuse, à gauche pour qui regarde les portes")]
+        public float ecartDeLaVeilleuse;
+        [Tooltip("l'intensité de la lumière du feu de la veilleuse : posé sur le sol jouable, il éclaire moins qu'un feu du décor, pour que la zone du danger tranche encore sous lui")]
+        public float intensiteDuFeuDeLaVeilleuse;
+        [Tooltip("degrés par seconde de l'horloge audio : la vitesse à laquelle la veilleuse se tourne")]
+        public float vitesseDuRegard;
+        [Tooltip("m : à plat, en deçà de cette distance du héros, la veilleuse le regarde ; au-delà, elle regarde son feu")]
+        public float distanceDuRegard;
 
         [Header("Les pierres des contraintes")]
         [Tooltip("m : de la place de départ du héros au milieu du rang des pierres, à l'opposé des portes")]
@@ -112,5 +123,13 @@ namespace Larsen
         public float dureeDeLaNoteDeLaBorne;
         [Tooltip("part de la pleine échelle : le volume de la note de la borne")]
         public float volumeDeLaNoteDeLaBorne;
+
+        [Header("Le voile du passage")]
+        [Tooltip("temps de combat : de la porte franchie au plus noir, où la salle change")]
+        public float tempsDeFermeture;
+        [Tooltip("temps de combat : du plus noir au voile levé")]
+        public float tempsDOuverture;
+        [Tooltip("la couleur du voile au plus noir : froide et sombre, opaque, jamais celle du danger")]
+        public Color couleurDuVoile;
     }
 }

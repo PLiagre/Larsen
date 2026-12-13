@@ -299,7 +299,13 @@ namespace Larsen.Captures
 
             // Des ennemis de la première tombent jusqu'à ce qu'il en reste assez peu : la deuxième entre aussitôt.
             var deuxieme = salle.Donnees.Vagues[1];
-            while (salle.EnnemisVivants > deuxieme.EnnemisRestants) Abattre(salle.Ennemis[0], controle);
+            while (salle.EnnemisVivants > deuxieme.EnnemisRestants)
+            {
+                // Un ennemi encore dans la neige ne se touche pas : seuls ceux qui en sont sortis tombent.
+                var cible = salle.Ennemis.FirstOrDefault(e => e.Touchable);
+                if (cible == null) throw new InvalidOperationException("aucun ennemi de la première vague ne se touche : elle est encore dans la neige");
+                Abattre(cible, controle);
+            }
             int restes = salle.EnnemisVivants;
             source.TempsDsp = horloge.Depart + (tempsDeLaPremiere + 1) * duree;
             yield return null;
@@ -372,7 +378,10 @@ namespace Larsen.Captures
 
             // Tout ce qui vit tombe, image après image : les vagues qui restent entrent, puis tombent à leur tour. La porte
             // reste fermée tant qu'un ennemi vit ou qu'une vague n'est pas partie.
-            for (int tour = 0; tour < salle.NombreDeVagues + 2 && salle.Etat == EtatDeLaSalle.Combat; tour++)
+            // Un ennemi encore dans la neige ne se touche pas : chaque vague peut demander, en plus de son temps, ceux de sa
+            // sortie.
+            int neige = salle.catalogue.types.Max(t => t.tempsDeLaMarque + t.tempsDeLaSortie);
+            for (int tour = 0; tour < salle.NombreDeVagues * (1 + neige) + 2 && salle.Etat == EtatDeLaSalle.Combat; tour++)
             {
                 if (porte.Ouverte) throw new InvalidOperationException("la porte s'ouvre alors que la salle est en combat");
                 foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi, controle);
@@ -383,13 +392,20 @@ namespace Larsen.Captures
 
             if (salle.Etat != EtatDeLaSalle.Nettoyee) throw new InvalidOperationException("tous les ennemis tombés, la salle n'est pas nettoyée : " + salle.Etat);
             if (salle.VaguesParties != salle.NombreDeVagues) throw new InvalidOperationException("la salle est nettoyée sans que toutes ses vagues soient parties");
-            if (!porte.Ouverte || porte.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled) || porte.GetComponent<Collider>().enabled) throw new InvalidOperationException("la porte ne s'est pas ouverte : un rendu de la porte, son modèle compris, est allumé, ou son corps l'est");
-            // Les corps des derniers tombés restent à terre leur temps, sur l'horloge audio : elle avance jusqu'à leur départ.
-            temps = Math.Floor(temps) + salle.catalogue.types.Max(t => t.tempsDuCorpsATerre) + 1;
+            // Son corps s'ouvre à l'image du nettoyage ; elle, elle s'efface ensuite, sur l'horloge audio.
+            if (!porte.Ouverte || porte.GetComponent<Collider>().enabled) throw new InvalidOperationException("la porte ne s'est pas ouverte : son corps arrête encore le héros");
+            if (!porte.EnEffacement) throw new InvalidOperationException("la porte ouverte ne s'efface pas en un temps");
+            // Les corps des derniers tombés restent à terre leur temps, sur l'horloge audio : elle avance jusqu'à leur départ,
+            // et au moins jusqu'à la fin de l'effacement de la porte.
+            double apresLEffacement = temps + salle.reglages.tempsDOuvertureDeLaPorte + 1;
+            temps = Math.Max(Math.Floor(temps) + salle.catalogue.types.Max(t => t.tempsDuCorpsATerre) + 1, apresLEffacement);
             source.TempsDsp = horloge.Depart + temps * duree;
             camera.transform.position = -camera.transform.forward * DISTANCE_DE_L_ARENE_M;
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
+
+            if (porte.EnEffacement || porte.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled))
+                throw new InvalidOperationException("la porte ne s'est pas effacée : un rendu de la porte, son modèle compris, est encore allumé après son temps");
 
             if (Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length != 0)
                 throw new InvalidOperationException("un ennemi tombé reste dans la salle nettoyée");

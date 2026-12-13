@@ -8,26 +8,37 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Garde la section « Le décor du Studio » de docs/REGLES.md et l'asset des réglages du décor
-    // (`ReglagesDuDecor.asset`, lu par l'habilleur du Studio au lancement).
-    //   - La sous-section « Les réglages du décor » a une ligne par champ chiffré de l'asset, `placesDesPiliers` case
-    //     par case (`placesDesPiliers[0].x`, `placesDesPiliers[0].y`). Un champ de l'asset sans ligne, une ligne qui
-    //     parle d'un champ qui n'existe pas et une valeur qui diffère sont des fautes.
-    //   - Le côté et l'épaisseur du socle, le côté et la hauteur d'un pilier sont tous réglés : aucun n'est à 0. Les
-    //     coordonnées des piliers sont des points du sol, que 0 ou une valeur négative règle aussi.
-    //   - La liste des piliers existe et a au moins une place : sans elle, le décor n'aurait rien à poser.
-    // La comparaison, le contrôle des champs positifs et celui de la liste sont des fonctions prouvées sur le vrai
-    // tableau dont une valeur est changée ou une ligne retirée, et sur une copie de l'asset altérée : le contrôle sait
-    // échouer.
+    // Garde la section « Le décor du Studio » de docs/REGLES.md et les deux assets qui la règlent : les réglages du décor
+    // (`ReglagesDuDecor.asset`, lu par l'habilleur du Studio au lancement) et le décor des salles
+    // (`DecorDesSalles.asset`, lu par le poseur du décor).
+    //   - La sous-section « Les réglages du décor » a une ligne par champ chiffré de l'asset. Un champ de l'asset sans
+    //     ligne, une ligne qui parle d'un champ qui n'existe pas et une valeur qui diffère sont des fautes.
+    //   - Le côté et l'épaisseur du socle sont réglés : aucun n'est à 0.
+    //   - La sous-section « Le décor des salles » a une ligne par champ chiffré du décor des salles : les plafonds, la
+    //     lumière d'un feu, et le côté et la hauteur de chaque gabarit (`gabarits[<clé>].cote`, `gabarits[<clé>].hauteur`).
+    //     Les places ne sont pas dans le tableau. Mêmes fautes ; aucun plafond, aucune lumière ni aucune dimension de
+    //     gabarit n'est à 0.
+    // La comparaison et le contrôle des champs positifs sont des fonctions prouvées sur le vrai tableau dont une valeur
+    // est changée ou une ligne retirée, et sur une copie de l'asset altérée : le contrôle sait échouer.
     public class ReglagesDuDecorTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset";
 
         const string TITRE_DE_LA_SECTION = "## Le décor du Studio";
         const string TITRE_DES_REGLAGES = "### Les réglages du décor";
+        const string TITRE_DU_DECOR_DES_SALLES = "### Le décor des salles";
 
         // Les champs qui règlent une taille : chacun doit être strictement positif.
-        static readonly string[] CHAMPS_POSITIFS = { "coteDuSocle", "epaisseurDuSocle", "coteDUnPilier", "hauteurDUnPilier" };
+        static readonly string[] CHAMPS_POSITIFS = { "coteDuSocle", "epaisseurDuSocle" };
+
+        // Les champs chiffrés du décor des salles que le tableau doit porter : chacun est strictement positif.
+        static readonly string[] CHAMPS_DU_DECOR_DES_SALLES =
+        {
+            "decorsParSalleAuPlus", "feuxParSalleAuPlus", "porteeDUnFeu", "intensiteDUnFeu", "hauteurDeLaLumiereDUnFeu",
+            "gabarits[decor:tertre].cote", "gabarits[decor:tertre].hauteur",
+            "gabarits[decor:feu-funeraire].cote", "gabarits[decor:feu-funeraire].hauteur",
+            "gabarits[decor:pilier-ampli].cote", "gabarits[decor:pilier-ampli].hauteur",
+        };
 
         readonly List<Object> aDetruire = new List<Object>();
 
@@ -50,15 +61,25 @@ namespace Larsen.Tests
         static string CheminDesRegles => Path.Combine(Application.dataPath, "..", "..", "docs", "REGLES.md");
 
         // Le texte de la sous-section des réglages, lue dans docs/REGLES.md.
-        static string SousSectionLivree()
+        static string SousSectionLivree() => SousSectionLivree(TITRE_DES_REGLAGES);
+
+        // Le texte de la sous-section de titre `titre` de la section du décor, lue dans docs/REGLES.md.
+        static string SousSectionLivree(string titre)
         {
             string chemin = CheminDesRegles;
             Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
             string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DE_LA_SECTION);
             Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DE_LA_SECTION + " »");
-            string sousSection = ReglesDuHerosTests.SousSection(section, TITRE_DES_REGLAGES);
-            Assert.That(sousSection, Is.Not.Null, "la section « Le décor du Studio » n'a pas de sous-section « " + TITRE_DES_REGLAGES + " »");
+            string sousSection = ReglesDuHerosTests.SousSection(section, titre);
+            Assert.That(sousSection, Is.Not.Null, "la section « Le décor du Studio » n'a pas de sous-section « " + titre + " »");
             return sousSection;
+        }
+
+        DecorDesSalles CopieDuDecorDesSalles()
+        {
+            var copie = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+            aDetruire.Add(copie);
+            return copie;
         }
 
         ReglagesDuDecor Copie()
@@ -82,8 +103,8 @@ namespace Larsen.Tests
         }
 
         [TestCase("coteDuSocle", "9 m", TestName = "UneValeurFausseDuSocleEstVue")]
-        [TestCase("placesDesPiliers[2].x", "6 m", TestName = "UneCoordonneeFausseDUnPilierEstVue")]
-        [TestCase("placesDesPiliers[0].y", "beaucoup", TestName = "UneValeurSansNombreEstVue")]
+        [TestCase("epaisseurDuSocle", "0,8 m", TestName = "UneEpaisseurFausseDuSocleEstVue")]
+        [TestCase("coteDuSocle", "beaucoup", TestName = "UneValeurSansNombreEstVue")]
         public void UneValeurFausseDuTableauEstVue(string champ, string valeur)
         {
             var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree());
@@ -94,8 +115,8 @@ namespace Larsen.Tests
             Assert.That(fautes[0], Does.StartWith(champ + " :"));
         }
 
-        [TestCase("hauteurDUnPilier")]
-        [TestCase("placesDesPiliers[3].x")]
+        [TestCase("coteDuSocle")]
+        [TestCase("epaisseurDuSocle")]
         public void UneLigneRetireeDuTableauEstVue(string champ)
         {
             var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree());
@@ -109,10 +130,10 @@ namespace Larsen.Tests
         public void UneLigneQueLAssetNAPasEstVue()
         {
             var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree());
-            tableau.Add("placesDesPiliers[9].x", "1 m");
+            tableau.Add("hauteurDuSocle", "1 m");
             var fautes = ReglesDuHerosTests.Fautes(tableau, Champs(ReglagesLivres()));
             Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
-            Assert.That(fautes[0], Does.StartWith("placesDesPiliers[9].x :"));
+            Assert.That(fautes[0], Does.StartWith("hauteurDuSocle :"));
         }
 
         [Test]
@@ -121,22 +142,11 @@ namespace Larsen.Tests
             var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree());
             var reglages = Copie();
             reglages.epaisseurDuSocle += 0.1f;
-            reglages.placesDesPiliers[1].y += 1f;
+            reglages.coteDuSocle += 1f;
             var fautes = ReglesDuHerosTests.Fautes(tableau, Champs(reglages));
             Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
             Assert.That(fautes, Has.Some.StartWith("epaisseurDuSocle :"));
-            Assert.That(fautes, Has.Some.StartWith("placesDesPiliers[1].y :"));
-        }
-
-        [Test]
-        public void UnePlaceDeTropDansLAssetEstVue()
-        {
-            var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree());
-            var reglages = Copie();
-            reglages.placesDesPiliers = reglages.placesDesPiliers.Append(new Vector2(0f, 12f)).ToArray();
-            var fautes = ReglesDuHerosTests.Fautes(tableau, Champs(reglages));
-            Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
-            Assert.That(fautes, Has.All.Contains("placesDesPiliers[" + (reglages.placesDesPiliers.Length - 1) + "]"));
+            Assert.That(fautes, Has.Some.StartWith("coteDuSocle :"));
         }
 
         [Test]
@@ -155,51 +165,128 @@ namespace Larsen.Tests
         {
             var reglages = Copie();
             reglages.coteDuSocle = 0f;
-            reglages.hauteurDUnPilier = -1f;
-            Assert.That(NonRegles(reglages), Is.EquivalentTo(new[] { "coteDuSocle", "hauteurDUnPilier" }));
+            reglages.epaisseurDuSocle = -1f;
+            Assert.That(NonRegles(reglages), Is.EquivalentTo(new[] { "coteDuSocle", "epaisseurDuSocle" }));
+        }
+
+        // ----- le décor des salles -----
+
+        // Rouge d'abord : le tableau du décor des salles est égal à l'asset, et chaque champ attendu y est lu.
+        [Test]
+        public void LeTableauDuDecorDesSallesEstEgalALAsset()
+        {
+            var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree(TITRE_DU_DECOR_DES_SALLES));
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la sous-section « Le décor des salles » : le contrôle ne prouve rien");
+
+            var champs = ChampsDuDecorDesSalles(DecorDesSallesTests.DecorLivre());
+            Assert.That(champs.Select(c => c.champ), Is.SupersetOf(CHAMPS_DU_DECOR_DES_SALLES), "un champ du décor des salles n'est pas relevé : le contrôle ne prouve rien");
+
+            var fautes = ReglesDuHerosTests.Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau du décor des salles de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Les champs chiffrés ne sont comptés qu'une fois : la lecture générale ignore les tableaux de classes, et chaque
+        // gabarit n'est lu que par `ChampsDuDecorDesSalles`.
+        [Test]
+        public void ChaqueChampDuDecorDesSallesEstLuUneSeuleFois()
+        {
+            var noms = ChampsDuDecorDesSalles(DecorDesSallesTests.DecorLivre()).Select(c => c.champ).ToList();
+            Assert.That(noms, Is.Unique);
+            Assert.That(noms, Is.EquivalentTo(CHAMPS_DU_DECOR_DES_SALLES));
+        }
+
+        [TestCase("decorsParSalleAuPlus", "20", TestName = "UnPlafondFauxDuDecorDesSallesEstVu")]
+        [TestCase("gabarits[decor:tertre].cote", "9 m", TestName = "UneCoteFausseDeGabaritEstVue")]
+        [TestCase("porteeDUnFeu", "beaucoup", TestName = "UneValeurSansNombreDuDecorDesSallesEstVue")]
+        public void UneValeurFausseDuTableauDuDecorDesSallesEstVue(string champ, string valeur)
+        {
+            var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree(TITRE_DU_DECOR_DES_SALLES));
+            Assert.That(tableau.ContainsKey(champ), Is.True, "la ligne `" + champ + "` manque au tableau : le test ne prouve rien");
+            tableau[champ] = valeur;
+            var fautes = ReglesDuHerosTests.Fautes(tableau, ChampsDuDecorDesSalles(DecorDesSallesTests.DecorLivre()));
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith(champ + " :"));
+        }
+
+        [TestCase("gabarits[decor:feu-funeraire].hauteur")]
+        [TestCase("intensiteDUnFeu")]
+        public void UneLigneRetireeDuTableauDuDecorDesSallesEstVue(string champ)
+        {
+            var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree(TITRE_DU_DECOR_DES_SALLES));
+            Assert.That(tableau.Remove(champ), Is.True, "la ligne `" + champ + "` manque au tableau : le test ne prouve rien");
+            var fautes = ReglesDuHerosTests.Fautes(tableau, ChampsDuDecorDesSalles(DecorDesSallesTests.DecorLivre()));
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith(champ + " :"));
         }
 
         [Test]
-        public void LaListeDesPiliersNEstPasVide()
+        public void UneLigneQueLeDecorDesSallesNAPasEstVue()
         {
-            var faute = FauteDesPiliers(ReglagesLivres());
-            Assert.That(faute, Is.Null, faute);
+            var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree(TITRE_DU_DECOR_DES_SALLES));
+            tableau.Add("gabarits[decor:torche].cote", "1 m");
+            var fautes = ReglesDuHerosTests.Fautes(tableau, ChampsDuDecorDesSalles(DecorDesSallesTests.DecorLivre()));
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("gabarits[decor:torche].cote :"));
         }
 
         [Test]
-        public void UneListeDePiliersVideOuAbsenteEstVue()
+        public void UneValeurDeLAssetDuDecorDesSallesChangeeEstVue()
         {
-            var reglages = Copie();
-            reglages.placesDesPiliers = new Vector2[0];
-            Assert.That(FauteDesPiliers(reglages), Is.Not.Null, "une liste vide passe le contrôle");
-            reglages.placesDesPiliers = null;
-            Assert.That(FauteDesPiliers(reglages), Is.Not.Null, "une liste absente passe le contrôle");
+            var tableau = ReglesDuHerosTests.Tableau(SousSectionLivree(TITRE_DU_DECOR_DES_SALLES));
+            var decor = CopieDuDecorDesSalles();
+            decor.intensiteDUnFeu += 1f;
+            decor.GabaritDe("decor:pilier-ampli").hauteur += 1f;
+            var fautes = ReglesDuHerosTests.Fautes(tableau, ChampsDuDecorDesSalles(decor));
+            Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
+            Assert.That(fautes, Has.Some.StartWith("intensiteDUnFeu :"));
+            Assert.That(fautes, Has.Some.StartWith("gabarits[decor:pilier-ampli].hauteur :"));
+        }
+
+        [Test]
+        public void AucunChampDuDecorDesSallesNEstLaisseAZero()
+        {
+            var decor = DecorDesSallesTests.DecorLivre();
+            Assert.That(ChampsDuDecorDesSalles(decor).Select(c => c.champ), Is.SupersetOf(CHAMPS_DU_DECOR_DES_SALLES), "un champ du décor des salles n'est pas relevé : le contrôle ne prouve rien");
+            var nonRegles = NonReglesDuDecorDesSalles(decor);
+            Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
+        }
+
+        [Test]
+        public void UnChampDuDecorDesSallesANulEstVu()
+        {
+            var decor = CopieDuDecorDesSalles();
+            decor.GabaritDe("decor:tertre").cote = 0f;
+            decor.GabaritDe("decor:pilier-ampli").hauteur = 0f;
+            decor.feuxParSalleAuPlus = 0;
+            Assert.That(NonReglesDuDecorDesSalles(decor), Is.EquivalentTo(new[] { "gabarits[decor:tertre].cote", "gabarits[decor:pilier-ampli].hauteur", "feuxParSalleAuPlus" }));
         }
 
         // ----- la lecture -----
 
-        // Les champs chiffrés de l'asset : ceux que la lecture générale connaît, plus chaque place de pilier en `.x`
-        // et `.y` (un tableau de `Vector2` n'est pas lu par `ChampsChiffres`).
-        static List<(string champ, float valeur)> Champs(ReglagesDuDecor reglages)
-        {
-            var champs = ReglesDuHerosTests.ChampsChiffres(reglages);
-            var places = reglages.placesDesPiliers ?? new Vector2[0];
-            for (int i = 0; i < places.Length; i++)
-            {
-                champs.Add(("placesDesPiliers[" + i + "].x", places[i].x));
-                champs.Add(("placesDesPiliers[" + i + "].y", places[i].y));
-            }
-            return champs;
-        }
+        // Les champs chiffrés de l'asset, tels que la lecture générale les connaît.
+        static List<(string champ, float valeur)> Champs(ReglagesDuDecor reglages) => ReglesDuHerosTests.ChampsChiffres(reglages);
 
         // Les champs de taille qui ne sont pas strictement positifs.
         static List<string> NonRegles(ReglagesDuDecor reglages) =>
             Champs(reglages).Where(c => CHAMPS_POSITIFS.Contains(c.champ) && !(c.valeur > 0)).Select(c => c.champ).ToList();
 
-        // La faute de la liste des piliers, ou null si elle a au moins une place.
-        static string FauteDesPiliers(ReglagesDuDecor reglages) =>
-            reglages.placesDesPiliers == null || reglages.placesDesPiliers.Length == 0
-                ? "la liste `placesDesPiliers` est vide ou absente : le décor n'aurait aucun pilier à poser"
-                : null;
+        // Les champs chiffrés du décor des salles : ceux que la lecture générale connaît (les plafonds et la lumière d'un
+        // feu ; elle ignore les tableaux de classes, `salles` et `gabarits`), puis le côté et la hauteur de chaque gabarit,
+        // nommés `gabarits[<clé>].cote` et `gabarits[<clé>].hauteur`.
+        static List<(string champ, float valeur)> ChampsDuDecorDesSalles(DecorDesSalles decor)
+        {
+            var champs = ReglesDuHerosTests.ChampsChiffres(decor);
+            foreach (var gabarit in decor.gabarits ?? new GabaritDUneCle[0])
+            {
+                if (gabarit == null) continue;
+                champs.Add(("gabarits[" + gabarit.cle + "].cote", gabarit.cote));
+                champs.Add(("gabarits[" + gabarit.cle + "].hauteur", gabarit.hauteur));
+            }
+            return champs;
+        }
+
+        // Les champs du décor des salles qui ne sont pas strictement positifs.
+        static List<string> NonReglesDuDecorDesSalles(DecorDesSalles decor) =>
+            ChampsDuDecorDesSalles(decor).Where(c => !(c.valeur > 0)).Select(c => c.champ).ToList();
     }
 }

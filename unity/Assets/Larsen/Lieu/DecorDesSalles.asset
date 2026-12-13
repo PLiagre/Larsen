@@ -1,0 +1,588 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48647e8b0f944688aa8bf5099b9a0322, type: 3}
+  m_Name: DecorDesSalles
+  m_EditorClassIdentifier:
+  salles:
+  - salle: depart
+    places:
+    - cle: decor:tertre
+      x: 9
+      z: 14
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 15
+      z: 15
+      angle: 25
+      taille: 1.1
+    - cle: decor:tertre
+      x: 14
+      z: 9.5
+      angle: 10
+      taille: 0.9
+    - cle: decor:feu-funeraire
+      x: 12.5
+      z: 11.5
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 11
+      z: 13.5
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 16.5
+      z: 12
+      angle: 15
+      taille: 1
+  - salle: serie-1-salle-1
+    places:
+    - cle: decor:tertre
+      x: -8
+      z: 14
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: -12.5
+      z: 16
+      angle: 20
+      taille: 1.2
+    - cle: decor:pilier-ampli
+      x: 7.5
+      z: 13
+      angle: 10
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 9.5
+      z: 13.5
+      angle: -15
+      taille: 0.9
+    - cle: decor:feu-funeraire
+      x: 13
+      z: 8
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 15
+      z: -4
+      angle: 0
+      taille: 1
+  - salle: serie-1-salle-2
+    places:
+    - cle: decor:pilier-ampli
+      x: 13
+      z: -6
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 13
+      z: -2.5
+      angle: 25
+      taille: 1.1
+    - cle: decor:pilier-ampli
+      x: 13
+      z: 1
+      angle: -10
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 12.5
+      z: 5
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: -16
+      z: -4
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: -4
+      z: -16
+      angle: 0
+      taille: 0.9
+  - salle: serie-1-salle-3
+    places:
+    - cle: decor:tertre
+      x: 0
+      z: 15
+      angle: 0
+      taille: 1.2
+    - cle: decor:tertre
+      x: 6
+      z: 16
+      angle: 40
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: -7
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 7
+      z: 12.5
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 14
+      z: 14
+      angle: 45
+      taille: 1.2
+    - cle: decor:tertre
+      x: -16
+      z: 8
+      angle: 0
+      taille: 0.8
+  - salle: serie-1-salle-4
+    places:
+    - cle: decor:pilier-ampli
+      x: -9
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: -6.5
+      z: 13.5
+      angle: 12
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: -3.5
+      z: 14.5
+      angle: -8
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 0
+      z: 15
+      angle: 5
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 13
+      z: -9
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 14
+      z: -13
+      angle: 30
+      taille: 1.1
+    - cle: decor:tertre
+      x: -15
+      z: -15
+      angle: 0
+      taille: 1
+  - salle: serie-2-salle-1
+    places:
+    - cle: decor:tertre
+      x: 13
+      z: 4
+      angle: 0
+      taille: 1.1
+    - cle: decor:tertre
+      x: 14
+      z: -3
+      angle: 60
+      taille: 1
+    - cle: decor:tertre
+      x: 13.5
+      z: -10
+      angle: 0
+      taille: 1.2
+    - cle: decor:feu-funeraire
+      x: 12.5
+      z: 0.5
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 12.5
+      z: 13
+      angle: 0
+      taille: 1.1
+    - cle: decor:tertre
+      x: -5
+      z: -16
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 5
+      z: -16
+      angle: 15
+      taille: 0.8
+  - salle: serie-2-salle-2
+    places:
+    - cle: decor:feu-funeraire
+      x: -12
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 12
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: -14
+      z: 15
+      angle: 30
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 14
+      z: 15
+      angle: -30
+      taille: 1
+    - cle: decor:tertre
+      x: 0
+      z: 16
+      angle: 0
+      taille: 1.2
+    - cle: decor:tertre
+      x: -16
+      z: 0
+      angle: 0
+      taille: 1
+  - salle: serie-2-salle-3
+    places:
+    - cle: decor:pilier-ampli
+      x: 13
+      z: 9
+      angle: 0
+      taille: 1.2
+    - cle: decor:pilier-ampli
+      x: 13
+      z: 5
+      angle: 20
+      taille: 0.8
+    - cle: decor:tertre
+      x: 16
+      z: 0
+      angle: 0
+      taille: 1.2
+    - cle: decor:feu-funeraire
+      x: 12.5
+      z: -5
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 13.5
+      z: -12
+      angle: 45
+      taille: 0.9
+    - cle: decor:tertre
+      x: -10
+      z: 15
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: -16
+      z: -10
+      angle: 0
+      taille: 1
+  - salle: serie-2-salle-4
+    places:
+    - cle: decor:tertre
+      x: -14
+      z: 14
+      angle: 0
+      taille: 1.2
+    - cle: decor:tertre
+      x: -9
+      z: 16
+      angle: 15
+      taille: 1
+    - cle: decor:tertre
+      x: 8
+      z: 15
+      angle: 0
+      taille: 1.1
+    - cle: decor:tertre
+      x: 14
+      z: 13
+      angle: 30
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 12.5
+      z: -2
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: -6
+      z: 12.5
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 0
+      z: -16
+      angle: 0
+      taille: 1
+  - salle: serie-3-salle-1
+    places:
+    - cle: decor:pilier-ampli
+      x: 12.5
+      z: 12.5
+      angle: 45
+      taille: 1.3
+    - cle: decor:pilier-ampli
+      x: 10
+      z: 14
+      angle: 20
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 13
+      z: 9
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 9
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 15
+      z: 0
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: -15.5
+      z: -5
+      angle: 0
+      taille: 1.1
+    - cle: decor:tertre
+      x: -15.5
+      z: 5
+      angle: 30
+      taille: 0.9
+  - salle: serie-3-salle-2
+    places:
+    - cle: decor:pilier-ampli
+      x: -12
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: -8
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 8
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 12
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 0
+      z: 14.5
+      angle: 0
+      taille: 1.2
+    - cle: decor:tertre
+      x: 15
+      z: -8
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: -8
+      z: -16
+      angle: 0
+      taille: 1
+  - salle: serie-3-salle-3
+    places:
+    - cle: decor:tertre
+      x: 13
+      z: 13
+      angle: 0
+      taille: 1.2
+    - cle: decor:feu-funeraire
+      x: 12.5
+      z: -12
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: -12
+      z: 12.5
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 13
+      z: 2
+      angle: 10
+      taille: 1.1
+    - cle: decor:pilier-ampli
+      x: 13
+      z: -3
+      angle: -10
+      taille: 1.1
+    - cle: decor:tertre
+      x: -16
+      z: -14
+      angle: 0
+      taille: 1.1
+    - cle: decor:tertre
+      x: 15.5
+      z: -15.5
+      angle: 20
+      taille: 0.9
+  - salle: serie-3-salle-4
+    places:
+    - cle: decor:pilier-ampli
+      x: 13
+      z: -12
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 13
+      z: -8
+      angle: 30
+      taille: 1.1
+    - cle: decor:pilier-ampli
+      x: 13
+      z: -4
+      angle: 0
+      taille: 1
+    - cle: decor:pilier-ampli
+      x: 13
+      z: 0
+      angle: -20
+      taille: 1.2
+    - cle: decor:pilier-ampli
+      x: 13
+      z: 4
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 13
+      z: 8
+      angle: 0
+      taille: 1
+    - cle: decor:feu-funeraire
+      x: 9
+      z: 13
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 13.5
+      z: 13.5
+      angle: 0
+      taille: 1.2
+    - cle: decor:tertre
+      x: -16
+      z: 16
+      angle: 0
+      taille: 1
+  - salle: halte
+    places:
+    - cle: decor:feu-funeraire
+      x: -6
+      z: 13
+      angle: 0
+      taille: 1.1
+    - cle: decor:feu-funeraire
+      x: 6
+      z: 13
+      angle: 0
+      taille: 1.1
+    - cle: decor:feu-funeraire
+      x: 13
+      z: 6
+      angle: 0
+      taille: 1.1
+    - cle: decor:tertre
+      x: -11
+      z: 14.5
+      angle: 0
+      taille: 1
+    - cle: decor:tertre
+      x: 11
+      z: 14.5
+      angle: 20
+      taille: 1
+    - cle: decor:tertre
+      x: 14
+      z: -6
+      angle: 0
+      taille: 1.1
+    - cle: decor:pilier-ampli
+      x: 14
+      z: 12
+      angle: 45
+      taille: 1
+  - salle: boss
+    places:
+    - cle: decor:pilier-ampli
+      x: -10
+      z: 14
+      angle: 0
+      taille: 1.3
+    - cle: decor:pilier-ampli
+      x: -5
+      z: 15
+      angle: 15
+      taille: 1.3
+    - cle: decor:pilier-ampli
+      x: 5
+      z: 15
+      angle: -15
+      taille: 1.3
+    - cle: decor:pilier-ampli
+      x: 10
+      z: 14
+      angle: 0
+      taille: 1.3
+    - cle: decor:pilier-ampli
+      x: 14
+      z: 10
+      angle: 30
+      taille: 1.3
+    - cle: decor:pilier-ampli
+      x: 15
+      z: 4
+      angle: 0
+      taille: 1.3
+    - cle: decor:pilier-ampli
+      x: 15
+      z: -3
+      angle: -20
+      taille: 1.3
+    - cle: decor:feu-funeraire
+      x: 12.5
+      z: 12.5
+      angle: 0
+      taille: 1.2
+    - cle: decor:feu-funeraire
+      x: 14
+      z: -9
+      angle: 0
+      taille: 1.2
+    - cle: decor:tertre
+      x: -16
+      z: -16
+      angle: 0
+      taille: 1.2
+  gabarits:
+  - cle: decor:tertre
+    cote: 3
+    hauteur: 1
+    matiere: {fileID: 2100000, guid: 73121ad178a34a409ff93932571a4d41, type: 2}
+  - cle: decor:feu-funeraire
+    cote: 1
+    hauteur: 0.3
+    matiere: {fileID: 2100000, guid: 6f0591c55378451781874272ba2a12b9, type: 2}
+  - cle: decor:pilier-ampli
+    cote: 1.2
+    hauteur: 4
+    matiere: {fileID: 2100000, guid: 22965f4671c44ecfb891692044abe88f, type: 2}
+  decorsParSalleAuPlus: 12
+  feuxParSalleAuPlus: 3
+  porteeDUnFeu: 6
+  intensiteDUnFeu: 4
+  hauteurDeLaLumiereDUnFeu: 0.8

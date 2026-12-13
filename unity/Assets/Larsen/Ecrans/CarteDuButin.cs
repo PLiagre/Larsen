@@ -27,11 +27,11 @@ namespace Larsen
     //     pour une contrainte laissée (« B | F : prendre ») et « laisser » pour une prise. Le texte se refait quand la
     //     pierre, sa prise ou le nombre de contraintes prises change : prendre la contrainte le met à jour tout de suite.
     //   - Une ligne par rangée, sept au plus. Objet au sol : son nom et sa rareté, « emplacement : … » (le genre d'arme au
-    //     bout pour un objet qui en a un, « emplacement : arme · estoc », sans ligne de plus), ses couches et son
-    //     effet (« +1 couche · +2 dégâts », « aucun effet » sans effet), « à la place de : … » (ce que porte l'emplacement,
-    //     ou rien), les couches et l'effet de ce que porte l'emplacement (absents devant un emplacement vide), puis les
-    //     touches de l'équipement et leur verbe. Rien au sol (le héros y a laissé rien) : « rien », puis les mêmes lignes,
-    //     avec « +0 couche · aucun effet ». Les touches sont tirées des liaisons réelles du bouton d'équipement.
+    //     bout pour un objet qui en a un, « emplacement : arme · estoc », sans ligne de plus), son effet
+    //     (« +2 dégâts », « aucun effet » sans effet), « à la place de : … » (ce que porte l'emplacement, ou rien),
+    //     l'effet de ce que porte l'emplacement (absent devant un emplacement vide), puis les touches de l'équipement et
+    //     leur verbe. Rien au sol (le héros y a laissé rien) : « rien », puis les mêmes lignes, avec « aucun effet ». Les
+    //     touches sont tirées des liaisons réelles du bouton d'équipement.
     //   - Devant l'étal, une ligne de prix s'insère sous la première : « 45 cuivre » devant un objet à vendre, « rend 45
     //     cuivre » devant ce qu'un achat a laissé (un objet, ou « rien »). Le prix est celui que dit le marchand, lu dans le
     //     fichier de run. Au seuil, il n'y a pas de ligne de prix.
@@ -134,9 +134,9 @@ namespace Larsen
 
         // Les lignes de la carte, sept au plus : la carte tient dans sa hauteur sans couvrir le héros. `auSol` est l'objet
         // posé, nul quand le héros y a laissé rien ; `porte` ce que porte l'emplacement, nul s'il est vide ; `touches` le
-        // nom des touches de l'équipement. Le nom et la rareté partagent une ligne, les couches et l'effet une autre ; sans
-        // objet au sol, la première dit « rien » et la seconde « +0 couche · aucun effet ». La ligne de ce que porte
-        // l'emplacement (ses couches et son effet) suit « à la place de : » et n'y est pas quand l'emplacement est vide. La ligne
+        // nom des touches de l'équipement. Le nom et la rareté partagent une ligne, l'effet en a une autre ; sans
+        // objet au sol, la première dit « rien » et la seconde « aucun effet ». La ligne de ce que porte
+        // l'emplacement (son effet) suit « à la place de : » et n'y est pas quand l'emplacement est vide. La ligne
         // d'emplacement porte le genre d'arme de l'objet au sol au bout (« arme · estoc ») quand il en a un ; sans objet au sol,
         // elle dit l'emplacement nu.
         // Un `prix` de zéro ou plus ajoute sous la première ligne celui du marchand, « 45 cuivre », ou « rend 45 cuivre »

@@ -11,7 +11,11 @@ namespace Larsen
     //     pose sur le seuil : au sol, `distanceDuSeuil` devant les portes (au milieu des deux quand la salle en a deux),
     //     dans la salle (l'axe z de la porte va vers l'extérieur). Sans objet donné, rien n'est posé. L'objet est une
     //     forme simple, de `tailleDeLObjet` de côté, son centre à `hauteurDeLObjet` du sol, teinte de la couleur de sa
-    //     rareté ; la salle le repère au bord de l'écran tant qu'il est posé.
+    //     rareté ; la salle le repère au bord de l'écran tant qu'il est posé. Il est posé, repéré et équipable dès cette
+    //     image, mais sa forme sort de la neige : elle part entièrement sous le sol, son sommet au niveau du seuil, et monte
+    //     en ligne droite jusqu'à son centre pendant `TempsDApparitionDeLaRecompense` temps de l'horloge audio, ralentie ou
+    //     non (`Avancer`, à chaque image). Sans morceau qui joue, sans réglages de la salle, ou avec 0 temps, elle se montre
+    //     sortie tout de suite. Un objet rendu au sol par un échange suit la même sortie, sans la recommencer.
     //   - À chaque image, le héros à `rayonDuButin` du seuil, à plat, qui presse le bouton d'équipement à cette image
     //     échange ce qui est au sol avec ce que porte son emplacement : l'ancien prend sa place au sol, et rien s'il était
     //     vide. Le même bouton échange de nouveau, tant que l'objet est là. Hors de portée, entrées coupées (un écran a la
@@ -38,6 +42,9 @@ namespace Larsen
         public Material matiere;
 
         GameObject forme;
+        // L'instant audio de la pose et la durée de la sortie ; une durée nulle veut dire que rien ne sort.
+        double instantDeLaPose;
+        double dureeDeLaSortie;
         MeshRenderer rendu;
         MaterialPropertyBlock teinte;
         AudioSource voix;
@@ -54,6 +61,8 @@ namespace Larsen
         // La forme posée au sol ; nulle tant qu'aucun objet n'a été posé.
         public GameObject Forme => forme;
         public bool FormeVisible => forme != null && forme.activeSelf;
+        // La part de la sortie de la neige faite, de 0 (sous le sol) à 1 (sortie) ; 1 quand rien ne sort.
+        public float PartDeLaSortie { get; private set; } = 1;
         public int Echanges { get; private set; }
         public int NotesJouees { get; private set; }
         // La rareté de la dernière note jouée.
@@ -112,7 +121,57 @@ namespace Larsen
             Emplacement = objet.Emplacement;
             AuSol = objet;
             Seuil = PointDuSeuil();
+            DemarrerLaSortie();
             Montrer();
+        }
+
+        // Note l'instant audio de la pose et la durée des `TempsDApparitionDeLaRecompense` temps qui suivent, sur la carte
+        // du morceau. Sans morceau qui joue, sans réglages de la salle, ou sans temps, la durée est nulle : la forme se
+        // montre sortie tout de suite.
+        void DemarrerLaSortie()
+        {
+            dureeDeLaSortie = 0;
+            PartDeLaSortie = 1;
+            if (horloge == null || !horloge.Commence || salle.reglages == null) return;
+            int temps = salle.reglages.TempsDApparitionDeLaRecompense;
+            if (temps <= 0) return;
+            double duree = Porte.DureeDesTemps(horloge, temps);
+            if (!(duree > 0)) return;
+            instantDeLaPose = horloge.Horloge.Instant(horloge.EchantillonsJoues);
+            dureeDeLaSortie = duree;
+            PartDeLaSortie = 0;
+        }
+
+        // Relit la part de la sortie sur l'horloge audio, jamais sur les images. Sortie finie, ou horloge à l'arrêt, la
+        // forme est sortie ; une part déjà faite ne recule pas.
+        void LirePartDeLaSortie()
+        {
+            if (!(dureeDeLaSortie > 0)) return;
+            if (horloge == null || !horloge.Commence)
+            {
+                PartDeLaSortie = 1;
+                return;
+            }
+            double instant = horloge.Horloge.Instant(horloge.EchantillonsJoues);
+            PartDeLaSortie = Mathf.Max(PartDeLaSortie, Mathf.Clamp01((float)((instant - instantDeLaPose) / dureeDeLaSortie)));
+        }
+
+        // Place la forme sur sa droite de sortie : du centre de départ, entièrement sous le sol, son sommet au niveau du
+        // seuil, au centre habituel, selon la part de la sortie.
+        void PlacerLaForme()
+        {
+            var depart = Seuil - Vector3.up * (reglages.tailleDeLObjet * MOITIE);
+            var arrivee = Seuil + Vector3.up * reglages.hauteurDeLObjet;
+            forme.transform.position = Vector3.Lerp(depart, arrivee, PartDeLaSortie);
+        }
+
+        // Fait avancer la sortie jusqu'à l'instant de l'horloge audio, à chaque image ; appelée deux fois à la même image,
+        // elle donne le même résultat. Sans objet montré, rien ne se passe.
+        public void Avancer()
+        {
+            if (!Pret || !Pose || !FormeVisible) return;
+            LirePartDeLaSortie();
+            PlacerLaForme();
         }
 
         // Enlève ce qui reste sur le seuil : la forme se cache et la salle ne la repère plus.
@@ -121,14 +180,18 @@ namespace Larsen
             Pose = false;
             Emplacement = null;
             AuSol = null;
+            dureeDeLaSortie = 0;
+            PartDeLaSortie = 1;
             if (forme == null) return;
             forme.SetActive(false);
             if (salle != null) salle.NePlusReperer(forme.transform);
         }
 
-        // Une image du seuil : le bouton d'équipement pressé à cette image, à portée, échange ce qui est au sol.
+        // Une image du seuil : la forme avance dans sa sortie, puis le bouton d'équipement pressé à cette image, à portée,
+        // échange ce qui est au sol.
         public void Actualiser()
         {
+            Avancer();
             if (!Pret || !Pose || heros.EntreesCoupees || heros.CombatSuspendu) return;
             if (!heros.Entrees.Equiper.WasPressedThisFrame()) return;
             Equiper();
@@ -167,7 +230,8 @@ namespace Larsen
                 return;
             }
             Fabriquer();
-            forme.transform.position = Seuil + Vector3.up * reglages.hauteurDeLObjet;
+            LirePartDeLaSortie();
+            PlacerLaForme();
             forme.SetActive(true);
             if (teinte == null) teinte = new MaterialPropertyBlock();
             teinte.SetColor(COULEUR, CouleurDe(AuSol.Rarete));
@@ -202,11 +266,13 @@ namespace Larsen
         }
 
         // La note d'une rareté, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou hors du jeu
-        // lancé, elle se compte sans s'entendre. L'étal de la halte la fait sonner aussi : la même note qu'au seuil.
+        // lancé, elle se compte sans s'entendre. L'étal de la halte la fait sonner aussi : la même note qu'au seuil. Sa source
+        // est rangée dans l'interface dès la première note.
         public void Sonner(Rarete rarete)
         {
             NotesJouees++;
             DerniereNote = rarete;
+            if (voix == null) voix = SourceDuMixage.Ranger(gameObject, FamilleDuSon.Interface);
             if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(reglages.dureeDeLaNote > 0)) return;
             var frequences = reglages.frequencesDesRaretes;
             if (frequences == null || (int)rarete >= frequences.Length) return;
@@ -223,12 +289,6 @@ namespace Larsen
                 }, sortie);
                 notes[i] = AudioClip.Create("Note " + Butin.Nom(rarete), donnees.Length, 1, sortie, false);
                 notes[i].SetData(donnees, 0);
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
             }
             voix.PlayOneShot(notes[i]);
         }

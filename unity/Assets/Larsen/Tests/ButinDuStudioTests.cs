@@ -141,6 +141,15 @@ namespace Larsen.Tests
 
         Vector3 CentreDuSeuil => seuil.Seuil + Vector3.up * reglagesDuButin.hauteurDeLObjet;
 
+        // Laisse l'objet posé sortir de la neige : l'horloge audio avance des temps de sa sortie, plus deux échantillons (la
+        // sortie se lit sur un compte d'échantillons entiers), puis le seuil avance. L'objet est alors à son centre.
+        void FaireSortirLObjet()
+        {
+            Assert.That(horloge.Commence, Is.True, "le morceau ne joue pas : la sortie de l'objet ne se prouve pas");
+            source.TempsDsp += reglagesDeLaSalle.TempsDApparitionDeLaRecompense * DureeDUnTempsEnCours +2.0 / source.Frequence;
+            seuil.Avancer();
+        }
+
         static List<Renderer> RendusVisibles(Component racine) =>
             racine.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy).ToList();
 
@@ -156,6 +165,7 @@ namespace Larsen.Tests
             {
                 seuil.Poser(objet);
                 Assert.That(seuil.FormeVisible, Is.True, "« " + objet.Nom + " » posé ne se voit pas : le test ne prouve rien");
+                FaireSortirLObjet();
                 habilleur.AppliquerAuButin();
                 return FautesDuModele(seuil.Forme, objet, seuil.CouleurDe(objet.Rarete), CentreDuSeuil);
             });
@@ -173,6 +183,7 @@ namespace Larsen.Tests
             var objet = Butin.Objets[0];
             var habilleur = Habilleur(CatalogueDEssai(new[] { objet }));
             seuil.Poser(objet);
+            FaireSortirLObjet();
             habilleur.AppliquerAuButin();
             var couleur = seuil.CouleurDe(objet.Rarete);
             Assert.That(FautesDuModele(seuil.Forme, objet, couleur, CentreDuSeuil), Is.Empty, "le modèle bien posé est refusé : le contrôle ne prouve rien");
@@ -223,6 +234,7 @@ namespace Larsen.Tests
 
             equipement.Echanger(emplacement, b);
             seuil.Poser(a);
+            FaireSortirLObjet();
             habilleur.AppliquerAuButin();
             Assert.That(FautesDuModele(seuil.Forme, a, seuil.CouleurDe(a.Rarete), CentreDuSeuil), Is.Empty, "« " + a.Nom + " » posé ne montre pas son modèle");
 
@@ -235,6 +247,7 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "l'objet rendu au sol ne montre pas son modèle :\n" + string.Join("\n", fautes));
 
             seuil.Poser(c);
+            FaireSortirLObjet();
             habilleur.AppliquerAuButin();
             fautes = FautesDeLaFormeSimple(seuil.Forme, "« " + c.Nom + " » posé");
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));

@@ -31,8 +31,12 @@ namespace Larsen
     //     fois, à l'image du coup, au volume et à la hauteur de la ligne. Une banque vide ou absente laisse le coup muet, et
     //     se dit une fois au journal (`PHRASE_BANQUE_VIDE`), en simple message. Le dash, la parade et l'ultime pressés, et
     //     le geste sur le temps, sonnent à leur pression, à pleine échelle.
-    //   - Chaque son part d'une source libre de sa réserve, ajoutée au besoin : régler la hauteur d'un son ne change pas
-    //     celle d'un son déjà en cours. Chaque son parti est retenu (`SonsPartis`) : sa banque, son volume, sa hauteur.
+    //   - Chaque son part d'une source libre de la réserve de sa famille, ajoutée au besoin : régler la hauteur d'un son ne
+    //     change pas celle d'un son déjà en cours. Les sons des coups (les impacts, le dash, la parade, l'ultime, le geste
+    //     sur le temps) partent de la réserve des coups, sur l'enfant `NOM_SONS_DES_COUPS` ; le clic part de celle de
+    //     l'interface, sur l'enfant `NOM_SONS_DE_L_INTERFACE`. Chaque source y est rangée dans sa famille
+    //     (`SourceDuMixage`) et en prend le niveau, que le volume d'un son multiplie. Chaque son parti est retenu
+    //     (`SonsPartis`) : sa banque, sa famille, son volume, sa hauteur.
     public sealed class HabilleurStudio : MonoBehaviour
     {
         public const string SON_IMPACT = "impact";
@@ -45,6 +49,11 @@ namespace Larsen
         // Les clés de son que l'habilleur joue.
         public static readonly string[] SONS_JOUES =
             { SON_IMPACT, SON_PARADE, SON_DASH, SON_GESTE_JUSTE, SON_ULTIME, SON_COUP_RECU, SON_DE_L_INTERFACE };
+        // Les sons des coups qui partent à la pression d'un geste, à pleine échelle (`SurGesteDuHeros`) : le dash, la
+        // parade, l'ultime, et le geste sur le temps.
+        public static readonly string[] SONS_DES_GESTES = { SON_DASH, SON_PARADE, SON_ULTIME, SON_GESTE_JUSTE };
+        // Les banques des coups : celles des lignes d'impact et des gestes pressés.
+        public static readonly string[] BANQUES_DES_COUPS = { SON_IMPACT, SON_PARADE, SON_DASH, SON_COUP_RECU, SON_ULTIME, SON_GESTE_JUSTE };
         public const string NOM_MODELE = "ModeleStudio";
         public const string NOM_SOCLE = "Socle de l'objet";
         public const string PREFIXE_OBJET = "objet:";
@@ -53,16 +62,20 @@ namespace Larsen
         public const string CLE_ETAL = "decor:etal-marchand";
         public const string CLE_MANNEQUIN = "decor:mannequin";
         public const string CLE_PILIER = "decor:pilier-ampli";
-        public const string NOM_DECOR = "Décor du Studio";
-        // Les clés du décor que l'habilleur lit.
-        public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER };
+        // Les clés du décor que le jeu lit : celles que l'habilleur pose, et celles du décor des salles (`FormesDuDecor`).
+        public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER, FormesDuDecor.CLE_TERTRE, FormesDuDecor.CLE_FEU };
         public const string PHRASE_SANS_EMPLOI = "STUDIO : clé sans emploi ";
         public const string PHRASE_BANQUE_VIDE = "STUDIO : banque de sons vide, le coup reste muet : ";
 
-        // Un son parti : sa banque, son volume, sa hauteur.
+        // Les objets enfants qui portent la réserve de chaque famille.
+        public const string NOM_SONS_DES_COUPS = "Sons des coups";
+        public const string NOM_SONS_DE_L_INTERFACE = "Sons de l'interface";
+
+        // Un son parti : sa banque, sa famille, son volume, sa hauteur.
         public struct SonParti
         {
             public string cle;
+            public FamilleDuSon famille;
             public float volume;
             public float hauteur;
         }
@@ -71,7 +84,7 @@ namespace Larsen
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
 
         public CatalogueDesAssetsStudio catalogue;
-        [Tooltip("les tailles du socle et des piliers")]
+        [Tooltip("les tailles du socle")]
         public ReglagesDuDecor decor;
 
         readonly HashSet<int> habilles = new HashSet<int>();
@@ -91,11 +104,10 @@ namespace Larsen
         EcranDuTemps[] pauses;
         EcranDeMort[] morts;
         EcranDeFin[] fins;
-        GameObject piliers;
         bool sceneCherchee;
         ControleDuHeros herosSuivi;
-        // La réserve des sources des sons, et ce qui est parti par elles.
-        readonly List<AudioSource> sources = new List<AudioSource>();
+        // La réserve des sources des sons de chaque famille, et ce qui est parti par elles.
+        readonly Dictionary<FamilleDuSon, List<AudioSource>> reserves = new Dictionary<FamilleDuSon, List<AudioSource>>();
         readonly List<SonParti> sonsPartis = new List<SonParti>();
         // Les banques vides déjà dites au journal.
         readonly HashSet<string> banquesDitesVides = new HashSet<string>();
@@ -202,7 +214,6 @@ namespace Larsen
             objetsMontres.Clear();
             plateauxHabilles.Clear();
             comptesDesEcrans.Clear();
-            piliers = null;
             sceneCherchee = false;
             DetacherHeros();
             AppliquerDansLaScene();
@@ -246,7 +257,7 @@ namespace Larsen
         {
             if (comptesDesEcrans.TryGetValue(ecran, out int vu))
             {
-                for (int i = vu; i < compte; i++) JouerSon(SON_DE_L_INTERFACE);
+                for (int i = vu; i < compte; i++) JouerSon(SON_DE_L_INTERFACE, FamilleDuSon.Interface);
             }
             comptesDesEcrans[ecran] = compte;
         }
@@ -310,15 +321,14 @@ namespace Larsen
         }
 
         // Habille le décor de la scène des modèles du catalogue, chacun une fois : les deux portes de chaque salle
-        // (`decor:porte-arene`), le mannequin (`decor:mannequin`), le plateau de l'étal (`decor:etal-marchand`), rhabillé
-        // quand il change de taille, et les piliers (`decor:pilier-ampli`), posés aux places des réglages du décor. Sans
-        // modèle pour une clé, sa cible garde sa forme simple.
+        // (`decor:porte-arene`), le mannequin (`decor:mannequin`) et le plateau de l'étal (`decor:etal-marchand`), rhabillé
+        // quand il change de taille. Sans modèle pour une clé, sa cible garde sa forme simple. Les tertres, les feux et les
+        // pierres dressées sont posés par le décor des salles (`PoseurDuDecor`).
         public void AppliquerAuDecor()
         {
             if (catalogue == null || catalogue.objets == null || catalogue.objets.Count == 0) return;
             ChercherLaScene();
             var modeleDesPortes = catalogue.ModeleObjet(CLE_PORTE);
-            var modeleDuPilier = catalogue.ModeleObjet(CLE_PILIER);
             foreach (var salle in salles)
             {
                 if (salle == null)
@@ -326,13 +336,9 @@ namespace Larsen
                     sceneCherchee = false;
                     continue;
                 }
-                if (modeleDesPortes != null)
-                {
-                    foreach (var porte in new[] { salle.porte, salle.secondePorte })
-                        if (porte != null && habilles.Add(porte.GetInstanceID())) HabillerPorte(porte, modeleDesPortes);
-                }
-                if (modeleDuPilier != null && decor != null && piliers == null)
-                    piliers = PoserLesPiliers(salle.gameObject.scene, modeleDuPilier, decor, MarchandDeLaHalte.SolDe(salle));
+                if (modeleDesPortes == null) continue;
+                foreach (var porte in new[] { salle.porte, salle.secondePorte })
+                    if (porte != null && habilles.Add(porte.GetInstanceID())) HabillerPorte(porte, modeleDesPortes);
             }
 
             var modeleDuMannequin = catalogue.ModeleObjet(CLE_MANNEQUIN);
@@ -399,26 +405,6 @@ namespace Larsen
             var propre = plateau.GetComponent<Renderer>();
             if (propre != null) propre.enabled = false;
             return pose;
-        }
-
-        // Pose sous une racine (`Décor du Studio`), dans `scene`, un pilier à chaque place des réglages du décor : le modèle
-        // ramené dans une boîte de `coteDUnPilier` × `hauteurDUnPilier` × `coteDUnPilier`, posé au sol `sol`. Nulle sans
-        // place ni modèle.
-        public static GameObject PoserLesPiliers(Scene scene, GameObject modele, ReglagesDuDecor decor, float sol)
-        {
-            if (modele == null || decor == null || decor.placesDesPiliers == null || decor.placesDesPiliers.Length == 0) return null;
-            var racine = new GameObject(NOM_DECOR);
-            if (scene.IsValid() && scene.isLoaded) SceneManager.MoveGameObjectToScene(racine, scene);
-            var boite = new Vector3(decor.coteDUnPilier, decor.hauteurDUnPilier, decor.coteDUnPilier);
-            for (int i = 0; i < decor.placesDesPiliers.Length; i++)
-            {
-                var place = decor.placesDesPiliers[i];
-                var pilier = new GameObject("Pilier " + (i + 1)).transform;
-                pilier.SetParent(racine.transform, false);
-                pilier.position = new Vector3(place.x, sol, place.y);
-                Ramener(pilier, modele, boite, Vector3.zero);
-            }
-            return racine;
         }
 
         // La boîte du maillage de `cible` dans son propre repère, en mètres : sa taille, et le milieu de sa face du bas
@@ -666,23 +652,23 @@ namespace Larsen
 
         void SurGesteDuHeros(GesteDuHeros geste)
         {
-            if (geste.Action == ActionDuHeros.Dash) JouerSon(SON_DASH);
-            else if (geste.Action == ActionDuHeros.Parade) JouerSon(SON_PARADE);
-            else if (geste.Action == ActionDuHeros.Ultime) JouerSon(SON_ULTIME);
-            if (geste.SurLeTemps) JouerSon(SON_GESTE_JUSTE);
+            if (geste.Action == ActionDuHeros.Dash) JouerSon(SON_DASH, FamilleDuSon.Coups);
+            else if (geste.Action == ActionDuHeros.Parade) JouerSon(SON_PARADE, FamilleDuSon.Coups);
+            else if (geste.Action == ActionDuHeros.Ultime) JouerSon(SON_ULTIME, FamilleDuSon.Coups);
+            if (geste.SurLeTemps) JouerSon(SON_GESTE_JUSTE, FamilleDuSon.Coups);
         }
 
-        // Un coup vient de rendre son impact : la banque de sa ligne part, à son volume et à sa hauteur.
-        void SurImpact(CoupRendu coup, ImpactDUnCoup ligne) => JouerSon(ligne.banque, ligne.volume, ligne.hauteur, true);
+        // Un coup vient de rendre son impact : la banque de sa ligne part dans les coups, à son volume et à sa hauteur.
+        void SurImpact(CoupRendu coup, ImpactDUnCoup ligne) => JouerSon(ligne.banque, FamilleDuSon.Coups, ligne.volume, ligne.hauteur, true);
 
         // Le nombre de fois où la banque `cle` a fait partir un son ; 0 si jamais.
         public int Joues(string cle) => cle != null && sonsJoues.TryGetValue(cle, out int n) ? n : 0;
 
-        void JouerSon(string cle) => JouerSon(cle, 1, 1, false);
+        void JouerSon(string cle, FamilleDuSon famille) => JouerSon(cle, famille, 1, 1, false);
 
-        // Fait partir la variation suivante de la banque `cle`, au volume et à la hauteur donnés, par une source libre.
-        // Une banque vide ou absente ne joue rien ; avec `direLeVide`, elle se dit une fois au journal.
-        void JouerSon(string cle, float volume, float hauteur, bool direLeVide)
+        // Fait partir la variation suivante de la banque `cle`, au volume et à la hauteur donnés, par une source libre de la
+        // réserve de `famille`. Une banque vide ou absente ne joue rien ; avec `direLeVide`, elle se dit une fois au journal.
+        void JouerSon(string cle, FamilleDuSon famille, float volume, float hauteur, bool direLeVide)
         {
             if (catalogue == null || string.IsNullOrEmpty(cle)) return;
             var clips = catalogue.ClipsSon(cle);
@@ -694,23 +680,35 @@ namespace Larsen
                 return;
             }
             indexVariations[cle] = curseur;
-            var source = SourceLibre();
+            var source = SourceLibre(famille);
             source.pitch = hauteur;
             sonsJoues[cle] = Joues(cle) + 1;
-            sonsPartis.Add(new SonParti { cle = cle, volume = volume, hauteur = hauteur });
+            sonsPartis.Add(new SonParti { cle = cle, famille = famille, volume = volume, hauteur = hauteur });
             source.PlayOneShot(clip, volume);
         }
 
-        // Une source de la réserve qui ne joue rien ; une de plus quand toutes jouent.
-        AudioSource SourceLibre()
+        // Une source de la réserve de `famille` qui ne joue rien ; une de plus, rangée dans la famille sur l'enfant qui
+        // porte sa réserve, quand toutes jouent.
+        AudioSource SourceLibre(FamilleDuSon famille)
         {
-            foreach (var source in sources)
+            if (!reserves.TryGetValue(famille, out var reserve)) reserves[famille] = reserve = new List<AudioSource>();
+            foreach (var source in reserve)
                 if (source != null && !source.isPlaying) return source;
-            var nouvelle = gameObject.AddComponent<AudioSource>();
-            nouvelle.playOnAwake = false;
+            var nouvelle = SourceDuMixage.Ajouter(PorteurDeLaReserve(famille), famille);
             nouvelle.spatialBlend = 0;
-            sources.Add(nouvelle);
+            reserve.Add(nouvelle);
             return nouvelle;
+        }
+
+        // L'enfant qui porte la réserve de `famille`, fabriqué la première fois.
+        GameObject PorteurDeLaReserve(FamilleDuSon famille)
+        {
+            string nom = famille == FamilleDuSon.Interface ? NOM_SONS_DE_L_INTERFACE : NOM_SONS_DES_COUPS;
+            var enfant = transform.Find(nom);
+            if (enfant != null) return enfant.gameObject;
+            var porteur = new GameObject(nom);
+            porteur.transform.SetParent(transform, false);
+            return porteur;
         }
 
         // Remplace le rendu de la capsule d'attente du héros par le modèle importé, pieds au bas du CharacterController

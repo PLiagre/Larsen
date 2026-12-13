@@ -38,6 +38,8 @@ namespace Larsen.Tests
         // Trois vagues qui ne partent que par leurs temps : ouverture + 4, puis 8 temps, puis 8 temps.
         const string TROIS_VAGUES = "vague apres 4 : contact@nord-est contact@nord-ouest\nvague apres 8 : tireur@sud-est\nvague apres 8 : lourd@sud-ouest contact\n";
         static readonly long[] TEMPS_DES_TROIS_VAGUES = { OUVERTURE + 4, OUVERTURE + 12, OUVERTURE + 20 };
+        // Les mêmes temps, avec des archers, qui restent couchés en tombant.
+        const string VAGUES_D_ARCHERS = "vague apres 4 : tireur@nord-est tireur@nord-ouest\nvague apres 8 : tireur@sud-est\n";
 
         sealed class SourceAudioPosee : ISourceAudio
         {
@@ -202,8 +204,16 @@ namespace Larsen.Tests
             return vues;
         }
 
-        // Fait tomber l'ennemi, comme un coup du héros qui lui retire toute sa vie.
-        void Abattre(ControleDeLEnnemi ennemi) => ennemi.Encaisser(reglagesDuHeros, ennemi.reglages.pointsDeVie);
+        // Fait tomber l'ennemi, comme un coup du héros qui lui retire toute sa vie. Un ennemi encore dans la neige ne se
+        // touche pas : le test le frappe une fois sa sortie finie à l'horloge posée.
+        void Abattre(ControleDeLEnnemi ennemi)
+        {
+            Assert.That(SalleLivreeEnEssai.FinirLaSortie(ennemi), Is.True, "l'ennemi frappé est encore dans la neige : le test le frappe trop tôt");
+            ennemi.Encaisser(reglagesDuHeros, ennemi.reglages.pointsDeVie);
+        }
+
+        // Les temps que le pillard passe dans la neige à son entrée, lus dans son réglage livré.
+        static int NeigeDuContact => SalleLivreeEnEssai.TempsDansLaNeige(TroisEnnemisTests.CatalogueLivre().Trouver("contact"));
 
         // ------------------------------- l'attente et l'ouverture
 
@@ -344,6 +354,109 @@ namespace Larsen.Tests
             Assert.That(reglages.ecartALEntree, Is.GreaterThan(2 * salle.Ennemis[0].reglages.rayonDuCorps), "l'écart à l'entrée laisse deux corps se chevaucher");
         }
 
+        // Rouge d'abord : le pillard d'une vague sort de la neige. Du temps de son entrée jusqu'à `tempsDeLaMarque` temps plus
+        // loin, seule sa marque se voit au sol, froide, sous sa place ; puis son corps monte du sol pendant `tempsDeLaSortie`
+        // temps. Tout ce temps, son corps n'arrête rien, le coup du héros ne le touche pas et il n'a pas de zone. Sorti, il
+        // est à sa place, se touche et sa marque s'efface. La vague suivante, partie par les ennemis restants, sort de la
+        // neige pareil.
+        [Test]
+        public void LePillardDUneVagueSortDeLaNeigeAvantDeSeToucher()
+        {
+            var contact = TroisEnnemisTests.CatalogueLivre().Trouver("contact");
+            Assert.That(contact.tempsDeLaMarque, Is.GreaterThan(0), "le pillard livré n'a pas de marque : le test ne prouve rien");
+            Assert.That(contact.tempsDeLaSortie, Is.GreaterThan(0), "le pillard livré n'a pas de sortie : le test ne prouve rien");
+            PoserLaSalle("vague apres 2 : contact@nord-est\nvague apres 64 restants 0 : contact@sud-est\n");
+            Ouvrir();
+            Jouer(OUVERTURE, OUVERTURE + 2);
+            Assert.That(salle.VaguesParties, Is.EqualTo(1), "la première vague n'est pas entrée : le test ne prouve rien");
+            var ennemi = salle.Ennemis[0];
+            long entree = departs[0].Temps;
+            long debut = entree + contact.tempsDeLaMarque;
+            long fin = debut + contact.tempsDeLaSortie;
+            var auSol = salle.entrees[0].position;
+            float place = auSol.y + contact.hauteurDuCorps / 2;
+            float dt = (float)(DureeDUnTemps / IMAGES_PAR_TEMPS);
+            var matiere = salle.catalogue.matiereDeLaMarque;
+            Assert.That(matiere, Is.Not.Null.And.Not.SameAs(salle.catalogue.matiereDuDanger), "la marque n'a pas de matière froide");
+
+            int enMarque = 0, enSortie = 0;
+            float derniere = float.NegativeInfinity;
+            // Les images tombent au milieu de leur pas, jamais pile sur un temps : la borne de la marque se lit sans ambiguïté.
+            for (int i = 1; entree + (i - 0.5) / IMAGES_PAR_TEMPS < fin; i++)
+            {
+                double t = entree + (i - 0.5) / IMAGES_PAR_TEMPS;
+                Image(t);
+                ennemi.Avancer(dt);
+                string quand = "au temps " + t.ToString("0.###");
+                Assert.That(ennemi.SortDuSol, Is.True, quand + " : l'ennemi est déjà sorti de la neige");
+                Assert.That(ennemi.Touchable, Is.False, quand + " : l'ennemi se touche dans la neige");
+                Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.False, quand + " : le corps de l'ennemi arrête le héros dans la neige");
+                Assert.That(ennemi.Zone == null || !ennemi.Zone.Visible, Is.True, quand + " : l'ennemi a une zone dans la neige");
+                Assert.That(ennemi.Marque, Is.Not.Null, quand + " : la marque ne se voit pas");
+                Assert.That(ennemi.Marque.enabled, Is.True, quand + " : la marque est éteinte");
+                Assert.That(ennemi.Marque.sharedMaterial, Is.SameAs(matiere), quand + " : la marque n'a pas sa matière froide");
+                var marque = ennemi.Marque.transform.position;
+                Assert.That(Vector2.Distance(new Vector2(marque.x, marque.z), new Vector2(auSol.x, auSol.z)), Is.LessThan(1e-3f), quand + " : la marque n'est pas sous l'entrée");
+                Assert.That(marque.y, Is.EqualTo(auSol.y).Within(contact.hauteurDeLaZone), quand + " : la marque n'est pas au sol");
+                var rendus = ennemi.GetComponentsInChildren<Renderer>(true);
+                float y = ennemi.transform.position.y;
+                if (t < debut)
+                {
+                    enMarque++;
+                    Assert.That(rendus.Where(r => r.enabled), Is.Empty, quand + " : le corps se voit pendant la marque");
+                }
+                else
+                {
+                    enSortie++;
+                    Assert.That(rendus.Any(r => r.enabled), Is.True, quand + " : le corps ne se voit pas pendant sa sortie");
+                    Assert.That(y, Is.LessThan(place).And.GreaterThanOrEqualTo(place - contact.hauteurDuCorps - 1e-3f), quand + " : le corps n'est pas en train de monter du sol");
+                    Assert.That(y, Is.GreaterThan(derniere), quand + " : le corps ne monte pas");
+                    derniere = y;
+                }
+                int vie = (int)ennemi.Automate.PointsDeVie;
+                ennemi.Encaisser(reglagesDuHeros, ennemi.reglages.pointsDeVie);
+                Assert.That(ennemi.Automate.PointsDeVie, Is.EqualTo(vie), quand + " : le coup du héros touche l'ennemi dans la neige");
+            }
+            Assert.That(enMarque, Is.GreaterThan(0), "aucune image pendant la marque : le test ne prouve rien");
+            Assert.That(enSortie, Is.GreaterThan(1), "aucune image pendant la sortie : le test ne prouve rien");
+
+            Image(fin + 0.5 / IMAGES_PAR_TEMPS);
+            ennemi.Avancer(dt);
+            Assert.That(ennemi.SortDuSol, Is.False, "la sortie ne finit pas sur son temps");
+            Assert.That(ennemi.Touchable, Is.True, "sorti de la neige, l'ennemi ne se touche pas");
+            Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.True, "sorti de la neige, son corps n'arrête rien");
+            Assert.That(ennemi.Marque == null, Is.True, "sorti de la neige, sa marque reste au sol");
+            Assert.That(ennemi.transform.position.y, Is.EqualTo(place).Within(1e-4f), "sorti de la neige, l'ennemi n'est pas à sa place");
+            Assert.That(ennemi.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled), Is.Not.Empty, "sorti de la neige, son corps ne se voit pas");
+
+            // Abattu, il laisse partir la vague suivante par les ennemis restants : elle sort de la neige pareil.
+            Abattre(ennemi);
+            Image(fin + 0.5);
+            Assert.That(salle.VaguesParties, Is.EqualTo(2), "la deuxième vague n'entre pas par les ennemis restants : le test ne prouve rien");
+            Assert.That(departs[1].Cause, Is.EqualTo(CauseDuDepart.EnnemisRestants));
+            var suivant = salle.Ennemis[0];
+            Assert.That(suivant.SortDuSol, Is.True, "l'ennemi d'une vague partie par les ennemis restants ne sort pas de la neige");
+            Assert.That(suivant.Marque, Is.Not.Null, "l'ennemi d'une vague partie par les ennemis restants n'a pas sa marque");
+            Assert.That(suivant.Touchable, Is.False);
+        }
+
+        // Un type qui n'a pas de marque entre d'un coup, comme avant : le tireur se touche dès son entrée, sans marque.
+        [Test]
+        public void UnTypeSansMarqueEntreDUnCoup()
+        {
+            var tireur = TroisEnnemisTests.CatalogueLivre().Trouver("tireur");
+            Assert.That(tireur.tempsDeLaMarque, Is.EqualTo(0), "le tireur livré a une marque : le test ne prouve rien");
+            PoserLaSalle("vague apres 2 : tireur@nord-est\n");
+            Ouvrir();
+            Jouer(OUVERTURE, OUVERTURE + 2);
+            var ennemi = salle.Ennemis[0];
+            Assert.That(ennemi.SortDuSol, Is.False);
+            Assert.That(ennemi.Touchable, Is.True, "le tireur ne se touche pas à son entrée");
+            Assert.That(ennemi.Marque == null, Is.True, "le tireur a une marque");
+            Assert.That(ennemi.CorpsDeLEnnemi.enabled, Is.True);
+            Assert.That(ennemi.Eveille, Is.True);
+        }
+
         // Rouge d'abord : une vague entre plus tôt, dès qu'il reste assez peu d'ennemis, sur le temps où le jeu le voit.
         [Test]
         public void UneVagueEntrePlusTotQuandIlResteAssezPeuDEnnemis()
@@ -369,11 +482,16 @@ namespace Larsen.Tests
         [Test]
         public void UnEnnemiTombeNeRevientPas()
         {
-            PoserLaSalle(TROIS_VAGUES);
+            // L'archer, réglé « non » pour l'éclatement : son corps reste couché son temps. Le pillard, qui éclate en tombant,
+            // a ses tests (`PillardEclateTests`).
+            PoserLaSalle(VAGUES_D_ARCHERS);
             Ouvrir();
-            Jouer(OUVERTURE, TEMPS_DES_TROIS_VAGUES[0]);
-            // Le coup tombe au quart du temps de la vague : le dernier temps atteint est le sien.
-            Image(TEMPS_DES_TROIS_VAGUES[0] + 0.25);
+            var archer = TroisEnnemisTests.CatalogueLivre().Trouver("tireur");
+            Assert.That(archer.eclateEnTombant, Is.False, "l'archer livré éclate en tombant : le test ne prouve rien");
+            // Le coup tombe au quart du temps où sa sortie finit : le dernier temps atteint est celui-là.
+            double sorti = TEMPS_DES_TROIS_VAGUES[0] + SalleLivreeEnEssai.TempsDansLaNeige(archer);
+            Jouer(OUVERTURE, sorti);
+            Image(sorti + 0.25);
             var tombe = salle.Ennemis[0];
             var zone = tombe.Zone.gameObject;
             Abattre(tombe);
@@ -382,23 +500,23 @@ namespace Larsen.Tests
 
             // Son corps reste à terre jusqu'au temps du coup plus son temps à terre, intouchable, sa zone éteinte ; à la
             // première image qui le passe, il est retiré de la salle, sa zone avec lui.
-            var contact = TroisEnnemisTests.CatalogueLivre().Trouver("contact");
-            Assert.That(contact.tempsDuCorpsATerre, Is.GreaterThan(0), "le corps à terre n'est pas réglé : le test ne prouve rien");
-            double retire = TEMPS_DES_TROIS_VAGUES[0] + contact.tempsDuCorpsATerre;
-            Image(TEMPS_DES_TROIS_VAGUES[0] + 0.5);
+            Assert.That(archer.tempsDuCorpsATerre, Is.GreaterThan(0), "le corps à terre n'est pas réglé : le test ne prouve rien");
+            double retire = sorti + archer.tempsDuCorpsATerre;
+            Image(sorti + 0.5);
             Assert.That(tombe != null, Is.True, "le corps de l'ennemi tombé disparaît à l'image suivante");
             Assert.That(tombe.Touchable, Is.False, "l'ennemi tombé se touche encore");
             Assert.That(tombe.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.True, "le corps de l'ennemi tombé ne se voit pas");
             Assert.That(tombe.Zone == null || !tombe.Zone.Visible, Is.True, "la zone de l'ennemi tombé se voit encore");
-            Jouer(TEMPS_DES_TROIS_VAGUES[0] + 0.75, retire - 1.0 / IMAGES_PAR_TEMPS);
+            Jouer(sorti + 0.75, retire - 1.0 / IMAGES_PAR_TEMPS);
             Assert.That(tombe != null, Is.True, "le corps de l'ennemi tombé est retiré avant son temps à terre");
             Image(retire + 1.0 / IMAGES_PAR_TEMPS);
             Assert.That(tombe == null, Is.True, "le corps de l'ennemi tombé reste après son temps à terre");
             Assert.That(zone == null, Is.True, "la zone de l'ennemi tombé reste au sol");
 
             // Il ne revient pas après ses temps de retour.
-            int retour = contact.tempsAvantLeRetour;
-            Jouer(TEMPS_DES_TROIS_VAGUES[0] + 1, TEMPS_DES_TROIS_VAGUES[0] + retour + 2);
+            int retour = archer.tempsAvantLeRetour;
+            Jouer(sorti + 1, sorti + retour + 1);
+            Assert.That(sorti + retour + 1, Is.LessThan(TEMPS_DES_TROIS_VAGUES[1]), "la deuxième vague entre pendant le relevé : il ne prouve rien");
             Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "un ennemi tombé est revenu");
             Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Length, Is.EqualTo(1));
         }
@@ -410,10 +528,11 @@ namespace Larsen.Tests
         {
             PoserLaSalle("vague apres 0 : contact contact\n");
             Ouvrir();
-            Jouer(OUVERTURE, OUVERTURE + 0.25);
+            Jouer(OUVERTURE, OUVERTURE + NeigeDuContact + 0.25);
             Assert.That(salle.EnnemisVivants, Is.EqualTo(2), "les deux ennemis ne sont pas entrés : le test ne prouve rien");
             var vivant = salle.Ennemis[0];
             var tombe = salle.Ennemis[1];
+            Assert.That(SalleLivreeEnEssai.FinirLaSortie(vivant), Is.True, "l'ennemi vivant est encore dans la neige : le test ne prouve rien");
             Abattre(tombe);
             Assert.That(tombe.Touchable, Is.False, "l'ennemi tombé se touche encore");
             Assert.That(Traverse(vivant), Is.False, "le héros traverse un ennemi vivant : le test ne prouve rien");
@@ -460,7 +579,52 @@ namespace Larsen.Tests
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee), "le dernier ennemi tombé, la salle n'est pas nettoyée");
             Assert.That(porte.Ouverte, Is.True, "le dernier ennemi tombé, la porte ne s'ouvre pas");
             Assert.That(porte.GetComponent<Collider>().enabled, Is.False, "la porte ouverte arrête encore le héros");
-            Assert.That(porte.GetComponent<Renderer>().enabled, Is.False, "la porte ouverte se voit encore");
+            // Son corps s'ouvre à cette image ; elle, elle s'efface ensuite, en `tempsDOuvertureDeLaPorte` temps du morceau.
+            Assert.That(porte.GetComponent<Renderer>().enabled, Is.True, "la porte s'efface d'un coup : son rendu est éteint à l'image du nettoyage");
+            Assert.That(porte.EnEffacement, Is.True, "la porte ouverte ne s'efface pas en un temps");
+            Assert.That(reglages.tempsDOuvertureDeLaPorte, Is.GreaterThan(0), "le temps d'effacement n'est pas réglé : le test ne prouve rien");
+
+            double nettoyee = t;
+            double pas = 1.0 / IMAGES_PAR_TEMPS;
+            double echeance = nettoyee + reglages.tempsDOuvertureDeLaPorte;
+            var depart = porte.transform.position;
+            float derniere = depart.y;
+            int auMilieu = 0;
+            for (double k = nettoyee + pas; k < echeance - pas / 2; k += pas)
+            {
+                Image(k);
+                Assert.That(porte.Ouverte, Is.True);
+                Assert.That(porte.GetComponent<Collider>().enabled, Is.False, "la porte qui s'efface arrête de nouveau le héros au temps " + k);
+                Assert.That(porte.EnEffacement, Is.True, "la porte a fini de s'effacer avant son temps, au temps " + k);
+                Assert.That(porte.GetComponent<Renderer>().enabled, Is.True, "la porte s'éteint avant la fin de son effacement, au temps " + k);
+                Assert.That(porte.transform.position.y, Is.LessThan(derniere), "la porte ne s'enfonce pas, au temps " + k);
+                derniere = porte.transform.position.y;
+                auMilieu++;
+            }
+            Assert.That(auMilieu, Is.GreaterThan(0), "aucune image ne tombe au milieu de l'effacement : le test ne prouve rien");
+
+            Image(echeance + pas);
+            Assert.That(porte.EnEffacement, Is.False, "la porte s'efface encore passé son temps");
+            Assert.That(porte.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled).Select(r => r.name), Is.Empty, "la porte effacée se voit encore");
+            Assert.That(porte.transform.position, Is.EqualTo(depart), "la porte effacée ne reprend pas sa position de départ");
+            Assert.That(porte.GetComponent<Collider>().enabled, Is.False, "la porte effacée arrête de nouveau le héros");
+        }
+
+        // Rouge d'abord : la porte ouverte deux fois à la même image (la salle, puis la run) ne repart pas à zéro.
+        [Test]
+        public void OuvrirDeuxFoisLaPorteNeRelanceNiSonEffacementNiSonDepart()
+        {
+            PoserLaSalle(TROIS_VAGUES);
+            Image(TEMPS_DE_L_ENTREE);
+            porte.Ouvrir(horloge, reglages.tempsDOuvertureDeLaPorte);
+            Assert.That(porte.EnEffacement, Is.True);
+            Image(TEMPS_DE_L_ENTREE + 0.5);
+            var enfoncee = porte.transform.position;
+            Assert.That(porte.PartDeLEffacement, Is.GreaterThan(0).And.LessThan(1));
+            porte.Ouvrir(horloge, reglages.tempsDOuvertureDeLaPorte);
+            Assert.That(porte.transform.position, Is.EqualTo(enfoncee), "la porte rouverte repart de sa position de départ");
+            porte.Avancer();
+            Assert.That(porte.transform.position, Is.EqualTo(enfoncee), "deux appels dans la même image ne donnent pas le même résultat");
         }
 
         // Tous les ennemis tombés entre deux vagues, la porte reste fermée : une vague n'est pas encore partie.
@@ -469,9 +633,11 @@ namespace Larsen.Tests
         {
             PoserLaSalle(TROIS_VAGUES);
             Ouvrir();
-            Jouer(OUVERTURE, TEMPS_DES_TROIS_VAGUES[0]);
+            double sorti = TEMPS_DES_TROIS_VAGUES[0] + NeigeDuContact;
+            Jouer(OUVERTURE, sorti);
             foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi);
-            Jouer(TEMPS_DES_TROIS_VAGUES[0] + 0.25, TEMPS_DES_TROIS_VAGUES[0] + 2);
+            Jouer(sorti + 0.25, sorti + 2);
+            Assert.That(sorti + 2, Is.LessThan(TEMPS_DES_TROIS_VAGUES[1]), "la deuxième vague entre pendant le relevé : il ne prouve rien");
             Assert.That(salle.EnnemisVivants, Is.EqualTo(0));
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Combat), "la salle est nettoyée alors que deux vagues ne sont pas parties");
             Assert.That(porte.Ouverte, Is.False);
@@ -482,31 +648,33 @@ namespace Larsen.Tests
         {
             PoserLaSalle("vague apres 0 : contact\n");
             Ouvrir();
-            Jouer(OUVERTURE, OUVERTURE + 1);
+            // L'ennemi entré à l'ouverture se frappe une fois sorti de la neige.
+            double sorti = OUVERTURE + NeigeDuContact;
+            Jouer(OUVERTURE, sorti + 1);
             var auDela = porte.transform.position + Vector3.forward * 1.5f;
 
             // Fermée : passer derrière elle (un test peut tout) ne sort pas de la salle.
             controle.Placer(auDela);
-            Image(OUVERTURE + 2);
+            Image(sorti + 2);
             Assert.That(sorties, Is.EqualTo(0), "le héros sort par une porte fermée");
             controle.Placer(salle.depart.position + Vector3.up);
 
             Abattre(salle.Ennemis[0]);
-            Image(OUVERTURE + 3);
+            Image(sorti + 3);
             Assert.That(porte.Ouverte, Is.True);
             Assert.That(sorties, Is.EqualTo(0), "la salle fait sortir le héros sans qu'il franchisse la porte");
 
             // Devant la porte, puis à côté d'elle au-delà du mur : toujours dans la salle.
             controle.Placer(porte.transform.position - Vector3.forward * 1.5f);
-            Image(OUVERTURE + 4);
+            Image(sorti + 4);
             Assert.That(sorties, Is.EqualTo(0));
             controle.Placer(auDela + Vector3.right * 4);
-            Image(OUVERTURE + 5);
+            Image(sorti + 5);
             Assert.That(sorties, Is.EqualTo(0), "le héros sort en passant à côté de la porte");
 
             controle.Placer(auDela);
-            Image(OUVERTURE + 6);
-            Image(OUVERTURE + 7);
+            Image(sorti + 6);
+            Image(sorti + 7);
             Assert.That(sorties, Is.EqualTo(1), "franchir la porte ouverte ne sort pas de la salle, ou en sort deux fois");
         }
 
@@ -554,9 +722,11 @@ namespace Larsen.Tests
             Assert.That(Jouer(OUVERTURE + 2, OUVERTURE + 30), Is.Empty, "une vague entre alors que le héros est tombé");
         }
 
-        // Le combo et les couches du morceau continuent d'une vague à l'autre : l'entrée d'une vague ne les touche pas.
+        // Le combo, l'intensité et les couches du morceau continuent d'une vague à l'autre : l'entrée d'une vague ne les
+        // touche pas. Six parades sur le temps montent le combo ; des cibles touchées, juste avant l'entrée de la vague, font
+        // monter l'intensité au-delà du troisième seuil.
         [Test]
-        public void LeComboEtLesCouchesContinuentDUneVagueALAutre()
+        public void LeComboLIntensiteEtLesCouchesContinuentDUneVagueALAutre()
         {
             PoserLaSalle(TROIS_VAGUES);
             Ouvrir();
@@ -571,14 +741,22 @@ namespace Larsen.Tests
                 Assert.That(controle.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), "le héros ne redevient pas libre");
             }
             Image(TEMPS_DES_TROIS_VAGUES[1] - 0.5);
-            int avant = combo.Valeur;
+            Assert.That(combo.Valeur, Is.EqualTo(6), "six gestes justes ne montent pas le combo à six : le test ne prouve rien");
+
+            // L'intensité monte au-delà du troisième seuil, au temps posé : bien avant la retombée, qui attend son délai.
+            int seuil = couches.seuils[2];
+            for (int k = 0; k < couches.intensiteMaximale && combo.Intensite.Valeur < seuil; k++) combo.Signaler(EvenementDuCombat.CibleTouchee);
+            Assert.That(combo.Intensite.Valeur, Is.GreaterThanOrEqualTo(seuil), "l'intensité n'atteint pas le troisième seuil : le test ne prouve rien");
+            Assert.That(couches.tempsAvantLaRetombee, Is.GreaterThan(1), "la retombée est immédiate : le test ne prouve rien");
+            int valeurAvant = combo.Valeur;
+            int intensiteAvant = combo.Intensite.Valeur;
             int couchesAvant = horloge.PlanDesCouches.CouchesVoulues;
-            Assert.That(avant, Is.EqualTo(6), "six gestes justes ne montent pas le combo à six : le test ne prouve rien");
-            Assert.That(couchesAvant, Is.GreaterThan(1));
+            Assert.That(couchesAvant, Is.GreaterThan(1), "l'intensité n'ouvre aucune couche : le test ne prouve rien");
 
             Image(TEMPS_DES_TROIS_VAGUES[1]);
             Assert.That(salle.VaguesParties, Is.EqualTo(2), "la deuxième vague n'est pas entrée : le test ne prouve rien");
-            Assert.That(combo.Valeur, Is.EqualTo(avant), "l'entrée d'une vague remet le combo à zéro");
+            Assert.That(combo.Valeur, Is.EqualTo(valeurAvant), "l'entrée d'une vague remet le combo à zéro");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(intensiteAvant), "l'entrée d'une vague change l'intensité");
             Assert.That(horloge.PlanDesCouches.CouchesVoulues, Is.EqualTo(couchesAvant), "l'entrée d'une vague fait retomber le morceau");
         }
 
@@ -851,6 +1029,9 @@ namespace Larsen.Tests
                 Assert.That(bandeau.Texte.text, Is.EqualTo(bandeau.Phrase));
             }
 
+            // Le pillard de la dernière vague se frappe une fois sorti de la neige.
+            Jouer(t, t + NeigeDuContact);
+            t += NeigeDuContact;
             foreach (var ennemi in salle.Ennemis.ToList()) Abattre(ennemi);
             Image(t + 1);
             bandeau.Actualiser();
@@ -881,13 +1062,14 @@ namespace Larsen.Tests
             panneau.Actualiser();
             Assert.That(panneau.Visible, Is.False, "le panneau reste sur le combat");
             VoirLeRappelSeul(panneau);
-            Jouer(OUVERTURE, OUVERTURE + 3);
+            // Le pillard entré au temps 2 se frappe une fois sorti de la neige.
+            Jouer(OUVERTURE, OUVERTURE + 3 + NeigeDuContact);
             panneau.Actualiser();
             Assert.That(panneau.Visible, Is.False);
             VoirLeRappelSeul(panneau);
 
             Abattre(salle.Ennemis[0]);
-            Image(OUVERTURE + 4);
+            Image(OUVERTURE + 4 + NeigeDuContact);
             panneau.Actualiser();
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Nettoyee));
             Assert.That(panneau.Visible, Is.True, "la salle nettoyée, le panneau ne revient pas");

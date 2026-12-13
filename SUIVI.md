@@ -1,32 +1,31 @@
 # Larsen — Suivi d'avancement
 
 > **Objectif** : Une tranche du jeu finie comme un jeu vendu : un lieu, un boss et une arme, avec un combat nerveux et fluide, de vraies animations, une vraie musique et une direction artistique à contours. On n'ajoute plus rien au jeu avant qu'elle soit tenue.
-> **Mise à jour** : 10/12/2026 (Jour 12 depuis le lancement le 29/11/2026)
+> **Mise à jour** : 13/12/2026 (Jour 15 depuis le lancement le 29/11/2026)
 
 ## En un coup d'œil
 
-- **Fonctionnalités jouables** : 11 sur 33 (33 % de la démo jouable)
-- **Étapes validées manette en main** : 1 sur 8
+- **Fonctionnalités jouables** : 22 sur 41 (54 % de la démo jouable)
+- **Étapes validées manette en main** : 1 sur 7
 - **Rythme par rapport à la feuille de route** : Dans les temps
 - **Choix pris par le CTO à revoir en jouant** : 14
 
 ## Avancement de la feuille de route dans le temps
 
-Jour 12 — **11 fonctionnalités jouables sur 33** (33 %) · **Dans les temps**
+Jour 15 — **22 fonctionnalités jouables sur 41** (54 %) · **Dans les temps**
 
-Jour 12 sur une feuille de route de 46 à 77 jours.
+Jour 15 sur une feuille de route de 46 à 70 jours.
 
 | Étape | Avancement | Temps visé | Temps réel | Rythme | État |
 |---|---|---|---|---|---|
 | 0. Le jeu entier en ébauche | ██████████ 11/11 | 5 à 7 jours | 5 jours | Dans les temps | Validée |
-| 1. Le héros en main | ░░░░░░░░░░ 0/5 | 1 à 2 semaines | 5 jours | Dans les temps (jour 5 sur 14) | En cours |
-| 2. Des ennemis à la hauteur | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
-| 3. Le son du combat | ░░░░░░░░░░ 0/4 | 5 à 7 jours | — | — | À venir |
-| 4. Le lieu | ░░░░░░░░░░ 0/3 | 1 à 2 semaines | — | — | À venir |
-| 5. Le boss | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
-| 6. Le build se voit | ░░░░░░░░░░ 0/2 | 1 à 2 semaines | — | — | À venir |
-| 7. La run d'un trait | ░░░░░░░░░░ 0/2 | 5 à 7 jours | — | — | À venir |
-| **Total démo jouable** | **███░░░░░░░ 11/33** | **46 à 77 jours** | **Jour 12** | **Reste estimé : 41 à 70 jours** | **1/8 validées** |
+| 1. Le premier combat | █████░░░░░ 8/15 | 2 à 3 semaines | 8 jours | Dans les temps (jour 8 sur 21) | En cours |
+| 2. La première série | ██████░░░░ 3/5 | 5 à 7 jours | — | — | À venir |
+| 3. Le lieu | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
+| 4. Le boss | ░░░░░░░░░░ 0/3 | 5 à 7 jours | — | — | À venir |
+| 5. Le build se voit | ░░░░░░░░░░ 0/2 | 1 à 2 semaines | — | — | À venir |
+| 6. La run d'un trait | ░░░░░░░░░░ 0/2 | 5 à 7 jours | — | — | À venir |
+| **Total démo jouable** | **█████░░░░░ 22/41** | **46 à 70 jours** | **Jour 15** | **Reste estimé : 34 à 52 jours** | **1/7 validées** |
 
 ## Détail des fonctionnalités par étape
 
@@ -48,50 +47,51 @@ Jour 12 sur une feuille de route de 46 à 77 jours.
 - ✅ **Plus dur, meilleur butin** (Progression) — Des contraintes choisies avant la run, contre un meilleur butin. *(depuis le 03/12/2026)*
 - 🎮 **Un second lieu, les Orgues** (Progression) — Un autre lieu, sa lumière, ses bêtes et son boss. Mis de côté pendant la finition. *(depuis le 04/12/2026)*
 
-### Étape 1 — Le héros en main (En cours)
+### Étape 1 — Le premier combat (En cours)
 
-*Objectif joueur :* Jouer cinq minutes contre le mannequin et un ennemi avec le héros définitif, ses animations et ses impacts, sans plus rien à redire sur la main.
+*Objectif joueur :* Nettoyer la première salle avec Brandr contre ses pillards, et y retrouver la sensation du combat de Hades : chaque appui compte, les coups s'enchaînent et portent, on glisse d'un ennemi à l'autre.
 
-*Temps visé :* 1 à 2 semaines · *Démarrée le 05/12/2026*
+*Temps visé :* 2 à 3 semaines · *Démarrée le 05/12/2026*
 
-- ⏳ **Un jeu resserré sur sa tranche** (Finition) — Un seul lieu, un seul boss et l'arme qui tranche restent en jeu ; le reste est mis de côté sans être perdu.
-- ⏳ **Le héros définitif et son rendu à contours** (Direction artistique) — Brandr, le guerrier que les morts refusent, a son vrai corps, dessiné en aplats et en contours marqués, dans une palette froide relevée de braise et d'or.
-- ⏳ **De vraies animations pour chaque geste** (Combat) — Le repos, la course, les coups, la spéciale, l'ultime, le dash, la parade, le coup reçu et la chute ont chacun leur animation.
-- ⏳ **Le héros obéit toujours** (Combat) — Le dash et la parade coupent n'importe quelle attaque, tout de suite ; une animation ne retarde jamais une action.
-- ⏳ **Des impacts qui claquent** (Combat) — L'arrêt sur image, la secousse, les éclats et le son de chaque coup sont réglés un par un.
+- 🎮 **Un jeu resserré sur sa tranche** (Finition) — Un seul lieu, un seul boss et l'arme qui tranche restent en jeu ; le reste est mis de côté sans être perdu. *(depuis le 05/12/2026)*
+- 🎮 **Le héros obéit toujours** (Combat) — Le dash et la parade coupent n'importe quelle attaque, tout de suite ; une animation ne retarde jamais une action. *(depuis le 06/12/2026)*
+- 🎮 **Le temps en bonus discret** (Combat) — Le geste placé sur le temps se voit et s'entend seulement quand il réussit ; plus de repère permanent sous le héros. *(depuis le 12/12/2026)*
+- 🎮 **Chaque appui compte** (Combat) — Un appui pressé pendant un coup n'est plus perdu : il part dès que le héros le peut, sans jamais rien retarder. *(depuis le 13/12/2026)*
+- 🎮 **Trois coups qui s'enchaînent** (Combat) — L'arme qui tranche frappe en trois coups, le dernier plus lourd ; chaque coup avance d'un pas, et une attaque lancée au sortir du dash devient un coup de dash. *(depuis le 13/12/2026)*
+- 🎮 **On glisse d'un ennemi à l'autre** (Combat) — Une course vive qui s'arrête net, un dash toujours là, et des coups qui partent vers l'ennemi visé, aidés d'une légère aimantation. *(depuis le 13/12/2026)*
+- 🔨 **Chaque coup porte** (Combat) — L'arrêt sur image fige le héros et sa cible ; la cible blanchit, recule et perd son élan ; une traînée de lame, des éclats et un son par coup.
+- 🎮 **Des pillards qui donnent la réplique** (Combat) — Les pillards sortent de la neige, viennent à plusieurs, frappent tôt et éclatent en tombant ; la première salle en compte assez pour ne jamais souffler. *(depuis le 13/12/2026)*
+- 🔨 **La fin de la salle** (Finition) — Le dernier coup de la salle ralentit le temps un instant, la caméra s'approche, la musique retombe et la récompense apparaît.
+- 🔨 **Brandr et le pillard définitifs** (Direction artistique) — Brandr et le pillard ont leur vrai corps, dessiné à contours, et chaque geste son animation, calée sur l'instant du coup.
+- 🔨 **Le son des coups** (Musique) — Chaque coup, le dash, la parade, le coup reçu, le pillard touché et le pillard qui tombe ont leur son définitif, au-dessus de la musique.
+- 🎮 **Régler en jouant** (Confort et lisibilité) — Une touche ouvre, dans le jeu, les chiffres de la main et des coups : je les change en jouant, je rejoue la première salle d'une touche, et je garde les chiffres qui me plaisent. *(depuis le 13/12/2026)*
+- ⏳ **Je vois les dégâts** (Confort et lisibilité) — Chaque coup porté écrit ses dégâts un instant à côté de l'ennemi touché, chaque coup reçu les siens à côté de Brandr, sans jamais cacher une attaque ; un réglage les masque.
+- ⏳ **Les enchaînements en icônes** (Confort et lisibilité) — Un panneau montre chaque enchaînement de l'arme en icônes : les boutons de la manette, puis le coup qu'ils donnent. Il remplace les lignes de texte des commandes.
+- ⏳ **Une vraie salle, dans son style** (Direction artistique) — La première salle devient un lieu fermé et dessiné : des murets, des tertres et des pierres dressées pour bords, un sol qui a sa matière, la lumière froide et la braise ; l'arrivée et la salle sont le même endroit.
 
-### Étape 2 — Des ennemis à la hauteur (À venir)
+### Étape 2 — La première série (À venir)
 
-*Objectif joueur :* Nettoyer une salle de vagues où chaque ennemi a son corps, ses annonces, ses réactions aux coups et sa chute.
+*Objectif joueur :* Traverser les quatre salles de la première série, où l'archer de tertre et le porte-bouclier rejoignent les pillards au niveau du premier combat, sur le vrai morceau du lieu.
 
 *Temps visé :* 5 à 7 jours
 
-- ⏳ **Trois ennemis du nouvel univers** (Direction artistique) — Trois guerriers morts ont leur corps définitif, reconnaissable d'un coup d'œil : le pillard décharné, l'archer de tertre et le porte-bouclier.
-- ⏳ **Des attaques qui se lisent sur le corps** (Combat) — Chaque ennemi annonce son attaque par son geste, en plus de la zone au sol.
-- ⏳ **Des ennemis qui encaissent** (Combat) — Un ennemi touché recule, vole sur un coup fort, et tombe pour de bon.
-
-### Étape 3 — Le son du combat (À venir)
-
-*Objectif joueur :* Jouer cette salle sur le vrai morceau du lieu, qui monte et retombe avec le combat, et sur des sons d'impact définitifs.
-
-*Temps visé :* 5 à 7 jours
-
+- ⏳ **L'archer et le porte-bouclier définitifs** (Direction artistique) — Les deux autres guerriers morts ont leur corps définitif, reconnaissable d'un coup d'œil : l'archer de tertre et le porte-bouclier.
+- 🎮 **Des attaques qui se lisent sur le corps** (Combat) — Chaque ennemi annonce son attaque par son geste, en plus de la zone au sol. *(depuis le 11/12/2026)*
+- 🎮 **Des ennemis qui encaissent** (Combat) — Un ennemi touché recule, vole sur un coup fort, et tombe pour de bon. *(depuis le 11/12/2026)*
+- 🎮 **Une musique qui suit l'intensité** (Musique) — La batterie, les guitares et les chœurs entrent quand le combat chauffe et retombent quand il se calme ; l'équipement ne change plus la musique. *(depuis le 12/12/2026)*
 - ⏳ **Le vrai morceau du lieu** (Musique) — Un morceau folk nordique et metal remplace les sons d'essai.
-- ⏳ **Une musique qui suit l'intensité** (Musique) — La batterie, les guitares et les chœurs entrent quand le combat chauffe et retombent quand il se calme ; l'équipement ne change plus la musique.
-- ⏳ **Le temps en bonus discret** (Combat) — Le geste placé sur le temps se voit et s'entend seulement quand il réussit ; plus de repère permanent sous le héros.
-- ⏳ **Des sons de combat définitifs** (Musique) — Les coups, le dash, la parade et le coup reçu ont leur son, qui passe au-dessus de la musique.
 
-### Étape 4 — Le lieu (À venir)
+### Étape 3 — Le lieu (À venir)
 
 *Objectif joueur :* Traverser les douze salles, les portes et la halte dans leur décor, leur lumière et leurs effets définitifs.
 
-*Temps visé :* 1 à 2 semaines
+*Temps visé :* 5 à 7 jours
 
-- ⏳ **Un lieu de dark fantasy nordique** (Direction artistique) — Le champ de tertres : des tombes sous la neige, des pierres dressées, des feux funéraires. Les douze salles ont leur décor.
-- ⏳ **Des portes, une halte et un marchand habillés** (Direction artistique) — Les passages entre les salles ont leur décor et leurs transitions ; la veilleuse de feu tient la halte.
-- ⏳ **Un combat toujours lisible** (Confort et lisibilité) — Dans chaque salle, le vert spectral du danger ne sert qu'aux attaques ennemies et rien ne les masque.
+- 🔨 **Un lieu de dark fantasy nordique** (Direction artistique) — Le champ de tertres : des tombes sous la neige, des pierres dressées, des feux funéraires. Les douze salles ont leur décor.
+- 🔨 **Des portes, une halte et un marchand habillés** (Direction artistique) — Les passages entre les salles ont leur décor et leurs transitions ; la veilleuse de feu tient la halte.
+- 🔨 **Un combat toujours lisible** (Confort et lisibilité) — Dans chaque salle, le vert spectral du danger ne sert qu'aux attaques ennemies et rien ne les masque.
 
-### Étape 5 — Le boss (À venir)
+### Étape 4 — Le boss (À venir)
 
 *Objectif joueur :* Battre le boss définitif : son corps, ses animations, ses phases sur son morceau, son entrée et sa chute.
 
@@ -101,7 +101,7 @@ Jour 12 sur une feuille de route de 46 à 77 jours.
 - ⏳ **Le vrai morceau du boss** (Musique) — Les phases du combat suivent les sections d'un vrai morceau.
 - ⏳ **Une entrée et une chute mises en scène** (Boss) — Le boss arrive et tombe avec le poids qu'il mérite.
 
-### Étape 6 — Le build se voit (À venir)
+### Étape 5 — Le build se voit (À venir)
 
 *Objectif joueur :* Monter un build d'objets dont chaque effet se voit sur les gestes, à travers des écrans définitifs.
 
@@ -110,7 +110,7 @@ Jour 12 sur une feuille de route de 46 à 77 jours.
 - ⏳ **Des objets dont l'effet se voit** (Butin) — Chaque objet montre ce qu'il fait sur les gestes du héros : un effet, une trace, un son.
 - ⏳ **Des écrans définitifs** (Finition) — Le butin, le marchand, la pause, la mort et l'objet gardé ont leur forme finale.
 
-### Étape 7 — La run d'un trait (À venir)
+### Étape 6 — La run d'un trait (À venir)
 
 *Objectif joueur :* Jouer trois runs de suite sans rien trouver à redire.
 

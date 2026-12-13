@@ -5,8 +5,8 @@ using UnityEngine.Rendering;
 
 namespace Larsen
 {
-    // Les effets des coups du héros, dessinés à plat sous lui : la trace de l'attaque, l'éventail de la spéciale et l'onde
-    // de l'ultime.
+    // Les effets du héros, dessinés à plat sous lui : la trace de l'attaque, l'éventail de la spéciale, l'onde de l'ultime
+    // et la traînée du dash.
     //   - La trace est la part de disque que l'attaque va toucher, devant le héros, à la portée et au demi-angle de l'arme
     //     figée à la pression (`AttaqueEnCours`) : un éventail court sans arme, un trait fin et long à l'estoc, un large
     //     éventail à la masse. Elle s'ouvre pendant l'élan, du héros jusqu'à la portée, reste entière pendant le coup, et
@@ -15,14 +15,20 @@ namespace Larsen
     //   - L'éventail est la part de disque que la spéciale va toucher, devant le héros. Il s'ouvre pendant l'élan, du
     //     héros jusqu'à la portée, et reste entier pendant le coup : l'élan se lit.
     //   - L'onde est le bord du disque que l'ultime va toucher, autour du héros : un anneau large de `epaisseurDeLOnde`,
-    //     qui grandit pendant l'élan jusqu'à son rayon et y reste pendant le coup. La note de l'ultime sonne quand il
-    //     part.
-    //   - Ils sont plafonnés : aucun ne se dessine au-delà de `tailleMaximaleDesEffets`, aucun n'est plus opaque que
-    //     `opaciteMaximaleDesEffets`. Leur couleur est froide, jamais celle du danger.
+    //     qui grandit pendant l'élan jusqu'à son rayon et y reste pendant le coup.
+    //   - La traînée est une bande plate de `largeurDeLaTraineeDuDash`, du point d'où le dash est parti jusqu'au héros
+    //     pendant le dash, puis jusqu'où il s'est arrêté (`ControleDuHeros.DepartDuDash`, `FinDuDash`), y compris quand
+    //     une attaque coupe le dash. Pleine pendant le dash, elle s'éteint en `dureeDeLaTraineeDuDash` après sa fin
+    //     (`DepuisLaFinDuDash`, en temps de l'image). Elle a son propre rendu et sa propre teinte : ni `Opacite`, ni
+    //     `TraceVisible`, `EventailVisible` ou `OndeVisible` ne la comptent.
+    //   - Ils sont plafonnés : aucun ne se dessine au-delà de `tailleMaximaleDesEffets` (la longueur de la traînée est
+    //     celle du dash, que le cœur borne), aucun n'est plus opaque que `opaciteMaximaleDesEffets`. Leur couleur est
+    //     froide, jamais celle du danger.
     //   - Ils ne masquent jamais une attaque ennemie : dessinés à `hauteurDesEffets`, plus bas que les zones du danger,
     //     avec une matière qui passe avant la leur.
-    // Ils lisent l'automate du héros (son état, le temps passé dedans), jamais l'horloge ni les entrées. Leurs maillages
-    // sont fabriqués une fois et détruits avec eux. Tous les chiffres viennent des réglages du héros.
+    // Ils lisent l'automate du héros (son état, le temps passé dedans) et ce que le contrôle retient du dash, jamais
+    // l'horloge ni les entrées. Leurs maillages sont fabriqués une fois et détruits avec eux. Tous les chiffres viennent
+    // des réglages du héros.
     public sealed class EffetsDuHeros : MonoBehaviour
     {
         static readonly int COULEUR = Shader.PropertyToID("_BaseColor");
@@ -34,16 +40,16 @@ namespace Larsen
         Mesh maillageDeLEventail;
         Mesh maillageDeLOnde;
         Mesh maillageDeLaTrace;
+        Mesh maillageDeLaTrainee;
         MeshRenderer renduDeLEventail;
         MeshRenderer renduDeLOnde;
         MeshRenderer renduDeLaTrace;
+        MeshRenderer renduDeLaTrainee;
         // La portée et le demi-angle de l'attaque dont la trace a son maillage.
         float porteeDeLaTrace;
         float angleDeLaTrace;
         MaterialPropertyBlock teinte;
-        AudioSource voix;
-        AudioClip note;
-        bool ultimeVu;
+        MaterialPropertyBlock teinteDeLaTrainee;
 
         public bool TraceVisible { get; private set; }
         public bool EventailVisible { get; private set; }
@@ -54,7 +60,14 @@ namespace Larsen
         public float RayonDeLOnde { get; private set; }
         // L'opacité des effets dessinés ; 0 quand ils sont cachés.
         public float Opacite { get; private set; }
-        public int NotesJouees { get; private set; }
+        // La traînée du dash : visible pendant le dash et `dureeDeLaTraineeDuDash` après sa fin ; son opacité (0 quand elle
+        // est cachée) est celle des effets, réduite jusqu'à 0 le long de son extinction ; sa longueur, en mètres, va du
+        // départ du dash au héros ou à où il s'est arrêté.
+        public bool TraineeVisible { get; private set; }
+        public float OpaciteDeLaTrainee { get; private set; }
+        public float LongueurDeLaTrainee { get; private set; }
+        public MeshRenderer RenduDeLaTrainee => renduDeLaTrainee;
+        public Mesh MaillageDeLaTrainee => maillageDeLaTrainee;
         public MeshRenderer RenduDeLaTrace => renduDeLaTrace;
         public MeshRenderer RenduDeLEventail => renduDeLEventail;
         public MeshRenderer RenduDeLOnde => renduDeLOnde;
@@ -79,8 +92,8 @@ namespace Larsen
             maillageDeLOnde = null;
             Detruire(maillageDeLaTrace);
             maillageDeLaTrace = null;
-            Detruire(note);
-            note = null;
+            Detruire(maillageDeLaTrainee);
+            maillageDeLaTrainee = null;
         }
 
         // Après le héros, qui a fait avancer son automate dans son `Update`.
@@ -128,10 +141,41 @@ namespace Larsen
             renduDeLEventail.transform.localScale = new Vector3(eventail, 1, eventail);
             renduDeLOnde.transform.localScale = new Vector3(onde, 1, onde);
             if (Opacite > 0) Teinter(r);
+            DessinerLaTrainee(r);
+        }
 
-            bool ultime = automate.Etat == EtatDuHeros.ElanDeLUltime || automate.Etat == EtatDuHeros.CoupDeLUltime;
-            if (ultime && !ultimeVu) Sonner(r);
-            ultimeVu = ultime;
+        // La traînée du dash, entre le départ du dash et le héros (pendant le dash) ou là où il s'est arrêté (après), tant
+        // qu'elle n'est pas éteinte : visible de la pression du dash jusqu'à `dureeDeLaTraineeDuDash` après sa fin, pleine
+        // d'abord, puis réduite en ligne droite jusqu'à 0. Le rendu est un quad unité de 2 de large (de -1 à 1) sur 1 de
+        // long ; son échelle locale (demi-largeur, 1, longueur) en fait la bande. Le parent tourne avec le regard du
+        // héros, pas la bande : sa position et sa rotation monde sont posées d'un coup, puis son échelle (le parent n'en a
+        // pas : l'échelle locale est l'échelle monde). Une traînée sans longueur, sans largeur ou sans durée reste éteinte.
+        void DessinerLaTrainee(ReglagesDuHeros r)
+        {
+            TraineeVisible = false;
+            OpaciteDeLaTrainee = 0;
+            LongueurDeLaTrainee = 0;
+            if (renduDeLaTrainee == null) return;
+            var depart = heros.DepartDuDash;
+            var fin = heros.Automate.Etat == EtatDuHeros.Dash ? heros.transform.position : heros.FinDuDash;
+            var trait = new Vector3(fin.x - depart.x, 0, fin.z - depart.z);
+            float longueur = trait.magnitude;
+            float depuis = heros.DepuisLaFinDuDash;
+            bool visible = depuis >= 0 && depuis < r.dureeDeLaTraineeDuDash && longueur > 0 && r.largeurDeLaTraineeDuDash > 0;
+            renduDeLaTrainee.enabled = visible;
+            if (!visible) return;
+
+            TraineeVisible = true;
+            LongueurDeLaTrainee = longueur;
+            OpaciteDeLaTrainee = OpaciteDessinee(r) * Mathf.Clamp01(1 - depuis / r.dureeDeLaTraineeDuDash);
+            var objet = renduDeLaTrainee.transform;
+            objet.SetPositionAndRotation(new Vector3(depart.x, transform.position.y, depart.z), Quaternion.LookRotation(trait / longueur, Vector3.up));
+            objet.localScale = new Vector3(r.largeurDeLaTraineeDuDash / (1f + 1f), 1, longueur);
+            if (teinteDeLaTrainee == null) teinteDeLaTrainee = new MaterialPropertyBlock();
+            var couleur = r.couleurDesEffets;
+            couleur.a = OpaciteDeLaTrainee;
+            teinteDeLaTrainee.SetColor(COULEUR, couleur);
+            renduDeLaTrainee.SetPropertyBlock(teinteDeLaTrainee);
         }
 
         // La part ouverte d'un effet : de 0 à 1 le long de l'élan, 1 pendant le coup, 0 sinon. Un élan sans durée s'ouvre
@@ -154,35 +198,6 @@ namespace Larsen
             renduDeLOnde.SetPropertyBlock(teinte);
         }
 
-        // La note de l'ultime, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue, ou hors du
-        // jeu lancé, elle se compte sans s'entendre.
-        void Sonner(ReglagesDuHeros r)
-        {
-            NotesJouees++;
-            var horloge = heros.horloge;
-            if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(r.dureeDuSonDeLUltime > 0)) return;
-            if (note == null)
-            {
-                int frequence = horloge.Horloge.Frequence;
-                var donnees = SonDeReussite.Fabriquer(new RecetteDuSonDeReussite
-                {
-                    Frequence = r.frequenceDeLUltime,
-                    RapportDuPartiel = r.rapportDuPartielDeLUltime,
-                    Duree = r.dureeDuSonDeLUltime,
-                    Volume = r.volumeDeLUltime,
-                }, frequence);
-                note = AudioClip.Create("Note de l'ultime", donnees.Length, 1, frequence, false);
-                note.SetData(donnees, 0);
-            }
-            if (voix == null)
-            {
-                voix = GetComponent<AudioSource>();
-                if (voix == null) voix = gameObject.AddComponent<AudioSource>();
-                voix.playOnAwake = false;
-            }
-            voix.PlayOneShot(note);
-        }
-
         // Fabrique les enfants une seule fois : l'éventail de la spéciale, l'onde de l'ultime, puis la trace de l'attaque à
         // l'arme portée, dont le maillage suit ensuite l'attaque en cours.
         void Preparer()
@@ -200,6 +215,8 @@ namespace Larsen
             maillageDeLOnde = FabriquerUnAnneau("Onde de l'ultime", r.segmentsDesEffets, onde, onde - r.epaisseurDeLOnde);
             renduDeLEventail = Poser("Éventail", maillageDeLEventail);
             renduDeLOnde = Poser("Onde", maillageDeLOnde);
+            maillageDeLaTrainee = FabriquerUneBande("Traînée du dash");
+            renduDeLaTrainee = Poser("Traînée", maillageDeLaTrainee);
             BatirLaTrace(heros.Automate.Arme, r);
         }
 
@@ -259,6 +276,24 @@ namespace Larsen
             maillage.SetVertices(sommets);
             maillage.SetNormals(normales);
             maillage.SetTriangles(triangles, 0);
+            maillage.RecalculateBounds();
+            return maillage;
+        }
+
+        // Un quad plat dans le plan XZ, de -1 à 1 en x et de 0 à 1 en z, normales vers le haut : deux triangles dans le sens
+        // des aiguilles d'une montre vu d'en haut, la face est vers le haut. Une échelle (demi-largeur, 1, longueur) en fait
+        // une bande qui part de l'origine et s'allonge devant elle.
+        static Mesh FabriquerUneBande(string nom)
+        {
+            // Les coins, dans l'ordre : bas gauche, haut gauche, haut droit, bas droit.
+            const int basGauche = 0;
+            const int hautGauche = basGauche + 1;
+            const int hautDroit = hautGauche + 1;
+            const int basDroit = hautDroit + 1;
+            var maillage = new Mesh { name = nom };
+            maillage.SetVertices(new List<Vector3> { new Vector3(-1, 0, 0), new Vector3(-1, 0, 1), new Vector3(1, 0, 1), new Vector3(1, 0, 0) });
+            maillage.SetNormals(new List<Vector3> { Vector3.up, Vector3.up, Vector3.up, Vector3.up });
+            maillage.SetTriangles(new List<int> { basGauche, hautGauche, hautDroit, basGauche, hautDroit, basDroit }, 0);
             maillage.RecalculateBounds();
             return maillage;
         }

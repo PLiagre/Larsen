@@ -13,11 +13,11 @@ namespace Larsen.Tests
     //   - L'étal montre les objets que le cœur a tirés, un par emplacement, non portés, au prix de leur rareté lu dans le
     //     fichier de run, en rang devant la place de départ, du côté des portes ; rien avant la halte ni après sa porte.
     //   - Un achat retire de la bourse le prix du fichier, équipe l'objet, laisse l'ancien sur l'étal et fait sonner la note
-    //     de sa rareté ; il ne change ni le combo, ni son érosion, ni l'ultime.
+    //     de sa rareté ; il ne change ni le combo, ni son érosion, ni l'intensité, ni les couches, ni l'ultime.
     //   - Sans assez de cuivre, le bouton ne change ni la bourse, ni l'équipement, ni l'étal, et rien ne sonne.
     //   - Le même bouton défait l'achat et rend le prix et l'ancien objet ; la porte passée, plus aucune reprise.
     //   - Le bouton d'équipement, par les vraies entrées, achète puis rend ; tenu, il ne refait rien.
-    //   - L'aperçu de l'objet acheté part au premier début de mesure après l'achat, lu sur l'horloge audio.
+    //   - À intensité nulle, l'achat ne fait dater aucun changement de couches : le plan ne veut que la première couche.
     //   - La carte du butin se montre devant une place de l'étal, avec le prix du fichier sous la première ligne, puis ce que
     //     la reprise rend après un achat ; elle se cache hors de portée, entrées coupées et après la porte.
     public class MarchandTests : RunEnSceneEnEssai
@@ -65,13 +65,6 @@ namespace Larsen.Tests
 
         // Le prix d'un objet de cette rareté, lu dans le fichier de run du jeu par le cœur.
         int PrixDuFichier(Rarete rarete) => PlanDeRun.Lire(run.fichier.text).Prix(rarete);
-
-        // Le premier échantillon du premier début de mesure strictement après `echantillon` plus la marge du plan.
-        long PremierDebutDeMesureApres(long echantillon)
-        {
-            long mesure = Plan.Horloge.TempsEnCours(echantillon + Plan.Marge) / Plan.TempsParMesure + 1;
-            return Plan.PremierEchantillonDeLaMesure(mesure);
-        }
 
         // Rouge d'abord : à la halte, l'étal montre un objet par emplacement que le cœur a tiré, dans l'ordre des
         // emplacements, aucun porté, chacun au prix de sa rareté lu dans le fichier, teint de sa rareté. Les places sont en
@@ -142,6 +135,8 @@ namespace Larsen.Tests
             int valeur = combo.Valeur;
             int restants = combo.TempsAvantLErosion;
             int ultime = controle.Automate.ChargeDeLUltime;
+            int intensite = combo.Intensite.Valeur;
+            var changements = Plan.Changements.ToList();
             int notes = seuil.NotesJouees;
             Assert.That(valeur, Is.GreaterThan(0), "le combo est nul : le test ne prouve rien");
             Assert.That(ultime, Is.GreaterThan(0), "l'ultime est vide : le test ne prouve rien");
@@ -156,7 +151,8 @@ namespace Larsen.Tests
             Assert.That(marchand.PrixDe(emplacement), Is.EqualTo(prix), "la place ne dit plus le prix que la reprise rend");
             Assert.That(seuil.NotesJouees, Is.EqualTo(notes + 1), "l'achat ne fait pas sonner de note");
             Assert.That(seuil.DerniereNote, Is.EqualTo(objet.Rarete), "la note n'est pas celle de la rareté de l'objet acheté");
-            Assert.That(combo.Plafond, Is.EqualTo(equipement.PlafondDesCouches(couches.couchesDisponibles)), "le plafond ne suit pas l'objet acheté");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(intensite), "l'achat change l'intensité");
+            Assert.That(Plan.Changements, Is.EqualTo(changements), "l'achat fait dater un changement de couches");
             Assert.That(combo.Valeur, Is.EqualTo(valeur), "l'achat change le combo");
             Assert.That(combo.TempsAvantLErosion, Is.EqualTo(restants), "l'achat change l'érosion du combo");
             Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(ultime), "l'achat charge ou vide l'ultime");
@@ -178,7 +174,8 @@ namespace Larsen.Tests
             var porteAvant = equipement.Equipement.Portes.ToList();
             var montre = marchand.Emplacements.Select(marchand.ObjetDe).ToList();
             int notes = seuil.NotesJouees;
-            int plafond = combo.Plafond;
+            int intensite = combo.Intensite.Valeur;
+            var changements = Plan.Changements.ToList();
 
             AllerA(emplacement);
             Assert.That(marchand.Echanger(), Is.False, "l'achat a lieu sans assez de cuivre");
@@ -189,7 +186,8 @@ namespace Larsen.Tests
             Assert.That(marchand.Achete(emplacement), Is.False);
             Assert.That(marchand.FormeVisible(emplacement), Is.True);
             Assert.That(seuil.NotesJouees, Is.EqualTo(notes), "un achat refusé fait sonner une note");
-            Assert.That(combo.Plafond, Is.EqualTo(plafond), "un achat refusé change le plafond");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(intensite), "un achat refusé change l'intensité");
+            Assert.That(Plan.Changements, Is.EqualTo(changements), "un achat refusé fait dater un changement de couches");
             Assert.That(marchand.Refus, Is.EqualTo(1));
 
             DonnerLaBourse(prix);
@@ -209,6 +207,8 @@ namespace Larsen.Tests
             int cuivre = prix + CUIVRE_EN_PLUS;
             DonnerLaBourse(cuivre);
             var ancien = equipement.Porte(emplacement);
+            int intensite = combo.Intensite.Valeur;
+            var changements = Plan.Changements.ToList();
             AllerA(emplacement);
             Assert.That(marchand.Echanger(), Is.True, "l'achat n'a pas lieu : le test ne prouve rien");
             int notes = seuil.NotesJouees;
@@ -222,7 +222,8 @@ namespace Larsen.Tests
             Assert.That(marchand.FormeVisible(emplacement), Is.True);
             Assert.That(seuil.NotesJouees, Is.EqualTo(notes + 1), "défaire l'achat ne fait pas sonner de note");
             Assert.That(seuil.DerniereNote, Is.EqualTo((ancien ?? objet).Rarete), "la note n'est pas celle de l'objet rendu au héros, ou revenu sur l'étal");
-            Assert.That(combo.Plafond, Is.EqualTo(equipement.PlafondDesCouches(couches.couchesDisponibles)), "le plafond ne suit pas la reprise");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(intensite), "la reprise change l'intensité");
+            Assert.That(Plan.Changements, Is.EqualTo(changements), "la reprise fait dater un changement de couches");
 
             Assert.That(marchand.Echanger(), Is.True, "l'objet rendu ne se rachète pas");
             Assert.That(run.Cuivre, Is.EqualTo(CUIVRE_EN_PLUS));
@@ -369,32 +370,38 @@ namespace Larsen.Tests
             Assert.That(carte.DevantLEtal, Is.False);
         }
 
-        // Rouge d'abord : l'achat, à combo nul et en milieu de mesure, fait entendre l'aperçu : le plan date toutes les
-        // couches du nouveau plafond au premier début de mesure après l'échantillon de l'achat, lu sur l'horloge audio.
+        // Rouge d'abord : à intensité nulle et en milieu de mesure, l'achat ne fait dater aucun changement de couches, ni à
+        // la mesure qui suit ni sur les suivantes : l'objet acheté ne fait rien entendre, et le morceau ne veut que sa
+        // première couche.
         [Test]
-        public void LApercuPartAuDebutDeLaMesureQuiSuitLAchat()
+        public void LAchatAIntensiteNulleNeFaitDaterAucunChangementDeCouches()
         {
             AllerALaHalte(false);
             string emplacement = marchand.Emplacements[0];
             var objet = Etal.AVendre(emplacement);
             DonnerLaBourse(PrixDuFichier(objet.Rarete));
             AllerA(emplacement);
-            // Assez loin pour que l'aperçu de l'objet équipé au seuil soit fini : le morceau suit de nouveau le combo nul.
-            long mesure = (long)Math.Ceiling(atteint / couches.tempsParMesure) + 2 + equipement.Butin.MesuresDApercu;
+            // Assez loin pour que l'intensité du combat d'avant soit retombée : le délai de la retombée, puis le temps de vider
+            // l'intensité la plus haute, en mesures, et deux mesures de marge.
+            int tempsDeRetombee = couches.tempsAvantLaRetombee + (int)Math.Ceiling(couches.intensiteMaximale / (double)couches.retombeeParTemps);
+            long mesure = (long)Math.Ceiling(atteint / couches.tempsParMesure) + 2 + (long)Math.Ceiling(tempsDeRetombee / (double)couches.tempsParMesure);
             double instant = (mesure + MILIEU_DE_MESURE) * couches.tempsParMesure;
             Jouer(atteint + PAS, instant - PAS);
             Image(instant);
             Assert.That(run.EnHalte, Is.True);
-            int voulues = Plan.CouchesVoulues;
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(0), "l'intensité n'est pas retombée : le test ne prouve rien");
+            Assert.That(Plan.CouchesVoulues, Is.EqualTo(1), "le morceau veut plus que sa première couche avant l'achat : le test ne prouve rien");
+            var changements = Plan.Changements.ToList();
 
             Assert.That(marchand.Echanger(), Is.True, "l'achat n'a pas lieu : le test ne prouve rien");
-            long s = horloge.EchantillonsJoues;
-            int plafond = Math.Min(combo.Plafond, Plan.NombreDeCouches);
-            Assert.That(plafond, Is.GreaterThan(voulues), "le morceau voulait déjà le plafond de l'objet acheté : le test ne prouve rien");
-            List<ChangementDeCouches> apres = Plan.Changements.Where(c => c.Echantillon > s).ToList();
-            Assert.That(apres, Is.Not.Empty, "le plan n'a rien daté après l'achat : aucun aperçu");
-            Assert.That(apres[0], Is.EqualTo(new ChangementDeCouches(PremierDebutDeMesureApres(s), plafond)),
-                "l'aperçu de l'achat n'est pas daté au premier début de mesure après l'échantillon lu, avec toutes les couches du plafond");
+            Assert.That(equipement.Porte(emplacement), Is.SameAs(objet), "l'objet acheté n'est pas équipé : le test ne prouve rien");
+            Assert.That(Plan.Changements, Is.EqualTo(changements), "l'achat fait dater un changement de couches à l'instant de l'achat");
+            const int MESURES_JOUEES = 3;
+            Jouer(instant + PAS, instant + MESURES_JOUEES * couches.tempsParMesure);
+            Assert.That(run.EnHalte, Is.True);
+            Assert.That(Plan.Changements, Is.EqualTo(changements), "l'achat fait dater un changement de couches sur les mesures qui suivent");
+            Assert.That(Plan.CouchesVoulues, Is.EqualTo(1), "l'achat fait vouloir plus que la première couche");
+            Assert.That(combo.Intensite.Valeur, Is.EqualTo(0), "l'achat monte l'intensité");
         }
     }
 }

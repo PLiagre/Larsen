@@ -208,7 +208,7 @@ namespace Larsen
 
         // Le corps s'instancie sous la racine, sans collision, ramené à la hauteur du CharacterController, le bas de son
         // corps aux pieds du corps qui touche. Les formes simples et le modèle du Studio se cachent ; un ennemi caché (son
-        // corps tombé retiré) garde son corps caché.
+        // corps tombé retiré, ou sa marque seule au sol) garde son corps caché.
         void PoserLeCorps(ControleDeLEnnemi e, Horloge horloge, long echantillons)
         {
             for (int i = 0; i < transform.childCount; i++)
@@ -245,7 +245,9 @@ namespace Larsen
             t.localPosition = pieds - Vector3.up * (bas * facteur);
             // Les bornes des rendus suivent la pose : un corps couché ou projeté n'est pas retranché de l'image sur les bornes
             // de sa pose de liaison.
-            bool cache = e.Automate.Etat == EtatDeLEnnemi.Tombe && !e.Automate.CorpsATerre(horloge != null ? horloge.Instant(echantillons) : double.PositiveInfinity);
+            // Un ennemi dont la marque seule se voit encore garde son corps caché, lui aussi.
+            bool cache = (e.Automate.Etat == EtatDeLEnnemi.Tombe && !e.Automate.CorpsATerre(horloge != null ? horloge.Instant(echantillons) : double.PositiveInfinity))
+                || e.Automate.EnMarque;
             foreach (var rendu in corpsPose.GetComponentsInChildren<Renderer>(true))
             {
                 if (rendu is SkinnedMeshRenderer peau) peau.updateWhenOffscreen = true;

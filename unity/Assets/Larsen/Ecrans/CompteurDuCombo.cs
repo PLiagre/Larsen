@@ -7,8 +7,8 @@ using Object = UnityEngine.Object;
 namespace Larsen
 {
     // Les éléments de la rangée fixe du combo, chacun à sa place réservée : « Combo n », « · retombe dans », les marques
-    // du délai, « temps », l'érosion (« · retombe : −n par temps »), et la phrase du prochain seuil.
-    public enum ElementDeLaRangee { Combo, Retombe, Marques, Temps, Erosion, Seuil }
+    // du délai, « temps » et l'érosion (« · retombe : −n par temps »).
+    public enum ElementDeLaRangee { Combo, Retombe, Marques, Temps, Erosion }
 
     // Le compteur du combo, sur une toile posée par-dessus le jeu, fabriquée par script au démarrage et jamais posée dans
     // la scène. Il montre le combo deux fois : un petit nombre au-dessus de l'épaule du héros, et une rangée fixe dans le
@@ -21,17 +21,15 @@ namespace Larsen
     //     tient que la toile soit posée par-dessus l'écran ou confiée à une caméra.
     //   - Le mot « combo » suit le nombre, sur sa ligne, à la largeur du nombre plus un écart : il se décale quand le
     //     nombre prend un chiffre, et se cache avec lui.
-    //   - La rangée fixe est toujours là, même à combo nul. Sa première ligne dit « Combo n », puis ce que le combo risque :
+    //   - La rangée fixe est toujours là, même à combo nul. Elle tient sur une ligne : « Combo n », puis ce que le combo
+    //     risque :
     //       - à combo non nul, tant qu'il reste des temps avant l'érosion : « · retombe dans », une marque par temps du
     //         délai de l'érosion, allumées autant qu'il reste de temps (lus sur le combo du héros, donc sur l'horloge
     //         audio, sans les temps du combat suspendu), puis « temps » ;
     //       - à combo non nul, les marques toutes éteintes : « · retombe : −n par temps », n étant l'érosion d'un temps, à
     //         la place des marques et de leurs mots, qui se cachent ;
     //       - à combo nul : rien après « Combo 0 », puisqu'il n'y a rien à perdre.
-    //     Sa seconde ligne, dessous, à la marge, dit le prochain seuil des couches que le plafond porté ouvre (celui du
-    //     combo du héros, qui suit son équipement), ou, au-delà du dernier, « couches ouvertes : p sur n », p le plafond
-    //     porté et n les couches disponibles : elle se refait quand le plafond change, même si le combo ne bouge pas, et
-    //     ne se lit pas comme la suite des marques. La rangée commence à la marge de la jauge,
+    //     Le combo n'ouvre aucune couche du morceau : la rangée n'en dit rien. Elle commence à la marge de la jauge,
     //     `ecartSousLUltime` sous le bas de la jauge de l'ultime ; le rectangle de chaque élément se calcule des réglages
     //     (`ZoneDe`, `RectangleDeLaRangee`), jamais du texte mesuré, et `FautesDeLaRangee` liste ceux qui se chevauchent.
     //   - Les couleurs sont froides, jamais celle du danger, réservée aux attaques ennemies.
@@ -46,8 +44,6 @@ namespace Larsen
         public const string RETOMBE_DANS = "· retombe dans";
         public const string TEMPS = "temps";
         public const string RETOMBE_PAR_TEMPS = "· retombe : −{0} par temps";
-        public const string PROCHAINE_COUCHE = "prochaine couche à {0}";
-        public const string COUCHES_OUVERTES = "couches ouvertes : {0} sur {1}";
 
         // Les noms que `FautesDeLaRangee` donne aux éléments.
         static readonly Dictionary<ElementDeLaRangee, string> NOMS = new Dictionary<ElementDeLaRangee, string>
@@ -57,7 +53,6 @@ namespace Larsen
             { ElementDeLaRangee.Marques, "les marques" },
             { ElementDeLaRangee.Temps, "« temps »" },
             { ElementDeLaRangee.Erosion, "l'érosion" },
-            { ElementDeLaRangee.Seuil, "la phrase du seuil" },
         };
 
         public ComboDuHeros combo;
@@ -72,12 +67,9 @@ namespace Larsen
         Text motRetombe;
         Text motTemps;
         Text erosion;
-        Text seuil;
         readonly List<Image> marques = new List<Image>();
         // La valeur que portent les textes ; -1 tant qu'aucune n'est écrite.
         int valeurEcrite = -1;
-        // Le plafond que dit la phrase du seuil ; -1 tant qu'aucun n'est écrit.
-        int plafondEcrit = -1;
 
         public Canvas Toile => toile != null ? toile.GetComponent<Canvas>() : null;
         public Text Affichage => affichage;
@@ -100,8 +92,6 @@ namespace Larsen
         public Text MotTemps => motTemps;
         // « · retombe : −n par temps », à la place des marques quand elles sont toutes éteintes ; nul avant la fabrication.
         public Text Erosion => erosion;
-        // La phrase du prochain seuil, sur la seconde ligne de la rangée ; nulle avant la fabrication.
-        public Text Seuil => seuil;
         // Les marques du délai de l'érosion, de gauche à droite.
         public IReadOnlyList<Image> Marques => marques;
         public bool RangeeVisible => texteFixe != null && texteFixe.enabled && texteFixe.gameObject.activeInHierarchy;
@@ -158,17 +148,12 @@ namespace Larsen
             motRetombe = null;
             motTemps = null;
             erosion = null;
-            seuil = null;
             marques.Clear();
         }
 
         // Le haut de la rangée fixe, en pixels sous le haut de l'écran : sous la jauge de l'ultime, à son écart.
         public static float HautDeLaRangee(ReglagesDuHeros heros, ReglagesDesCouches couches) =>
             JaugeDeLUltime.Haut(heros) + heros.tailleDUnCran + couches.ecartSousLUltime;
-
-        // Le haut de la phrase du seuil, en pixels sous le haut de l'écran : sous la ligne du combo, à son écart.
-        public static float HautDuSeuil(ReglagesDuHeros heros, ReglagesDesCouches couches) =>
-            HautDeLaRangee(heros, couches) + couches.hauteurDeLaRangeeDuCombo + couches.ecartDuSeuil;
 
         // La gauche de « · retombe dans », et de l'érosion qui prend sa place : après la largeur réservée à « Combo n ».
         static float DebutDuMotRetombe(ReglagesDuHeros heros, ReglagesDesCouches couches) => heros.margeDeLaJauge + couches.largeurDuTexteDuCombo;
@@ -202,10 +187,8 @@ namespace Larsen
                     return new Rect(DebutDesMarques(heros, couches), haut + (ligne - couches.tailleDUneMarqueDuCombo) * MOITIE, LargeurDesMarques(couches), couches.tailleDUneMarqueDuCombo);
                 case ElementDeLaRangee.Temps:
                     return new Rect(DebutDuMotTemps(heros, couches), haut, couches.largeurDuMotTemps, ligne);
-                case ElementDeLaRangee.Erosion:
-                    return new Rect(DebutDuMotRetombe(heros, couches), haut, couches.largeurDeLErosion, ligne);
                 default:
-                    return new Rect(heros.margeDeLaJauge, HautDuSeuil(heros, couches), couches.largeurDuSeuil, ligne);
+                    return new Rect(DebutDuMotRetombe(heros, couches), haut, couches.largeurDeLErosion, ligne);
             }
         }
 
@@ -217,7 +200,7 @@ namespace Larsen
         }
 
         // Le rectangle de la rangée fixe, en pixels d'écran depuis le coin bas gauche, sur un écran de `hauteur` pixels de
-        // haut : le plus petit qui contient tous ses éléments, ses deux lignes comprises.
+        // haut : le plus petit qui contient tous ses éléments.
         public static Rect RectangleDeLaRangee(ReglagesDuHeros heros, ReglagesDesCouches couches, float hauteur)
         {
             var rangee = ZoneDe(ElementDeLaRangee.Combo, heros, couches, hauteur);
@@ -235,7 +218,7 @@ namespace Larsen
         {
             bool unEstLErosion = a == ElementDeLaRangee.Erosion || b == ElementDeLaRangee.Erosion;
             var autre = a == ElementDeLaRangee.Erosion ? b : a;
-            return !unEstLErosion || autre == ElementDeLaRangee.Combo || autre == ElementDeLaRangee.Seuil;
+            return !unEstLErosion || autre == ElementDeLaRangee.Combo;
         }
 
         // Les éléments de la rangée qui passent l'un sur l'autre alors qu'ils se montrent ensemble ; vide quand chacun
@@ -253,27 +236,6 @@ namespace Larsen
                     if (a.Overlaps(b)) fautes.Add(NOMS[elements[i]] + " " + a + " passe sur " + NOMS[elements[j]] + " " + b);
                 }
             return fautes;
-        }
-
-        // Le premier seuil des couches que `plafond` ouvre qui dépasse `valeur` : la couche que le combo ouvrira ensuite ;
-        // -1 quand le plafond est atteint.
-        public static int ProchainSeuil(ReglagesDesCouches couches, int plafond, int valeur)
-        {
-            if (couches.seuils == null) return -1;
-            int ouvertes = Mathf.Min(plafond, couches.seuils.Length);
-            for (int i = 0; i < ouvertes; i++)
-                if (couches.seuils[i] > valeur) return couches.seuils[i];
-            return -1;
-        }
-
-        // La phrase du seuil pour un combo de `valeur` sous un plafond de `plafond` couches : la prochaine couche, ou, au-delà
-        // du dernier seuil du plafond, les couches ouvertes sur celles que le morceau a de disponibles.
-        public static string PhraseDuSeuil(ReglagesDesCouches couches, int plafond, int valeur)
-        {
-            int prochain = ProchainSeuil(couches, plafond, valeur);
-            if (prochain >= 0) return string.Format(CultureInfo.InvariantCulture, PROCHAINE_COUCHE, prochain);
-            int seuils = couches.seuils != null ? couches.seuils.Length : 0;
-            return string.Format(CultureInfo.InvariantCulture, COUCHES_OUVERTES, Mathf.Min(plafond, seuils), Mathf.Min(couches.couchesDisponibles, seuils));
         }
 
         // Fabrique la toile une seule fois : le nombre et son mot, puis la rangée fixe. Aucun EventSystem : le compteur ne
@@ -319,7 +281,6 @@ namespace Larsen
 
             FabriquerLaRangee();
             valeurEcrite = -1;
-            plafondEcrit = -1;
             Actualiser();
         }
 
@@ -353,7 +314,6 @@ namespace Larsen
             motTemps = EcrireDansLaRangee("Mot temps", PlaceDe(ElementDeLaRangee.Temps, r, couches), couches.tailleDesMotsDuDelai, couches.couleurDesMotsDuDelai);
             motTemps.text = TEMPS;
             erosion = EcrireDansLaRangee("Érosion du combo", PlaceDe(ElementDeLaRangee.Erosion, r, couches), couches.tailleDesMotsDuDelai, couches.couleurDesMotsDuDelai);
-            seuil = EcrireDansLaRangee("Prochain seuil", PlaceDe(ElementDeLaRangee.Seuil, r, couches), couches.tailleDuSeuil, couches.couleurDuSeuil);
         }
 
         // Un texte de la rangée fixe, son coin haut gauche à la gauche de `place` et à son haut sous le haut de l'écran,
@@ -393,21 +353,14 @@ namespace Larsen
             }
             float echelle = Toile.scaleFactor > 0 ? Toile.scaleFactor : 1;
             affichage.rectTransform.anchoredPosition = PositionALEcran / echelle;
-            // Les textes ne se réécrivent que quand la valeur change, et la phrase du seuil aussi quand le plafond change :
-            // aucune chaîne fabriquée aux images où rien ne bouge.
+            // Les textes ne se réécrivent que quand la valeur change : aucune chaîne fabriquée aux images où rien ne bouge.
             int valeur = combo.Valeur;
-            int plafond = combo.Plafond;
             if (valeur != valeurEcrite)
             {
                 affichage.text = valeur.ToString(CultureInfo.InvariantCulture);
                 texteFixe.text = string.Format(CultureInfo.InvariantCulture, TEXTE_FIXE, valeur);
                 erosion.text = string.Format(CultureInfo.InvariantCulture, RETOMBE_PAR_TEMPS, reglages.erosionParTemps);
-            }
-            if (valeur != valeurEcrite || plafond != plafondEcrit)
-            {
-                seuil.text = PhraseDuSeuil(reglages, plafond, valeur);
                 valeurEcrite = valeur;
-                plafondEcrit = plafond;
             }
             affichage.enabled = valeur > 0 && devant;
             // Le mot suit la fin du nombre : sa largeur est celle du nombre écrit, donc du texte courant.

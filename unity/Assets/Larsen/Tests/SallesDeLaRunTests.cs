@@ -15,10 +15,12 @@ namespace Larsen.Tests
     //   - Le dossier est jugé en entier : douze fichiers aux noms attendus, chacun accepté par le cœur avec les types du
     //     catalogue et les entrées de la scène, chaque vague avec ses temps (`apres`), chaque ennemi avec son entrée.
     //   - Les bornes de chaque série sont lues dans les fichiers : le nombre de vagues et d'ennemis, les types, la première
-    //     vague au temps de la règle, la dernière au plus tard au temps de la règle.
+    //     vague au temps de la règle, la dernière au plus tard au temps de la règle. La première salle de la run, celle que
+    //     le fichier de run du jeu déclare, a les siennes : 3 vagues, 10 pillards, la première vague à 2 temps, par le nord.
     //   - Le répit : chaque salle jouée aux mesures de l'arène (`SalleLivreeEnEssai`) laisse un héros immobile sans coup
-    //     pendant `tempsAvantLePremierCoup` temps, lus dans les réglages de la salle, sans contrainte comme sous celle
-    //     qui presse les vagues, lue dans le fichier de run du jeu.
+    //     pendant `tempsAvantLePremierCoup` temps (la première salle, pendant `tempsAvantLePremierCoupDeLaPremiereSalle`),
+    //     lus dans les réglages de la salle, sans contrainte comme sous celle qui presse les vagues, lue dans le fichier de
+    //     run du jeu.
     // Chaque contrôle a son cas qui échoue : une faute posée dans un fichier copié est vue.
     public class SallesDeLaRunTests
     {
@@ -31,7 +33,18 @@ namespace Larsen.Tests
             (3, 3, 5, 7),
             (3, 4, 7, 9),
         };
+        // La règle : la première salle de la run, à part de sa série, a 3 vagues et 10 ennemis, sa première vague 2 temps
+        // après l'ouverture, toujours par le nord.
+        static readonly (int vagues, int ennemis, int premiereVagueApres) BORNES_DE_LA_PREMIERE = (3, 10, 2);
         static readonly int[] TYPES_PAR_SERIE = { 1, 2, 3 };
+
+        // Le fichier de la première salle de la run : celle que le fichier de run du jeu déclare.
+        public static string NomDeLaPremiereSalle()
+        {
+            var plan = PlanDeRun.LireFichier(Path.Combine(Application.dataPath, "Larsen", "Run", "RunDuJeu.txt"));
+            Assert.That(plan.PremiereSalle, Is.Not.Null, "le fichier de run du jeu ne déclare pas sa première salle");
+            return plan.PremiereSalle + ".txt";
+        }
         static readonly string[] TYPES_SEULS_DE_LA_SERIE_1 = { "contact", "tireur", "lourd" };
         static readonly string[] ENTREES = DouzeSalles.ENTREES;
 
@@ -58,6 +71,8 @@ namespace Larsen.Tests
             Tempo = 0,
             // Les lourds sont lents : une première vague qui n'a qu'eux ne frappe pas si tôt.
             PremiereVagueTropLente = types => types.All(t => t == "lourd"),
+            NomDeLaPremiere = NomDeLaPremiereSalle(),
+            BornesDeLaPremiere = BORNES_DE_LA_PREMIERE,
         };
 
         static string DossierDesSalles => RUN.Dossier;
@@ -177,13 +192,19 @@ namespace Larsen.Tests
             var types = TypesDuCatalogue();
             var cas = new (string libelle, Dictionary<string, string> salles, string dit)[]
             {
-                ("une vague de trop en série 1", Changee(NomDeLaSalle(1, 1), t => t + "vague apres 8 : contact@sud-est\n"), "vagues"),
+                ("une vague de trop en série 1", Changee(NomDeLaSalle(1, 4), t => t + "vague apres 8 : contact@sud-est\n"), "vagues"),
                 ("une vague de moins en série 2", Changee(NomDeLaSalle(2, 1), Remplace("vague apres 24 restants 1 : tireur@nord-est contact@nord-ouest", "")), "vagues"),
-                ("trop d'ennemis en série 1", Changee(NomDeLaSalle(1, 1), Remplace("contact@sud-est", "contact@sud-est contact@sud-est contact@sud-ouest contact@sud-ouest")), "ennemis"),
-                ("la première vague à 9 temps", Changee(NomDeLaSalle(1, 1), Remplace("vague apres 8 :", "vague apres 9 :")), "première vague"),
+                ("trop d'ennemis en série 1", Changee(NomDeLaSalle(1, 4), Remplace("contact@sud-est", "contact@sud-est contact@sud-est contact@sud-ouest contact@sud-ouest")), "ennemis"),
+                ("la première vague à 9 temps", Changee(NomDeLaSalle(1, 4), Remplace("vague apres 8 :", "vague apres 9 :")), "première vague"),
                 ("la dernière vague après le temps 64", Changee(NomDeLaSalle(1, 4), Remplace("apres 24", "apres 60")), "au plus tard"),
                 ("une vague qui ne part jamais seule", Changee(NomDeLaSalle(3, 4), Remplace("apres 12 restants 2 : lourd@nord-ouest", "restants 2 : lourd@nord-ouest")), "ne part jamais seule"),
-                ("deux types en série 1", Changee(NomDeLaSalle(1, 1), Remplace("contact@sud-est", "tireur@sud-est")), "types"),
+                ("deux types en série 1", Changee(NomDeLaSalle(1, 4), Remplace("contact@sud-est", "tireur@sud-est")), "types"),
+                // La première salle de la run, gardée par ses propres bornes.
+                ("la première salle à onze pillards", Changee(NomDeLaSalle(1, 1), Remplace("contact@sud-est contact@sud-ouest", "contact@sud-est contact@sud-est contact@sud-ouest")), "ennemis"),
+                ("la première salle à deux vagues", Changee(NomDeLaSalle(1, 1), Remplace("vague apres 16 restants 1 : contact@sud-est contact@sud-ouest contact@nord-ouest\n", "")), "vagues"),
+                ("la première vague de la première salle à 3 temps", Changee(NomDeLaSalle(1, 1), Remplace("vague apres 2 :", "vague apres 3 :")), "première vague"),
+                ("la première vague de la première salle par le sud", Changee(NomDeLaSalle(1, 1), Remplace("vague apres 2 : contact@nord-est", "vague apres 2 : contact@sud-est")), "hors du nord"),
+                ("un tireur dans la première salle", Changee(NomDeLaSalle(1, 1), Remplace("contact@sud-ouest contact@nord-ouest", "tireur@sud-ouest contact@nord-ouest")), "types"),
                 ("un autre type que le tireur en salle 2 de la série 1", Changee(NomDeLaSalle(1, 2), RemplaceTout("tireur", "contact")), "tireur seul"),
                 ("un seul type en série 2", Changee(NomDeLaSalle(2, 1), RemplaceTout("tireur", "contact")), "types"),
                 ("sans lourd en série 3", Changee(NomDeLaSalle(3, 1), Remplace("lourd@nord-ouest", "contact@nord-ouest")), "types"),

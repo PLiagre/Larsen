@@ -3,10 +3,9 @@
 # Trois emplacements, quinze objets. Neuf sont de départ : un de chaque rareté
 # par emplacement. Six sont à rencontrer : un commun et un rare de plus par
 # emplacement, chacun avec un effet que son emplacement n'avait pas.
-# Les couches et l'effet d'un objet sont des données de l'objet : un commun porte
-# un effet fort et 0 couche, un rare un effet faible et 1 couche, un légendaire
-# 2 couches et aucun effet. Sur le seuil, on choisit entre une couche et un
-# geste renforcé.
+# L'effet d'un objet est une donnée de l'objet : un commun porte un effet fort,
+# un rare un effet faible, un légendaire aucun effet. Le butin ne touche pas la
+# musique : sur le seuil, on choisit entre des effets.
 
 emplacements arme armure talisman
 
@@ -16,12 +15,6 @@ emplacements arme armure talisman
 # écrase un temps sur deux. Ces chiffres sont à revoir manette en main.
 genre estoc : elan 0.04 coup 0.06 recuperation 0.09 portee 3 demi-angle 12 degats 6 enchaine oui
 genre masse : elan 0.26 coup 0.12 recuperation 0.38 portee 2.2 demi-angle 80 degats 22 enchaine non
-
-# Les couches que le morceau rend disponibles quand on ne porte rien.
-couches-sans-objet 2
-# Les mesures pendant lesquelles le morceau joue toutes les couches du
-# nouveau plafond, après un changement d'équipement.
-apercu 2
 
 # Le poids de chaque rareté au tirage.
 poids commun 60
@@ -38,20 +31,20 @@ plafond ultime 3
 # rare et un légendaire par emplacement. Les six autres se rencontrent.
 depart masse-de-ferraille lance-a-bobine hache-du-grand-ampli gilet-de-cuir-brut broigne-a-fusibles harnois-des-tempetes perle-de-verre amulette-a-diode oeil-du-haut-parleur
 
-objet masse-de-ferraille : arme commun couches 0 degats 4 genre masse
-objet pic-a-ressort : arme commun couches 0 dash 1 genre estoc
-objet lance-a-bobine : arme rare couches 1 degats 2 genre estoc
-objet faux-a-cable : arme rare couches 1 ultime 1
-objet hache-du-grand-ampli : arme legendaire couches 2
+objet masse-de-ferraille : arme commun degats 4 genre masse
+objet pic-a-ressort : arme commun dash 1 genre estoc
+objet lance-a-bobine : arme rare degats 2 genre estoc
+objet faux-a-cable : arme rare ultime 1
+objet hache-du-grand-ampli : arme legendaire
 
-objet gilet-de-cuir-brut : armure commun couches 0 dash 1
-objet cape-de-suie : armure commun couches 0 ultime 2
-objet broigne-a-fusibles : armure rare couches 1 dash 0.5
-objet peau-a-clous : armure rare couches 1 degats 2
-objet harnois-des-tempetes : armure legendaire couches 2
+objet gilet-de-cuir-brut : armure commun dash 1
+objet cape-de-suie : armure commun ultime 2
+objet broigne-a-fusibles : armure rare dash 0.5
+objet peau-a-clous : armure rare degats 2
+objet harnois-des-tempetes : armure legendaire
 
-objet perle-de-verre : talisman commun couches 0 ultime 2
-objet croc-de-fonte : talisman commun couches 0 degats 4
-objet amulette-a-diode : talisman rare couches 1 ultime 1
-objet aile-de-tole : talisman rare couches 1 dash 0.5
-objet oeil-du-haut-parleur : talisman legendaire couches 2
+objet perle-de-verre : talisman commun ultime 2
+objet croc-de-fonte : talisman commun degats 4
+objet amulette-a-diode : talisman rare ultime 1
+objet aile-de-tole : talisman rare dash 0.5
+objet oeil-du-haut-parleur : talisman legendaire

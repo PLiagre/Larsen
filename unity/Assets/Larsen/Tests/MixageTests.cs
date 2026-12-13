@@ -1,0 +1,350 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Larsen.Coeur;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Larsen.Tests
+{
+    // Le mixage, mesuré sur ce que le jeu livre (`Mixage`, qui fait aussi le relevé) :
+    //   - chaque variation de chaque banque de coups du catalogue livré, à chacun de ses usages (une ligne d'impact à son
+    //     volume, un geste pressé à pleine échelle), dépasse de `margeDesCoupsSurLaMusique` la mesure la plus forte du
+    //     morceau que jouent les salles, toutes couches ouvertes ; la crête de ce morceau tient sous
+    //     `creteMaximaleDeLaMusique` ; chaque banque que nomme une ligne d'impact a ses clips ;
+    //   - le contrôle sait échouer : une banque vide, la plus faible variation affaiblie de 12 dB, une musique montée
+    //     au-dessus des coups et une crête trop haute sont vues, et le relevé sort alors 1 ;
+    //   - après une salle jouée par un héros scripté, chaque source audio de la scène est rangée dans sa famille, au niveau
+    //     de sa famille ; une source posée sans famille, ou à un autre volume, est vue ;
+    //   - le tableau des réglages de la section « Le mixage » de `docs/REGLES.md` est égal à l'asset des réglages du
+    //     mixage, champ par champ, et face à un asset changé il donne des fautes.
+    public class MixageTests
+    {
+        const double AFFAIBLISSEMENT_DB = 12;
+        // Ce dont la musique montée passe au-dessus du coup le plus faible.
+        const double MUSIQUE_AU_DESSUS_DB = 3;
+        const double PRECISION_DB = 0.01;
+
+        readonly List<Object> aDetruire = new List<Object>();
+
+        [TearDown]
+        public void Ranger()
+        {
+            for (int i = aDetruire.Count - 1; i >= 0; i--)
+                if (aDetruire[i] != null) Object.DestroyImmediate(aDetruire[i]);
+            aDetruire.Clear();
+        }
+
+        T Poser<T>(T objet) where T : Object
+        {
+            aDetruire.Add(objet);
+            return objet;
+        }
+
+        static CatalogueDesAssetsStudio CatalogueLivre()
+        {
+            var catalogue = Resources.Load<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.NOM_RESSOURCE);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue du Studio n'est pas livré");
+            return catalogue;
+        }
+
+        static ReglagesDuMixage MixageLivre()
+        {
+            var mixage = ReglagesDuMixage.Livres();
+            Assert.That(mixage, Is.Not.Null, "les réglages du mixage ne sont pas livrés dans Resources");
+            return mixage;
+        }
+
+        static ReglagesDuHeros HerosLivre()
+        {
+            var heros = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(heros, Is.Not.Null, "le réglage du héros n'est pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            return heros;
+        }
+
+        // Le morceau que jouent les salles : le morceau déposé livré, ou la synthèse des réglages livrés.
+        static Mixage.MusiqueMesuree MusiqueLivree()
+        {
+            var temps = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
+            var couches = AssetDatabase.LoadAssetAtPath<ReglagesDesCouches>(CouchesEnSceneTests.CHEMIN_DES_COUCHES);
+            Assert.That(temps, Is.Not.Null);
+            Assert.That(couches, Is.Not.Null);
+            return Mixage.MusiqueDesSalles(temps, couches, MorceauDesSalles.MorceauLivre());
+        }
+
+        static Mixage.Releve Mesurer(CatalogueDesAssetsStudio catalogue = null, ReglagesDuMixage mixage = null, Mixage.MusiqueMesuree musique = null) =>
+            Mixage.Mesurer(musique ?? MusiqueLivree(), catalogue ?? CatalogueLivre(), HerosLivre(), mixage ?? MixageLivre(), TroisEnnemisTests.CatalogueLivre());
+
+        // Le relevé livré, accepté : sans lui, les essais qui le dégradent ne prouvent rien.
+        static Mixage.Releve ReleveLivreAccepte()
+        {
+            var releve = Mesurer();
+            TestContext.WriteLine(releve.Texte());
+            Assert.That(releve.Fautes, Is.Empty, "le mixage livré est refusé :\n" + string.Join("\n", releve.Fautes));
+            return releve;
+        }
+
+        // Une copie du catalogue livré dont la banque `cle` a les clips `clips`.
+        CatalogueDesAssetsStudio CatalogueAvec(string cle, AudioClip[] clips)
+        {
+            var copie = Poser(Object.Instantiate(CatalogueLivre()));
+            int i = copie.sons.FindIndex(s => s.cle == cle);
+            Assert.That(i, Is.GreaterThanOrEqualTo(0), "le catalogue livré n'a pas la banque " + cle);
+            copie.sons[i] = new EntreeSonStudio { cle = cle, clips = clips };
+            return copie;
+        }
+
+        // ------------------------------- la marge et la crête du jeu livré
+
+        // Rouge d'abord : chaque variation de chaque banque de coups, à chacun de ses usages, dépasse la musique de la marge.
+        [Test]
+        public void ChaqueSonDeCoupLivreDepasseLaMusiqueDeLaMarge()
+        {
+            var releve = Mesurer();
+            var mixage = MixageLivre();
+            TestContext.WriteLine(releve.Texte());
+            var juges = releve.Sons.Where(s => s.Juge).ToList();
+            foreach (var banque in HabilleurStudio.BANQUES_DES_COUPS)
+                Assert.That(juges.Count(s => s.Banque == banque), Is.GreaterThan(0), "aucun son de la banque " + banque + " n'est mesuré : le contrôle ne prouve rien");
+            int attendus = Mixage.Usages(HerosLivre()).Sum(u => CatalogueLivre().ClipsSon(u.Banque).Count(c => c != null));
+            Assert.That(juges, Has.Count.EqualTo(attendus), "chaque variation de chaque usage n'est pas mesurée une fois");
+            var sous = juges.Where(s => !(s.Marge >= mixage.margeDesCoupsSurLaMusique)).Select(s => s.Banque + " (" + s.Usage + ", " + s.Clip + ") : " + s.Marge.ToString("F2") + " dB").ToList();
+            Assert.That(sous, Is.Empty, "des sons de coups ne dépassent pas la musique de " + mixage.margeDesCoupsSurLaMusique + " dB :\n" + string.Join("\n", sous));
+            Assert.That(releve.Fautes, Is.Empty, string.Join("\n", releve.Fautes));
+            Assert.That(releve.Code, Is.EqualTo(Mixage.CODE_ACCEPTE));
+        }
+
+        [Test]
+        public void LaCreteDuMorceauAPleinesCouchesTientSousLeMaximum()
+        {
+            var musique = MusiqueLivree();
+            var mixage = MixageLivre();
+            Assert.That(musique.Pistes, Has.Count.EqualTo(PistesDuMorceau.Noms.Count), "le morceau mesuré n'a pas ses quatre couches ouvertes");
+            double crete = NiveauxDuSon.Crete(musique.Pistes, mixage.niveauDeLaMusique);
+            TestContext.WriteLine(musique.Nom + " : crête " + crete.ToString("F3"));
+            Assert.That(crete, Is.GreaterThan(0), "le morceau est muet : le contrôle ne prouve rien");
+            Assert.That(crete, Is.LessThanOrEqualTo(mixage.creteMaximaleDeLaMusique), "la crête du morceau à pleines couches dépasse le maximum");
+            Assert.That(Mesurer(musique: musique).Crete, Is.EqualTo(crete).Within(1e-9), "le relevé ne dit pas la crête à pleines couches");
+        }
+
+        [Test]
+        public void ChaqueBanqueQueNommeUneLigneDImpactASesClips()
+        {
+            var heros = HerosLivre();
+            var catalogue = CatalogueLivre();
+            var lignes = typeof(ReglagesDuHeros).GetFields(BindingFlags.Public | BindingFlags.Instance).Where(f => f.FieldType == typeof(ImpactDUnCoup)).ToList();
+            Assert.That(lignes, Is.Not.Empty, "aucune ligne d'impact lue : le contrôle ne prouve rien");
+            foreach (var champ in lignes)
+            {
+                var ligne = (ImpactDUnCoup)champ.GetValue(heros);
+                Assert.That(ligne.banque, Is.Not.Empty, champ.Name + " ne nomme aucune banque");
+                Assert.That(catalogue.ClipsSon(ligne.banque).Count(c => c != null), Is.GreaterThan(0), champ.Name + " nomme la banque " + ligne.banque + ", sans clip au catalogue livré");
+            }
+            Assert.That(Mixage.Usages(heros).Count(u => u.Nom != Mixage.GESTE_PRESSE), Is.EqualTo(lignes.Count), "le relevé ne mesure pas chaque ligne d'impact");
+        }
+
+        // ------------------------------- le contrôle sait échouer
+
+        [Test]
+        public void UneBanqueVideEchoue()
+        {
+            ReleveLivreAccepte();
+            var releve = Mesurer(CatalogueAvec(HabilleurStudio.SON_DASH, new AudioClip[0]));
+            Assert.That(releve.Fautes.Any(f => f.Contains("banque " + HabilleurStudio.SON_DASH)), Is.True, "une banque de coups vide n'est pas vue :\n" + releve.Texte());
+            Assert.That(releve.Code, Is.EqualTo(Mixage.CODE_SOUS_LA_MARGE));
+        }
+
+        [Test]
+        public void LaPlusFaibleVariationAffaiblieDeDouzeDecibelsEstVue()
+        {
+            var livre = ReleveLivreAccepte();
+            var plusFaible = livre.Sons.Where(s => s.Juge).OrderBy(s => s.Marge).First();
+            var source = plusFaible.ClipMesure;
+            var donnees = Mixage.Echantillons(source);
+            float rapport = (float)NiveauxDuSon.Rapport(-AFFAIBLISSEMENT_DB);
+            for (int i = 0; i < donnees.Length; i++) donnees[i] *= rapport;
+            var affaibli = Poser(AudioClip.Create(source.name + " affaibli", source.samples, source.channels, source.frequency, false));
+            affaibli.SetData(donnees, 0);
+            var clips = CatalogueLivre().ClipsSon(plusFaible.Banque).Select(c => c == source ? affaibli : c).ToArray();
+
+            var releve = Mesurer(CatalogueAvec(plusFaible.Banque, clips));
+            var mesure = releve.Sons.Single(s => s.Juge && s.ClipMesure == affaibli && s.Usage == plusFaible.Usage);
+            Assert.That(mesure.Marge, Is.EqualTo(plusFaible.Marge - AFFAIBLISSEMENT_DB).Within(PRECISION_DB), "le clip affaibli de 12 dB ne perd pas 12 dB de marge");
+            Assert.That(releve.Fautes.Any(f => f.Contains(affaibli.name)), Is.True, "la variation affaiblie de 12 dB n'est pas vue sous la marge :\n" + releve.Texte());
+            Assert.That(releve.Code, Is.EqualTo(Mixage.CODE_SOUS_LA_MARGE));
+        }
+
+        [Test]
+        public void UneMusiqueMonteeAuDessusDesCoupsEstVue()
+        {
+            var livre = ReleveLivreAccepte();
+            double plusFaible = livre.Sons.Where(s => s.Juge).Min(s => s.Marge);
+            var montee = Poser(Object.Instantiate(MixageLivre()));
+            montee.niveauDeLaMusique *= (float)NiveauxDuSon.Rapport(plusFaible + MUSIQUE_AU_DESSUS_DB);
+            montee.creteMaximaleDeLaMusique = float.MaxValue;
+
+            var releve = Mesurer(mixage: montee);
+            Assert.That(releve.Sons.Where(s => s.Juge).Min(s => s.Marge), Is.EqualTo(-MUSIQUE_AU_DESSUS_DB).Within(PRECISION_DB), "la musique montée ne passe pas au-dessus du coup le plus faible");
+            Assert.That(releve.Fautes, Is.Not.Empty, "une musique montée au-dessus des coups n'est pas vue");
+            Assert.That(releve.Code, Is.EqualTo(Mixage.CODE_SOUS_LA_MARGE));
+        }
+
+        [Test]
+        public void UneCreteTropHauteEstVue()
+        {
+            var livre = ReleveLivreAccepte();
+            var serre = Poser(Object.Instantiate(MixageLivre()));
+            serre.creteMaximaleDeLaMusique = (float)(livre.Crete / 2);
+            var releve = Mesurer(mixage: serre);
+            Assert.That(releve.Fautes.Any(f => f.Contains("crête")), Is.True, "une crête au-delà du maximum n'est pas vue :\n" + releve.Texte());
+            Assert.That(releve.Sons.Where(s => s.Juge).Min(s => s.Marge), Is.EqualTo(livre.Sons.Where(s => s.Juge).Min(s => s.Marge)).Within(1e-9), "le maximum de la crête change les marges");
+        }
+
+        [Test]
+        public void UnMorceauMuetEstVu()
+        {
+            var musique = MusiqueLivree();
+            var muette = new Mixage.MusiqueMesuree
+            {
+                Nom = "un morceau muet",
+                Pistes = musique.Pistes.Select(p => new float[p.Length]).ToList(),
+                Canaux = musique.Canaux,
+                Frequence = musique.Frequence,
+                Carte = musique.Carte,
+                TempsParMesure = musique.TempsParMesure,
+            };
+            var releve = Mesurer(musique: muette);
+            Assert.That(releve.Fautes, Is.Not.Empty, "un morceau muet donne une marge à tout coup");
+            Assert.That(releve.Code, Is.EqualTo(Mixage.CODE_SOUS_LA_MARGE));
+        }
+
+        // ------------------------------- le tableau des règles
+
+        const string TITRE_DU_MIXAGE = "## Le mixage";
+
+        // Le tableau des réglages du mixage dit, champ par champ, la valeur de son asset : chaque champ chiffré de
+        // `ReglagesDuMixage` y a sa ligne, et aucune ligne ne parle d'un champ qui n'existe pas.
+        [Test]
+        public void LeTableauDesReglagesDuMixageEstEgalALAsset()
+        {
+            string chemin = ReglesDuHerosTests.CheminDesRegles;
+            Assert.That(File.Exists(chemin), Is.True, "docs/REGLES.md est introuvable à " + chemin);
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DU_MIXAGE);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_MIXAGE + " »");
+
+            var tableau = ReglesDuHerosTests.Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Le mixage » : le contrôle ne prouve rien");
+
+            var champs = ReglesDuHerosTests.ChampsChiffres(MixageLivre());
+            Assert.That(champs, Is.Not.Empty, "aucun champ chiffré lu : le contrôle ne prouve rien");
+
+            var fautes = ReglesDuHerosTests.Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau du mixage de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+        }
+
+        // Le contrôle sait échouer : le même tableau, face à un asset dont la marge est plus haute de 1, donne une faute.
+        [Test]
+        public void UnTableauDuMixageFauxDonneDesFautes()
+        {
+            string chemin = ReglesDuHerosTests.CheminDesRegles;
+            string section = ReglesDuHerosTests.Section(File.ReadAllText(chemin), TITRE_DU_MIXAGE);
+            Assert.That(section, Is.Not.Null, "docs/REGLES.md n'a pas de section « " + TITRE_DU_MIXAGE + " »");
+            var tableau = ReglesDuHerosTests.Tableau(section);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne de tableau dans la section « Le mixage » : le contrôle ne prouve rien");
+
+            var faux = Poser(Object.Instantiate(MixageLivre()));
+            faux.margeDesCoupsSurLaMusique += 1;
+            var fautes = ReglesDuHerosTests.Fautes(tableau, ReglesDuHerosTests.ChampsChiffres(faux));
+            Assert.That(fautes, Is.Not.Empty, "un tableau face à un asset changé ne donne aucune faute : le contrôle ne prouve rien");
+            Assert.That(fautes.Any(f => f.StartsWith("margeDesCoupsSurLaMusique")), Is.True, "la marge changée n'est pas vue :\n" + string.Join("\n", fautes));
+        }
+
+        // ------------------------------- les familles en scène
+
+        static readonly Vector3 AILLEURS = new Vector3(-900, 0, 900);
+        const int IMAGES_PAR_TEMPS = SalleLivreeEnEssai.IMAGES_PAR_TEMPS;
+        const double TEMPS_DE_L_ENTREE = 8.5;
+        const int TEMPS_DU_COMBAT = 60;
+        const int VIE_DU_HEROS = 100000;
+        const float ECART_M = 0.2f;
+
+        // Rouge d'abord : après une salle jouée par un héros scripté, que suit un habilleur sur le catalogue livré, chaque
+        // source audio de la scène est rangée dans sa famille, au niveau de sa famille.
+        [Test]
+        public void ApresUneSalleJoueeChaqueSourceEstRangeeDansSaFamille()
+        {
+            var reglagesDeLaSalle = Poser(Object.Instantiate(PremierCoupTests.ReglagesLivres()));
+            using (var essai = new SalleLivreeEnEssai(PremierCoupTests.TexteLivre(), reglagesDeLaSalle, AILLEURS))
+            {
+                var heros = essai.Heros;
+                heros.reglages.pointsDeVie = VIE_DU_HEROS;
+                var habilleur = Poser(new GameObject("Habilleur d'essai")).AddComponent<HabilleurStudio>();
+                habilleur.catalogue = CatalogueLivre();
+                habilleur.Suivre(heros);
+
+                essai.PlacerLeHerosDansLeCercle();
+                Assert.That(essai.Salle.HerosDansLeCercle(), Is.True, "le héros n'est pas dans le cercle : il ne lance pas la salle");
+                float dt = (float)(essai.DureeDUnTemps / IMAGES_PAR_TEMPS);
+                for (int i = 0; i < TEMPS_DU_COMBAT * IMAGES_PAR_TEMPS; i++)
+                {
+                    double t = TEMPS_DE_L_ENTREE + (double)i / IMAGES_PAR_TEMPS;
+                    essai.Image(t);
+                    if (i % IMAGES_PAR_TEMPS == 0)
+                    {
+                        var cible = essai.Salle.Ennemis.Where(e => e != null && e.Touchable)
+                            .OrderBy(e => Vector3.Distance(e.transform.position, heros.transform.position)).FirstOrDefault();
+                        if (cible != null) heros.Commander(ActionDuHeros.Attaque, Approcher(essai, cible));
+                    }
+                    heros.Avancer(dt);
+                }
+                Assert.That(essai.Salle.VaguesParties, Is.GreaterThan(0), "aucune vague n'est entrée : la salle ne prouve rien");
+                Assert.That(habilleur.SonsPartis.Count(s => s.famille == FamilleDuSon.Coups), Is.GreaterThan(0), "aucun son de coup n'est parti : la salle ne prouve rien");
+
+                var sources = Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                var familles = sources.Select(s => s.GetComponent<SourceDuMixage>()).Where(r => r != null).Select(r => r.Famille).ToList();
+                TestContext.WriteLine(sources.Length + " sources : " + string.Join(", ", familles.GroupBy(f => f).Select(g => g.Key + " " + g.Count())));
+                Assert.That(familles, Has.Member(FamilleDuSon.Musique), "aucune source du morceau n'est vue : le contrôle ne prouve rien");
+                Assert.That(familles, Has.Member(FamilleDuSon.Coups), "aucune source des coups n'est vue : le contrôle ne prouve rien");
+                Assert.That(essai.Horloge.GetComponentsInChildren<AudioSource>(true), Has.Length.EqualTo(PistesDuMorceau.Noms.Count), "le morceau ne joue pas ses quatre couches sur leurs sources");
+                var fautes = Mixage.SourcesHorsDuMixage(sources, MixageLivre());
+                Assert.That(fautes, Is.Empty, "des sources jouent hors du mixage :\n" + string.Join("\n", fautes));
+            }
+        }
+
+        // Pose le héros au bord de `cible`, tourné vers elle : rend la direction de son coup, dans le plan du sol.
+        static Vector2 Approcher(SalleLivreeEnEssai essai, Cible cible)
+        {
+            var heros = essai.Heros;
+            var vers = cible.transform.position - heros.transform.position;
+            vers.y = 0;
+            if (vers.sqrMagnitude < 1e-6f) vers = Vector3.forward;
+            vers.Normalize();
+            var place = cible.transform.position - vers * (cible.Rayon + heros.Corps.radius + ECART_M);
+            place.y = essai.HauteurDuHeros;
+            heros.Placer(place);
+            Physics.SyncTransforms();
+            return new Vector2(vers.x, vers.z);
+        }
+
+        [Test]
+        public void UneSourcePoseeSansFamilleOuAUnAutreVolumeEstVue()
+        {
+            var mixage = MixageLivre();
+            var sansFamille = Poser(new GameObject("Source sans famille", typeof(AudioSource))).GetComponent<AudioSource>();
+            var rangee = SourceDuMixage.Ranger(Poser(new GameObject("Source rangée")), FamilleDuSon.Coups);
+            Assert.That(Mixage.SourcesHorsDuMixage(new[] { rangee }, mixage), Is.Empty, "une source rangée par le mixage est vue hors du mixage");
+
+            var fautes = Mixage.SourcesHorsDuMixage(new[] { sansFamille, rangee }, mixage);
+            Assert.That(fautes, Has.Count.EqualTo(1));
+            Assert.That(fautes[0], Does.Contain("Source sans famille"), "une source sans famille n'est pas vue");
+
+            rangee.volume = mixage.niveauDesCoups / 2;
+            fautes = Mixage.SourcesHorsDuMixage(new[] { rangee }, mixage);
+            Assert.That(fautes, Has.Count.EqualTo(1), "une source à un autre volume que sa famille n'est pas vue");
+            Assert.That(fautes[0], Does.Contain("Source rangée"));
+        }
+    }
+}

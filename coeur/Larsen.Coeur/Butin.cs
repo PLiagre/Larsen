@@ -27,8 +27,7 @@ namespace Larsen.Coeur
     }
 
     /// <summary>
-    /// Un objet du butin : son emplacement, sa rareté, les couches du morceau qu'il rend disponibles, et au plus
-    /// un effet, positif ou nul, avec sa valeur.
+    /// Un objet du butin : son emplacement, sa rareté, et au plus un effet, positif ou nul, avec sa valeur.
     /// </summary>
     public sealed class Objet
     {
@@ -37,9 +36,6 @@ namespace Larsen.Coeur
         public string Emplacement { get; }
 
         public Rarete Rarete { get; }
-
-        /// <summary>Les couches qu'il ajoute au plafond, 0 ou plus : une donnée de l'objet, pas de sa rareté.</summary>
-        public int Couches { get; }
 
         /// <summary>Son effet ; <c>null</c> s'il n'en porte pas.</summary>
         public TypeDEffet? Effet { get; }
@@ -55,13 +51,12 @@ namespace Larsen.Coeur
 
         internal int IndiceDeLEmplacement { get; }
 
-        internal Objet(string nom, string emplacement, int indiceDeLEmplacement, Rarete rarete, int couches, TypeDEffet? effet, double valeurDEffet, GenreDArme? genre, int ligne)
+        internal Objet(string nom, string emplacement, int indiceDeLEmplacement, Rarete rarete, TypeDEffet? effet, double valeurDEffet, GenreDArme? genre, int ligne)
         {
             Nom = nom;
             Emplacement = emplacement;
             IndiceDeLEmplacement = indiceDeLEmplacement;
             Rarete = rarete;
-            Couches = couches;
             Effet = effet;
             ValeurDEffet = valeurDEffet;
             Genre = genre;
@@ -72,10 +67,11 @@ namespace Larsen.Coeur
     }
 
     /// <summary>
-    /// Le butin : les emplacements, les réglages (couches sans objet, mesures d'aperçu, poids des raretés,
-    /// plafonds des effets), les genres d'arme, les objets et, facultatif, ceux que la première run connaît déjà,
-    /// tels que le fichier d'objets les donne. Un butin lu est valide : tout ce qui le rendrait faux est refusé à
-    /// la lecture, avec sa raison et sa ligne.
+    /// Le butin : les emplacements, les réglages (poids des raretés, plafonds des effets), les genres d'arme, les
+    /// objets et, facultatif, ceux que la première run connaît déjà, tels que le fichier d'objets les donne. Un
+    /// butin lu est valide : tout ce qui le rendrait faux est refusé à la lecture, avec sa raison et sa ligne. Il
+    /// ne touche pas la musique : les couches du morceau ne se lisent pas ici, et un fichier qui les nomme est
+    /// refusé.
     /// </summary>
     /// <remarks>
     /// Le format, un texte UTF-8 d'un réglage ou d'un objet par ligne, est écrit dans docs/REGLES.md, section
@@ -84,14 +80,17 @@ namespace Larsen.Coeur
     public sealed class Butin
     {
         public const string CleEmplacements = "emplacements";
-        public const string CleCouchesSansObjet = "couches-sans-objet";
-        public const string CleApercu = "apercu";
         public const string ClePoids = "poids";
         public const string ClePlafond = "plafond";
         public const string CleObjet = "objet";
         public const string CleGenre = "genre";
         public const string CleDepart = "depart";
-        public const string MotCouches = "couches";
+        // Deux lignes et le mot d'un objet qui disaient les couches du morceau : ils ne servent qu'à refuser un fichier qui
+        // les écrit, avec sa ligne, plutôt que de les ignorer.
+        private const string CleCouchesSansObjet = "couches-sans-objet";
+        private const string CleApercu = "apercu";
+        private const string MotCouches = "couches";
+        private const string RaisonSansMusique = "le butin ne touche plus la musique : les couches du morceau suivent l'intensité du combat, pas ce que le héros porte";
         public const char Separateur = ':';
 
         private static readonly string[] NomsDesRaretes = { "commun", "rare", "legendaire" };
@@ -117,12 +116,6 @@ namespace Larsen.Coeur
 
         public IReadOnlyList<string> Emplacements => _emplacements;
 
-        /// <summary>Les couches disponibles quand on ne porte rien, au moins 1.</summary>
-        public int CouchesSansObjet { get; }
-
-        /// <summary>Les mesures pendant lesquelles le morceau joue tout le nouveau plafond après un changement d'équipement, au moins 1.</summary>
-        public int MesuresDApercu { get; }
-
         public IReadOnlyList<Objet> Objets => _objets;
 
         /// <summary>Les genres d'arme que le fichier déclare, dans son ordre ; aucun dans un fichier sans ligne <c>genre</c>.</summary>
@@ -137,13 +130,11 @@ namespace Larsen.Coeur
         /// </summary>
         public IReadOnlyList<Objet> Depart => _depart;
 
-        private Butin(string[] emplacements, int couchesSansObjet, int mesuresDApercu, int[] poids, double[] plafonds, GenreDArme[] genres, string? emplacementDesGenres, Objet[] objets, Objet[] depart)
+        private Butin(string[] emplacements, int[] poids, double[] plafonds, GenreDArme[] genres, string? emplacementDesGenres, Objet[] objets, Objet[] depart)
         {
             _genres = genres;
             EmplacementDesGenres = emplacementDesGenres;
             _emplacements = emplacements;
-            CouchesSansObjet = couchesSansObjet;
-            MesuresDApercu = mesuresDApercu;
             _poids = poids;
             _plafonds = plafonds;
             _objets = objets;
@@ -253,8 +244,6 @@ namespace Larsen.Coeur
             }
 
             string[]? emplacements = null;
-            int couchesSansObjet = -1;
-            int apercu = -1;
             var poids = new[] { -1, -1, -1 };
             var plafonds = new[] { -1.0, -1.0, -1.0 };
             var lignesDesReglages = new Dictionary<string, int>();
@@ -270,13 +259,8 @@ namespace Larsen.Coeur
                         emplacements = LireEmplacements(mots, numero);
                         break;
                     case CleCouchesSansObjet:
-                        PasDeuxFois(lignesDesReglages, cle, cle, numero);
-                        couchesSansObjet = LireAuMoinsUn(mots, numero, "au moins 1 : une couche au moins joue sans objet");
-                        break;
                     case CleApercu:
-                        PasDeuxFois(lignesDesReglages, cle, cle, numero);
-                        apercu = LireAuMoinsUn(mots, numero, "au moins 1 : l'aperçu dure au moins une mesure");
-                        break;
+                        throw new ButinRefuse($"la ligne {cle} est refusée : {RaisonSansMusique}", numero);
                     case ClePoids:
                     {
                         Rarete rarete = LireRaretePourUnReglage(mots, numero);
@@ -304,21 +288,13 @@ namespace Larsen.Coeur
                         ligneDuDepart = numero;
                         break;
                     default:
-                        throw new ButinRefuse($"la clé « {cle} » est inconnue : un fichier d'objets n'a que des lignes {CleEmplacements}, {CleCouchesSansObjet}, {CleApercu}, {ClePoids}, {ClePlafond}, {CleDepart}, {CleGenre} et {CleObjet}", numero);
+                        throw new ButinRefuse($"la clé « {cle} » est inconnue : un fichier d'objets n'a que des lignes {CleEmplacements}, {ClePoids}, {ClePlafond}, {CleDepart}, {CleGenre} et {CleObjet}", numero);
                 }
             }
 
             if (emplacements == null)
             {
                 throw new ButinRefuse($"la ligne {CleEmplacements} manque : elle nomme les emplacements des objets");
-            }
-            if (couchesSansObjet < 0)
-            {
-                throw new ButinRefuse($"le réglage {CleCouchesSansObjet} manque : les couches disponibles quand on ne porte rien");
-            }
-            if (apercu < 0)
-            {
-                throw new ButinRefuse($"le réglage {CleApercu} manque : les mesures de l'aperçu des couches");
             }
             for (int r = 0; r < poids.Length; r++)
             {
@@ -386,7 +362,7 @@ namespace Larsen.Coeur
             }
             Objet[] tous = lus.ToArray();
             Objet[] depart = motsDuDepart == null ? tous : LireDepart(motsDuDepart, ligneDuDepart, tous);
-            return new Butin(emplacements, couchesSansObjet, apercu, poids, plafonds, genresLus, premierAGenre?.Emplacement, tous, depart);
+            return new Butin(emplacements, poids, plafonds, genresLus, premierAGenre?.Emplacement, tous, depart);
         }
 
         // « depart <nom> … » : des objets du fichier, chacun une fois ; le résultat suit l'ordre des objets.
@@ -504,8 +480,8 @@ namespace Larsen.Coeur
             return new GenreDArme(nom, nombres[0], nombres[1], nombres[2], nombres[3], nombres[4], nombres[5], enchaine, numero);
         }
 
-        // « objet <nom> : <emplacement> <rareté> couches <n> [<effet> <valeur>] [genre <nom>] », le genre avant ou
-        // après l'effet.
+        // « objet <nom> : <emplacement> <rareté> [<effet> <valeur>] [genre <nom>] », le genre avant ou après l'effet.
+        // Le mot « couches », où qu'il soit après les deux points, est refusé.
         private static Objet LireObjet(string ligne, int numero, string[] emplacements, GenreDArme[] genres)
         {
             int deuxPoints = ligne.IndexOf(Separateur);
@@ -527,9 +503,13 @@ namespace Larsen.Coeur
             }
 
             string[] mots = Mots(ligne.Substring(deuxPoints + 1));
+            if (Array.IndexOf(mots, MotCouches) >= 0)
+            {
+                throw new ButinRefuse($"l'objet {nom} parle de {MotCouches} : {RaisonSansMusique}", numero);
+            }
             if (mots.Length < 2)
             {
-                throw new ButinRefuse($"l'objet {nom} ne dit pas son emplacement et sa rareté : « objet {nom} : <emplacement> <rareté> {MotCouches} <n> »", numero);
+                throw new ButinRefuse($"l'objet {nom} ne dit pas son emplacement et sa rareté : « objet {nom} : <emplacement> <rareté> »", numero);
             }
             int indice = Array.IndexOf(emplacements, mots[0]);
             if (indice < 0)
@@ -537,24 +517,11 @@ namespace Larsen.Coeur
                 throw new ButinRefuse($"l'emplacement « {mots[0]} » de l'objet {nom} est inconnu : le fichier nomme {string.Join(", ", emplacements)}", numero);
             }
             Rarete rarete = LireRarete(mots[1], $"de l'objet {nom}", numero);
-            if (mots.Length < 3 || mots[2] != MotCouches)
-            {
-                throw new ButinRefuse($"l'objet {nom} ne dit pas ses couches : « {MotCouches} <n> » suit sa rareté", numero);
-            }
-            if (mots.Length < 4)
-            {
-                throw new ButinRefuse($"les {MotCouches} de l'objet {nom} sont sans valeur", numero);
-            }
-            int couches = LireEntier(mots[3], $"les {MotCouches} de l'objet {nom}", numero);
-            if (couches < 0)
-            {
-                throw new ButinRefuse($"les {MotCouches} de l'objet {nom} valent {couches} : un objet rend 0 couche ou plus, jamais négatif", numero);
-            }
 
             TypeDEffet? effet = null;
             double valeur = 0;
             GenreDArme? genre = null;
-            for (int m = 4; m < mots.Length; m += 2)
+            for (int m = 2; m < mots.Length; m += 2)
             {
                 if (mots[m] == CleGenre)
                 {
@@ -594,7 +561,7 @@ namespace Larsen.Coeur
                 VerifierLesCrans(lu, valeur, $"l'effet {mots[m]} de l'objet {nom}", ecrit, numero);
                 effet = lu;
             }
-            return new Objet(nom, mots[0], indice, rarete, couches, effet, valeur, genre, numero);
+            return new Objet(nom, mots[0], indice, rarete, effet, valeur, genre, numero);
         }
 
         private static string[] LireEmplacements(string[] mots, int numero)
@@ -618,21 +585,6 @@ namespace Larsen.Coeur
                 noms[i - 1] = nom;
             }
             return noms;
-        }
-
-        // Un réglage d'un seul nombre entier, au moins 1.
-        private static int LireAuMoinsUn(string[] mots, int numero, string domaine)
-        {
-            if (mots.Length != 2)
-            {
-                throw new ButinRefuse($"{mots[0]} attend un seul nombre", numero);
-            }
-            int valeur = LireEntier(mots[1], mots[0], numero);
-            if (valeur < 1)
-            {
-                throw new ButinRefuse($"{mots[0]} vaut {valeur} : {domaine}", numero);
-            }
-            return valeur;
         }
 
         private static Rarete LireRaretePourUnReglage(string[] mots, int numero)
