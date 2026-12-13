@@ -38,6 +38,9 @@ class ReglagesMeshy:
     style_modele: str
     style_texture: str
     attente_max_s: int
+    reconcilier_ecart_s: int
+    reconcilier_absente_apres_min: int
+    reconcilier_alerte_apres_h: int
     prix_modele_texture: int
     prix_supplement_8k: int
     prix_squelette: int
@@ -137,6 +140,7 @@ def _charger_meshy(doc: dict) -> ReglagesMeshy:
     cles = (
         "forfait", "modele", "topologie", "part_du_budget", "modele_texture", "resolution_texture", "pbr",
         "classes_personnages", "pose_personnages", "squelette", "style_modele", "style_texture", "attente_max_s",
+        "reconcilier_ecart_s", "reconcilier_absente_apres_min", "reconcilier_alerte_apres_h",
         "prix_modele_texture", "prix_supplement_8k", "prix_squelette", "prix_geste",
     )
     bloc = _section(doc, "meshy", cles)
@@ -168,6 +172,11 @@ def _charger_meshy(doc: dict) -> ReglagesMeshy:
         style_modele=style_modele,
         style_texture=style,
         attente_max_s=_entier("meshy", bloc, "attente_max_s", minimum=60),
+        reconcilier_ecart_s=_entier("meshy", bloc, "reconcilier_ecart_s", minimum=1),
+        # Meshy peut encore créer une tâche quelques minutes après la demande : une
+        # opération ne se libère jamais plus tôt.
+        reconcilier_absente_apres_min=_entier("meshy", bloc, "reconcilier_absente_apres_min", minimum=5),
+        reconcilier_alerte_apres_h=_entier("meshy", bloc, "reconcilier_alerte_apres_h", minimum=1),
         prix_modele_texture=_entier("meshy", bloc, "prix_modele_texture", minimum=1),
         prix_supplement_8k=_entier("meshy", bloc, "prix_supplement_8k", minimum=0),
         prix_squelette=_entier("meshy", bloc, "prix_squelette", minimum=1),

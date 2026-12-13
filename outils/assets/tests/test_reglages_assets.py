@@ -52,6 +52,10 @@ def test_des_reglages_incomplets_ou_incoherents_se_refusent(tmp_path):
     essayer(base.replace('style_texture = "', f'style_texture = "{long}', 1), "style_texture dépasse 800")
     essayer(base.replace('style_modele = "', f'style_modele = "{long}', 1), "style_modele dépasse 800")
     essayer(base.replace("prix_geste = 3\n", ""), "ne dit pas : prix_geste")
+    # Meshy peut encore créer une tâche quelques minutes après la demande : une création en suspens ne se
+    # libère jamais plus tôt.
+    essayer(base.replace("reconcilier_absente_apres_min = 15", "reconcilier_absente_apres_min = 2"), "entier ≥ 5")
+    essayer(base.replace("reconcilier_alerte_apres_h = 3\n", ""), "ne dit pas : reconcilier_alerte_apres_h")
 
 
 CALAGE_DES_GESTES = Path(__file__).resolve().parents[3] / "unity" / "Assets" / "Larsen" / "Modeles" / "CalageDesGestes.cs"
