@@ -12,7 +12,7 @@
   "lods": false,
   "sortie": "unity/Assets/Larsen/Modeles/pillard",
   "execution_pc": true,
-  "prompt": "Gaunt undead Nordic warrior armed with a long broad seax blade, standing in a neutral front-facing A-pose, arms out, legs slightly apart. His closed right fist grips the wrapped hilt of a thick single-edged notched forged-iron blade about 70 cm long, as long as his whole forearm and hand, clearly visible, held away from his thigh, pointing down and forward; left hand open at his side. Emaciated wiry build, sunken dead face under a dented hornless iron helm, frosted shoulder fur, battered iron chest plates, dark leather straps, ragged wool tunic ending at mid-thigh, worn leather boots.",
+  "prompt": "Short sword bound to a gaunt undead Nordic warrior: a short broad notched iron sword lashed tightly to his right fist and forearm with leather cords, the thick wide blade extending 60 cm beyond his knuckles, pointing down and forward, clear of the leg; left hand empty, no shield. Full-body standing emaciated warrior, narrow shoulders, wiry limbs, sunken dead face under a dented hornless iron helm, frosted shoulder fur, battered iron chest plates, dark leather straps, ragged wool tunic ending at mid-thigh, worn leather boots.",
   "consigne_texture": "Cold dead northern matte palette only, flat painted blocks and dark ink creases: pale bone and icy blue-grey parchment skin, dark forged iron, dull steel blade, charcoal slate wool, anthracite leather, pale frosted fur. No green, no glowing eyes, no red, no orange, no ember, no gold.",
   "actions_meshy": {
     "repos": 89,
