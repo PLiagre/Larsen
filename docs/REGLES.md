@@ -6919,6 +6919,47 @@ combat atteint.
   sa largeur) sort de la salle, une fois, et la salle dit laquelle
   (`PorteFranchie`, 0 ou 1) : la run mène alors à la salle suivante, à la halte
   ou à la fin (« La run en scène »). Sans run, la scène se recharge.
+- **La fin de salle** (`FinDeSalle`, que la salle ajoute à son objet en jeu)
+  part à l'image du nettoyage, avant que la salle le signale, quand un ennemi de
+  la salle est tombé depuis son ouverture, quel que soit le coup qui abat le
+  dernier, porté ou renvoyé. Elle ne part jamais tant qu'un ennemi vit (un
+  pillard encore dans la neige compte) ou qu'une vague reste à partir : aucun
+  ennemi n'a d'attaque à tenir sur le temps. Un ultime qui vide une vague alors
+  qu'une autre reste ne ralentit rien. La halte, nettoyée d'avance sans que
+  personne tombe, ne ralentit rien.
+  - **Le ralenti.** Le temps du jeu (`Time.timeScale`) passe à
+    `facteurDuRalenti` (jamais sous `facteurMinimalDuRalenti`, jamais au-delà
+    de 1) pendant `dureeDuRalenti` secondes réelles (au plus
+    `dureeMaximaleDuRalenti`), puis revient à 1 en ligne droite pendant les
+    `dureeDuRetourDuRalenti` dernières secondes de cette durée (au plus la
+    durée). La durée se lit sur l'horloge audio, en échantillons joués depuis
+    le nettoyage, jamais sur les images ni sur l'horloge du système ; une
+    lecture qui recule ne la fait pas revenir en arrière. Le ralenti ralentit
+    l'image, jamais l'horloge audio : le morceau, les temps de combat et le
+    jugement d'un geste ne changent pas.
+  - **La caméra.** Son écart au héros passe en ligne droite de 1 à
+    `approcheDeLaCamera` (jamais sous `approcheMinimaleDeLaCamera`, jamais
+    au-delà de 1) pendant un retour, tient, puis revient à 1 pendant le
+    dernier retour, dans l'axe de son écart. La fin de salle la pose avant que
+    `CameraDuHeros` la suive : la caméra lit ce nouvel écart là où on la pose,
+    et le tremblement d'un coup s'y ajoute. Le ralenti levé, elle retrouve son
+    écart.
+  - **Ce qui le lève.** Une action part toujours à l'image où son bouton est
+    pressé. Le dash lève le ralenti dans l'appel où il part ; les autres
+    actions ne le lèvent pas. La pause et la chute le lèvent à l'image où le
+    combat est suspendu. Il se lève aussi :
+    - quand le morceau change ;
+    - quand la salle est remise : la relance, « rejouer » du banc, une autre
+      salle chargée, la halte ;
+    - quand le héros franchit la porte, juste avant la sortie de la salle ;
+    - quand la fin de salle s'éteint ou disparaît : le rechargement de la
+      scène.
+
+    Le ralenti levé, le temps du jeu redevient entier.
+  - **Un temps tenu par un autre.** Le ralenti ne part que si le temps du jeu
+    est entier : quand un autre le tient (une capture qui fige l'image), ni le
+    temps ni la caméra ne sont touchés. Un temps qui ne vaut plus ce que le
+    ralenti a posé est tenu par un autre : le ralenti se lève sans le récrire.
 - **La salle suivante d'une run** se charge sur place au plus noir du passage de
   la porte (`Charger` : le cœur relit l'autre fichier, sans recharger la scène) et
   s'ouvre aussitôt, sans cercle (`Lancer`), sur le temps qui suit le changement :
@@ -7356,6 +7397,29 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   dans le cercle comme à sa place de départ, n'est pas touché avant
   `tempsAvantLePremierCoupDeLaPremiereSalle` temps ; la même salle, sa première
   vague par le sud et partie un temps plus tôt, frappe sous ce plancher.
+- `FinDeSalleTests` (rouge d'abord) joue la première salle livrée de la même
+  façon, le héros soigné et un pillard abattu tous les deux temps.
+  - Le temps du jeu reste entier à chaque pillard abattu sauf le dernier, et
+    pendant que la dernière vague est encore dans la neige. Il passe au facteur
+    à l'image du dernier, abattu d'un coup porté comme d'un renvoi.
+  - Un ultime qui vide la première vague ne ralentit rien, et la deuxième
+    arrive. La halte ne ralentit jamais.
+  - Le ralenti suit sa règle image après image sur l'horloge audio, puis rend
+    le temps entier.
+  - Un facteur, une durée, un retour, une approche ou une sortie de la
+    récompense réglés hors de leur borne y sont ramenés.
+  - Une attaque pressée part à son image sans lever le ralenti ; le dash le
+    lève à son image.
+  - La pause, la chute, la relance, « rejouer », la porte franchie, la remise,
+    la halte et la disparition du composant rendent le temps entier, et il le
+    reste aux images suivantes.
+  - Pendant le ralenti, l'horloge du morceau, les temps de combat de la salle
+    et le jugement d'une parade sont ceux du même essai dont le facteur vaut 1.
+  - La caméra s'approche dans l'axe de son écart sans passer sous son approche,
+    l'atteint, puis retrouve son écart et sa place.
+
+  Le temps du jeu étant global dans l'éditeur, chaque test du projet le rend
+  entier en commençant et en finissant (`TempsDuJeuRendu`).
 - `SallesDesOrguesTests` juge de même le dossier des douze salles des Orgues :
   douze fichiers aux noms attendus, chacun accepté par le cœur avec les types
   du catalogue et les entrées de la scène ; onze fichiers, un fichier mal nommé,
