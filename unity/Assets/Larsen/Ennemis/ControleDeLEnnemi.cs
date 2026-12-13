@@ -293,20 +293,26 @@ namespace Larsen
         // Les éclats d'éclatement émis par son dernier éclatement ; 0 avant.
         public int EclatsDeSonEclatement { get; private set; }
 
-        // Il vient d'éclater : son corps et ses rendus s'éteignent, et ses éclats d'éclatement (sous leur plafond) partent
-        // dans la réserve du héros, du milieu de son corps, dans le sens du coup qui l'a abattu, à la taille et à l'opacité
-        // sous les plafonds des traces du héros.
+        // Il vient d'éclater : son corps et ses rendus s'éteignent, et ses éclats d'éclatement partent dans la réserve de son
+        // héros.
         void Eclater()
         {
             eclatEmis = true;
             Montrer(false);
-            EclatsDeSonEclatement = 0;
+            EclatsDeSonEclatement = EmettreSonEclatement(heros);
+        }
+
+        // Fait partir ses éclats d'éclatement (sous leur plafond) dans la réserve de `dans`, du milieu de son corps, dans le
+        // sens du coup qui l'a abattu, à la taille et à l'opacité sous les plafonds des traces de ce héros. Rend le nombre
+        // émis : aucun pour un type qui n'éclate pas, ou sans héros.
+        public int EmettreSonEclatement(ControleDuHeros dans)
+        {
             int nombre = reglages.EclatsDeLEclatement;
-            if (nombre <= 0 || heros == null || heros.reglages == null) return;
-            var r = heros.reglages;
+            if (nombre <= 0 || dans == null || dans.reglages == null) return 0;
+            var r = dans.reglages;
             var couleur = reglages.couleurDesEclatsDeLEclatement;
             couleur.a = Mathf.Min(couleur.a, r.opaciteMaximaleDesTraces);
-            EclatsDeSonEclatement = heros.Eclats.Emettre(transform.position, DernierSens, nombre, reglages.vitesseDesEclatsDeLEclatement, reglages.ouvertureDesEclatsDeLEclatement,
+            return dans.Eclats.Emettre(transform.position, DernierSens, nombre, reglages.vitesseDesEclatsDeLEclatement, reglages.ouvertureDesEclatsDeLEclatement,
                 r.TailleDUnEclatBornee(reglages.tailleDesEclatsDeLEclatement), reglages.dureeDesEclatsDeLEclatement, couleur);
         }
 

@@ -43,15 +43,23 @@ namespace Larsen
     //     préchauffée, aux flocons vivants. La mesure ne commence pas (code 2) sans neige, avec plusieurs, sans flocons ou
     //     sans flocon vivant, et elle échoue si la neige a disparu ou n'a plus de flocon vivant à la fin : ses particules
     //     comptent dans ce que la caméra rend.
+    //   - Les éclats se comptent pendant le relevé : les éclats que la réserve du héros a émis (la différence de son compte
+    //     entre le début et la fin du relevé), le plus d'éclats vivants ensemble à une image, et les éclatements (un ennemi
+    //     tombé dont l'automate éclate, compté une fois, avant qu'il soit reposé). La mesure échoue (`JugerLesEclats`) si
+    //     le héros n'a émis aucun éclat ou si aucun ennemi n'a éclaté : les éclats ne comptaient pas dans ce que la caméra
+    //     rend. Seuls les ennemis d'un type qui éclate en tombant éclatent ; ceux de la mesure ne visent pas le héros (leur
+    //     contrôle ne joue pas lui-même) : à l'image où leur automate éclate, la mesure leur fait verser leurs éclats
+    //     d'éclatement dans la réserve du héros, comme en jeu.
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
     //     moins `partDesImagesTenues` des images durent au plus 1 / `imagesParSecondeAuMoins` seconde, sur les
     //     réglages de l'affichage livrés ou sur ceux de `-larsenAffichage`.
     // Le relevé dit le nombre de corps, le décor posé (ses décors, ses feux et le nom de sa salle), les flocons vivants au
-    // début et à la fin, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont joués et le
-    // verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la mesure ne prouve rien (un ennemi ou le
-    // héros hors du champ, un décor ou un feu absent, une neige disparue ou sans flocon vivant, l'horloge audio arrêtée, le
-    // héros ou un ennemi sans squelette, le héros ou les ennemis qui n'ont pas joué au moins `GESTES_DISTINCTS_MIN` gestes
-    // différents), 2 si elle n'a pas pu commencer.
+    // début et à la fin, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont joués, les éclats
+    // émis, vivants au plus et éclatés, et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la
+    // mesure ne prouve rien (un ennemi ou le héros hors du champ, un décor ou un feu absent, une neige disparue ou sans
+    // flocon vivant, l'horloge audio arrêtée, le héros ou un ennemi sans squelette, le héros ou les ennemis qui n'ont pas
+    // joué au moins `GESTES_DISTINCTS_MIN` gestes différents, aucun éclat émis, aucun éclatement), 2 si elle n'a pas pu
+    // commencer.
     [InitializeOnLoad]
     public static class MesureDeLaCadence
     {
@@ -167,6 +175,17 @@ namespace Larsen
             return fautes;
         }
 
+        // Juge les éclats du relevé : `emis` éclats émis par la réserve du héros, `vivantsAuPlus` éclats vivants ensemble au
+        // plus (relevé sans être jugé), `eclatements` ennemis éclatés. Aucun éclat émis, ou aucun éclatement, est une faute
+        // qui nomme ce qui manque.
+        public static List<string> JugerLesEclats(long emis, int vivantsAuPlus, int eclatements)
+        {
+            var fautes = new List<string>();
+            if (emis <= 0) fautes.Add("aucun éclat émis par les coups du héros pendant le relevé : la mesure ne prouve rien");
+            if (eclatements <= 0) fautes.Add("aucun ennemi n'a éclaté pendant le relevé : la mesure ne prouve rien");
+            return fautes;
+        }
+
         // Les types que la mesure fabrique, chacun à son tour : ceux du catalogue qui ont un corps à squelette.
         public static List<string> TypesASquelette(CatalogueDesEnnemis catalogue)
         {
@@ -278,6 +297,12 @@ namespace Larsen
         static readonly HashSet<string> gestesDesEnnemisVus = new HashSet<string>();
         static int ennemisReposes, ennemisRamenes, imageDeLaSortieDUnEnnemi = -1;
         static string ennemiSorti;
+        // Les éclats du relevé : le compte émis de la réserve du héros au début du relevé, le plus d'éclats vivants ensemble
+        // à une image, les éclatements d'ennemis, et les ennemis dont l'automate a éclaté sans avoir été reposé (chacun ne se
+        // compte qu'une fois par éclatement).
+        static long eclatsAuDebut;
+        static int eclatsVivantsAuPlus, eclatements;
+        static readonly HashSet<ControleDeLEnnemi> ennemisEclates = new HashSet<ControleDeLEnnemi>();
         // Le poseur du décor de la scène, la salle dont la mesure impose le décor, et ce qu'il a posé au début : le nombre
         // de décors et de feux.
         static PoseurDuDecor poseurDuDecor;
@@ -316,6 +341,9 @@ namespace Larsen
             ennemisRamenes = 0;
             imageDeLaSortieDUnEnnemi = -1;
             ennemiSorti = null;
+            eclatsAuDebut = 0;
+            eclatsVivantsAuPlus = eclatements = 0;
+            ennemisEclates.Clear();
             imagesVues = 0;
             derniere = -1;
             camera = null;
@@ -424,6 +452,18 @@ namespace Larsen
                 if (!automate.Eveille) automate.Eveiller();
                 var ici = ennemi.transform.position;
                 var pas = automate.Avancer(dt, new Vector2(ici.x, ici.z), new Vector2(cible.x, cible.z), horloge, echantillons, 0);
+                // Un ennemi qui éclate se compte une fois, à l'image où son automate éclate, avant d'être reposé : ses éclats
+                // d'éclatement partent alors dans la réserve du héros, comme en jeu. Il ne vise pas le héros (son contrôle ne
+                // joue pas lui-même), d'où l'émission que la mesure lui demande.
+                if (automate.Eclate)
+                {
+                    if (ennemisEclates.Add(ennemi))
+                    {
+                        ennemi.EmettreSonEclatement(heros);
+                        if (releve) eclatements++;
+                    }
+                }
+                else ennemisEclates.Remove(ennemi);
                 var deplacement = new Vector3(pas.Deplacement.x, 0, pas.Deplacement.y);
                 if (deplacement != Vector3.zero)
                 {
@@ -553,6 +593,7 @@ namespace Larsen
                 }
             }
             if (!releve) return;
+            eclatsVivantsAuPlus = Math.Max(eclatsVivantsAuPlus, heros.Eclats.Vivants);
             gestesVus.Add(heros.Gestes.Animation.Geste);
             if (imageDeLaSortie < 0 && HerosHorsDuChamp()) imageDeLaSortie = durees.Count;
         }
@@ -636,6 +677,7 @@ namespace Larsen
                 Debug.Log("CADENCE : la caméra du jeu a rendu " + rendus + " fois en " + imagesDeChauffe + " images de chauffe ; "
                     + (rendueParLaMesure ? "la mesure la fait rendre à chaque image" : "le moteur la rend de lui-même"));
                 debutDeLaMesure = maintenant;
+                eclatsAuDebut = heros.Eclats.Emis;
                 derniereImage = maintenant;
                 horlogeAuDebut = instant;
                 return;
@@ -654,6 +696,8 @@ namespace Larsen
                 jugement.fautes.Add("l'horloge audio n'a avancé que de " + Secondes(avanceeDeLHorloge) + " : les corps n'étaient pas animés, la mesure ne prouve rien");
             jugement.fautes.AddRange(JugerLesGestes(gestesVus));
             jugement.fautes.AddRange(JugerLesGestes(gestesDesEnnemisVus, "les ennemis"));
+            long eclatsEmis = heros.Eclats.Emis - eclatsAuDebut;
+            jugement.fautes.AddRange(JugerLesEclats(eclatsEmis, eclatsVivantsAuPlus, eclatements));
             var sansSquelette = ennemisPoses.Where((e, i) => !gestesDesEnnemis[i].MeneUnSquelette).Select(e => e.name).ToList();
             if (sansSquelette.Count > 0) jugement.fautes.Add("des ennemis ne mènent plus de squelette (" + string.Join(", ", sansSquelette) + ") : la mesure ne prouve rien");
             if (imageDeLaSortieDUnEnnemi >= 0)
@@ -679,6 +723,7 @@ namespace Larsen
                 "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
                 "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis reposés après leur chute, " + ennemisRamenes + " ramenés à leur place après une glissade",
+                "éclats : " + eclatsEmis + " éclats émis, " + eclatsVivantsAuPlus + " vivants ensemble au plus (sur " + heros.Eclats.Capacite + " de réserve), " + eclatements + " ennemis éclatés",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,
                 "images : " + jugement.images + ", soit " + (jugement.images / Math.Max(duree, 1e-9)).ToString("0.#", CultureInfo.InvariantCulture) + " images par seconde en moyenne ; la plus longue a duré "
                     + (plusLongue * 1000).ToString("0.#", CultureInfo.InvariantCulture) + " ms",
