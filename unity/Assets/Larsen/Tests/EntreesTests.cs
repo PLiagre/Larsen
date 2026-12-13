@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine.InputSystem;
@@ -5,16 +7,35 @@ using UnityEngine.InputSystem;
 namespace Larsen.Tests
 {
     // Les liens de chaque action du héros : chacune se joue à la manette comme au clavier-souris, et la manette
-    // promise au joueur est celle qu'il trouve. Les liens se lisent sans activer les actions.
+    // promise au joueur est celle qu'il trouve. Les liens se lisent sans activer les actions. Ceux du banc de réglage
+    // ne servent ni au combat, ni à la pause au clavier, ni à deux de ses propres actions ; un lien du banc posé sur le
+    // combat est vu.
     public class EntreesTests
     {
+        static readonly string[] ACTIONS_DU_COMBAT = { "Marche", "Attaque", "Dash", "Parade", "Speciale", "Ultime", "Equiper" };
+
         EntreesDuHeros entrees;
+        EntreesDuBanc banc;
+        EntreesDuTemps pause;
 
         [SetUp]
-        public void Preparer() => entrees = new EntreesDuHeros();
+        public void Preparer()
+        {
+            entrees = new EntreesDuHeros();
+            banc = new EntreesDuBanc();
+            pause = new EntreesDuTemps();
+        }
 
         [TearDown]
-        public void Ranger() => entrees.Dispose();
+        public void Ranger()
+        {
+            entrees.Dispose();
+            banc.Dispose();
+            pause.Dispose();
+        }
+
+        // Les chemins de toutes les liaisons des actions données, les parties de composite comprises.
+        static List<string> CheminsDe(IEnumerable<InputAction> actions) => actions.SelectMany(a => a.bindings).Select(lien => lien.path).ToList();
 
         InputAction Action(string nom)
         {
@@ -99,6 +120,47 @@ namespace Larsen.Tests
             entrees.Equiper.ApplyBindingOverride(0, "<Gamepad>/buttonSouth");
             var effectifs = entrees.Equiper.bindings.Select(lien => lien.effectivePath);
             Assert.That(effectifs.Intersect(combat), Is.Not.Empty, "un bouton d'équipement posé sur le dash n'est pas vu : le contrôle ne sait pas échouer");
+        }
+
+        // Aucune liaison du banc ne sert au héros : l'ouvrir, choisir, changer, rejouer ou écrire ne fait aucun geste du combat.
+        [Test]
+        public void AucuneLiaisonDuBancNeSertAuCombat()
+        {
+            var duBanc = CheminsDe(banc.Actions);
+            var combat = ACTIONS_DU_COMBAT.SelectMany(Chemins).ToList();
+            Assert.That(duBanc, Is.Not.Empty, "le banc n'a aucune liaison : le contrôle ne prouve rien");
+            Assert.That(combat, Is.Not.Empty);
+            Assert.That(duBanc.Intersect(combat, StringComparer.OrdinalIgnoreCase), Is.Empty, "une liaison du banc sert aussi au combat");
+        }
+
+        // Les touches du banc ne sont à aucune action de la pause : ouvrir le banc ne fait pas ouvrir la pause.
+        [Test]
+        public void AucuneToucheDeClavierDuBancNeSertALaPause()
+        {
+            var touches = CheminsDe(banc.Actions).Where(c => c.StartsWith("<Keyboard>/", StringComparison.OrdinalIgnoreCase)).ToList();
+            var dePause = CheminsDe(pause.Actions);
+            Assert.That(touches, Is.Not.Empty, "le banc n'a aucune touche de clavier : le contrôle ne prouve rien");
+            Assert.That(dePause, Is.Not.Empty);
+            Assert.That(touches.Intersect(dePause, StringComparer.OrdinalIgnoreCase), Is.Empty, "une touche du banc sert aussi à la pause");
+        }
+
+        // Dans le banc, aucun bouton ni aucune touche ne sert à deux actions.
+        [Test]
+        public void DansLeBancAucuneLiaisonNeSertADeuxActions()
+        {
+            var tous = CheminsDe(banc.Actions).Where(c => c.StartsWith("<")).ToList();
+            Assert.That(tous, Is.Not.Empty);
+            Assert.That(tous.GroupBy(c => c, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key), Is.Empty, "une liaison du banc sert à deux actions");
+        }
+
+        // Une liaison du banc posée sur le dash est vue : le contrôle sait échouer.
+        [Test]
+        public void UneLiaisonDuBancPoseeSurLeDashEstVue()
+        {
+            var combat = ACTIONS_DU_COMBAT.SelectMany(Chemins).ToList();
+            banc.Ouvrir.ApplyBindingOverride(0, "<Gamepad>/buttonSouth");
+            var effectifs = banc.Actions.SelectMany(a => a.bindings).Select(lien => lien.effectivePath);
+            Assert.That(effectifs.Intersect(combat, StringComparer.OrdinalIgnoreCase), Is.Not.Empty, "un bouton du banc posé sur le dash n'est pas vu : le contrôle ne sait pas échouer");
         }
     }
 }

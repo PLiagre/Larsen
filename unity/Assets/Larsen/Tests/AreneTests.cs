@@ -11,7 +11,8 @@ namespace Larsen.Tests
     // L'arène que le joueur ouvre : la première scène du build porte le héros, un mannequin, la caméra qui le
     // suit, l'éclat éteint, le morceau sur lequel ses gestes se jugent, l'anneau du temps sous lui, l'écran du
     // temps, fermé, un ennemi loin de lui avec sa zone cachée, la relance et l'écran de mort, la jauge de vie, le
-    // combo qui ouvre les couches du morceau, et le panneau des commandes. Sa salle a deux portes dans le bord nord, et
+    // combo qui ouvre les couches du morceau, le panneau des commandes et le banc de réglage, relié au héros, à la
+    // relance et à ses réglages livrés. Sa salle a deux portes dans le bord nord, et
     // une run la fait jouer salle après salle. Le boss y a son contrôle, son cercle en miroir du cercle de départ, son
     // arrivée au nord et sa barre, sans corps ni zone : il n'entre que par son cercle. Aucune toile n'y est posée.
     public class AreneTests
@@ -617,6 +618,24 @@ namespace Larsen.Tests
                 var jauges = Dans<JaugeDeVie>(scene);
                 Assert.That(jauges, Has.Length.EqualTo(1), "l'arène doit porter une seule jauge de vie");
                 Assert.That(jauges[0].heros, Is.SameAs(heros), "la jauge ne montre pas la vie du héros de la scène");
+            });
+        }
+
+        [Test]
+        public void LeBancDeReglageEstRelieAuHerosALaRelanceEtAuxReglagesLivresAllumes()
+        {
+            DansLaScene(scene =>
+            {
+                var bancs = Dans<BancDeReglage>(scene);
+                Assert.That(bancs, Has.Length.EqualTo(1), "l'arène doit porter un seul banc de réglage");
+                var relances = Dans<Relance>(scene);
+                Assert.That(relances, Has.Length.EqualTo(1), "l'arène doit porter une seule relance");
+                Assert.That(bancs[0].heros, Is.SameAs(Dans<ControleDuHeros>(scene)[0]), "le banc ne règle pas le héros de la scène");
+                Assert.That(bancs[0].relance, Is.SameAs(relances[0]), "le banc ne rejoue pas par la relance de la scène");
+                var livres = AssetDatabase.LoadAssetAtPath<ReglagesDuBanc>("Assets/Larsen/Ecrans/ReglagesDuBanc.asset");
+                Assert.That(livres, Is.Not.Null, "les réglages du banc ne sont pas livrés");
+                Assert.That(bancs[0].reglages, Is.SameAs(livres), "le banc n'a pas les réglages livrés");
+                Assert.That(livres.allume, Is.True, "les réglages livrés du banc sont éteints : la touche ne ferait rien");
             });
         }
 
