@@ -93,8 +93,8 @@ namespace Larsen
         static readonly int CODE = Shader.PropertyToID("_CodeDuMasque");
         static readonly int RECUL = Shader.PropertyToID("_Recul");
 
-        // Les codes des masques : rien de lisible (le fond, les bords, les murets), le sol, le décor, le champ de neige, puis
-        // une cible par code.
+        // Les codes des masques : rien de lisible (le fond, les bords, tout maillage que l'appelant ne nomme pas), le sol, le
+        // décor (les places et les murets que l'appelant y range), le champ de neige, puis une cible par code.
         public const int RIEN = 0, SOL = 1, DECOR = 2, CHAMP = 3, PREMIERE_CIBLE = 4;
         // Un code s'écrit sur trois canaux de six niveaux, espacés de 51 sur 255 : il se relit à l'arrondi près.
         const int NIVEAUX = 6;

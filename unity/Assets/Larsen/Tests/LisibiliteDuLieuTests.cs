@@ -278,8 +278,9 @@ namespace Larsen.Tests
         //     aux quatre coins, où la caméra voit peu de sol, un type à la fois, sa zone pouvant couvrir le héros et déborder
         //     d'un mètre sur les bords, ces deux derniers seulement.
         // La scène que le lanceur des tests tient ouverte est éteinte le temps de la mesure : sa lumière n'est pas celle du jeu.
-        // Rouge d'abord : un tertre forgé haut entre la caméra et le héros, un feu forgé vert et une neige forgée opaque sont
-        // vus, chacun par sa faute.
+        // Au centre, les murets d'une salle à enclos sont du décor : aucun ne recouvre une cible. Rouge d'abord : un tertre
+        // forgé haut entre la caméra et le héros, un muret sud forgé haut devant le héros, un feu forgé vert et une neige
+        // forgée opaque sont vus, chacun par sa faute.
         public class SurLaScene
         {
             const string NOM_DU_HEROS = CiblesDuLieu.NOM_DU_HEROS;
@@ -465,14 +466,26 @@ namespace Larsen.Tests
                     return new[] { (decor == DecorDesSalles.HALTE ? Lieu.Halte : Lieu.Salle, -1) };
                 }
 
+                // Les rendus du décor que la mesure juge : ceux des places et, quand `avecLesMurets`, ceux des murets d'un
+                // enclos posé. Aux coins, le héros se tient sur le bord et une zone peut déborder dessus : les murets y sont
+                // ce que le bord était, rien de lisible, et leur géométrie se juge à part (`DecorDesSallesSurLaSceneTests` :
+                // du côté de la caméra, un muret ne sort pas de la boîte du corps qu'il habille).
+                Renderer[] RendusDuDecor(bool avecLesMurets)
+                {
+                    var rendus = poseur.Racine.GetComponentsInChildren<Renderer>(true).ToList();
+                    if (avecLesMurets && poseur.RacineDesMurets != null) rendus.AddRange(poseur.RacineDesMurets.GetComponentsInChildren<Renderer>(true));
+                    return rendus.ToArray();
+                }
+
                 // Pose le décor `decor`, fige l'ambiance au plafond du battement et mesure ce que voit la caméra. Quand le
-                // contraste est jugé et que la salle a un enclos, son sol doit tenir `contrasteDuSol` sur le champ.
+                // contraste est jugé (au centre), les murets d'un enclos sont du décor qui ne doit recouvrir aucune cible, et
+                // son sol doit tenir `contrasteDuSol` sur le champ.
                 public MesureDUnDecor Mesurer(string decor, Lieu lieu, int section, string place, bool contrasteJuge, IList<CibleALire> cibles)
                 {
                     if (poseur.SalleEnCours != decor || poseur.Racine == null)
                         Assert.That(poseur.Poser(decor), Is.True, "le décor de « " + decor + " » ne se pose pas");
                     ambiance.Figer(lieu, section, ambiance.reglages.amplitudeMaximale);
-                    var rendusDuDecor = poseur.Racine.GetComponentsInChildren<Renderer>(true);
+                    var rendusDuDecor = RendusDuDecor(contrasteJuge);
                     var mesure = LisibiliteDuLieu.Mesurer(decor, place, camera, rendusDuSol, rendusDuDecor, cibles, danger, rendusDuChamp);
                     mesure.contrasteJuge = contrasteJuge;
                     if (contrasteJuge && poseur.EnclosPose != null) mesure.contrasteDuSolMinimal = poseur.decor.contrasteDuSol;
@@ -486,7 +499,7 @@ namespace Larsen.Tests
                     if (poseur.SalleEnCours != decor || poseur.Racine == null)
                         Assert.That(poseur.Poser(decor), Is.True, "le décor de « " + decor + " » ne se pose pas");
                     ambiance.Figer(Lieu.Salle, -1, ambiance.reglages.amplitudeMaximale);
-                    var rendusDuDecor = poseur.Racine.GetComponentsInChildren<Renderer>(true);
+                    var rendusDuDecor = RendusDuDecor(true);
                     var image = LisibiliteDuLieu.Photographier(camera, rendusDuSol, rendusDuDecor, cibles, Capture.LARGEUR, Capture.HAUTEUR, seulementSurLaPhoto, rendusDuChamp);
                     return (image, LisibiliteDuLieu.Mesurer(decor, place, image, cibles, danger));
                 }
@@ -713,6 +726,53 @@ namespace Larsen.Tests
                         var mesure = banc.Mesurer("tertre devant le héros", Lieu.Salle, -1, CENTRE, true, cibles);
                         var fautes = Fautes(new[] { mesure }, banc.ambiance.reglages, null);
                         Assert.That(fautes, Has.Some.Contains("de décor recouvrent « " + NOM_DU_HEROS + " »"), "un tertre haut devant le héros n'est pas vu :\n" + string.Join("\n", fautes));
+                    }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(forge);
+                }
+            }
+
+            // La hauteur d'un muret forgé du sud, et la distance du héros à la face intérieure du bord sud : la caméra le voit
+            // par-dessus ce bord, et un muret de cette hauteur le cache.
+            const float HAUTEUR_DU_MURET_FORGE_M = 6f;
+            const float HEROS_DEVANT_LE_MURET_M = 2.5f;
+
+            // Rouge d'abord : le héros à `HEROS_DEVANT_LE_MURET_M` de la face intérieure du bord sud, du côté de la caméra. Les
+            // murets livrés de la salle du départ ne recouvrent aucun de ses pixels ; forgés à `HAUTEUR_DU_MURET_FORGE_M`, ils
+            // le recouvrent, et la mesure sur l'image le voit comme du décor.
+            [Test]
+            public void UnMuretForgeHautDuCoteDeLaCameraEstVuSurLImage()
+            {
+                var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+                try
+                {
+                    string depart = forge.salleDuDepart;
+                    var enclos = forge.EnclosDe(depart);
+                    Assert.That(enclos, Is.Not.Null, "la salle du départ n'a pas d'enclos : le test ne prouve rien");
+                    using (var banc = new Banc())
+                    {
+                        var pivot = banc.poseur.salle.transform.position;
+                        var faces = DecorDesSallesSurLaSceneTests.CorpsDesBords(banc.poseur.bords)
+                            .Where(c => DecorDesSallesSurLaSceneTests.BordDuCorps(c.boite, pivot) == BordDeLEnclos.Sud).Select(c => c.boite.max.z).ToList();
+                        Assert.That(faces, Is.Not.Empty, "la scène n'a pas de bord sud : le test ne prouve rien");
+                        var ou = new Vector2(banc.sol.center.x, faces.Max() + HEROS_DEVANT_LE_MURET_M);
+                        var cibles = banc.PoserLesCibles(ou, banc.types, true);
+                        int heros = cibles.FindIndex(c => c.nom == NOM_DU_HEROS);
+                        Assert.That(heros, Is.GreaterThanOrEqualTo(0), "le héros n'est pas une cible : le test ne prouve rien");
+
+                        var livree = banc.Mesurer(depart, Lieu.Salle, -1, "devant le muret sud", true, cibles);
+                        Assert.That(banc.poseur.Murets.Where(m => m.bord == BordDeLEnclos.Sud), Is.Not.Empty, "aucun muret au sud : le test ne prouve rien");
+                        Assert.That(livree.cibles[heros].pixels, Is.GreaterThan(0), "le héros n'est pas dans l'image : le test ne prouve rien");
+                        Assert.That(livree.cibles[heros].recouverts, Is.EqualTo(0), "un muret livré recouvre le héros : " + LisibiliteDuLieu.Ligne(livree));
+
+                        enclos.tailleSud = HAUTEUR_DU_MURET_FORGE_M / forge.GabaritDe(FormesDuDecor.CLE_MURET).hauteur;
+                        banc.poseur.decor = forge;
+                        Assert.That(banc.poseur.Poser(depart), Is.True);
+                        var forgee = banc.Mesurer(depart, Lieu.Salle, -1, "devant le muret sud forgé", true, cibles);
+                        var fautes = Fautes(new[] { forgee }, banc.ambiance.reglages, null);
+                        Assert.That(fautes, Has.Some.Contains("de décor recouvrent « " + NOM_DU_HEROS + " »"), "un muret haut devant le héros n'est pas vu sur l'image :\n" + string.Join("\n", fautes));
                     }
                 }
                 finally

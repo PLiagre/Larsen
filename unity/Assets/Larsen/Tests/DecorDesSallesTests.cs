@@ -653,7 +653,8 @@ namespace Larsen.Tests
     //   - ils couvrent chaque corps des bords qui n'est pas une porte sur toute sa longueur, bout à bout, la face intérieure
     //     sur celle du corps, et aucun ne mord sur une porte ; aucun n'a de collision ;
     //   - du côté de la caméra (le bord dont l'extérieur va dans le sens de l'écart de la caméra au héros), aucun ne monte
-    //     au-dessus de `hauteurDUnMuretCoteCameraAuPlus` ;
+    //     au-dessus de `hauteurDUnMuretCoteCameraAuPlus`, et aucun rendu ne sort de la boîte du corps du bord qu'il habille :
+    //     il ne cache aucun point du sol jouable que le bord ne cachait déjà, jusqu'à la face intérieure du bord ;
     //   - aucun ne passe entre la caméra et le centre du héros, posé sur une grille du sol réduit aux faces intérieures des
     //     bords et à son rayon ;
     //   - les rendus des bords s'éteignent, leurs corps restent, le sol prend la matière de l'enclos ; la halte les rend.
@@ -1020,6 +1021,32 @@ namespace Larsen.Tests
             return fautes;
         }
 
+        // Les murets du côté de la caméra dont le rendu sort de la boîte du corps du bord qu'ils habillent : plus haut que
+        // lui, plus loin vers l'extérieur, en deçà de sa face intérieure, ou au-delà de ses bouts. Un muret qui tient dans
+        // cette boîte ne cache aucun point du sol jouable que le bord ne cachait déjà. Rend aussi le nombre de murets jugés.
+        public static List<string> FautesDesMuretsHorsDeLeurCorps(PoseurDuDecor poseur, Vector3 ecart, out int juges)
+        {
+            var fautes = new List<string>();
+            juges = 0;
+            var aPlat = new Vector3(ecart.x, 0, ecart.z);
+            foreach (var muret in poseur.Murets)
+            {
+                if (!(Vector3.Dot(VersLExterieur(muret.bord), aPlat) > 0)) continue;
+                juges++;
+                Assert.That(PoseurDuDecor.BoiteDuCorps(muret.corps, out var corps), Is.True, muret.corps.name + " n'a pas de corps");
+                if (!HabilleurStudio.Bornes(muret.objet.gameObject, out var bornes))
+                {
+                    fautes.Add(muret.objet.name + " : il n'a aucun rendu");
+                    continue;
+                }
+                if (bornes.min.x < corps.min.x - TOLERANCE_M || bornes.max.x > corps.max.x + TOLERANCE_M
+                    || bornes.min.z < corps.min.z - TOLERANCE_M || bornes.max.z > corps.max.z + TOLERANCE_M || bornes.max.y > corps.max.y + TOLERANCE_M)
+                    fautes.Add(muret.objet.name + " (bord " + muret.bord + ", du côté de la caméra) : son rendu " + bornes.min.ToString("F2") + " – " + bornes.max.ToString("F2")
+                        + " sort de la boîte de " + muret.corps.name + " " + corps.min.ToString("F2") + " – " + corps.max.ToString("F2"));
+            }
+            return fautes;
+        }
+
         // Les murets qui passent entre la caméra et le centre du héros, où qu'il se tienne sur le sol jouable : le sol réduit
         // aux faces intérieures des corps des bords et au rayon `rayon` du héros, en grille de `PAS_DE_LA_GRILLE_M`, le centre
         // à la hauteur `hauteurDuCentre`, la caméra à `ecart` de lui. Rend aussi le nombre de places jugées.
@@ -1107,6 +1134,8 @@ namespace Larsen.Tests
                 float niveauDuSol = MarchandDeLaHalte.SolDe(poseur.salle);
                 fautes.AddRange(FautesDeLaHauteurCoteCamera(poseur, lecture.ecart, niveauDuSol, decor.hauteurDUnMuretCoteCameraAuPlus, out int juges));
                 Assert.That(juges, Is.GreaterThan(0), "aucun muret du côté de la caméra : la hauteur ne se juge pas");
+                fautes.AddRange(FautesDesMuretsHorsDeLeurCorps(poseur, lecture.ecart, out int dansLeCorps));
+                Assert.That(dansLeCorps, Is.EqualTo(juges), "les murets du côté de la caméra ne sont pas tous jugés dans leur corps");
                 fautes.AddRange(FautesDuHerosCacheParUnMuret(poseur, lecture.ecart, heros.transform.position.y, RayonDuHeros(heros), out int places));
                 Assert.That(places, Is.GreaterThan(0), "aucune place du héros jugée : la vue ne prouve rien");
                 Assert.That(fautes, Is.Empty, "les murets de la salle du départ ne tiennent pas la règle :\n" + string.Join("\n", fautes));
@@ -1145,6 +1174,8 @@ namespace Larsen.Tests
                     var hauteur = FautesDeLaHauteurCoteCamera(poseur, lecture.ecart, MarchandDeLaHalte.SolDe(poseur.salle), forge.hauteurDUnMuretCoteCameraAuPlus, out _);
                     Assert.That(hauteur, Has.Some.Contains("bord Sud"), "un muret sud de 3 m passe le contrôle de la hauteur :\n" + string.Join("\n", hauteur));
                     Assert.That(hauteur, Has.None.Contains("bord Nord").And.None.Contains("bord Est"), "un muret qui n'est pas du côté de la caméra est jugé comme s'il l'était");
+                    var horsDuCorps = FautesDesMuretsHorsDeLeurCorps(poseur, lecture.ecart, out _);
+                    Assert.That(horsDuCorps, Has.Some.Contains("bord Sud"), "un muret sud de 3 m tient dans la boîte de son bord :\n" + string.Join("\n", horsDuCorps));
                     var vue = FautesDuHerosCacheParUnMuret(poseur, lecture.ecart, heros.transform.position.y, RayonDuHeros(heros), out _);
                     Assert.That(vue, Has.Some.Contains("il cache le centre du héros"), "un muret sud de 3 m passe le contrôle de la vue :\n" + string.Join("\n", vue));
                 });

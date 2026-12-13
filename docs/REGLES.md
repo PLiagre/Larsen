@@ -6258,8 +6258,10 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **Le sol de l'enclos** de la première salle (`Rendu/SolDeLEnclos.mat`, Lit
   opaque, sa couleur de base blanche, sa texture `Rendu/DallesGelees.png` : des
   dalles d'ardoise (0,22 ; 0,26 ; 0,34) en aplats sur une neige tassée
-  (0,345 ; 0,39 ; 0,5), sans vert) se juge de la même façon, à son texel le plus
-  clair, la neige tassée : le cas le plus dur pour le contraste.
+  (0,345 ; 0,39 ; 0,5), sans vert) se juge de la même façon, à ses deux texels
+  extrêmes, et le plus faible des deux compte : le plus clair, la neige tassée,
+  est le pire cas d'une zone plus claire que le sol, comme celle du danger ; le
+  plus sombre, la dalle, serait celui d'une zone plus sombre.
 - **La zone** (`Rendu/Danger.mat`, le vert spectral, Unlit transparente) vaut sa
   couleur posée à son alpha sur ce sol : la lumière ne change pas la zone, elle
   change le sol. Le reflet spéculaire est négligé.
@@ -6301,8 +6303,13 @@ battement, neige et feux compris.
 - **La prise de vue** (`LisibiliteDuLieu.Photographier`) rend la photo telle que le
   joueur la voit (en 1600 × 900, sRGB), puis la scène en masques : un aplat sans
   lumière par chose (le sol, le décor, le champ de neige, chaque cible), et les
-  cibles seules. Les bords et les murets ne sont ni le sol ni le décor : ils
-  cachent comme ils cachent. La neige,
+  cibles seules. Les bords ne sont ni le sol ni le décor : ils cachent comme ils
+  cachent. Les murets d'un enclos sont du décor au centre : aucun pixel de muret
+  ne recouvre une cible. Aux coins, où le héros se tient sur le bord et où une
+  zone peut déborder dessus, ils sont ce que le bord était ; leur géométrie se
+  juge à part : du côté de la caméra, un muret ne sort pas de la boîte du corps
+  du bord qu'il habille, et ne cache donc aucun point du sol jouable que ce bord
+  ne cachait déjà (« Le décor des salles »). La neige,
   les traînées et les particules sont éteintes le temps des masques ; tout est rendu
   tel quel après. Les toiles d'interface ne sont pas dans l'image mesurée.
 - **Le contraste** d'une cible est la luminance moyenne de son intérieur (ses pixels à
@@ -6519,8 +6526,10 @@ lieux en scène »).
     texture fois sa couleur de base, et `Lieu/Muret.mat` non plus, et une matière
     d'enclos forgée verte est vue par sa couleur de base et par ses texels ;
   - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
-    au creux et au sommet, sur la neige du champ et sur le sol de l'enclos (à son
-    texel le plus clair, lu dans le fichier de sa texture) ; près des feux de la
+    au creux et au sommet, sur la neige du champ et sur le sol de l'enclos (à ses
+    deux texels extrêmes, lus dans le fichier de sa texture, le plus faible
+    comptant : le plus clair avec la zone livrée, le plus sombre avec une zone
+    forgée noire) ; près des feux de la
     première salle, sur le sol de son enclos ; une ambiance forgée trop proche du
     danger est refusée, une neige forgée blanche aussi, et un sol d'enclos forgé
     blanc (son texel le plus clair porté au blanc, puis sans texture) aussi ;
@@ -6555,7 +6564,9 @@ lieux en scène »).
     règle, au centre et aux quatre coins ; rouge d'abord, un tertre forgé haut devant
     le héros, un feu forgé vert et une neige forgée opaque sont vus, chacun par sa
     faute ; la première salle, au centre, tient `contrasteDuSol` sur le champ, et
-    son sol forgé dans la matière du champ est vu ;
+    son sol forgé dans la matière du champ est vu ; ses murets y sont du décor, et
+    un muret sud forgé à 6 m devant le héros, à 2,5 m du bord, le recouvre sur
+    l'image, quand les murets livrés ne le recouvrent pas ;
   - `AmbianceDeLAreneTests` : figée, l'ambiance est au repos du lieu et de la teinte
     imposés, au battement imposé borné à 0 et au plafond ; libérée, elle suit le jeu ;
   - `ReglagesDeLAmbianceTests` : `contrasteMinimalDesCorps` à 1, à 0 ou sans nombre est
@@ -11451,10 +11462,12 @@ ce tableau égal à l'asset.
     caméra (lu sur l'écart de la caméra au héros), aucun ne monte au-dessus de
     `hauteurDUnMuretCoteCameraAuPlus` ; aucun ne passe entre la caméra et le
     centre du héros, posé en grille de 0,5 m sur le sol réduit aux faces
-    intérieures des bords et à son rayon. Les rendus des bords s'éteignent,
+    intérieures des bords et à son rayon ; du côté de la caméra, le rendu de
+    chaque muret tient dans la boîte du corps du bord qu'il habille, jusqu'à sa
+    face intérieure. Les rendus des bords s'éteignent,
     leurs corps restent allumés, le sol prend la matière de l'enclos ; la
-    halte les rend. Un muret sud forgé à 3 m est vu par la hauteur et par la
-    vue.
+    halte les rend. Un muret sud forgé à 3 m est vu par la hauteur, par la
+    boîte de son bord et par la vue.
 - `TraverseeDuLieuTests`, sur la scène d'essai de la run : la run part du cercle
   et va, par ses portes, jusqu'au pied de la porte du boss sans la passer. Dans
   chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre

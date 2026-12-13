@@ -22,8 +22,8 @@ namespace Larsen.Captures
     //     part. Le boss reste à son arrivée ; ses zones visibles sont lues comme des zones du danger.
     // Chaque scénario mesure la vue de sa photo (`LisibiliteDuLieu`) et échoue si une zone n'a aucun pixel, si une zone est
     // sous `contrasteMinimalDuDanger` ou un corps sous `contrasteMinimalDesCorps` contre le sol qui l'entoure, si un pixel du
-    // décor (et du feu de l'étal à la halte) couvre une cible, ou si un pixel hors des zones est de la famille du danger ; il
-    // échoue aussi si le décor posé n'est pas celui du lieu, si l'ambiance n'est pas celle du lieu, son fondu fini, ou si le
+    // décor (des murets dans une salle à enclos, et du feu de l'étal à la halte) couvre une cible, ou si un pixel hors des
+    // zones est de la famille du danger ; il échoue aussi si le décor posé n'est pas celui du lieu, si l'ambiance n'est pas celle du lieu, son fondu fini, ou si le
     // battement n'est pas au sommet de la mesure. Dans une salle qui a un enclos (la première), il échoue aussi si ses murets
     // ne sont pas posés, si un bord reste allumé, si le sol n'a pas la matière de l'enclos, ou si l'écart de clarté entre le
     // sol et le champ de neige, mesuré sur la photo, est sous `contrasteDuSol` ; une autre salle échoue si des murets y sont
@@ -338,7 +338,9 @@ namespace Larsen.Captures
         static void Mesurer(Camera camera, ScenarioAmbiance.Scene s, string decor)
         {
             var poseur = Object.FindFirstObjectByType<PoseurDuDecor>();
+            // Le décor mesuré : les places et, dans une salle à enclos, ses murets : aucun ne doit recouvrir une cible.
             var rendusDuDecor = poseur.Racine.GetComponentsInChildren<Renderer>().ToList();
+            if (poseur.RacineDesMurets != null) rendusDuDecor.AddRange(poseur.RacineDesMurets.GetComponentsInChildren<Renderer>());
             var marchand = Object.FindFirstObjectByType<MarchandDeLaHalte>();
             if (marchand != null && marchand.FeuVisible) rendusDuDecor.AddRange(marchand.Feu.GetComponentsInChildren<Renderer>());
 

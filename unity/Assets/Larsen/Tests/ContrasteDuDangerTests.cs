@@ -54,49 +54,68 @@ namespace Larsen.Tests
 
         public static float Rapport(float a, float b) => (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
 
-        // Le sol éclairé, en couleur linéaire.
-        public static Color SolEclaire(Material sol, Eclairage e, float cosinus)
+        // Le sol éclairé, en couleur linéaire : l'albédo `albedo` fois l'éclairage ambiant plus la lumière principale.
+        public static Color SolEclaire(Color albedo, Eclairage e, float cosinus)
         {
-            var albedo = AlbedoLePlusClair(sol);
             var recu = e.ambiante.linear + e.lumiere.linear * (e.intensite * Mathf.Max(0, cosinus));
             return new Color(albedo.r * recu.r, albedo.g * recu.g, albedo.b * recu.b, 1);
         }
 
-        // La zone du danger posée sur le sol éclairé, en couleur linéaire.
+        // Le sol de matière `sol` éclairé, à sa couleur la plus claire.
+        public static Color SolEclaire(Material sol, Eclairage e, float cosinus) => SolEclaire(AlbedoLePlusClair(sol), e, cosinus);
+
         // La couleur linéaire la plus claire que prend le sol de matière `sol` : sa couleur de base fois le texel le plus
         // clair de sa texture (`_BaseMap`) ; sa couleur de base seule sans texture.
-        public static Color AlbedoLePlusClair(Material sol)
+        public static Color AlbedoLePlusClair(Material sol) => AlbedosExtremes(sol)[0];
+
+        // Les couleurs linéaires extrêmes que prend le sol de matière `sol` : sa couleur de base fois le texel le plus clair,
+        // puis fois le plus sombre de sa texture ; sa couleur de base seule sans texture. Le contraste du danger se juge sur
+        // chacune : la plus claire est le pire cas d'une zone plus claire que le sol, la plus sombre celui d'une zone plus
+        // sombre que lui.
+        public static Color[] AlbedosExtremes(Material sol)
         {
             var albedo = sol.GetColor("_BaseColor").linear;
             var texture = sol.HasProperty("_BaseMap") ? sol.GetTexture("_BaseMap") as Texture2D : null;
-            if (texture == null) return albedo;
-            var clair = TexelLePlusClair(texture);
-            return new Color(albedo.r * clair.r, albedo.g * clair.g, albedo.b * clair.b, 1);
+            if (texture == null) return new[] { albedo };
+            var (clair, sombre) = TexelsExtremes(texture);
+            return new[]
+            {
+                new Color(albedo.r * clair.r, albedo.g * clair.g, albedo.b * clair.b, 1),
+                new Color(albedo.r * sombre.r, albedo.g * sombre.g, albedo.b * sombre.b, 1),
+            };
         }
 
-        // Le texel de plus forte luminance de `texture`, en couleur linéaire, lu dans son fichier (une texture importée
-        // n'est pas lisible par le code).
-        public static Color TexelLePlusClair(Texture2D texture)
+        // Le texel de plus forte luminance de `texture`, en couleur linéaire.
+        public static Color TexelLePlusClair(Texture2D texture) => TexelsExtremes(texture).clair;
+
+        // Les texels de plus forte et de plus faible luminance de `texture`, en couleur linéaire, lus dans son fichier (une
+        // texture importée n'est pas lisible par le code).
+        public static (Color clair, Color sombre) TexelsExtremes(Texture2D texture)
         {
             string chemin = AssetDatabase.GetAssetPath(texture);
-            Assert.That(chemin, Is.Not.Empty, "la texture « " + texture.name + " » n'a pas de fichier : son texel le plus clair ne se lit pas");
+            Assert.That(chemin, Is.Not.Empty, "la texture « " + texture.name + " » n'a pas de fichier : ses texels ne se lisent pas");
             var lue = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
             try
             {
                 Assert.That(lue.LoadImage(File.ReadAllBytes(chemin)), Is.True, "la texture " + chemin + " ne se lit pas");
-                var plusClair = Color.black;
-                float luminance = -1;
-                foreach (var pixel in lue.GetPixels32())
+                Color clair = Color.black, sombre = Color.white;
+                float plusClaire = -1, plusSombre = float.PositiveInfinity;
+                foreach (var pixel in new HashSet<Color32>(lue.GetPixels32()))
                 {
                     var lineaire = ((Color)pixel).linear;
                     float l = Luminance(lineaire);
-                    if (l > luminance)
+                    if (l > plusClaire)
                     {
-                        luminance = l;
-                        plusClair = lineaire;
+                        plusClaire = l;
+                        clair = lineaire;
+                    }
+                    if (l < plusSombre)
+                    {
+                        plusSombre = l;
+                        sombre = lineaire;
                     }
                 }
-                return plusClair;
+                return (clair, sombre);
             }
             finally
             {
@@ -124,6 +143,7 @@ namespace Larsen.Tests
             Assert.That(sol.GetFloat("_Metallic"), Is.EqualTo(0), "le calcul du contraste ne sait lire qu'un sol non métallique : " + sol.name);
         }
 
+        // La zone du danger posée sur le sol éclairé, en couleur linéaire.
         public static Color ZoneSurLeSol(Material danger, Color sol)
         {
             var couleur = danger.GetColor("_BaseColor");
@@ -134,15 +154,18 @@ namespace Larsen.Tests
 
         public static float Contraste(Material sol, Material danger, Eclairage e, float cosinus) => Contraste(sol, danger, e, cosinus, Color.black);
 
-        // Le contraste sur un sol qui reçoit en plus l'éclairement `ajout` (linéaire), celui des feux.
-        public static float Contraste(Material sol, Material danger, Eclairage e, float cosinus, Color ajout)
+        // Le contraste sur un sol qui reçoit en plus l'éclairement `ajout` (linéaire), celui des feux : le plus faible sur
+        // les couleurs extrêmes du sol (`AlbedosExtremes`).
+        public static float Contraste(Material sol, Material danger, Eclairage e, float cosinus, Color ajout) =>
+            AlbedosExtremes(sol).Min(albedo => Contraste(albedo, danger, e, cosinus, ajout));
+
+        // Le contraste sur un sol d'albédo `albedo`, éclairé, qui reçoit en plus l'éclairement `ajout`.
+        public static float Contraste(Color albedo, Material danger, Eclairage e, float cosinus, Color ajout)
         {
-            var eclaire = SolEclaire(sol, e, cosinus);
-            var albedo = AlbedoLePlusClair(sol);
+            var eclaire = SolEclaire(albedo, e, cosinus);
             eclaire = new Color(eclaire.r + albedo.r * ajout.r, eclaire.g + albedo.g * ajout.g, eclaire.b + albedo.b * ajout.b, 1);
             return Rapport(Luminance(ZoneSurLeSol(danger, eclaire)), Luminance(eclaire));
         }
-
         // La lumière d'un feu posé : sa place, sa portée, son intensité.
         public struct Feu
         {
@@ -473,6 +496,41 @@ namespace Larsen.Tests
             Assert.That(cas, Has.Count.EqualTo(2 * (2 + r.teintesDesSections.Length)), "tous les lieux et toutes les teintes ne sont pas jugés");
             var fautes = Fautes(r, enclos, danger, scene.cosinus);
             Assert.That(fautes, Is.Empty, "la zone du danger ne tranche plus assez sur le sol de l'enclos :\n" + string.Join("\n", fautes));
+        }
+
+        // Le contraste d'un sol texturé est le plus faible de ses deux couleurs extrêmes : avec la zone livrée, plus claire
+        // que le sol, le pire cas est le texel le plus clair ; avec une zone forgée noire, plus sombre que lui, c'est le
+        // texel le plus sombre, et c'est lui qui est jugé.
+        [Test]
+        public void LeContrasteDUnSolTextureSeJugeASesDeuxExtremes()
+        {
+            var scene = LireLaScene();
+            var danger = LeDanger();
+            var r = ReglagesDeLAmbianceTests.ReglagesLivres();
+            var enclos = SolDeLEnclos();
+            var extremes = AlbedosExtremes(enclos);
+            Assert.That(extremes, Has.Length.EqualTo(2), "le sol de l'enclos n'a pas ses deux couleurs extrêmes : sa texture n'est pas lue");
+            Assert.That(Luminance(extremes[1]), Is.LessThan(Luminance(extremes[0])), "le texel le plus sombre n'est pas plus sombre que le plus clair");
+            var e = EclairageDe(r, r.salle, r.salle.couleurDeLaLumiere, r.amplitudeMaximale);
+
+            float surLeClair = Contraste(extremes[0], danger, e, scene.cosinus, Color.black);
+            float surLeSombre = Contraste(extremes[1], danger, e, scene.cosinus, Color.black);
+            Assert.That(surLeClair, Is.LessThan(surLeSombre), "la zone livrée ne tranche pas moins sur le texel clair : l'essai ne prouve rien");
+            Assert.That(Contraste(enclos, danger, e, scene.cosinus), Is.EqualTo(surLeClair).Within(1e-6), "le sol n'est pas jugé sur son texel le plus clair");
+
+            var noire = Object.Instantiate(danger);
+            try
+            {
+                noire.SetColor("_BaseColor", new Color(0, 0, 0, danger.GetColor("_BaseColor").a));
+                float noireSurLeClair = Contraste(extremes[0], noire, e, scene.cosinus, Color.black);
+                float noireSurLeSombre = Contraste(extremes[1], noire, e, scene.cosinus, Color.black);
+                Assert.That(noireSurLeSombre, Is.LessThan(noireSurLeClair), "une zone noire ne tranche pas moins sur le texel sombre : l'essai ne prouve rien");
+                Assert.That(Contraste(enclos, noire, e, scene.cosinus), Is.EqualTo(noireSurLeSombre).Within(1e-6), "le sol n'est pas jugé sur son texel le plus sombre");
+            }
+            finally
+            {
+                Object.DestroyImmediate(noire);
+            }
         }
 
         // Un sol d'enclos forgé blanc est refusé, au moins en salle, au creux et au sommet : d'abord sa texture gardée et sa
