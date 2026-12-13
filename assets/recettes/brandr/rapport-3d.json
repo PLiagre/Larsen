@@ -1,13 +1,13 @@
 {
   "triangles": 10800,
-  "sommets": 5392,
+  "sommets": 5402,
   "maillages": 1,
   "dimensions_m": [
-    1.1445,
-    0.4421,
+    1.2258,
+    0.4966,
     1.85
   ],
-  "pivot_z_min_m": -0.0,
+  "pivot_z_min_m": 0.0,
   "uv_present": true,
   "materiaux": [
     {
