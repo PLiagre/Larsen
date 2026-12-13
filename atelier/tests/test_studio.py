@@ -29,7 +29,7 @@ import textwrap
 import pytest
 
 from atelier import agents as agents_mod
-from atelier import studio, studio_pc
+from atelier import lots, studio, studio_pc
 from atelier.agents import Appel
 from atelier.projet import Agent, ProjetIncomplet, charger
 from outils.assets.executer import ResultatRecette
@@ -1710,3 +1710,139 @@ def test_un_conflit_de_registres_prend_la_base_et_la_recette_rejouee_y_remet_son
     assert "note.md" in studio_pc._reprendre_la_base(depot, clone)
     assert _git(clone, "rev-parse", "HEAD") == tete and not _git(clone, "status", "--porcelain")
     assert ids() == ["a", "y"]
+
+
+# ------------------------------------------- une attente du PC qui dure
+MESHY_EN_SUSPENS = ("ConnecteurIndisponible: Meshy n'a pas dit si la tâche est créée : elle n'est pas relancée "
+                    "à l'aveugle : submission_unknown")
+
+
+def _asset_qui_attend(gh, numero, pr, *, attentes, premiere, derniere, raison=MESHY_EN_SUSPENS,
+                      titre="Personnage animé du héros"):
+    """Un asset en cours dont chaque passage au PC est revenu en attente, de `premiere` à `derniere`,
+    comme celui du héros du 12/12 : renvoyé, revenu en attente, sans jamais avancer."""
+    gh.ajouter_issue(numero, titre, etiquettes=("asset", "en-cours", "animation", "pc"))
+    recette = f"assets/recettes/asset-{numero}"
+    commentaires = [studio.marque_studio(etat=studio.PREPARE, recette=recette, session=f"conv-{numero}")]
+    pas = (derniere - premiere) / max(attentes - 1, 1)
+    for i in range(attentes):
+        quand = premiere + pas * i
+        commentaires += [
+            "Exécution envoyée au PC.\n" + studio.marque_studio(
+                etat=studio.ENVOYE, chantier="asset-pc", recette=recette, session=f"conv-{numero}",
+                quand=(quand - timedelta(seconds=15)).isoformat(timespec="seconds")),
+            f"⏳ **PC Studio** — passage en attente : {raison}\n" + studio.marque_studio(
+                etat=studio.ATTENTE_PC, recette=recette, quand=quand.isoformat(timespec="seconds")),
+        ]
+    return gh.ajouter_pr(pr, f"asset/{numero}-{lots.slug(titre)}", commentaires=commentaires)
+
+
+def _envois(gh, numero):
+    return [g for g in gh.gestes if g[0] == "lancer_workflow" and g[2]["issue"] == str(numero)]
+
+
+def test_une_attente_qui_dure_est_renvoyee_de_plus_en_plus_loin_jamais_au_dela_de_deux_heures():
+    """Du 12/12 à 4 h au 13/12 à 9 h, la demande du héros a été renvoyée au PC 58 fois, à chaque fois
+    revenue en attente pour la même cause. Le délai double maintenant à chaque attente de suite."""
+    premier, maximum = timedelta(minutes=15), timedelta(hours=2)
+    assert [studio.delai_de_renvoi(n, premier=premier, maximum=maximum) for n in range(1, 8)] == [
+        timedelta(minutes=m) for m in (15, 30, 60, 120, 120, 120, 120)]
+    assert studio.delai_de_renvoi(10_000, premier=premier, maximum=maximum) == maximum
+    envoi, attente = {"etat": studio.ENVOYE}, {"etat": studio.ATTENTE_PC}
+    assert studio.attentes_de_suite([attente, {"etat": studio.PREPARE}, envoi, attente, envoi, attente]) == [
+        attente, attente], "une recette refaite remet le compte à zéro"
+    assert studio.attentes_de_suite([envoi, attente, envoi]) == [attente], "un envoi n'est pas une avancée"
+    assert studio.attentes_de_suite([{"etat": studio.PRET_RELECTURE_CTO}]) == []
+
+
+def test_le_pilote_espace_les_renvois_d_une_attente_qui_revient(projet_production, tmp_path):
+    horloge = [MAINTENANT]
+    gh, _, ps = _studio(projet_production, tmp_path, AgentsMixtes(), horloge=horloge, seul=60)
+    _asset_qui_attend(gh, 60, 263, attentes=2, premiere=MAINTENANT - timedelta(minutes=50),
+                      derniere=MAINTENANT - timedelta(minutes=20))
+    ps.tour()
+    assert _envois(gh, 60) == [], "deux attentes de suite : renvoi au bout d'une demi-heure, pas d'un quart d'heure"
+    horloge[0] = MAINTENANT + timedelta(minutes=11)
+    ps.tour()
+    assert len(_envois(gh, 60)) == 1
+
+    gh, _, ps = _studio(projet_production, tmp_path / "une", AgentsMixtes(), seul=61)
+    _asset_qui_attend(gh, 61, 264, attentes=1, premiere=MAINTENANT - timedelta(minutes=16),
+                      derniere=MAINTENANT - timedelta(minutes=16))
+    ps.tour()
+    assert len(_envois(gh, 61)) == 1, "une première attente repart au bout d'un quart d'heure, comme avant"
+
+
+def _prete_derriere(gh, numero):
+    gh.ajouter_issue(numero, "Personnage animé du pillard", etiquettes=("asset", "pret", "animation", "pc"),
+                     corps="Identifiant : `pillard`")
+    return AgentsAgy({"conversation_id": f"conv-{numero}", "sortie": {
+        "etat": "pret_execution", "dossier_recette": "assets/recettes/pillard", "resume": "Pillard.",
+        "execution_pc": True},
+        "fichiers": {"assets/recettes/pillard/spec.json": '{"id":"pillard","categorie":"animation"}'}})
+
+
+def test_une_attente_longue_s_annonce_une_fois_et_laisse_sa_place_sur_le_pc(projet_production, tmp_path):
+    """Pendant les 29 h où le héros attendait, le pillard et le porte-bouclier, prêts, n'ont pas eu le PC : il
+    n'en mène qu'un, et le héros le gardait. Au-delà de trois heures sans avancer, l'attente se dit une fois,
+    et la demande suivante prend le PC ; l'asset qui attend reste en cours et repart seul plus tard."""
+    horloge, gh = [MAINTENANT], FauxGitHub()
+    agents = _prete_derriere(gh, 62)
+    agents.reponses.append(RIEN_A_OUVRIR)  # l'audit du deuxième tour, la file ayant de la place
+    gh, _, ps = _studio(projet_production, tmp_path, agents, gh=gh, horloge=horloge)
+    _asset_qui_attend(gh, 60, 263, attentes=5, premiere=MAINTENANT - timedelta(hours=4),
+                      derniere=MAINTENANT - timedelta(minutes=10))
+    ps.tour()
+
+    annonces = [c["body"] for c in gh.pr(263)["comments"] if "🚨 **Studio**" in c["body"]]
+    assert len(annonces) == 1
+    assert annonces[0].startswith("🚨 **Studio** — cet asset attend le PC depuis 4 h sans avancer (5 passages")
+    assert "Meshy n'a pas dit si la tâche est créée" in annonces[0]
+    assert studio.marques_studio(gh.pr(263)["comments"])[-1]["etat"] == studio.ATTENTE_PC, \
+        "l'annonce ne change pas où en est l'asset"
+    assert _envois(gh, 60) == [], "cinq attentes de suite : le renvoi attend deux heures"
+    assert "en-cours" in gh.etiquettes(60)
+    assert "en-cours" in gh.etiquettes(62) and len(agents.appels) == 1, "la demande suivante a pris le PC"
+    assert len(_envois(gh, 62)) == 1
+
+    horloge[0] = MAINTENANT + timedelta(minutes=10)
+    ps.tour()
+    assert sum("🚨 **Studio**" in c["body"] for c in gh.pr(263)["comments"]) == 1, "l'attente se dit une fois"
+
+    horloge[0] = MAINTENANT + timedelta(hours=1, minutes=51)
+    ps.tour()
+    assert len(_envois(gh, 60)) == 1, "l'asset qui attend repart seul au bout de deux heures"
+
+
+def test_avant_trois_heures_l_asset_qui_attend_garde_sa_place(projet_production, tmp_path):
+    # Neon n'est appelé que pour l'audit, la file ayant de la place : il n'a rien à ouvrir.
+    gh, _, ps = _studio(projet_production, tmp_path, AgentsAgy(RIEN_A_OUVRIR))
+    _prete_derriere(gh, 62)
+    _asset_qui_attend(gh, 60, 263, attentes=4, premiere=MAINTENANT - timedelta(hours=2, minutes=50),
+                      derniere=MAINTENANT - timedelta(minutes=10))
+    ps.tour()
+    assert "pret" in gh.etiquettes(62) and _envois(gh, 62) == []
+    assert not any("🚨 **Studio**" in c["body"] for c in gh.pr(263)["comments"])
+
+
+def test_le_journal_du_matin_dit_l_asset_que_le_pc_ne_fabrique_plus_sans_jargon(projet_production):
+    """Personne n'était prévenu : le PC écrit sous le compte du propriétaire, qui ne reçoit pas de
+    notification de ses propres commentaires. Le journal du matin le lui dit."""
+    from atelier import journal, suivi
+    gh = FauxGitHub()
+    _asset_qui_attend(gh, 60, 263, attentes=5, premiere=MAINTENANT - timedelta(hours=29),
+                      derniere=MAINTENANT - timedelta(minutes=10))
+    _asset_qui_attend(gh, 70, 270, attentes=3, premiere=MAINTENANT - timedelta(hours=4),
+                      derniere=MAINTENANT - timedelta(minutes=5), titre="Pierre dressée",
+                      raison="le chantier `asset-pc` est déjà occupé")
+    _asset_qui_attend(gh, 80, 280, attentes=2, premiere=MAINTENANT - timedelta(minutes=40),
+                      derniere=MAINTENANT - timedelta(minutes=5), titre="Talisman")
+    pour_toi = journal.releve(gh, projet_production, MAINTENANT).pour_toi
+    assert pour_toi == [
+        "« Personnage animé du héros » ne se fabrique plus depuis 29 h : l'ordinateur dédié au jeu répond "
+        "« Meshy n'a pas dit si la tâche est créée » ([le détail](https://x/pull/263)). "
+        "Il repart seul dès que la cause est levée",
+        "« Pierre dressée » ne se fabrique plus depuis 4 h sur l'ordinateur dédié au jeu "
+        "([le détail](https://x/pull/270)). Il repart seul dès que la cause est levée",
+    ]
+    assert suivi.jargon_detecte("\n".join(pour_toi)) == []

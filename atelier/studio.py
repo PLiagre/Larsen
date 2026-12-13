@@ -33,7 +33,7 @@ import re
 from typing import Iterable
 
 from . import agents as agents_mod
-from . import captures, lots, studio_consignes, traces
+from . import captures, lots, studio_consignes, suivi, traces
 from .depot import Depot, DepotErreur
 from .github import AGREGATS, CONTROLES_EXIGES, GitHub, GitHubErreur, controles_de_la_pr, etat_des_controles
 from .projet import CTO, Agent, Projet, Studio
@@ -65,7 +65,10 @@ DECISION_CTO = "decision_cto"
 ATTENTE_OUTIL = "attente_outil"
 REMISE_ECHOUEE = "remise_echouee"
 AUDIT_SANS_DEMANDE = "audit_sans_demande"
-HORS_ETAT = (ATTENTE_OUTIL, REMISE_ECHOUEE, AUDIT_SANS_DEMANDE)
+# L'annonce, une fois par attente, qu'un asset attend le PC depuis longtemps
+# sans avancer : elle ne dit pas non plus où en est l'asset.
+ATTENTE_LONGUE = "attente_longue"
+HORS_ETAT = (ATTENTE_OUTIL, REMISE_ECHOUEE, AUDIT_SANS_DEMANDE, ATTENTE_LONGUE)
 # Ce qui a fait refuser une révision sans qu'un contrôle du PC l'ait jugée.
 CAUSE_CI = "ci"
 
@@ -144,6 +147,98 @@ def remises_echouees(commentaires_issue: list[dict]) -> int:
         if m.get("etat") == REMISE_ECHOUEE:
             compte += 1
     return compte
+
+
+def attentes_de_suite(marques: list[dict]) -> list[dict]:
+    """Les attentes du PC dites depuis la dernière fois que l'asset a avancé,
+    dans l'ordre. Un envoi au PC n'est pas une avancée ; tout autre état en est
+    une (une recette refaite, une livraison, un verdict) et remet le compte à
+    zéro."""
+    suite: list[dict] = []
+    for m in reversed(marques):
+        if m.get("etat") == ATTENTE_PC:
+            suite.append(m)
+        elif m.get("etat") != ENVOYE:
+            break
+    return suite[::-1]
+
+
+def delai_de_renvoi(attentes: int, *, premier: timedelta, maximum: timedelta) -> timedelta:
+    """Le temps avant de renvoyer au PC un passage qui a attendu `attentes`
+    fois de suite : `premier`, doublé à chaque attente, jamais plus que
+    `maximum`. Une cause passagère repart vite ; une cause qui dure ne fait
+    plus tourner le PC tous les quarts d'heure."""
+    if attentes <= 1:
+        return premier
+    return min(premier * (2 ** min(attentes - 1, 16)), maximum)
+
+
+def debut_d_attente_longue(marques: list[dict], maintenant: datetime, seuil: timedelta) -> datetime | None:
+    """Le début de l'attente en cours, si l'asset attend le PC depuis au moins
+    `seuil` sans avoir avancé ; None sinon, et tant qu'un passage est en vol.
+    Le début est la première attente datée de la suite : sans date, l'attente
+    ne se mesure pas et n'est pas dite longue."""
+    if not marques or marques[-1].get("etat") != ATTENTE_PC:
+        return None
+    for m in attentes_de_suite(marques):
+        debut = _date_iso(m.get("quand"))
+        if debut is not None:
+            return debut if maintenant - debut >= seuil else None
+    return None
+
+
+def raison_de_la_derniere_attente(commentaires: list[dict]) -> str:
+    """Ce que le PC a répondu à son dernier passage en attente, sans son
+    titre ni sa marque ; vide s'il n'a rien dit."""
+    for c in reversed(commentaires or []):
+        corps = c.get("body") or ""
+        if any(m.get("etat") == ATTENTE_PC for m in _toutes_les_marques([c])):
+            texte = sans_marque_studio(corps)
+            return texte.split(" : ", 1)[1].strip() if " : " in texte else texte
+    return ""
+
+
+def attente_longue_dite(commentaires: list[dict], debut: datetime) -> bool:
+    """Vrai si l'attente commencée à `debut` a déjà été annoncée."""
+    voulu = debut.isoformat(timespec="seconds")
+    return any(m.get("etat") == ATTENTE_LONGUE and m.get("debut") == voulu
+               for m in _toutes_les_marques(commentaires))
+
+
+def _duree_lisible(duree: timedelta) -> str:
+    heures = int(duree.total_seconds() // 3600)
+    return f"{heures} h" if heures else f"{int(duree.total_seconds() // 60)} min"
+
+
+def attentes_longues(gh: GitHub, projet: Projet, maintenant: datetime, seuil: timedelta,
+                     issues: list[dict] | None = None) -> list[str]:
+    """Une ligne par asset en cours qui attend le PC depuis au moins `seuil`
+    sans avancer : ce que le journal du matin dit au propriétaire, en mots
+    simples, avec le lien vers ce que le PC a écrit."""
+    if projet.studio is None:
+        return []
+    lignes = []
+    for brute in issues if issues is not None else gh.issues("open"):
+        demande = DemandeAsset.de(brute)
+        if not demande.est_un_asset or demande.etat != "en-cours":
+            continue
+        resume = gh.pr_de_branche(demande.branche(projet.studio.prefixe_branche))
+        pr = gh.pr(resume["number"]) if resume and resume.get("state") == "OPEN" else None
+        commentaires = (pr.get("comments") if pr else gh.issue(demande.numero).get("comments")) or []
+        debut = debut_d_attente_longue(marques_studio(commentaires), maintenant, seuil)
+        if debut is None:
+            continue
+        # La raison du PC est technique : elle n'entre que dite sans jargon, sa première phrase seule.
+        raison = raison_de_la_derniere_attente(commentaires)
+        raison = suivi.nettoyer_texte_joueur(re.sub(r"^\w+: ", "", raison).split(" : ", 1)[0])[:160].strip()
+        if suivi.jargon_detecte(raison):
+            raison = ""
+        titre = suivi.nettoyer_texte_joueur(demande.titre)
+        detail = f" ([le détail]({pr['url']}))" if pr and pr.get("url") else ""
+        dit = f" : l'ordinateur dédié au jeu répond « {raison} »" if raison else " sur l'ordinateur dédié au jeu"
+        lignes.append(f"« {titre} » ne se fabrique plus depuis {_duree_lisible(maintenant - debut)}{dit}{detail}. "
+                      "Il repart seul dès que la cause est levée")
+    return lignes
 
 
 def validation_acquise(marques: list[dict]) -> bool:
@@ -362,7 +457,14 @@ def studio_actif_sur_github(gh: GitHub) -> bool:
 class PiloteStudio:
     """Pilote d'un tour de la chaîne secondaire (VPS)."""
 
+    # Un passage du PC qui attend est renvoyé au bout d'un quart d'heure, puis
+    # d'un délai doublé à chaque attente de suite, jamais plus de deux heures.
     DELAI_RENVOI_ATTENTE = timedelta(minutes=15)
+    DELAI_RENVOI_ATTENTE_MAX = timedelta(hours=2)
+    # Au-delà, l'attente s'annonce une fois, et l'asset laisse sa place sur le
+    # PC à la demande suivante : une cause que la chaîne ne lève pas seule ne
+    # retient plus tout le Studio.
+    ATTENTE_LONGUE = timedelta(hours=3)
     DELAI_SILENCE_PC = timedelta(hours=12)
     # Le temps qu'un asset que le CTO fait attendre reste sans nouveau regard.
     ATTENTE_CTO = timedelta(hours=6)
@@ -404,6 +506,9 @@ class PiloteStudio:
         # cours : numéro → vrai si la PR est en route vers la fusion (rejouée
         # par le PC, ou prête à entrer), faux s'il lui faut reprendre la base.
         self._valides: dict[int, bool] = {}
+        # Les assets en cours qui attendent le PC depuis longtemps sans avancer,
+        # pour le tour en cours : ils ne comptent pas dans sa capacité.
+        self._en_longue_attente: set[int] = set()
 
     def noter(self, asset: int | str, action: str, detail: str = "", *,
               mesure: dict | None = None, agent: str | None = None) -> None:
@@ -489,7 +594,7 @@ class PiloteStudio:
     # --------------------------------------------------------------- tour
     def tour(self) -> list[str]:
         self.lignes = []
-        self._quotas, self._valides = {}, {}
+        self._quotas, self._valides, self._en_longue_attente = {}, {}, set()
         if not self.studio.actif or not studio_actif_sur_github(self.gh):
             self.lignes.append("RIEN — chaîne secondaire en pause")
             return self.lignes
@@ -623,7 +728,7 @@ class PiloteStudio:
     def _prendre_suivante(self, ouvertes: list[DemandeAsset]) -> bool:
         en_cours_par_machine = {"vps": 0, "pc": 0}
         for d in ouvertes:
-            if d.etat == "en-cours":
+            if d.etat == "en-cours" and d.numero not in self._en_longue_attente:
                 en_cours_par_machine[d.machine] = en_cours_par_machine.get(d.machine, 0) + 1
         pretes = [d for d in sorted(ouvertes, key=lambda x: x.numero) if d.etat == "pret"]
         for demande in pretes:
@@ -666,9 +771,15 @@ class PiloteStudio:
             )
 
         if derniere and derniere.get("etat") == ATTENTE_PC:
+            debut = debut_d_attente_longue(liste, self.maintenant(), self.ATTENTE_LONGUE)
+            if debut is not None:
+                self._en_longue_attente.add(demande.numero)
+                self._annoncer_l_attente_longue(demande, pr, commentaires, liste, debut)
             quand = _date_iso(derniere.get("quand"))
-            if quand and self.maintenant() - quand < self.DELAI_RENVOI_ATTENTE:
-                self.noter(demande.numero, "attente-pc", "PC en attente (renvoi différé)")
+            delai = delai_de_renvoi(len(attentes_de_suite(liste)), premier=self.DELAI_RENVOI_ATTENTE,
+                                    maximum=self.DELAI_RENVOI_ATTENTE_MAX)
+            if quand and self.maintenant() - quand < delai:
+                self.noter(demande.numero, "attente-pc", f"PC en attente (renvoi différé de {_duree_lisible(delai)})")
                 return False
             return self._envoyer_au_pc(
                 demande, pr,
@@ -1242,6 +1353,30 @@ class PiloteStudio:
             )
             self.noter(demande.numero, "attente-decidee-cto", pourquoi[:160], agent=str(res.agent))
         return True
+
+    def _annoncer_l_attente_longue(self, demande: DemandeAsset, pr: dict | None, commentaires: list[dict],
+                                   liste: list[dict], debut: datetime) -> None:
+        """Dit une fois, là où le PC écrit ses attentes, qu'elle dure : depuis
+        quand, combien de passages, sa dernière raison, et ce que la chaîne en
+        fait. Le journal du matin le redit au propriétaire tant qu'elle dure."""
+        if attente_longue_dite(commentaires, debut):
+            return
+        attentes = len(attentes_de_suite(liste))
+        raison = raison_de_la_derniere_attente(commentaires) or "sans raison écrite"
+        texte = (
+            f"🚨 **Studio** — cet asset attend le PC depuis {_duree_lisible(self.maintenant() - debut)} sans avancer "
+            f"({attentes} passages en attente). Dernière réponse du PC : {raison}\n\n"
+            f"Il n'est plus renvoyé que toutes les {_duree_lisible(self.DELAI_RENVOI_ATTENTE_MAX)} au plus, et sa "
+            "place sur le PC passe à la demande suivante. Il repart seul au premier passage qui aboutit, dès que "
+            "la cause est levée.\n"
+            + marque_studio(etat=ATTENTE_LONGUE, debut=debut.isoformat(timespec="seconds"), attentes=attentes,
+                            quand=self.maintenant().isoformat(timespec="seconds"))
+        )
+        if pr is not None:
+            self.gh.commenter_pr(pr["number"], texte)
+        else:
+            self.gh.commenter_issue(demande.numero, texte)
+        self.noter(demande.numero, "attente-longue", f"{attentes} attentes depuis {debut.isoformat()}")
 
     def _envoyer_au_pc(self, demande: DemandeAsset, pr: dict | None, dossier_recette: str, *,
                        session: str | None = None, pourquoi: str = "") -> bool:
