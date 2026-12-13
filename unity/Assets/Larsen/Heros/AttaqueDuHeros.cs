@@ -4,14 +4,14 @@ using Larsen.Coeur;
 namespace Larsen
 {
     // Un coup de l'attaque, tel que le héros le frappe : son genre, ses trois durées, sa portée, son demi-angle, ses dégâts,
-    // s'il enchaîne, son avancée, sa ligne d'impact, son rang dans la suite, s'il est le coup de dash, ses éclats et sa
-    // traînée de lame.
+    // s'il enchaîne, son avancée, sa ligne d'impact, son rang dans la suite, s'il est le coup de dash, ses éclats, sa
+    // traînée de lame et le style du chiffre de ses dégâts.
     //   - Sans arme, ou avec une arme qui ne nomme aucun genre, c'est un coup de la suite des réglages du héros
     //     (`ReglagesDuHeros.suiteDeLAttaque`), ou leur coup de dash (`coupDeDash`) : chacun enchaîne, et son avancée est
     //     ramenée sous l'avancée maximale.
     //   - Avec un genre, ce sont les sept données que le fichier d'objets déclare pour lui, lues en décimal exact par le
-    //     cœur et rendues en secondes, mètres, degrés et points : un seul coup, sans avancée, qui rend la ligne d'impact du
-    //     premier coup de la suite.
+    //     cœur et rendues en secondes, mètres, degrés et points : un seul coup, sans avancée, qui rend la ligne d'impact et
+    //     le style de chiffre du premier coup de la suite.
     // Le temps n'y est pas : le jugement, son bonus et l'absence de malus restent ceux du « Jugement du temps ».
     public readonly struct AttaqueDuHeros
     {
@@ -46,6 +46,10 @@ namespace Larsen
         public readonly float angleDArriveeDeLaLame;
         public readonly float rayonDeDepartDeLaLame;
         public readonly float rayonDArriveeDeLaLame;
+        // Le chiffre de ses dégâts : son échelle, en part de la taille d'un chiffre, et s'il prend l'or ; ceux du premier coup
+        // de la suite pour un genre.
+        public readonly float echelleDuChiffre;
+        public readonly bool chiffreDore;
 
         AttaqueDuHeros(GenreDArme genre, float elan, float coup, float recuperation, float portee, float demiAngle, float degats, bool enchaine,
             float avancee, ImpactDUnCoup impact, int rang, bool duDash, CoupDeLaSuite lame)
@@ -55,6 +59,8 @@ namespace Larsen
             angleDArriveeDeLaLame = lame.angleDArriveeDeLaLame;
             rayonDeDepartDeLaLame = lame.rayonDeDepartDeLaLame;
             rayonDArriveeDeLaLame = lame.rayonDArriveeDeLaLame;
+            echelleDuChiffre = lame.echelleDuChiffre;
+            chiffreDore = lame.chiffreDore;
             this.genre = genre;
             this.elan = elan;
             this.coup = coup;

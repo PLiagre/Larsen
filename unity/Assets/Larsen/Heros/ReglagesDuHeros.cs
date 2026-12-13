@@ -8,7 +8,8 @@ namespace Larsen
     // ligne d'impact de chaque coup qu'il porte, bloque, renvoie ou reçoit, sous ses plafonds. Aucun n'a de valeur dans le
     // code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ». Chaque chiffre qui a un
     // plafond se lit ramené sous lui (`FenetreDeLAppuiGarde`, `AngleDAimantation`, `DureeDeLaMontee`, `DureeDeLArret`,
-    // `AvanceeBornee`, `PartDuReculBornee`, `TailleDUnEclatBornee`).
+    // `AvanceeBornee`, `PartDuReculBornee`, `TailleDUnEclatBornee`, `DureeDuChiffre`, `MonteeDuChiffre`, `TailleDuChiffre`,
+    // `EchelleDuChiffreBornee`, `DureeDeLAllumage`).
     // Les durées sont en secondes de jeu, les distances en mètres, les angles en degrés, les dégâts et la vie en points.
     [CreateAssetMenu(menuName = "Larsen/Réglages du héros", fileName = "ReglagesDuHeros")]
     public sealed class ReglagesDuHeros : ScriptableObject
@@ -177,6 +178,50 @@ namespace Larsen
         [Tooltip("m : au-dessus du milieu du mannequin, là où le texte se place")]
         public float hauteurDuTexteDuMannequin;
 
+        [Header("Les chiffres des dégâts")]
+        [Tooltip("m : au-dessus de la tête de la cible touchée, ou du héros, là où un chiffre part")]
+        public float hauteurDuChiffre;
+        [Tooltip("m : ce qu'un chiffre monte pendant sa durée ; jamais plus que la montée maximale")]
+        public float monteeDuChiffre;
+        [Tooltip("m : le plafond de la montée d'un chiffre ; une montée réglée au-delà est ramenée ici")]
+        public float monteeMaximaleDuChiffre;
+        [Tooltip("s de jeu : un chiffre monte puis s'efface sur la seconde moitié de ce temps ; jamais plus que la durée maximale")]
+        public float dureeDuChiffre;
+        [Tooltip("s : le plafond de la durée d'un chiffre ; une durée réglée au-delà est ramenée ici")]
+        public float dureeMaximaleDuChiffre;
+        [Tooltip("points : la taille d'un chiffre d'échelle 1 ; jamais plus que la taille maximale")]
+        public float tailleDuChiffre;
+        [Tooltip("points : le plafond de la taille d'un chiffre d'échelle 1 ; une taille réglée au-delà est ramenée ici")]
+        public float tailleMaximaleDuChiffre;
+        [Tooltip("le plafond de l'échelle d'un chiffre, coups de la suite, coup de dash, spéciale et ultime compris")]
+        public float echelleMaximaleDuChiffre;
+        [Tooltip("le chiffre de la spéciale, en part de la taille d'un chiffre")]
+        public float echelleDuChiffreDeLaSpeciale;
+        [Tooltip("vrai : le chiffre de la spéciale prend l'or ; faux : le blanc chaud")]
+        public bool chiffreDeLaSpecialeDore;
+        [Tooltip("le chiffre de l'ultime, en part de la taille d'un chiffre")]
+        public float echelleDuChiffreDeLUltime;
+        [Tooltip("vrai : le chiffre de l'ultime prend l'or ; faux : le blanc chaud")]
+        public bool chiffreDeLUltimeDore;
+        [Tooltip("chiffres : jamais plus à l'écran ensemble ; au-delà, le plus ancien laisse sa place")]
+        public int chiffresMaximaux;
+        [Tooltip("pixels : un chiffre qui couperait une zone ou l'interface va à la place libre la plus proche, à cette distance au plus ; sinon il ne s'écrit pas")]
+        public float deplacementMaximalDuChiffre;
+        [Tooltip("pixels : deux chiffres de suite sur la même cible s'écartent de côté de ce pas, sans hasard")]
+        public float decalageDeCoteDuChiffre;
+        [Tooltip("pixels : l'épaisseur du contour sombre d'un chiffre")]
+        public float epaisseurDuContourDuChiffre;
+        [Tooltip("points de dégâts qu'un point de vie du héros vaut à l'écran : un coup reçu écrit les points perdus fois ce chiffre")]
+        public int valeurDUnPointDeVie;
+        [Tooltip("couleur d'un chiffre porté : un blanc chaud, jamais celle du danger")]
+        public Color couleurDuChiffre;
+        [Tooltip("couleur d'un chiffre porté qui prend l'or : jamais celle du danger")]
+        public Color couleurDuChiffreDore;
+        [Tooltip("couleur d'un chiffre reçu par le héros : un rouge clair, jamais celle du danger")]
+        public Color couleurDuChiffreRecu;
+        [Tooltip("couleur du contour d'un chiffre : sombre, pour qu'il se lise sur la neige comme sur la terre")]
+        public Color couleurDuContourDuChiffre;
+
         [Header("La jauge de vie")]
         [Tooltip("pixels de référence de la toile : le côté d'une marque de vie")]
         public float tailleDUneMarque;
@@ -220,14 +265,10 @@ namespace Larsen
         public float margeDuPanneau;
         [Tooltip("pixels : la largeur du panneau ; assez étroit pour que le disque du danger autour du héros, vu par la caméra, reste hors de lui")]
         public float largeurDuPanneau;
-        [Tooltip("pixels : l'espace entre le bord du panneau et son texte, sur les quatre côtés")]
+        [Tooltip("pixels : l'espace entre le bord du panneau et ses icônes, sur les quatre côtés")]
         public float rembourrageDuPanneau;
-        [Tooltip("points : la taille du texte du panneau")]
+        [Tooltip("points : la taille la plus grande d'un signe posé sur un bouton (une lettre, le nom d'une touche) ; un signe plus long se resserre")]
         public int tailleDuTexteDuPanneau;
-        [Tooltip("pixels : la hauteur d'une rangée de texte")]
-        public float hauteurDUneRangeeDuPanneau;
-        [Tooltip("pixels : l'espace entre deux lignes du panneau")]
-        public float espaceEntreLesLignesDuPanneau;
         [Tooltip("rangées de texte que la phrase de la zone de l'ennemi se réserve")]
         public int rangeesDeLaPhraseDeLaZone;
         [Tooltip("rangées de texte que la phrase du hors-temps se réserve")]
@@ -242,6 +283,38 @@ namespace Larsen
         public Color couleurDuFondDuPanneau;
         [Tooltip("couleur du texte du panneau : froide, jamais rouge")]
         public Color couleurDuTexteDuPanneau;
+        [Tooltip("pixels : le côté d'une icône du panneau entier, bouton ou pictogramme ; une rangée d'icônes a cette hauteur")]
+        public float tailleDUneIcone;
+        [Tooltip("pixels : le côté d'une icône du panneau replié")]
+        public float tailleDUneIconeRepliee;
+        [Tooltip("pixels : l'espace entre le bord du panneau replié et ses icônes, sur les quatre côtés")]
+        public float rembourrageDuPanneauReplie;
+        [Tooltip("pixels : l'espace entre deux icônes d'une rangée")]
+        public float ecartEntreLesIcones;
+        [Tooltip("pixels : l'espace entre deux rangées d'icônes du panneau entier")]
+        public float espaceEntreLesRangeesDIcones;
+        [Tooltip("pixels : la hauteur que le panneau entier ne dépasse jamais")]
+        public float hauteurMaximaleDuPanneau;
+        [Tooltip("pixels : la hauteur que le panneau replié ne dépasse jamais")]
+        public float hauteurMaximaleDuPanneauReplie;
+        [Tooltip("s de jeu : l'icône du coup que le héros lance s'allume ce temps ; jamais plus que la durée maximale")]
+        public float dureeDeLAllumage;
+        [Tooltip("s : le plafond de l'allumage d'une icône ; une durée réglée au-delà est ramenée ici")]
+        public float dureeMaximaleDeLAllumage;
+        [Tooltip("couleur des pictogrammes des coups : froide, jamais celle du danger")]
+        public Color couleurDesPictogrammes;
+        [Tooltip("couleur de l'icône du coup qui vient de partir : l'or du héros, jamais celle du danger")]
+        public Color couleurDeLAllumage;
+        [Tooltip("couleur d'un bouton de la manette, d'une touche ou de la souris : froide et sombre")]
+        public Color couleurDesBoutons;
+        [Tooltip("couleur du bouton qu'on presse, dans le losange ou sur la souris : claire et froide")]
+        public Color couleurDuBoutonAllume;
+        [Tooltip("couleur des signes posés sur les boutons : lettres, formes, noms des touches ; sur le bouton allumé, ils prennent la couleur du fond du panneau")]
+        public Color couleurDesSignes;
+        [Tooltip("pixels : le côté d'une texture d'icône, que le jeu trace une fois au démarrage")]
+        public int resolutionDesIcones;
+        [Tooltip("les dessins des icônes : boutons, touche, souris, formes PlayStation et pictogrammes des coups, en formes simples (`DessinDesIcones`)")]
+        public TextAsset dessinsDesIcones;
 
         [Header("Le bandeau de l'arène")]
         [Tooltip("pixels de référence de la toile : la distance du bandeau au coin haut droit de l'écran, sur les deux côtés")]
@@ -270,6 +343,14 @@ namespace Larsen
         public float PartDuReculBornee(ImpactDUnCoup ligne) => Mathf.Min(ligne.partDuRecul, partMaximaleDuRecul);
         // La taille d'un éclat, ramenée sous son plafond.
         public float TailleDUnEclatBornee(float taille) => Mathf.Min(taille, tailleMaximaleDUnEclat);
+        // La durée, la montée et la taille d'un chiffre des dégâts, ramenées sous leur plafond.
+        public float DureeDuChiffre => Mathf.Min(dureeDuChiffre, dureeMaximaleDuChiffre);
+        public float MonteeDuChiffre => Mathf.Min(monteeDuChiffre, monteeMaximaleDuChiffre);
+        public float TailleDuChiffre => Mathf.Min(tailleDuChiffre, tailleMaximaleDuChiffre);
+        // L'échelle d'un chiffre, ramenée sous son plafond.
+        public float EchelleDuChiffreBornee(float echelle) => Mathf.Min(echelle, echelleMaximaleDuChiffre);
+        // L'allumage de l'icône du coup lancé, ramené sous son plafond.
+        public float DureeDeLAllumage => Mathf.Min(dureeDeLAllumage, dureeMaximaleDeLAllumage);
 
         // Ce qui empêche ces réglages de jouer l'attaque : une suite vide, un coup de la suite ou le coup de dash dont un
         // chiffre ou la ligne d'impact n'est pas réglé. Vide si l'attaque peut jouer.
@@ -281,6 +362,20 @@ namespace Larsen
                 for (int i = 0; i < suiteDeLAttaque.Length; i++)
                     if (!suiteDeLAttaque[i].EstRegle) fautes.Add("le coup " + (i + 1) + " de la suite n'est pas réglé");
             if (!coupDeDash.EstRegle) fautes.Add("le coup de dash n'est pas réglé");
+            return fautes;
+        }
+
+        // Ce qui empêche ces réglages d'écrire le chiffre d'un coup : un coup de la suite, le coup de dash, la spéciale ou
+        // l'ultime sans échelle de chiffre. Un style manquant se déclare, il ne se devine pas. Vide si chaque coup a le sien.
+        public List<string> FautesDesChiffres()
+        {
+            var fautes = new List<string>();
+            if (suiteDeLAttaque != null)
+                for (int i = 0; i < suiteDeLAttaque.Length; i++)
+                    if (!(suiteDeLAttaque[i].echelleDuChiffre > 0)) fautes.Add("le coup " + (i + 1) + " de la suite n'a pas d'échelle de chiffre");
+            if (!(coupDeDash.echelleDuChiffre > 0)) fautes.Add("le coup de dash n'a pas d'échelle de chiffre");
+            if (!(echelleDuChiffreDeLaSpeciale > 0)) fautes.Add("la spéciale n'a pas d'échelle de chiffre");
+            if (!(echelleDuChiffreDeLUltime > 0)) fautes.Add("l'ultime n'a pas d'échelle de chiffre");
             return fautes;
         }
 

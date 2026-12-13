@@ -466,6 +466,55 @@ namespace Larsen.Tests
             Assert.That(p.BattementAuSol, Is.False, "un fichier sans la clé affiche le battement");
         }
 
+        // Les chiffres des dégâts sont affichés au départ ; cachés, ils s'enregistrent et se relisent, et affichés de
+        // nouveau aussi. Le battement ne bouge pas avec eux.
+        [Test]
+        public void LesChiffresSontAffichesAuDepartEtSEnregistrent()
+        {
+            var p = new PreferencesDuTemps(temps, Chemin);
+            Assert.That(p.ChiffresAffiches, Is.True, "les chiffres des dégâts sont cachés au départ");
+
+            p.ChiffresAffiches = false;
+            p.Enregistrer();
+            var relues = PreferencesDuTemps.Lire(temps, Chemin);
+            Assert.That(relues.FichierLu, Is.True);
+            Assert.That(relues.ChiffresAffiches, Is.False, "les chiffres cachés ne se relisent pas");
+            Assert.That(relues.BattementAuSol, Is.False, "cacher les chiffres affiche le battement");
+
+            relues.ChiffresAffiches = true;
+            relues.Enregistrer();
+            Assert.That(PreferencesDuTemps.Lire(temps, Chemin).ChiffresAffiches, Is.True, "les chiffres affichés de nouveau ne se relisent pas");
+        }
+
+        // Un fichier écrit avant que les chiffres s'enregistrent n'a pas leur clé : il se lit, le battement qu'il garde reste,
+        // et les chiffres y sont affichés. Le même fichier qui porte la clé les cache : la lecture sait échouer.
+        [Test]
+        public void UnFichierSansLaCleDesChiffresLesAffiche()
+        {
+            Directory.CreateDirectory(dossier);
+            string avant = "{\"demiFenetre\":" + temps.demiFenetreDeDepart.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ",\"decalage\":0,\"battementAuSol\":true";
+            File.WriteAllText(Chemin, avant + "}");
+
+            var p = PreferencesDuTemps.Lire(temps, Chemin);
+            Assert.That(p.FichierLu, Is.True, "un fichier d'avant les chiffres n'est pas lu : le premier lancement reviendrait");
+            Assert.That(p.BattementAuSol, Is.True);
+            Assert.That(p.ChiffresAffiches, Is.True, "un fichier sans la clé cache les chiffres");
+
+            File.WriteAllText(Chemin, avant + ",\"chiffresCaches\":true}");
+            Assert.That(PreferencesDuTemps.Lire(temps, Chemin).ChiffresAffiches, Is.False, "la clé qui cache les chiffres n'est pas lue");
+        }
+
+        // Un fichier abîmé rend les réglages de départ : les chiffres y sont affichés.
+        [Test]
+        public void UnFichierAbimeAfficheLesChiffres()
+        {
+            Directory.CreateDirectory(dossier);
+            File.WriteAllText(Chemin, "{ ceci n'est pas du json");
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("PRÉFÉRENCES"));
+            Assert.That(PreferencesDuTemps.Lire(temps, Chemin).ChiffresAffiches, Is.True);
+        }
+
         [Test]
         public void UnFichierAbimeRendLesReglagesDeDepart()
         {

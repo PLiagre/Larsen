@@ -14,8 +14,8 @@ namespace Larsen.Captures
     //   - « a-depart » : toute l'arène, de loin. La salle attend : son cercle de départ, ses quatre entrées, sa porte
     //     fermée dans le bord nord, le mannequin qui porte son nom, et aucun ennemi. Le bandeau, sans run, n'a rien à dire
     //     tant que la salle attend : il est caché.
-    //   - « a-mannequin » : avec la caméra de jeu. Le héros a frappé le mannequin d'un vrai coup hors du temps, et
-    //     « 1 coup · dernier : 10, hors du temps » reste écrit au-dessus de lui (`ScenarioMannequin`). La salle attend
+    //   - « a-mannequin » : avec la caméra de jeu. Le héros a frappé le mannequin d'un vrai coup hors du temps : son nom se
+    //     tait et le chiffre du coup s'écrit au-dessus de lui (`ScenarioMannequin`). La salle attend
     //     toujours ; la photo suivante remet le mannequin et le combo à zéro avant de la lancer.
     //   - « b-compte » : avec la caméra de jeu, depuis le cercle, au milieu du premier temps du compte. Le bandeau dit
     //     « Vague 1 dans 8 temps », les deux entrées de la vague sont déjà allumées, et

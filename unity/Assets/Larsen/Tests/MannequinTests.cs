@@ -9,9 +9,10 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Le texte qui reste écrit au-dessus du mannequin : son nom avant le premier coup, puis le compte des coups reçus,
-    // ce qu'a valu le dernier et s'il était sur le temps, sa phrase au singulier et au pluriel, la toile fabriquée une
-    // fois (jamais en édition), sous la pause et sans entrée, et la relance qui remet les compteurs à zéro et le nom.
+    // Le nom écrit au-dessus du mannequin avant le premier coup, qui se tait au premier coup (son chiffre le remplace,
+    // comme sur toute cible), ce qu'il retient de chaque coup (le compte, ce qu'a valu le dernier, s'il était sur le temps),
+    // la toile fabriquée une fois (jamais en édition), sous la pause et sans entrée, et la relance qui remet les compteurs
+    // à zéro et le nom.
     // Le héros, le mannequin et le morceau sont posés loin de l'arène, avec une horloge audio posée là où le test la
     // veut, et détruits après chaque test. Tous les chiffres viennent des réglages livrés.
     public class MannequinTests
@@ -132,14 +133,14 @@ namespace Larsen.Tests
             return coup;
         }
 
-        // Les dégâts d'un coup tels que la trace les dit : ceux du coup, plus le bonus du temps s'il est sur le temps.
+        // Les dégâts d'un coup tels que le mannequin les reçoit : ceux du coup, plus le bonus du temps s'il est sur le temps.
         float DegatsDe(AttaqueDuHeros coup, bool surLeTemps) => surLeTemps ? coup.degats * (1 + temps.bonusDeDegats) : coup.degats;
 
         // Avec les réglages livrés : le nom, puis le premier coup, 15 hors du temps, puis le deuxième, qui l'enchaîne, 15 × 1,5
-        // = 22,5 sur le temps, que la trace arrondit au pair comme `Mathf.RoundToInt`, donc « 1 coup · dernier : 15, hors du
-        // temps » puis « 2 coups · dernier : 22, sur le temps ».
+        // = 22,5 sur le temps. Au premier coup le nom se tait et reste tu ; chaque coup est retenu avec ce qu'il a valu et
+        // son jugement, et son chiffre dit 15 puis 22 (arrondi au pair comme `Mathf.RoundToInt`).
         [Test]
-        public void ChaqueCoupLaisseUneTraceEcriteQuiResteEtSeMetAJour()
+        public void LeNomSeTaitAuPremierCoupEtChaqueCoupEstRetenu()
         {
             mannequin.Fabriquer();
             Assert.That(mannequin.Ecrit, Is.EqualTo(Mannequin.NOM), "le mannequin ne porte pas son nom avant le premier coup");
@@ -150,43 +151,45 @@ namespace Larsen.Tests
             PoserLHorloge(DemiTempsMs);
             var premier = FrapperPuisRecuperer();
             Assert.That(premier.rang, Is.EqualTo(0));
-            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(premier.degats)) + Mannequin.HORS_DU_TEMPS));
-            Assert.That(mannequin.Ecrit, Is.EqualTo("1 coup · dernier : 15, hors du temps"));
-            Assert.That(mannequin.Texte.text, Is.EqualTo(mannequin.Ecrit));
+            Assert.That(mannequin.Ecrit, Is.Empty, "le mannequin touché écrit encore");
+            Assert.That(mannequin.Toile.enabled, Is.False, "la toile du nom reste allumée après le premier coup");
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(premier.degats));
             Assert.That(mannequin.DernierSurLeTemps, Is.False, "le coup hors du temps n'est pas jugé hors du temps");
+            Assert.That(ChiffresDesDegatsTests.Dernier(controle).texte, Is.EqualTo("15"));
             float premiers = mannequin.DerniersDegats;
 
             PoserLHorloge(0);
             var deuxieme = FrapperPuisRecuperer();
             Assert.That(deuxieme.rang, Is.EqualTo(1), "l'attaque pressée aussitôt libre n'enchaîne pas le deuxième coup");
-            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 2, Mathf.RoundToInt(DegatsDe(deuxieme, true))) + Mannequin.SUR_LE_TEMPS));
-            Assert.That(mannequin.Ecrit, Is.EqualTo("2 coups · dernier : 22, sur le temps"));
+            Assert.That(mannequin.Ecrit, Is.Empty, "le mannequin écrit au deuxième coup");
+            Assert.That(mannequin.CoupsRecus, Is.EqualTo(2));
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(DegatsDe(deuxieme, true)).Within(1e-4));
             Assert.That(mannequin.DernierSurLeTemps, Is.True, "le coup sur le temps n'est pas jugé sur le temps");
             Assert.That(mannequin.DerniersDegats, Is.GreaterThan(premiers), "le coup sur le temps ne vaut pas plus que le coup hors du temps");
-            Assert.That(mannequin.Toile.enabled, Is.True, "le texte écrit n'est pas montré");
+            Assert.That(ChiffresDesDegatsTests.Dernier(controle).texte, Is.EqualTo("22"));
         }
 
-        // ------------------------------- la trace et la jauge de l'ultime lisent le même jugement
+        // ------------------------------- le jugement du coup et la jauge de l'ultime lisent le même jugement
 
         const int INSTANTS_D_UN_TEMPS = 20;
 
-        // Les fautes d'un échantillon de traces : il doit en avoir de chaque sorte, sinon la preuve ne porte sur rien.
+        // Les fautes d'un échantillon de coups : il doit en avoir de chaque sorte, sinon la preuve ne porte sur rien.
         static List<string> FautesDeLEchantillon(int surLeTemps, int horsDuTemps)
         {
             var fautes = new List<string>();
-            if (surLeTemps <= 0) fautes.Add("aucune trace « sur le temps » : la charge de l'ultime n'est pas éprouvée");
-            if (horsDuTemps <= 0) fautes.Add("aucune trace « hors du temps » : l'absence de charge n'est pas éprouvée");
+            if (surLeTemps <= 0) fautes.Add("aucun coup « sur le temps » : la charge de l'ultime n'est pas éprouvée");
+            if (horsDuTemps <= 0) fautes.Add("aucun coup « hors du temps » : l'absence de charge n'est pas éprouvée");
             return fautes;
         }
 
         // Vingt vraies attaques d'un vrai héros, pressées à vingt instants répartis sur un temps (de l'instant du temps
-        // jusqu'au suivant, d'un vingtième de temps chacun), qui enchaînent les coups de la suite : chaque trace dit « sur le
-        // temps » aux dégâts du coup parti plus le bonus si la pression tombe dans la demi-fenêtre du joueur autour du
-        // battement le plus proche, « hors du temps » aux dégâts du coup sinon ; et la charge de l'ultime monte d'un cran
-        // exactement quand la trace dit « sur le temps ».
+        // jusqu'au suivant, d'un vingtième de temps chacun), qui enchaînent les coups de la suite : le mannequin retient
+        // chaque coup « sur le temps » aux dégâts du coup parti plus le bonus si la pression tombe dans la demi-fenêtre du
+        // joueur autour du battement le plus proche, « hors du temps » aux dégâts du coup sinon, et son chiffre les écrit ; la
+        // charge de l'ultime monte d'un cran exactement pour un coup « sur le temps ».
         // L'attendu se tire de la fenêtre et du tempo des réglages, instant par instant.
         [Test]
-        public void VingtCoupsRepartisSurUnTempsLaTraceEtLaChargeDeLUltimeDisentLaMemeChose()
+        public void VingtCoupsRepartisSurUnTempsLeJugementEtLaChargeDeLUltimeDisentLaMemeChose()
         {
             Assert.That(horloge.Preferences.DecalageMs, Is.EqualTo(0), "le décalage des réglages livrés n'est pas nul : la preuve compte à partir du battement");
             double demiFenetre = horloge.Preferences.DemiFenetreMs;
@@ -207,66 +210,53 @@ namespace Larsen.Tests
                 string instant = "à " + decalageMs.ToString("0.#") + " ms du temps, " + ecartAuBattementMs.ToString("0.#") + " ms du battement le plus proche, coup " + (coup.rang + 1);
                 float degats = DegatsDe(coup, attenduSurLeTemps);
                 Assert.That(mannequin.CoupsRecus, Is.EqualTo(coupsAvant + 1), instant + " : le coup ne touche pas une fois");
-                Assert.That(mannequin.DernierSurLeTemps, Is.EqualTo(attenduSurLeTemps), instant + " : le jugement de la trace n'est pas celui de la fenêtre");
-                Assert.That(mannequin.Ecrit, Is.EqualTo(Mannequin.Trace(coupsAvant + 1, degats, attenduSurLeTemps)), instant);
-                Assert.That(mannequin.Ecrit, Does.EndWith(attenduSurLeTemps ? Mannequin.SUR_LE_TEMPS : Mannequin.HORS_DU_TEMPS), instant);
+                Assert.That(mannequin.DernierSurLeTemps, Is.EqualTo(attenduSurLeTemps), instant + " : le jugement du coup n'est pas celui de la fenêtre");
+                Assert.That(mannequin.DerniersDegats, Is.EqualTo(degats).Within(1e-4), instant);
+                Assert.That(ChiffresDesDegatsTests.Dernier(controle).texte, Is.EqualTo(Mathf.RoundToInt(degats).ToString()), instant + " : le chiffre n'écrit pas les dégâts reçus");
                 Assert.That(controle.Automate.ChargeDeLUltime - chargeAvant, Is.EqualTo(attenduSurLeTemps ? reglages.chargeParGesteJuste : 0),
-                    instant + " : la jauge de l'ultime ne lit pas le jugement de la trace « " + mannequin.Ecrit + " »");
+                    instant + " : la jauge de l'ultime ne lit pas le jugement du coup");
                 if (attenduSurLeTemps) surLeTemps++;
                 else horsDuTemps++;
             }
 
-            Assert.That(FautesDeLEchantillon(surLeTemps, horsDuTemps), Is.Empty, "toutes les traces disent la même chose");
+            Assert.That(FautesDeLEchantillon(surLeTemps, horsDuTemps), Is.Empty, "tous les coups sont jugés de même");
             Assert.That(rangs, Has.Count.EqualTo(reglages.suiteDeLAttaque.Length), "les vingt coups ne passent pas par chaque coup de la suite");
-            Assert.That(surLeTemps, Is.EqualTo(7), "traces « sur le temps »");
-            Assert.That(horsDuTemps, Is.EqualTo(13), "traces « hors du temps »");
+            Assert.That(surLeTemps, Is.EqualTo(7), "coups « sur le temps »");
+            Assert.That(horsDuTemps, Is.EqualTo(13), "coups « hors du temps »");
             Assert.That(Mathf.RoundToInt(DegatsSurLeTemps), Is.EqualTo(22));
             Assert.That(Mathf.RoundToInt(reglages.suiteDeLAttaque[0].degats), Is.EqualTo(15));
-            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(surLeTemps * reglages.chargeParGesteJuste), "la charge de l'ultime n'a pas gagné un cran par trace « sur le temps »");
+            Assert.That(controle.Automate.ChargeDeLUltime, Is.EqualTo(surLeTemps * reglages.chargeParGesteJuste), "la charge de l'ultime n'a pas gagné un cran par coup « sur le temps »");
             Assert.That(controle.Automate.ChargeDeLUltime, Is.LessThan(reglages.chargeMaximaleDeLUltime), "la jauge est pleine : le plafond cache des crans");
         }
 
-        // Un échantillon qui n'a qu'une sorte de trace, ou aucune, est une faute.
+        // Un échantillon qui n'a qu'une sorte de coup, ou aucun, est une faute.
         [Test]
-        public void UnEchantillonDeTracesAUneSeuleSorteEstUneFaute()
+        public void UnEchantillonDeCoupsAUneSeuleSorteEstUneFaute()
         {
-            Assert.That(FautesDeLEchantillon(0, 20), Has.Count.EqualTo(1), "vingt traces hors du temps passent");
-            Assert.That(FautesDeLEchantillon(20, 0), Has.Count.EqualTo(1), "vingt traces sur le temps passent");
-            Assert.That(FautesDeLEchantillon(0, 0), Has.Count.EqualTo(2), "un échantillon sans trace passe");
+            Assert.That(FautesDeLEchantillon(0, 20), Has.Count.EqualTo(1), "vingt coups hors du temps passent");
+            Assert.That(FautesDeLEchantillon(20, 0), Has.Count.EqualTo(1), "vingt coups sur le temps passent");
+            Assert.That(FautesDeLEchantillon(0, 0), Has.Count.EqualTo(2), "un échantillon sans coup passe");
             Assert.That(FautesDeLEchantillon(7, 13), Is.Empty);
         }
 
         [Test]
-        public void SansMorceauLaTraceNeDitNiSurLeTempsNiHorsDuTemps()
+        public void SansMorceauLeCoupNEstNiSurLeTempsNiHorsDuTemps()
         {
             controle.horloge = null;
 
             FrapperPuisRecuperer();
-            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, 15)));
-            Assert.That(mannequin.Ecrit, Does.Not.Contain("temps"));
+            Assert.That(mannequin.DerniersDegats, Is.EqualTo(reglages.suiteDeLAttaque[0].degats));
             Assert.That(mannequin.DernierSurLeTemps, Is.Null, "un coup que nul morceau n'a jugé est jugé");
+            Assert.That(ChiffresDesDegatsTests.Dernier(controle).texte, Is.EqualTo("15"), "sans morceau, le coup n'écrit pas son chiffre");
         }
 
+        // Le nom à zéro coup, rien au-delà : plus aucune trace du dernier coup.
         [Test]
-        public void LaTraceDitLeNomAZeroCoupLeSingulierAUnEtLePlurielAuDela()
+        public void LeNomSEcritAZeroCoupEtRienAuDela()
         {
-            Assert.That(Mannequin.Trace(0, 0, null), Is.EqualTo(Mannequin.NOM));
-            Assert.That(Mannequin.Trace(1, 10, null), Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, 10)));
-            Assert.That(Mannequin.Trace(2, 15, null), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 2, 15)));
-            Assert.That(Mannequin.Trace(1, 10, null), Is.Not.EqualTo(Mannequin.Trace(2, 10, null)));
-
-            Assert.That(Mannequin.Trace(1, 10, true), Does.EndWith(Mannequin.SUR_LE_TEMPS));
-            Assert.That(Mannequin.Trace(1, 10, false), Does.EndWith(Mannequin.HORS_DU_TEMPS));
-            Assert.That(Mannequin.Trace(1, 10, true), Is.Not.EqualTo(Mannequin.Trace(1, 10, null)));
-            Assert.That(Mannequin.Trace(1, 10, false), Is.Not.EqualTo(Mannequin.Trace(1, 10, null)));
-            Assert.That(Mannequin.Trace(1, 10, true), Is.Not.EqualTo(Mannequin.Trace(1, 10, false)));
-        }
-
-        [Test]
-        public void LaTraceArrondiLesDegatsALEntier()
-        {
-            Assert.That(Mannequin.Trace(3, 14.6f, null), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 3, 15)));
-            Assert.That(Mannequin.Trace(3, 14.4f, null), Is.EqualTo(string.Format(Mannequin.PHRASE_DES_COUPS, 3, 14)));
+            Assert.That(Mannequin.Nom(0), Is.EqualTo(Mannequin.NOM));
+            Assert.That(Mannequin.Nom(1), Is.Empty);
+            Assert.That(Mannequin.Nom(88), Is.Empty);
         }
 
         [Test]
@@ -327,12 +317,13 @@ namespace Larsen.Tests
             Assert.That(mannequin.Toile.enabled, Is.True, "le nom n'est pas montré après la relance");
 
             mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
-            Assert.That(mannequin.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(DEGATS_D_ESSAI))));
-            Assert.That(mannequin.Toile.enabled, Is.True);
+            Assert.That(mannequin.Ecrit, Is.Empty, "le nom reste écrit après le premier coup qui suit la relance");
+            Assert.That(mannequin.Toile.enabled, Is.False);
         }
 
+        // Sans réglages posés, le mannequin n'écrit rien : ni à la fabrication, ni au premier coup, qu'il compte pourtant.
         [Test]
-        public void SansReglagesPosesLaToileAttendLePremierCoupEtPrendLeReglageDuCoup()
+        public void SansReglagesPosesLeMannequinNEcritRienEtCompteSesCoups()
         {
             var corps = Poser(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
             corps.name = "Mannequin sans réglages";
@@ -344,11 +335,10 @@ namespace Larsen.Tests
             Assert.That(sansReglages.Texte, Is.Null);
 
             Assert.DoesNotThrow(() => sansReglages.Encaisser(reglages, DEGATS_D_ESSAI));
-            Assert.That(sansReglages.Toile, Is.Not.Null, "le premier coup ne fabrique aucune toile");
-            Assert.That(sansReglages.Texte.fontSize, Is.EqualTo(reglages.tailleDuTexteDuMannequin));
-            Assert.That(sansReglages.Ecrit, Is.EqualTo(string.Format(Mannequin.PHRASE_D_UN_COUP, 1, Mathf.RoundToInt(DEGATS_D_ESSAI))));
-            Assert.That(sansReglages.Texte.text, Is.EqualTo(sansReglages.Ecrit));
-            Assert.That(sansReglages.Toile.enabled, Is.True);
+            Assert.That(sansReglages.Toile, Is.Null, "le premier coup fabrique une toile");
+            Assert.That(sansReglages.CoupsRecus, Is.EqualTo(1));
+            Assert.That(sansReglages.DerniersDegats, Is.EqualTo(DEGATS_D_ESSAI));
+            Assert.That(sansReglages.Ecrit, Is.Empty);
         }
 
         [Test]
@@ -358,7 +348,8 @@ namespace Larsen.Tests
             var placer = typeof(Mannequin).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(placer, Is.Not.Null, "Mannequin n'a plus de LateUpdate");
 
-            Assert.DoesNotThrow(() => placer.Invoke(mannequin, null), "le placement lève avant le premier coup");
+            Assert.DoesNotThrow(() => placer.Invoke(mannequin, null), "le placement lève avant la fabrication");
+            mannequin.Fabriquer();
             Assert.DoesNotThrow(() => mannequin.Encaisser(reglages, DEGATS_D_ESSAI));
             var place = mannequin.Texte.rectTransform.anchoredPosition;
             Assert.DoesNotThrow(() => placer.Invoke(mannequin, null), "le placement lève sans caméra");
@@ -377,7 +368,7 @@ namespace Larsen.Tests
             vue.transform.LookAt(mannequin.transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin);
             mannequin.HerosDeLaScene = controle;
 
-            mannequin.Encaisser(reglages, DEGATS_D_ESSAI);
+            mannequin.Fabriquer();
             mannequin.Placer(vue, ECRAN_LARGEUR, ECRAN_HAUTEUR);
             var attendu = PanneauDesCommandes.PointALEcran(vue, ECRAN_LARGEUR, ECRAN_HAUTEUR, mannequin.transform.position + Vector3.up * reglages.hauteurDuTexteDuMannequin);
             var pose = mannequin.Texte.rectTransform.anchoredPosition;
@@ -405,8 +396,6 @@ namespace Larsen.Tests
         const float ARENE_UTILE_M = 8f;
         const float PAS_DE_LA_RECHERCHE_M = 0.5f;
         const float DISTANCE_AU_MANNEQUIN_M = 1.5f;
-        const int COUPS_DE_LA_TRACE_LONGUE = 88;
-        const float DEGATS_DE_LA_TRACE_LONGUE = 60;
 
         ReglagesDeLaSalle reglagesDeLaSalle;
         SalleLivreeEnEssai essai;
@@ -447,7 +436,7 @@ namespace Larsen.Tests
         List<Rect> Interface(int largeur, int hauteur)
         {
             var liste = InterfaceSansLePanneau(largeur, hauteur);
-            if (panneau.Visible) liste.Add(PanneauDesCommandes.Rectangle(essai.Heros.reglages, panneau.Lignes));
+            if (panneau.Visible) liste.Add(PanneauDesCommandes.Rectangle(essai.Heros.reglages, panneau.Rangees));
             foreach (var rectangle in liste)
                 Assert.That(rectangle.width > 0 && rectangle.height > 0, Is.True, "un rectangle de l'interface est vide : " + rectangle);
             return liste;
@@ -569,26 +558,24 @@ namespace Larsen.Tests
             return pas;
         }
 
-        // Écrit le nom, ou le mannequin reçoit `COUPS_DE_LA_TRACE_LONGUE` coups hors du temps : sa trace est la plus longue.
-        void Ecrire(bool traceLongue)
+        // Écrit le nom : le mannequin est remis à zéro coup.
+        void EcrireLeNom()
         {
             essai.Mannequin.Remettre();
-            if (traceLongue)
-                for (int i = 0; i < COUPS_DE_LA_TRACE_LONGUE; i++) essai.Mannequin.Encaisser(essai.Heros.reglages, DEGATS_DE_LA_TRACE_LONGUE, false);
-            Assert.That(essai.Mannequin.Ecrit, Is.EqualTo(traceLongue ? Mannequin.Trace(COUPS_DE_LA_TRACE_LONGUE, DEGATS_DE_LA_TRACE_LONGUE, false) : Mannequin.NOM));
+            Assert.That(essai.Mannequin.Ecrit, Is.EqualTo(Mannequin.NOM));
         }
 
-        // Le texte écrit, sur la marche, à une résolution : les fautes de sa place, et le nombre de pas où l'ancienne pose,
+        // Le nom écrit, sur la marche, à une résolution : les fautes de sa place, et le nombre de pas où l'ancienne pose,
         // au point du monde sans plus, aurait coupé l'interface ou serait sortie de l'écran.
-        (List<string> fautes, int anciennePoseFautive, int pas) ParcourirLaMarche(bool traceLongue, int largeur, int hauteur)
+        (List<string> fautes, int anciennePoseFautive, int pas) ParcourirLaMarche(int largeur, int hauteur)
         {
-            Ecrire(traceLongue);
+            EcrireLeNom();
             var mannequin = essai.Mannequin;
             var fautes = new List<string>();
             int anciennePoseFautive = 0;
             int pas = MarcherJusquAuBordSud(() =>
             {
-                string quoi = (traceLongue ? "la trace" : "le nom") + " à " + largeur + " × " + hauteur + ", le héros en " + essai.Heros.transform.position;
+                string quoi = "le nom à " + largeur + " × " + hauteur + ", le héros en " + essai.Heros.transform.position;
                 // Un point derrière la caméra lève ici : la marche doit toujours le voir.
                 var point = mannequin.transform.position + Vector3.up * mannequin.reglages.hauteurDuTexteDuMannequin;
                 var ecran = PanneauDesCommandes.PointALEcran(essai.Camera, largeur, hauteur, point);
@@ -602,21 +589,18 @@ namespace Larsen.Tests
             return (fautes, anciennePoseFautive, pas);
         }
 
-        // Le héros marche de sa place de départ au cercle puis le long du bord sud ; à chaque pas le rectangle du nom, puis
-        // celui d'une trace longue, reste dans l'écran et ne coupe aucun rectangle de l'interface : le panneau entier quand il
-        // est affiché, son seul rappel quand il est replié.
+        // Le héros marche de sa place de départ au cercle puis le long du bord sud ; à chaque pas le rectangle du nom reste
+        // dans l'écran et ne coupe aucun rectangle de l'interface : le panneau entier quand il est affiché, son seul rappel
+        // quand il est replié.
         void VerifierLaMarche(bool panneauReplie)
         {
             PoserLEssai();
             if (panneauReplie) ReplierLePanneau();
-            foreach (bool traceLongue in new[] { false, true })
+            foreach (var (largeur, hauteur) in RESOLUTIONS)
             {
-                foreach (var (largeur, hauteur) in RESOLUTIONS)
-                {
-                    var (fautes, _, pas) = ParcourirLaMarche(traceLongue, largeur, hauteur);
-                    Assert.That(pas, Is.GreaterThan(3 * 16), "la marche est trop courte pour prouver le placement");
-                    Assert.That(fautes, Is.Empty, string.Join("\n", fautes.Take(8)));
-                }
+                var (fautes, _, pas) = ParcourirLaMarche(largeur, hauteur);
+                Assert.That(pas, Is.GreaterThan(3 * 16), "la marche est trop courte pour prouver le placement");
+                Assert.That(fautes, Is.Empty, string.Join("\n", fautes.Take(8)));
             }
         }
 
@@ -632,24 +616,21 @@ namespace Larsen.Tests
             VerifierLaMarche(panneauReplie: true);
         }
 
-        // La marche montre le défaut : sans la correction, au point du monde, le texte passe sous l'interface (ou sort de
-        // l'écran) à un pas au moins, pour le nom comme pour la trace longue ; sinon la marche ne prouve rien. Le cas du
-        // panneau entier est prouvé à part, par la recherche d'une place (`LeTexteEviteLePanneauAffiche`).
+        // La marche montre le défaut : sans la correction, au point du monde, le nom passe sous l'interface (ou sort de
+        // l'écran) à un pas au moins ; sinon la marche ne prouve rien. Le cas du panneau entier est prouvé à part, par la
+        // recherche d'une place (`LeTexteEviteLePanneauAffiche`).
         [Test]
         public void SansLaCorrectionLeTexteAuPointDuMondePasseSousLInterfaceEnMarchant()
         {
             PoserLEssai();
-            foreach (bool traceLongue in new[] { false, true })
+            int fautifs = 0;
+            foreach (var (largeur, hauteur) in RESOLUTIONS)
             {
-                int fautifs = 0;
-                foreach (var (largeur, hauteur) in RESOLUTIONS)
-                {
-                    var (_, anciennePoseFautive, pas) = ParcourirLaMarche(traceLongue, largeur, hauteur);
-                    TestContext.WriteLine((traceLongue ? "trace" : "nom") + " à " + largeur + " × " + hauteur + " : " + anciennePoseFautive + " pas fautifs sur " + pas);
-                    fautifs += anciennePoseFautive;
-                }
-                Assert.That(fautifs, Is.GreaterThan(0), (traceLongue ? "la trace" : "le nom") + " : l'ancien placement ne coupe jamais l'interface sur la marche : elle ne prouve rien");
+                var (_, anciennePoseFautive, pas) = ParcourirLaMarche(largeur, hauteur);
+                TestContext.WriteLine("nom à " + largeur + " × " + hauteur + " : " + anciennePoseFautive + " pas fautifs sur " + pas);
+                fautifs += anciennePoseFautive;
             }
+            Assert.That(fautifs, Is.GreaterThan(0), "le nom : l'ancien placement ne coupe jamais l'interface sur la marche : elle ne prouve rien");
         }
 
         // Salle en combat, panneau replié : le texte se pose à son point du monde, même là où le panneau entier se trouvait,
@@ -661,7 +642,7 @@ namespace Larsen.Tests
         public void LeNomResteAuPointDuMondeQuandLePanneauEstReplie(int largeur, int hauteur)
         {
             PoserLEssai();
-            Ecrire(false);
+            EcrireLeNom();
             ReplierLePanneau();
             var place = PlaceSousLePanneauSeul(largeur, hauteur);
             Assert.That(place.HasValue, Is.True, "à " + largeur + " × " + hauteur + ", aucune place du héros ne met le nom au point du monde sous le panneau entier : la preuve ne prouve rien");
@@ -688,7 +669,7 @@ namespace Larsen.Tests
         public void LeTexteEviteLePanneauAffiche(int largeur, int hauteur)
         {
             PoserLEssai();
-            Ecrire(false);
+            EcrireLeNom();
             var place = PlaceSousLePanneauSeul(largeur, hauteur);
             Assert.That(place.HasValue, Is.True, "à " + largeur + " × " + hauteur + ", aucune place du héros ne met le nom au point du monde sous le panneau entier : la preuve ne prouve rien");
             essai.Heros.Placer(place.Value);

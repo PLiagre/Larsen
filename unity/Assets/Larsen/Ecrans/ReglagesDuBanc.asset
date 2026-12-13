@@ -407,6 +407,27 @@ MonoBehaviour:
     minimum: 0.6
     maximum: 1
     plafond:
+  - nom: chiffres, durée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: dureeDuChiffre
+    pas: 0.05
+    minimum: 0.2
+    maximum: 1
+    plafond: dureeMaximaleDuChiffre
+  - nom: chiffres, montée
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: monteeDuChiffre
+    pas: 0.1
+    minimum: 0.2
+    maximum: 1.5
+    plafond: monteeMaximaleDuChiffre
+  - nom: chiffres, taille
+    asset: {fileID: 11400000, guid: 73aaabc2b76e4f8e8c816ab43811927b, type: 2}
+    champ: tailleDuChiffre
+    pas: 1
+    minimum: 14
+    maximum: 36
+    plafond: tailleMaximaleDuChiffre
   margeDuBanc: 16
   largeurDuBanc: 340
   rembourrageDuBanc: 10

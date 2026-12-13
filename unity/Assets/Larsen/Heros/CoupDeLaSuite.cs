@@ -6,7 +6,8 @@ namespace Larsen
     // Un coup de la suite de l'attaque, ou le coup de dash, tel que les réglages du héros le déclarent : ses trois durées,
     // sa portée, son demi-angle, ses dégâts, son avancée et sa ligne d'impact, qui porte sa force (un coup repousse, un
     // coup fort projette) ; les éclats qu'il fait partir de chaque cible, et sa traînée de lame : la pointe va d'un angle
-    // et d'un rayon de départ à un angle et un rayon d'arrivée, pendant la fenêtre du coup. Un chiffre à 0 veut dire
+    // et d'un rayon de départ à un angle et un rayon d'arrivée, pendant la fenêtre du coup ; le style du chiffre de ses
+    // dégâts, son échelle et son or, que `ReglagesDuHeros.FautesDesChiffres` déclare s'il manque. Un chiffre à 0 veut dire
     // « non réglé ».
     [Serializable]
     public struct CoupDeLaSuite
@@ -37,6 +38,10 @@ namespace Larsen
         public float rayonDeDepartDeLaLame;
         [Tooltip("m : la distance de la pointe au héros à la fin du coup ; jamais plus que la taille maximale des effets")]
         public float rayonDArriveeDeLaLame;
+        [Tooltip("le chiffre de ses dégâts, en part de la taille d'un chiffre ; jamais plus que l'échelle maximale")]
+        public float echelleDuChiffre;
+        [Tooltip("vrai : le chiffre de ses dégâts prend l'or ; faux : le blanc chaud")]
+        public bool chiffreDore;
 
         // Un demi-tour, en degrés : l'angle de la traînée va de la droite du héros (0) à sa gauche.
         static readonly float DEMI_TOUR = Mathf.PI * Mathf.Rad2Deg;

@@ -28,26 +28,43 @@ namespace Larsen.Tests
             Assert.That(Capture.ScenariosDuGroupe("exemple").Length, Is.EqualTo(noms.Length));
         }
 
-        // Les scénarios des légendes s'enchaînent : la salle attend, puis le mannequin garde la trace d'un coup, puis la salle
-        // est lancée et un ennemi annonce son coup, puis la salle en combat ne laisse que le rappel de la pause. Leurs noms
-        // doivent se trier dans cet ordre.
+        // Les scénarios des légendes s'enchaînent : la salle attend, le panneau entier aux boutons de la manette, puis au clavier,
+        // puis le mannequin frappé d'un coup, puis la salle est lancée et un ennemi annonce son coup, puis la salle en combat,
+        // le panneau replié en une rangée d'icônes dont celle du coup lancé est allumée. Leurs noms doivent se trier dans cet
+        // ordre.
         [Test]
-        public void LeGroupeLegendesJoueLAreneAuDepartPuisLEnnemiAPorteePuisLaSalleEnCombat()
+        public void LeGroupeLegendesJoueLePanneauALaManettePuisAuClavierPuisLEnnemiAPorteePuisLaSalleEnCombat()
         {
             var noms = Capture.ScenariosDuGroupe("legendes").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "arene-au-depart", "arene-au-depart-mannequin", "ennemi-a-portee", "salle-en-combat" }));
+            Assert.That(noms, Is.EqualTo(new[]
+            {
+                "arene-au-depart-a-la-manette", "arene-au-depart-au-clavier", "arene-au-depart-mannequin", "ennemi-a-portee", "salle-en-combat-coup-allume",
+            }));
         }
 
-        // Le nom entier à côté du panneau, puis la trace du coup, puis le nom en combat, le panneau replié : le premier
+        // Les chiffres des dégâts : les trois coups de la suite sur le mannequin, puis le coup reçu par le héros, puis les
+        // pillards de la première salle et leurs zones, puis la pause sur sa ligne des chiffres ; chacun reprend ce que le
+        // précédent a laissé (le mannequin frappé, le héros blessé, la salle lancée).
+        [Test]
+        public void LeGroupeChiffresJoueSesScenariosDansLOrdreOuIlsSEnchainent()
+        {
+            var noms = Capture.ScenariosDuGroupe("chiffres").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
+            Assert.That(noms, Is.EqualTo(new[]
+            {
+                "a-trois-coups-sur-le-mannequin", "b-coup-recu-sur-le-heros", "c-pillards-et-leurs-zones", "d-pause-sur-les-chiffres",
+            }));
+        }
+
+        // Le nom entier à côté du panneau, puis le chiffre du coup, puis le nom en combat, le panneau replié : le premier
         // scénario du groupe pose le héros avant que le second ne frappe, et le troisième remet le nom avant de lancer la salle.
         [Test]
-        public void LeGroupeMannequinMontreLeNomLaTraceEtLeNomEnCombat()
+        public void LeGroupeMannequinMontreLeNomLeChiffreEtLeNomEnCombat()
         {
             var noms = Capture.ScenariosDuGroupe("mannequin").Select(m => m.GetCustomAttribute<ScenarioDeCaptureAttribute>().Nom).ToArray();
-            Assert.That(noms, Is.EqualTo(new[] { "a-nom-a-cote-du-panneau", "b-trace-hors-du-temps", "c-nom-en-combat" }));
+            Assert.That(noms, Is.EqualTo(new[] { "a-nom-a-cote-du-panneau", "b-chiffre-hors-du-temps", "c-nom-en-combat" }));
         }
 
-        // La salle attend, puis le mannequin garde la trace d'un coup, puis elle compte, puis le héros fait passer une entrée
+        // La salle attend, puis le mannequin porte le chiffre d'un coup, puis elle compte, puis le héros fait passer une entrée
         // allumée sous les jauges, puis sa première vague entre, puis sa deuxième, puis sa porte s'ouvre : chacun reprend la
         // salle que le précédent a laissée.
         [Test]

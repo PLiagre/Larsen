@@ -7,14 +7,14 @@ namespace Larsen.Captures
 {
     // Le texte du mannequin, dans le groupe « mannequin » : « a-nom-a-cote-du-panneau » (le héros se tient là où le texte,
     // au point du monde, passerait sous le panneau des commandes : le nom est entier à côté du panneau) puis
-    // « b-trace-hors-du-temps » (le coup qui suit), puis « c-nom-en-combat » (la salle lancée : le panneau est replié sur son
-    // rappel, le héros se tient là où le point du texte passerait sous le panneau entier, et le nom reste à son point, au-dessus
-    // du mannequin, hors de la ligne « Vie »). Chacun échoue si le rectangle du texte sort de la photo ou coupe un rectangle
-    // de l'interface.
+    // « b-chiffre-hors-du-temps » (le coup qui suit : le nom se tait, le chiffre du coup s'écrit), puis « c-nom-en-combat »
+    // (la salle lancée : le panneau est replié en sa rangée d'icônes, le héros se tient là où le point du texte passerait sous le
+    // panneau entier, et le nom reste à son point, au-dessus du mannequin, hors de la ligne « Vie »). Chacun échoue si le
+    // rectangle du texte, ou du chiffre, sort de la photo ou coupe un rectangle de l'interface.
     // Le mannequin après un coup : dans le groupe « legendes » (photo « arene-au-depart-mannequin », jouée juste après
-    // « arene-au-depart »), et dans le groupe « salle » (photo « a-mannequin », que `ScenarioSalle` joue après « a-depart »).
+    // « arene-au-depart-au-clavier »), et dans le groupe « salle » (photo « a-mannequin », que `ScenarioSalle` joue après « a-depart »).
     // Avec la caméra de jeu, qui suit le héros : il s'est avancé à portée du mannequin et l'a frappé d'un vrai coup, hors du
-    // temps. Au-dessus du mannequin, son nom est écrit avant le coup, puis « 1 coup · dernier : 10, hors du temps ».
+    // temps. Au-dessus du mannequin, son nom est écrit avant le coup ; le coup le tait et écrit son chiffre, « 15 ».
     // L'horloge audio est figée au milieu d'un temps : le coup est hors du temps quelle que soit la cadence de la
     // capture. Le temps du jeu est arrêté, et le scénario mène le héros d'un pas fixe par image jusqu'au coup qui
     // touche. Le combo est remis à zéro ensuite, pour les photos qui suivent.
@@ -35,7 +35,7 @@ namespace Larsen.Captures
         // Le temps du morceau où la salle est lancée, sur une horloge figée : avant l'entrée de la première vague.
         const double TEMPS_DU_LANCEMENT = 6.5;
         // De combien de pixels deux rectangles se coupent : en deçà, ils se touchent.
-        const float TOLERANCE_PX = 0.5f;
+        internal const float TOLERANCE_PX = 0.5f;
 
         sealed class SourceAudioFigee : ISourceAudio
         {
@@ -53,7 +53,7 @@ namespace Larsen.Captures
         }
 
         // Le héros s'avance à portée du mannequin et le frappe d'un vrai coup hors du temps ; la caméra le suit à `ecart`.
-        // Échoue si le mannequin n'écrit pas ce coup au-dessus de lui.
+        // Échoue si le mannequin garde son nom, ou si le chiffre de ce coup ne s'écrit pas au-dessus de lui.
         public static IEnumerator Frapper(Camera camera, Vector3 ecart)
         {
             var controle = Retrouver<ControleDuHeros>();
@@ -106,12 +106,30 @@ namespace Larsen.Captures
             float premier = AttaqueDuHeros.DeLaSuite(reglages, 0).degats;
             if (!Mathf.Approximately(mannequin.DerniersDegats, premier))
                 throw new InvalidOperationException("le coup hors du temps vaut " + mannequin.DerniersDegats + " au lieu de " + premier + ", le premier coup de la suite : il a été jugé sur le temps");
-            string attendu = Mannequin.Trace(1, premier, false);
-            if (mannequin.Ecrit != attendu || mannequin.Texte == null || mannequin.Texte.text != attendu)
-                throw new InvalidOperationException("le mannequin n'écrit pas « " + attendu + " » : « " + mannequin.Ecrit + " »");
-            if (mannequin.Toile == null || !mannequin.Toile.enabled) throw new InvalidOperationException("la toile du mannequin est cachée");
-            VerifierLeTexte(camera, mannequin, controle, horloge, Retrouver<PanneauDesCommandes>());
+            if (mannequin.Ecrit.Length > 0 || (mannequin.Toile != null && mannequin.Toile.enabled))
+                throw new InvalidOperationException("le mannequin touché écrit encore : « " + mannequin.Ecrit + " »");
+            VerifierLeChiffre(camera, controle, horloge, Retrouver<PanneauDesCommandes>(), ChiffresALEcran.TexteDUnCoupPorte(premier));
             combo.Remettre();
+        }
+
+        // Le dernier chiffre des dégâts du héros dit `attendu`, et se pose sur l'écran de la photo : dans l'écran, hors de
+        // chaque rectangle de l'interface.
+        static void VerifierLeChiffre(Camera camera, ControleDuHeros controle, HorlogeDuMorceau horloge, PanneauDesCommandes panneau, string attendu)
+        {
+            var chiffres = controle.ChiffresFabriques;
+            if (chiffres == null || chiffres.Chiffres.Vivants.Count == 0) throw new InvalidOperationException("le coup n'écrit aucun chiffre");
+            var vivants = chiffres.Chiffres.Vivants;
+            var chiffre = vivants[vivants.Count - 1];
+            if (chiffre.texte != attendu) throw new InvalidOperationException("le chiffre dit « " + chiffre.texte + " » au lieu de « " + attendu + " »");
+            chiffres.Placer(camera, Capture.LARGEUR, Capture.HAUTEUR);
+            if (!chiffre.Montre) throw new InvalidOperationException("le chiffre « " + chiffre.texte + " » ne trouve aucune place libre");
+            var rect = chiffre.Rectangle;
+            var fautes = new List<string>();
+            if (rect.xMin < -TOLERANCE_PX || rect.yMin < -TOLERANCE_PX || rect.xMax > Capture.LARGEUR + TOLERANCE_PX || rect.yMax > Capture.HAUTEUR + TOLERANCE_PX)
+                fautes.Add("le chiffre " + rect + " sort de l'écran de " + Capture.LARGEUR + " × " + Capture.HAUTEUR);
+            foreach (var rectangle in Interface(controle, horloge, panneau))
+                if (Recouvrement(rect, rectangle) > TOLERANCE_PX) fautes.Add("le chiffre " + rect + " coupe " + rectangle);
+            if (fautes.Count > 0) throw new InvalidOperationException("le chiffre « " + chiffre.texte + " » est mal posé :\n" + string.Join("\n", fautes));
         }
 
         // Le texte du mannequin posé sur l'écran de la photo : son rectangle est dans l'écran et ne coupe aucun rectangle de
@@ -133,7 +151,7 @@ namespace Larsen.Captures
         }
 
         // Les rectangles de l'interface sur l'écran de la photo, chacun de la fonction de son écran : les deux jauges, la
-        // rangée du combo (si le morceau a ses couches), le bandeau et le rappel de la pause, plus le panneau entier quand il
+        // rangée du combo (si le morceau a ses couches), le bandeau et la rangée repliée du panneau, plus le panneau entier quand il
         // se montre.
         static List<Rect> Interface(ControleDuHeros controle, HorlogeDuMorceau horloge, PanneauDesCommandes panneau)
         {
@@ -151,7 +169,7 @@ namespace Larsen.Captures
         }
 
         // De combien de pixels `a` et `b` se recouvrent, au plus sur un axe ; zéro s'ils ne se recouvrent pas ou se touchent.
-        static float Recouvrement(Rect a, Rect b)
+        internal static float Recouvrement(Rect a, Rect b)
         {
             float largeur = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
             float hauteur = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
@@ -199,7 +217,7 @@ namespace Larsen.Captures
                 throw new InvalidOperationException("le texte du mannequin est resté au point du monde, sous le panneau");
         }
 
-        // La salle est lancée, le panneau des commandes replié : il ne laisse que son rappel. Le héros se tient là où le
+        // La salle est lancée, le panneau des commandes replié : il ne laisse que sa rangée d'icônes. Le héros se tient là où le
         // texte du mannequin, au point du monde, passerait sous le panneau entier : le nom reste à son point, au-dessus du
         // mannequin, et ne monte ni sur la ligne « Vie » ni sur aucun autre rectangle de l'interface.
         [ScenarioDeCapture("mannequin", "c-nom-en-combat")]
@@ -233,7 +251,7 @@ namespace Larsen.Captures
                 yield return null;
             if (salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("le héros dans le cercle ne lance pas la salle : " + salle.Etat);
             if (panneau.Visible) throw new InvalidOperationException("le panneau des commandes reste entier pendant le combat");
-            if (!panneau.RappelVisible) throw new InvalidOperationException("le rappel de la pause ne se voit pas pendant le combat");
+            if (!panneau.RappelVisible) throw new InvalidOperationException("la rangée repliée du panneau ne se voit pas pendant le combat");
 
             var meilleur = ChercherLaPlaceSousLePanneau(camera, controle, mannequin, panneau, salle, ecart, true);
             if (!meilleur.HasValue) throw new InvalidOperationException("aucune place du héros ne met le texte du mannequin sous le panneau entier, hors des autres rectangles : la photo ne montrerait pas le cas");
@@ -244,7 +262,7 @@ namespace Larsen.Captures
                 yield return null;
 
             if (salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("la salle ne combat plus : " + salle.Etat);
-            if (panneau.Visible || !panneau.RappelVisible) throw new InvalidOperationException("le panneau n'est pas replié sur son rappel");
+            if (panneau.Visible || !panneau.RappelVisible) throw new InvalidOperationException("le panneau n'est pas replié en sa rangée d'icônes");
             if (mannequin.Ecrit != Mannequin.NOM) throw new InvalidOperationException("le mannequin ne porte plus son nom : « " + mannequin.Ecrit + " »");
             VerifierLeTexte(camera, mannequin, controle, horloge, panneau);
             var texte = mannequin.RectangleDuTexte.Value;
@@ -300,10 +318,10 @@ namespace Larsen.Captures
             return meilleur;
         }
 
-        // Le héros frappe le mannequin d'un vrai coup hors du temps : « 1 coup · dernier : 10, hors du temps » est entier
-        // à côté du panneau, ou ailleurs que sous un rectangle de l'interface.
-        [ScenarioDeCapture("mannequin", "b-trace-hors-du-temps")]
-        static IEnumerator TraceHorsDuTemps(Camera camera)
+        // Le héros frappe le mannequin d'un vrai coup hors du temps : le nom se tait, et le chiffre du coup, « 15 », s'écrit
+        // au-dessus de lui, hors de tout rectangle de l'interface.
+        [ScenarioDeCapture("mannequin", "b-chiffre-hors-du-temps")]
+        static IEnumerator ChiffreHorsDuTemps(Camera camera)
         {
             var ecart = camera.transform.position - Retrouver<ControleDuHeros>().transform.position;
             var coup = Frapper(camera, ecart);

@@ -4,13 +4,15 @@ using UnityEngine;
 
 namespace Larsen
 {
-    // Ce que le joueur règle du temps : la demi-fenêtre du jugement et le décalage de son matériel, en millisecondes, et
-    // le battement au sol, caché ou affiché. Leurs valeurs de départ, leurs bornes et leurs crans viennent de
-    // `ReglagesDuTemps` ; le battement est caché au départ. Une valeur réglée est toujours ramenée dans ses bornes, et la
-    // fenêtre sur un cran : un fichier abîmé ou une main qui insiste ne sortent jamais de ce que les réglages permettent.
+    // Ce que le joueur règle du temps et de l'écran : la demi-fenêtre du jugement et le décalage de son matériel, en
+    // millisecondes, le battement au sol, caché ou affiché, et les chiffres des dégâts, affichés ou cachés. Les valeurs de
+    // départ, les bornes et les crans viennent de `ReglagesDuTemps` ; le battement est caché au départ, les chiffres
+    // affichés. Une valeur réglée est toujours ramenée dans ses bornes, et la fenêtre sur un cran : un fichier abîmé ou
+    // une main qui insiste ne sortent jamais de ce que les réglages permettent.
     // Elles s'enregistrent en JSON à `Chemin` ; sans chemin, elles ne s'enregistrent pas. Un fichier écrit avant que le
-    // battement s'y enregistre n'a pas sa clé : il se lit, et le battement y vaut « caché », la valeur que JsonUtility
-    // donne à un booléen absent.
+    // battement ou les chiffres s'y enregistrent n'a pas leur clé : il se lit, et chacun y vaut faux, la valeur que
+    // JsonUtility donne à un booléen absent. Le battement y est donc caché ; les chiffres s'enregistrent par leur
+    // contraire (`chiffresCaches`), pour qu'un fichier sans la clé les garde affichés.
     public sealed class PreferencesDuTemps
     {
         const string NOM_DU_FICHIER = "temps.json";
@@ -21,6 +23,7 @@ namespace Larsen
             public float demiFenetre;
             public float decalage;
             public bool battementAuSol;
+            public bool chiffresCaches;
         }
 
         readonly ReglagesDuTemps reglages;
@@ -30,6 +33,8 @@ namespace Larsen
         public float DecalageMs { get; private set; }
         // Vrai quand l'anneau du temps bat au sol sur chaque temps ; faux, il ne se montre qu'à l'éclat d'un geste juste.
         public bool BattementAuSol { get; set; }
+        // Vrai quand les dégâts portés et reçus s'écrivent en chiffres à l'écran ; faux, aucun chiffre n'est fabriqué.
+        public bool ChiffresAffiches { get; set; } = true;
         // Vrai quand `Lire` a trouvé le fichier et l'a lu ; faux sans chemin, sans fichier, ou quand il est vide ou abîmé :
         // un fichier qui ne se lit pas compte comme un fichier absent.
         public bool FichierLu { get; private set; }
@@ -58,6 +63,7 @@ namespace Larsen
                 preferences.ReglerLaFenetre(lu.demiFenetre);
                 preferences.ReglerLeDecalage(lu.decalage);
                 preferences.BattementAuSol = lu.battementAuSol;
+                preferences.ChiffresAffiches = !lu.chiffresCaches;
                 preferences.FichierLu = true;
             }
             catch (Exception e)
@@ -101,7 +107,7 @@ namespace Larsen
             if (Chemin == null) return;
             string dossier = Path.GetDirectoryName(Chemin);
             if (!string.IsNullOrEmpty(dossier)) Directory.CreateDirectory(dossier);
-            File.WriteAllText(Chemin, JsonUtility.ToJson(new Fichier { demiFenetre = DemiFenetreMs, decalage = DecalageMs, battementAuSol = BattementAuSol }));
+            File.WriteAllText(Chemin, JsonUtility.ToJson(new Fichier { demiFenetre = DemiFenetreMs, decalage = DecalageMs, battementAuSol = BattementAuSol, chiffresCaches = !ChiffresAffiches }));
         }
     }
 }
