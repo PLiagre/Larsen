@@ -1519,9 +1519,10 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   (`ReglagesDuButin`, une par emplacement) : la hauteur du panneau ne dépend pas
   de ce que le héros porte. Il se refait à chaque ouverture. Sans équipement
   relié à la pause, il n'y a ni texte ni rangées.
-- **Sept lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
+- **Huit lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
   qui s'ouvre sur Retard du son : « Le premier lancement », plus bas), Tolérance du geste,
-  Retard du son, Battement au sol, Commandes et règles, Répertoire, Quitter le jeu.
+  Retard du son, Battement au sol, Chiffres des dégâts, Commandes et règles, Répertoire,
+  Quitter le jeu.
   Monter et descendre font le tour.
 - **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
   ouvre sa page à la place du panneau des lignes : à gauche, chaque ligne du
@@ -1613,6 +1614,15 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   ligne, comme ailleurs. Il est caché au départ. Chaque changement s'enregistre
   dans `temps.json` ; l'anneau le lit à l'image suivante. Un fichier sans cette
   clé (écrit avant elle) se lit, compte comme lu et vaut « caché ».
+- **Les chiffres des dégâts.** La ligne vient juste sous « Battement au sol ». Elle
+  se nomme « Chiffres des dégâts : affichés » ou « Chiffres des dégâts : cachés »,
+  sans phrase dessous, et se comporte comme le battement : elle a ses ◄ ► (gauche
+  cache les chiffres, droite les affiche), la flèche du bout atteint prend
+  `couleurDeLaFlecheEteinte`, valider ou un clic sur la ligne la bascule, la
+  molette ne la change pas. Elle est affichée au départ. Chaque changement
+  s'enregistre dans `temps.json` sous la clé `chiffresCaches` (« Les chiffres des
+  dégâts »). Cachés, aucun chiffre n'est fabriqué ni écrit, et ceux qui vivent
+  s'effacent.
 - **Le témoin du temps** montre le temps à l'image : un disque sur la ligne du
   retard, qui bat comme le battement affiché de l'anneau (`amplitudeDuBattement`,
   `dureeDuBattement`),
@@ -1757,7 +1767,8 @@ revoir manette en main.
 | hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
 
 **À revoir à la démo** : l'écart entre deux lignes est passé de 18 à 10, puis à 4 unités
-pour que la pause à sept lignes tienne dans la toile de 1080 unités, équipement relié ;
+pour que la pause tienne dans la toile de 1080 unités, équipement relié (elle y tient
+encore à huit lignes, « Chiffres des dégâts » comprise) ;
 il resserre aussi les lignes de l'écran de mort et de l'écran de fin. Les rangées des
 phrases ne peuvent pas servir de levier : la phrase du retard remplit ses cinq rangées au
 repos. « Battement au sol » est placée juste sous « Retard du son », avec les autres
@@ -1830,9 +1841,10 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
     description qui suit une liaison changée ;
-  - `EcranDuTempsTests` : les sept lignes (« Battement au sol » entre « Retard du
-    son » et « Commandes et règles », « Répertoire » juste avant « Quitter le
-    jeu » et juste après « Commandes et règles », le tour dans les deux sens),
+  - `EcranDuTempsTests` : les huit lignes (« Battement au sol » entre « Retard du
+    son » et « Chiffres des dégâts », celle-ci juste avant « Commandes et règles »,
+    « Répertoire » juste avant « Quitter le jeu » et juste après « Commandes et
+    règles », le tour dans les deux sens),
     la tolérance dans ses bornes, la
     molette et ◄ ►, le clic, le calibrage, quitter et sa confirmation, les
     phrases, la ligne des touches, le panneau opaque qui couvre le texte aux
@@ -1847,7 +1859,11 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     la pause ni changer de ligne, un clic sur ► ou ◄ le règle et choisit la
     ligne, un clic sur la ligne le bascule, la molette ne le change pas (elle
     change la tolérance et en choisit la ligne), et gauche et droite hors d'une
-    ligne de réglage ne le changent pas ; le pointeur qui
+    ligne de réglage ne le changent pas ; la ligne des chiffres des dégâts, sur le
+    même modèle : « affichés » au départ et dit dans son nom, sans phrase, gauche
+    les cache et droite les affiche et chaque état est relu du fichier, valider
+    les bascule sans fermer la pause, un clic sur ◄, ► ou la ligne les règle, la
+    flèche du bout est éteinte, la molette ne les change pas ; le pointeur qui
     bouge sur une ligne la choisit, valider agit sur elle seule, un pointeur
     immobile ne choisit rien, une mesure en cours survit au pointeur qui passe
     sur une autre ligne, une seule ligne désignée ; la phrase du combat
@@ -2042,7 +2058,7 @@ Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   la mort et la fin tiennent dans l'écran, lignes comprises, et aussi avec la
   rangée des objets gardés au pire (trois objets aux noms les plus longs, chacun
   sur sa ligne, le répertoire et la ligne des touches du choix), et la pause
-  aussi, panneau (ses sept lignes) et page des commandes, avec et sans l'équipement
+  aussi, panneau (ses huit lignes) et page des commandes, avec et sans l'équipement
   (la page du répertoire a sa preuve dans `PageDuRepertoireTests`). Une carte posée sur la Vie,
   une liste vide, une rangée sur un panneau trop étroit, un cadre hors du choix
   et un nom trop long sont vus.
@@ -6683,8 +6699,9 @@ héros, jamais posée dans la scène ; elle passe sous la pause et ne reçoit au
 entrée. Le héros relevé efface ses chiffres.
 
 **Le réglage de la pause.** « Chiffres des dégâts » (affichés au départ, « Le
-jugement du temps ») : cachés, aucun chiffre n'est fabriqué, et ceux qui vivent
-s'effacent à l'image suivante.
+jugement du temps ») : ◄ les cache, ► les affiche, valider les bascule, et le choix
+s'enregistre dans `temps.json` sous `chiffresCaches`. Cachés, aucun chiffre n'est
+fabriqué, et ceux qui vivent s'effacent à l'image suivante.
 
 Les chiffres vivent dans `ReglagesDuHeros.asset`, sous l'en-tête « Les chiffres
 des dégâts » (leur tableau est celui des réglages du héros, avec leurs plafonds),
@@ -6715,7 +6732,11 @@ et le banc de réglage en montre trois : la durée, la montée, la taille.
     plus proche à 80 pixels au plus, ou aucune ;
   - cachés dans les préférences, aucun chiffre n'est fabriqué, et ceux qui vivent
     s'effacent ; la toile, fabriquée au premier chiffre, sous la pause, sans
-    entrée ; un chiffre libre s'écrit au point projeté au-dessus de la tête.
+    entrée ; un chiffre libre s'écrit au point projeté au-dessus de la tête ;
+  - cachés par la ligne « Chiffres des dégâts » de la pause elle-même (et non en
+    écrivant la préférence), ni le coup porté sur le mannequin ni le coup reçu ne
+    fabriquent de chiffre ; la même ligne remise sur « affichés », le même coup en
+    fabrique (la preuve sait échouer).
 - `MannequinTests` : le nom avant le premier coup, tu au premier coup, rien
   au-delà ; ce que le mannequin retient de chaque coup et la charge de l'ultime
   lisent le même jugement ; son chiffre dit les dégâts reçus.

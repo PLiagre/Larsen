@@ -14,10 +14,11 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // La pause : sept lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
+    // La pause : huit lignes qu'on parcourt en boucle, la tolérance qui ne sort pas de ses bornes et avance d'un cran
     // par pression, par la molette ou par ◄ ►, le calibrage qui règle le décalage sur les tapes lues à l'horloge audio,
-    // un calibrage interrompu qui ne change rien, le battement au sol qui se cache ou s'affiche par ◄ ►, par la
-    // validation ou par un clic, dit son état dans son nom, s'enregistre et ne suit pas la molette,
+    // un calibrage interrompu qui ne change rien, le battement au sol et les chiffres des dégâts qui se cachent ou
+    // s'affichent par ◄ ►, par la validation ou par un clic, disent leur état dans leur nom, s'enregistrent et ne
+    // suivent pas la molette,
     // quitter qui demande une seconde validation, un clic qui choisit et
     // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
     // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » : les lignes du panneau des
@@ -170,15 +171,15 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void MonterEtDescendreFontLeTourDesSeptLignes()
+        public void MonterEtDescendreFontLeTourDesHuitLignes()
         {
             ecran.Ouvrir();
             var attendues = new[]
             {
-                LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.BattementAuSol, LigneDeLEcran.CommandesEtRegles,
-                LigneDeLEcran.Repertoire, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre
+                LigneDeLEcran.Tolerance, LigneDeLEcran.RetardDuSon, LigneDeLEcran.BattementAuSol, LigneDeLEcran.ChiffresDesDegats,
+                LigneDeLEcran.CommandesEtRegles, LigneDeLEcran.Repertoire, LigneDeLEcran.Quitter, LigneDeLEcran.Reprendre
             };
-            Assert.That(Enum.GetValues(typeof(LigneDeLEcran)).Length, Is.EqualTo(attendues.Length), "la pause n'a pas sept lignes");
+            Assert.That(Enum.GetValues(typeof(LigneDeLEcran)).Length, Is.EqualTo(attendues.Length), "la pause n'a pas huit lignes");
             foreach (var attendue in attendues)
             {
                 ecran.Descendre();
@@ -193,7 +194,10 @@ namespace Larsen.Tests
             Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.CommandesEtRegles), "« Commandes et règles » n'est pas juste avant « Répertoire »");
             Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.CommandesEtRegles).text, Does.Contain("Commandes et règles"));
             ecran.Monter();
-            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol), "« Battement au sol » n'est pas juste avant « Commandes et règles »");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.ChiffresDesDegats), "« Chiffres des dégâts » n'est pas juste avant « Commandes et règles »");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.ChiffresDesDegats).text, Does.Contain("Chiffres des dégâts"));
+            ecran.Monter();
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.BattementAuSol), "« Battement au sol » n'est pas juste avant « Chiffres des dégâts »");
             Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.BattementAuSol).text, Does.Contain("Battement au sol"));
             ecran.Monter();
             Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.RetardDuSon), "« Retard du son » n'est pas juste avant « Battement au sol »");
@@ -240,6 +244,7 @@ namespace Larsen.Tests
             Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(depart));
             Assert.That(Preferences.DecalageMs, Is.EqualTo(retard));
             Assert.That(Preferences.BattementAuSol, Is.False, "gauche et droite hors d'une ligne de réglage ont affiché le battement au sol");
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "gauche et droite hors d'une ligne de réglage ont changé les chiffres des dégâts");
             Assert.That(ecran.Ligne, Is.EqualTo(ligne));
             Assert.That(File.Exists(chemin), Is.False, "rien n'a changé : rien ne s'enregistre");
         }
@@ -361,6 +366,127 @@ namespace Larsen.Tests
             Assert.That(Preferences.BattementAuSol, Is.False, "la molette a affiché le battement au sol");
             Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(depart + temps.pasDeLaFenetre).Within(TOLERANCE_MS), "la molette sur le battement ne change pas la tolérance d'un cran");
             Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Tolerance), "la molette sur le battement ne choisit pas la ligne de la tolérance");
+        }
+
+        // ------------------------------- les chiffres des dégâts
+
+        [Test]
+        public void LesChiffresDesDegatsSontAffichesAuDepartEtLeDisentDansLeurNom()
+        {
+            ecran.Ouvrir();
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "les chiffres des dégâts ne sont pas affichés au départ");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.ChiffresDesDegats).text, Is.EqualTo("Chiffres des dégâts : affichés"),
+                "la ligne ne dit pas que les chiffres sont affichés");
+            Assert.That(EcranDuTemps.CHIFFRES_AFFICHES, Is.EqualTo("affichés"));
+            Assert.That(EcranDuTemps.CHIFFRES_CACHES, Is.EqualTo("cachés"));
+            Assert.That(ecran.PhraseDeLaLigne(LigneDeLEcran.ChiffresDesDegats), Is.Null, "les chiffres des dégâts portent une phrase : le joueur les découvre en jouant");
+            Assert.That(File.Exists(chemin), Is.False, "ouvrir la pause a enregistré un fichier");
+        }
+
+        [Test]
+        public void GaucheCacheDroiteAfficheLesChiffresEtChaqueChangementSEnregistre()
+        {
+            AllerA(LigneDeLEcran.ChiffresDesDegats);
+            float fenetre = Preferences.DemiFenetreMs;
+            float retard = Preferences.DecalageMs;
+            bool battement = Preferences.BattementAuSol;
+
+            ecran.Gauche();
+            Assert.That(Preferences.ChiffresAffiches, Is.False, "gauche ne cache pas les chiffres des dégâts");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.ChiffresDesDegats).text, Does.Contain("Chiffres des dégâts : cachés"), "la ligne ne dit pas que les chiffres sont cachés");
+            Assert.That(File.Exists(chemin), Is.True, "les chiffres cachés ne sont pas enregistrés");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.False, "le fichier ne garde pas les chiffres cachés");
+
+            ecran.Gauche();
+            Assert.That(Preferences.ChiffresAffiches, Is.False, "gauche une seconde fois affiche les chiffres des dégâts");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.False);
+
+            ecran.Droite();
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "droite n'affiche pas les chiffres des dégâts");
+            Assert.That(ecran.NomDeLaLigne(LigneDeLEcran.ChiffresDesDegats).text, Does.Contain("Chiffres des dégâts : affichés"));
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.True, "le fichier ne garde pas les chiffres affichés");
+
+            ecran.Droite();
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "droite une seconde fois cache les chiffres des dégâts");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.True);
+
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(fenetre), "régler les chiffres a changé la tolérance");
+            Assert.That(Preferences.DecalageMs, Is.EqualTo(retard), "régler les chiffres a changé le retard");
+            Assert.That(Preferences.BattementAuSol, Is.EqualTo(battement), "régler les chiffres a changé le battement au sol");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.ChiffresDesDegats));
+        }
+
+        [Test]
+        public void ValiderBasculeLesChiffresDesDegats()
+        {
+            AllerA(LigneDeLEcran.ChiffresDesDegats);
+            ecran.Valider();
+            Assert.That(Preferences.ChiffresAffiches, Is.False, "valider ne cache pas les chiffres affichés");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.False, "le fichier ne garde pas les chiffres cachés par la validation");
+            ecran.Valider();
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "valider n'affiche pas les chiffres cachés");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.True, "le fichier ne garde pas les chiffres affichés par la validation");
+            Assert.That(ecran.Ouvert, Is.True, "valider sur les chiffres des dégâts ferme la pause");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.ChiffresDesDegats), "valider sur les chiffres des dégâts change de ligne");
+        }
+
+        [Test]
+        public void LesFlechesDesChiffresSEteignentASonBout()
+        {
+            Assert.That(temps.couleurDeLaFlecheEteinte, Is.Not.EqualTo(temps.couleurDuChoix), "la flèche éteinte a la couleur de la flèche allumée");
+            AllerA(LigneDeLEcran.ChiffresDesDegats);
+            var gauche = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.ChiffresDesDegats);
+            var droite = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.ChiffresDesDegats);
+            Assert.That(gauche, Is.Not.Null, "la ligne des chiffres n'a pas de flèche ◄");
+            Assert.That(droite, Is.Not.Null, "la ligne des chiffres n'a pas de flèche ►");
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDuChoix), "affichés, ◄ est éteinte");
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "affichés, ► reste allumée");
+            ecran.Gauche();
+            Assert.That(gauche.color, Is.EqualTo(temps.couleurDeLaFlecheEteinte), "cachés, ◄ reste allumée");
+            Assert.That(droite.color, Is.EqualTo(temps.couleurDuChoix), "cachés, ► est éteinte");
+        }
+
+        [Test]
+        public void UnClicSurLesFlechesOuSurLaLigneDesChiffresLeRegle()
+        {
+            ecran.Ouvrir();
+            var gauche = ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.ChiffresDesDegats);
+            var droite = ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.ChiffresDesDegats);
+            var ligne = ecran.RectDeLaLigne(LigneDeLEcran.ChiffresDesDegats);
+            Assert.That(gauche, Is.Not.Null, "la ligne des chiffres n'a pas de flèche ◄");
+            Assert.That(droite, Is.Not.Null, "la ligne des chiffres n'a pas de flèche ►");
+            Assert.That(gauche.text, Is.EqualTo("◄"));
+            Assert.That(droite.text, Is.EqualTo("►"));
+            // Le centre de la ligne n'est sur aucune flèche : un clic au centre valide la ligne, il ne règle pas.
+            Assert.That(RectTransformUtility.RectangleContainsScreenPoint(gauche.rectTransform, Centre(ligne), null), Is.False, "le centre de la ligne est sur ◄");
+            Assert.That(RectTransformUtility.RectangleContainsScreenPoint(droite.rectTransform, Centre(ligne), null), Is.False, "le centre de la ligne est sur ►");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Reprendre));
+
+            Cliquer(gauche.rectTransform);
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.ChiffresDesDegats), "le clic sur ◄ ne choisit pas la ligne des chiffres");
+            Assert.That(Preferences.ChiffresAffiches, Is.False, "le clic sur ◄ ne cache pas les chiffres");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.False, "le clic sur ◄ n'enregistre pas les chiffres cachés");
+
+            Cliquer(droite.rectTransform);
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "le clic sur ► n'affiche pas les chiffres");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.True, "le clic sur ► n'enregistre pas les chiffres affichés");
+
+            Cliquer(ligne);
+            Assert.That(Preferences.ChiffresAffiches, Is.False, "un clic sur la ligne ne cache pas les chiffres affichés");
+            Assert.That(ecran.Ouvert, Is.True, "un clic sur la ligne des chiffres ferme la pause");
+            Cliquer(ligne);
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "un second clic sur la ligne n'affiche pas les chiffres cachés");
+        }
+
+        [Test]
+        public void LaMoletteNeChangePasLesChiffresDesDegats()
+        {
+            AllerA(LigneDeLEcran.ChiffresDesDegats);
+            float depart = Preferences.DemiFenetreMs;
+            ecran.Tourner(-1);
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "la molette a caché les chiffres des dégâts");
+            Assert.That(Preferences.DemiFenetreMs, Is.EqualTo(depart - temps.pasDeLaFenetre).Within(TOLERANCE_MS), "la molette sur les chiffres ne change pas la tolérance d'un cran");
+            Assert.That(ecran.Ligne, Is.EqualTo(LigneDeLEcran.Tolerance), "la molette sur les chiffres ne choisit pas la ligne de la tolérance");
         }
 
         // ------------------------------- le retard du son, réglé à la main
@@ -1061,7 +1187,7 @@ namespace Larsen.Tests
             {
                 ecran.RectDeLaLigne(LigneDeLEcran.Reprendre), ecran.RectDeLaLigne(LigneDeLEcran.Tolerance),
                 ecran.RectDeLaLigne(LigneDeLEcran.RetardDuSon), ecran.RectDeLaLigne(LigneDeLEcran.BattementAuSol),
-                ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles),
+                ecran.RectDeLaLigne(LigneDeLEcran.ChiffresDesDegats), ecran.RectDeLaLigne(LigneDeLEcran.CommandesEtRegles),
                 ecran.RectDeLaLigne(LigneDeLEcran.Repertoire), ecran.RectDeLaLigne(LigneDeLEcran.Quitter),
                 ecran.FlecheGauche, ecran.FlecheDroite,
                 ecran.FlecheGaucheDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform, ecran.FlecheDroiteDeLaLigne(LigneDeLEcran.RetardDuSon).rectTransform,
@@ -1644,6 +1770,10 @@ namespace Larsen.Tests
             Assert.That(battement.text, Does.Contain(EcranDuTemps.BATTEMENT_AFFICHE), "le battement au sol n'est pas affiché : le contrôle mesure le mauvais nom");
             Assert.That(battement.preferredWidth, Is.LessThanOrEqualTo(battement.rectTransform.rect.width - 2 * temps.largeurDesFleches),
                 "le nom du battement passe sous ses flèches");
+            var chiffres = ecran.NomDeLaLigne(LigneDeLEcran.ChiffresDesDegats);
+            Assert.That(chiffres.text, Does.Contain(EcranDuTemps.CHIFFRES_AFFICHES), "les chiffres des dégâts ne sont pas affichés : le contrôle mesure le mauvais nom");
+            Assert.That(chiffres.preferredWidth, Is.LessThanOrEqualTo(chiffres.rectTransform.rect.width - 2 * temps.largeurDesFleches),
+                "le nom des chiffres des dégâts passe sous ses flèches");
         }
 
         // ------------------------------- le combat suspendu

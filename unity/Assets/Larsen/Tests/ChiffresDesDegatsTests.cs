@@ -369,6 +369,41 @@ namespace Larsen.Tests
             Assert.That(controle.ChiffresFabriques, Is.Not.Null, "chiffres affichés, rien n'est fabriqué : la preuve ne sait pas échouer");
         }
 
+        // Le réglage se fait par la pause elle-même, pas en écrivant la préférence : la ligne de l'écran du temps cache les
+        // chiffres, puis un coup porté et un coup reçu n'en fabriquent aucun ; rouvrir la ligne les affiche et le même
+        // coup en fabrique.
+        [Test]
+        public void LaLigneDeLaPauseCacheLesChiffresDuHeros()
+        {
+            var ecran = Garder(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
+            ecran.horloge = horloge;
+            ecran.heros = controle;
+            ecran.Ouvrir();
+            ecran.Choisir(LigneDeLEcran.ChiffresDesDegats);
+            Assert.That(preferences.ChiffresAffiches, Is.True, "les chiffres sont cachés au départ : la preuve ne porte sur rien");
+            ecran.Gauche();
+            Assert.That(preferences.ChiffresAffiches, Is.False, "la ligne de la pause ne cache pas les chiffres");
+            Assert.That(controle.ChiffresAffiches, Is.False, "le héros ne lit pas le réglage de la pause");
+            ecran.Fermer();
+
+            var cible = PoserLaCible(true);
+            PoserLHorloge(false);
+            int portes = controle.CoupsPortes;
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vers(cible)), Is.True);
+            for (int pas = 0; pas < PAS_MAX && controle.CoupsPortes == portes; pas++) controle.Avancer(PasDuCoup);
+            Assert.That(controle.CoupsPortes, Is.EqualTo(portes + 1), "le coup ne touche pas : la preuve ne porte sur rien");
+            controle.Recevoir(pillard.degatsDuCoup);
+            Assert.That(controle.ChiffresFabriques, Is.Null, "chiffres cachés par la pause, un chiffre est fabriqué");
+
+            // Rouge : la même ligne les affiche, et le même coup reçu en fabrique.
+            ecran.Ouvrir();
+            ecran.Choisir(LigneDeLEcran.ChiffresDesDegats);
+            ecran.Droite();
+            ecran.Fermer();
+            controle.Recevoir(pillard.degatsDuCoup);
+            Assert.That(controle.ChiffresFabriques, Is.Not.Null, "chiffres affichés par la pause, rien n'est fabriqué : la preuve ne sait pas échouer");
+        }
+
         // Des chiffres vivants s'effacent à la pose qui suit le réglage qui les cache.
         [Test]
         public void CacherLesChiffresEffaceCeuxQuiVivent()

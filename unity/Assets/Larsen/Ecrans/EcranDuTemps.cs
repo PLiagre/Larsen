@@ -8,11 +8,12 @@ using Object = UnityEngine.Object;
 
 namespace Larsen
 {
-    // Les sept lignes de la pause, de haut en bas.
-    public enum LigneDeLEcran { Reprendre, Tolerance, RetardDuSon, BattementAuSol, CommandesEtRegles, Repertoire, Quitter }
+    // Les huit lignes de la pause, de haut en bas.
+    public enum LigneDeLEcran { Reprendre, Tolerance, RetardDuSon, BattementAuSol, ChiffresDesDegats, CommandesEtRegles, Repertoire, Quitter }
 
     // La pause : reprendre, régler la tolérance du geste, régler ou mesurer le retard du son, cacher ou afficher le
-    // battement au sol, relire les commandes et les règles, relire le répertoire, quitter le jeu. Sur une toile posée
+    // battement au sol, cacher ou afficher les chiffres des dégâts, relire les commandes et les règles, relire le
+    // répertoire, quitter le jeu. Sur une toile posée
     // par-dessus toutes les autres et fabriquée par script, à la première demande.
     //   - Elle s'ouvre et se ferme par ses entrées (`EntreesDuTemps`). Ouverte, elle coupe les entrées du héros, qui
     //     s'arrête, et suspend le combat autour de lui (`SuspendreLeCombat`) : aucun ennemi ne marche ni ne frappe. Elle
@@ -39,12 +40,16 @@ namespace Larsen
     //     avant le cercle, puis celles de la run en cours. Une seule rangée, réservée comme celle d'une phrase, refaite à
     //     chaque ouverture. Sans contrainte, son objet est éteint et le panneau ne lui réserve aucune place ; sans `run`
     //     reliée, il n'y a pas de rangée.
-    //   - Monter et descendre font le tour des sept lignes. Changer de ligne abandonne la mesure en cours, son
+    //   - Monter et descendre font le tour des huit lignes. Changer de ligne abandonne la mesure en cours, son
     //     résultat affiché et la confirmation de quitter.
     //   - « Battement au sol » dit son état dans son nom (« Battement au sol : caché », caché au départ), sans phrase
     //     dessous : le joueur découvre le temps en jouant. ◄ le cache, ► l'affiche, comme un réglage, et la flèche de son
     //     bout s'éteint ; valider (ou cliquer sur la ligne) le bascule. Chaque changement s'enregistre, et l'anneau le lit
     //     à l'image suivante. La molette ne le change pas.
+    //   - « Chiffres des dégâts » se comporte de même (« Chiffres des dégâts : affichés » au départ, « : cachés »),
+    //     sans phrase dessous : ◄ les cache, ► les affiche, valider (ou cliquer sur la ligne) la bascule, la flèche de
+    //     son bout s'éteint, chaque changement s'enregistre, et la molette ne le change pas. Le héros lit la préférence
+    //     à chaque coup : cachés, aucun chiffre ne se fabrique.
     //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : chaque ligne du panneau des
     //     commandes (`LegendesDesCommandes`, tirée des liaisons réelles) dans une colonne, les cinq phrases de règles (la zone,
     //     le hors-temps, la vie, le combo, l'ultime : `PanneauDesCommandes.PhrasesDuPanneau`, que le panneau ne porte
@@ -119,10 +124,13 @@ namespace Larsen
         const string FORMAT_DU_RETARD = "{0:+0;-0;0} ms";
         public const string TITRE_DU_REPERTOIRE = "Répertoire";
         const string COMPTE_DU_REPERTOIRE = "{0} sur {1}";
-        static readonly string[] NOMS = { "Reprendre", "Tolérance du geste", "Retard du son", "Battement au sol", TITRE_DE_LA_PAGE, TITRE_DU_REPERTOIRE, "Quitter le jeu" };
+        static readonly string[] NOMS = { "Reprendre", "Tolérance du geste", "Retard du son", "Battement au sol", "Chiffres des dégâts", TITRE_DE_LA_PAGE, TITRE_DU_REPERTOIRE, "Quitter le jeu" };
         public const string BATTEMENT_CACHE = "caché";
         public const string BATTEMENT_AFFICHE = "affiché";
         const string NOM_DU_BATTEMENT = "{0} : {1}";
+        public const string CHIFFRES_CACHES = "cachés";
+        public const string CHIFFRES_AFFICHES = "affichés";
+        const string NOM_DES_CHIFFRES = "{0} : {1}";
         const string PHRASE_DE_LA_TOLERANCE =
             "Plus elle est large, plus le geste juste est facile à trouver ; plus elle est étroite, plus il demande de précision.";
         const string NOM_DE_LA_TOLERANCE = "{0:0} ms avant ou après le temps";
@@ -293,7 +301,8 @@ namespace Larsen
 
         // Les lignes qui se règlent par ◄ ► : elles ont leurs flèches.
         static bool EstUnReglage(LigneDeLEcran ligne) =>
-            ligne == LigneDeLEcran.Tolerance || ligne == LigneDeLEcran.RetardDuSon || ligne == LigneDeLEcran.BattementAuSol;
+            ligne == LigneDeLEcran.Tolerance || ligne == LigneDeLEcran.RetardDuSon || ligne == LigneDeLEcran.BattementAuSol
+            || ligne == LigneDeLEcran.ChiffresDesDegats;
 
         // Les lignes qui ont une phrase dessous, sur leurs rangées réservées.
         static bool PorteUnePhrase(LigneDeLEcran ligne) => ligne == LigneDeLEcran.Tolerance || ligne == LigneDeLEcran.RetardDuSon;
@@ -473,6 +482,7 @@ namespace Larsen
             if (preferences == null || crans == 0) return;
             if (ligne == LigneDeLEcran.Tolerance) preferences.ElargirLaFenetre(crans);
             else if (ligne == LigneDeLEcran.BattementAuSol) preferences.BattementAuSol = crans > 0;
+            else if (ligne == LigneDeLEcran.ChiffresDesDegats) preferences.ChiffresAffiches = crans > 0;
             else
             {
                 Annuler();
@@ -505,6 +515,13 @@ namespace Larsen
                     // Valider bascule : caché devient affiché, affiché devient caché.
                     var preferences = Preferences();
                     if (preferences != null) Changer(LigneDeLEcran.BattementAuSol, preferences.BattementAuSol ? -1 : 1);
+                    break;
+                }
+                case LigneDeLEcran.ChiffresDesDegats:
+                {
+                    // Valider bascule : affichés devient cachés, cachés devient affichés.
+                    var preferences = Preferences();
+                    if (preferences != null) Changer(LigneDeLEcran.ChiffresDesDegats, preferences.ChiffresAffiches ? -1 : 1);
                     break;
                 }
                 case LigneDeLEcran.CommandesEtRegles:
@@ -730,7 +747,7 @@ namespace Larsen
 
         // Fabrique la toile une seule fois, éteinte tant que la pause est fermée. Aucun EventSystem : la pause lit ses
         // propres entrées. Le voile couvre l'écran ; le panneau, centré, prend la largeur des réglages et la hauteur de
-        // ce qu'il empile : le titre, les sept lignes (un nom, et pour une ligne de réglage ses flèches, et sa phrase aux
+        // ce qu'il empile : le titre, les huit lignes (un nom, et pour une ligne de réglage ses flèches, et sa phrase aux
         // rangées réservées pour la tolérance et le retard ; le témoin du temps sur celle du retard), la ligne des touches.
         public void Construire()
         {
@@ -1329,10 +1346,13 @@ namespace Larsen
                 return sens < 0 ? preferences.DecalageMs <= -r.decalageMax : preferences.DecalageMs >= r.decalageMax;
             if (ligne == LigneDeLEcran.BattementAuSol)
                 return sens < 0 ? !preferences.BattementAuSol : preferences.BattementAuSol;
+            if (ligne == LigneDeLEcran.ChiffresDesDegats)
+                return sens < 0 ? !preferences.ChiffresAffiches : preferences.ChiffresAffiches;
             return true;
         }
 
-        // Le nom de la ligne, et ses millisecondes en petit derrière lui ; pour le battement au sol, son état.
+        // Le nom de la ligne, et ses millisecondes en petit derrière lui ; pour le battement au sol et les chiffres des
+        // dégâts, leur état.
         string Nom(LigneDeLEcran ligne, PreferencesDuTemps preferences, ReglagesDuTemps r)
         {
             switch (ligne)
@@ -1343,6 +1363,8 @@ namespace Larsen
                     return NOMS[(int)ligne] + Petit(string.Format(FORMAT_DU_RETARD, preferences.DecalageMs), r);
                 case LigneDeLEcran.BattementAuSol:
                     return string.Format(NOM_DU_BATTEMENT, NOMS[(int)ligne], preferences.BattementAuSol ? BATTEMENT_AFFICHE : BATTEMENT_CACHE);
+                case LigneDeLEcran.ChiffresDesDegats:
+                    return string.Format(NOM_DES_CHIFFRES, NOMS[(int)ligne], preferences.ChiffresAffiches ? CHIFFRES_AFFICHES : CHIFFRES_CACHES);
                 case LigneDeLEcran.Quitter:
                     return ConfirmationDeQuitter ? CONFIRMER : NOMS[(int)ligne];
                 default:
