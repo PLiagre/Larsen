@@ -7911,8 +7911,8 @@ bourse vide, les cases aussi sauf celle de l'objet gardé.
 ## Le banc de réglage
 
 Le banc de réglage est un outil du propriétaire, pas du jeu : il sert à changer
-en jouant les chiffres de la main et des coups, à les sentir tout de suite, puis
-à les garder dans un fichier. Il ne décide d'aucune règle. Son code est
+en jouant les chiffres de la main, des coups, de leur recul et de la fin de salle,
+à les sentir tout de suite, puis à les garder dans un fichier. Il ne décide d'aucune règle. Son code est
 `BancDeReglage`, ses chiffres `ChiffresDuBanc`, ses touches `EntreesDuBanc`.
 
 **Ce que c'est.** Le champ `allume` de `ReglagesDuBanc.asset` l'allume. Éteint
@@ -7923,7 +7923,7 @@ build livré.
 **Ce qu'il montre.** Un panneau étroit au bord droit de l'écran, sous le
 bandeau de l'arène :
 
-- un titre, « Banc de réglage · 7 sur 46 » (la ligne choisie sur le nombre de
+- un titre, « Banc de réglage · 7 sur 56 » (la ligne choisie sur le nombre de
   lignes), qui ajoute « · écrit » après une écriture, tant qu'aucun chiffre n'a
   changé depuis ;
 - 12 rangées (`rangeesMontrees`), qui suivent la ligne choisie : la fenêtre en
@@ -7960,12 +7960,17 @@ qu'il ne l'est pas.
 du plafond que sa donnée porte pour lui : le maximum de la ligne est ramené sous
 ce plafond. Un minimum est toujours plus que 0, car 0 veut dire « non réglé ».
 Un cran ajoute ou retire le pas de la ligne, compté en décimal : dix crans de
-0,01 font 0,1, et le chiffre revenu au livré lui est égal.
+0,01 font 0,1, et le chiffre revenu au livré lui est égal. Le facteur du ralenti
+et l'approche de la caméra portent dans leur donnée un plancher, pas un plafond :
+leur minimum est ce plancher (0,1 et 0,6) et leur maximum 1, sans champ de
+plafond.
 
 Le chiffre est écrit dans la donnée même (`ReglagesDuHeros`,
-`ReglagesDeLEnnemi`). Le geste suivant du héros ou de l'ennemi le lit ; un coup
-déjà parti garde les siens, figés à sa pression. Ce qui se lit à chaque image (la
-course, la durée d'un dash en cours, les reculs) change à l'image suivante. Une
+`ReglagesDeLEnnemi`, `ReglagesDeLaSalle`). Le geste suivant du héros ou de
+l'ennemi le lit ; un coup déjà parti garde les siens, figés à sa pression. Ce qui
+se lit à chaque image (la course, la durée d'un dash en cours, les reculs) change
+à l'image suivante. La fin de salle lit les siens au nettoyage : un chiffre
+changé vaut pour la fin de salle suivante, pas pour celle qui court. Une
 ligne mal réglée (champ ou plafond inconnu, pas ou minimum qui n'est pas plus que
 0, maximum sous le minimum ou au-dessus du plafond, livré hors de ses bornes,
 ligne en double) est dite au journal (« BANC : … ») au branchement ; une ligne
@@ -7983,6 +7988,7 @@ invariante (point décimal) et telle qu'elle se relit à l'identique, par exempl
 
 ```
 ReglagesDuHeros.dureeDuDash = 0.13
+ReglagesDeLaSalle.dureeDuRalenti = 0.6
 ```
 
 Au lancement, le banc allumé le relit et l'applique. Une ligne illisible, un
@@ -7991,14 +7997,17 @@ journal (« BANC : … ») et ignorée. Le banc détruit rend les chiffres livr�
 leurs données : l'éditeur ne garde rien de ce qu'on a changé.
 
 **Le fichier n'est pas la donnée.** Un agent en mode direct reporte ce fichier
-dans les données (`ReglagesDuHeros.asset`, `ReglagesDeLEnnemi.asset`). Le banc
+dans les données (`ReglagesDuHeros.asset`, `ReglagesDeLEnnemi.asset`,
+`ReglagesDeLaSalle.asset`). Le banc
 ne change jamais un chiffre livré.
 
 ### La liste du banc
 
-Les 46 lignes de `ReglagesDuBanc.asset`, dans l'ordre de l'écran. Le livré est
-lu dans l'asset du héros ou du pillard ; le plafond est le champ de la même
-donnée qui borne la ligne, avec sa valeur livrée. Ni dégâts ni vie.
+Les 56 lignes de `ReglagesDuBanc.asset`, dans l'ordre de l'écran. Le livré est
+lu dans l'asset du héros, du pillard ou de la salle ; le plafond est le champ de la
+même donnée qui borne la ligne, avec sa valeur livrée. Ni dégâts ni vie. Les
+chiffres entiers (les comptes d'éclats, l'apparition de la récompense) n'ont pas
+de ligne.
 
 | nom à l'écran | champ | livré | pas | bornes | plafond |
 |---|---|---|---|---|---|
@@ -8048,6 +8057,16 @@ donnée qui borne la ligne, avec sa valeur livrée. Ni dégâts ni vie.
 | pillard, durée du recul | `ReglagesDeLEnnemi.dureeDuRecul` | 0,1 | 0,02 | 0,02 à 0,5 | — |
 | pillard, coup fort | `ReglagesDeLEnnemi.distanceDuCoupFort` | 2,5 | 0,25 | 0,25 à 6 | — |
 | pillard, durée du coup fort | `ReglagesDeLEnnemi.dureeDuCoupFort` | 0,25 | 0,05 | 0,05 à 1 | — |
+| coup 1, recul | `ReglagesDuHeros.suiteDeLAttaque[0].impact.partDuRecul` | 1 | 0,1 | 0,1 à 2 | `partMaximaleDuRecul` (2) |
+| coup 2, recul | `ReglagesDuHeros.suiteDeLAttaque[1].impact.partDuRecul` | 1,2 | 0,1 | 0,1 à 2 | `partMaximaleDuRecul` (2) |
+| coup de dash, recul | `ReglagesDuHeros.coupDeDash.impact.partDuRecul` | 1,6 | 0,1 | 0,1 à 2 | `partMaximaleDuRecul` (2) |
+| pillard, perte d'élan | `ReglagesDeLEnnemi.dureeDeLaPerteDElan` | 0,25 | 0,05 | 0,05 à 0,5 | `dureeMaximaleDeLaPerteDElan` (0,5) |
+| traînée de lame, durée | `ReglagesDuHeros.dureeDeLaTraineeDeLame` | 0,12 | 0,01 | 0,02 à 0,4 | — |
+| éclats, durée | `ReglagesDuHeros.dureeDesEclats` | 0,25 | 0,05 | 0,05 à 1 | — |
+| pillard, éclatement, durée | `ReglagesDeLEnnemi.dureeDesEclatsDeLEclatement` | 0,4 | 0,05 | 0,05 à 1 | — |
+| ralenti, facteur | `ReglagesDeLaSalle.facteurDuRalenti` | 0,3 | 0,05 | 0,1 à 1 | — |
+| ralenti, durée | `ReglagesDeLaSalle.dureeDuRalenti` | 0,5 | 0,05 | 0,1 à 0,8 | `dureeMaximaleDuRalenti` (0,8) |
+| caméra, approche | `ReglagesDeLaSalle.approcheDeLaCamera` | 0,85 | 0,05 | 0,6 à 1 | — |
 
 ### La mise en page
 
@@ -8080,8 +8099,14 @@ couleurs sont froides, jamais celle du danger.
 - Les pas et les bornes de chaque ligne.
 - Une durée de dash changée pendant un dash vaut pour lui dès l'image suivante.
 - Le panneau ouvert peut recouvrir un repère au bord droit de l'écran.
-- La fin de salle et les effets du coup n'ont pas encore de chiffres ; ils
-  s'ajouteront à la liste, une ligne chacun.
+- Les dix lignes du recul des coups (pas de 0,1), de la perte d'élan du pillard
+  (0,05), de la traînée de lame (0,01), des éclats et de l'éclatement (0,05), du
+  facteur et de la durée du ralenti (0,05) et de l'approche de la caméra (0,05),
+  leurs pas et leurs bornes.
+- L'apparition de la récompense est un entier de temps (1 ou 2) : hors du banc,
+  elle se règle dans `ReglagesDeLaSalle.asset`, en mode direct. Les comptes
+  d'éclats, des entiers, restent hors du banc aussi, et le retour du ralenti n'a
+  pas de ligne.
 
 ### Ses preuves
 
@@ -8095,13 +8120,21 @@ Les tests EditMode de `Larsen.Tests` :
   chiffres ; seuls les chiffres qui diffèrent du livré sont écrits ; une ligne
   illisible, inconnue ou hors bornes est ignorée et dite au journal ; rendre les
   livrés remet les données. La liste livrée : chaque ligne nomme un champ qui
-  existe, sous le plafond de sa donnée, et la liste ne montre ni dégâts ni vie.
+  existe, sous le plafond de sa donnée, et la liste ne montre ni dégâts ni vie ;
+  elle compte 56 clés, dont les dix du coup et de la salle (décimales, réglées,
+  sous leurs plafonds), l'apparition de la récompense, un entier, n'en est pas, et
+  une ligne retirée de la liste est vue. Le fichier écrit puis relu rend les mêmes
+  chiffres, `ReglagesDeLaSalle` compris. Le tableau de « La liste du banc » est égal
+  à l'asset, ligne par ligne.
   `Ecran` : éteint, aucune toile et le fichier n'est pas lu ; ouvert, les cinq
   actions partent dans l'image sans suspendre le combat ; la croix change un
   chiffre que seul le coup suivant lit ; le recul suivant du pillard lit le
   chiffre changé ; combat suspendu, le banc ne lit rien ; écrire pose le fichier,
   et panneau fermé il n'écrit rien ; le rectangle tient dans l'écran sous le
-  bandeau ; le banc détruit rend les chiffres livrés. `RejouerLaSalle` : panneau
+  bandeau ; un cran sur la part du recul du deuxième coup change le recul suivant
+  du pillard ; le banc détruit rend les chiffres livrés aux trois données.
+  `FinDeSalleChangee` : un cran sur « ralenti, durée » change la durée de la fin de
+  salle suivante, lue sur l'horloge audio. `RejouerLaSalle` : panneau
   fermé, F5 ne fait rien ; ouvert, le héros est à sa place, la vie pleine et
   libre, une run neuve est partie, la salle est rouverte sur le temps qui suit
   sans le cercle, et le chiffre changé est resté.
@@ -8114,9 +8147,11 @@ Les tests EditMode de `Larsen.Tests` :
   banc, et une liaison posée sur le dash est vue.
 
 Puis la capture, regardée à l'œil : `-larsenScenario banc`, « a-ouvert » (le
-combat de la première salle à côté du panneau ouvert) et « b-ligne-changee »
+combat de la première salle à côté du panneau ouvert), « b-ligne-changee »
 (la ligne « dash, durée » raccourcie d'un cran, dans la couleur du chiffre
-changé).
+changé) et « c-lignes-du-coup-et-de-la-salle » (le panneau sur les lignes du
+recul, du ralenti et de la caméra, la ligne « ralenti, durée » allongée d'un
+cran, dans la couleur du chiffre changé).
 
 ### Ce que le propriétaire essaie manette en main
 
@@ -8128,6 +8163,8 @@ Dans le build figé :
 - frapper au sortir du dash ;
 - parer en plein élan ;
 - ouvrir le banc, raccourcir le dash et allonger la fenêtre de l'appui gardé,
+  rejouer la salle d'une touche, comparer ;
+- allonger le ralenti de la fin de salle et réduire le recul du deuxième coup,
   rejouer la salle d'une touche, comparer ;
 - écrire, voir le fichier à côté de `Larsen.exe`, fermer, relancer et retrouver
   ses chiffres ;
