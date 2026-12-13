@@ -1193,6 +1193,8 @@ un test garde ce tableau égal à l'asset.
 | angle d'arrivée de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].angleDArriveeDeLaLame` | 150 °, depuis la droite du héros |
 | rayon de départ de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].rayonDeDepartDeLaLame` | 1,4 m du héros |
 | rayon d'arrivée de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].rayonDArriveeDeLaLame` | 1,4 m du héros |
+| échelle du chiffre du premier coup de la suite | `suiteDeLAttaque[0].echelleDuChiffre` | 1 fois la taille d'un chiffre |
+| chiffre du premier coup de la suite doré | `suiteDeLAttaque[0].chiffreDore` | non : blanc chaud |
 | durée de l'élan du deuxième coup de la suite | `suiteDeLAttaque[1].elan` | 0,06 s |
 | fenêtre où touche le deuxième coup de la suite | `suiteDeLAttaque[1].coup` | 0,08 s |
 | durée de la récupération du deuxième coup de la suite | `suiteDeLAttaque[1].recuperation` | 0,2 s |
@@ -1205,6 +1207,8 @@ un test garde ce tableau égal à l'asset.
 | angle d'arrivée de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].angleDArriveeDeLaLame` | 30 °, depuis la droite du héros |
 | rayon de départ de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].rayonDeDepartDeLaLame` | 1,4 m du héros |
 | rayon d'arrivée de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].rayonDArriveeDeLaLame` | 1,4 m du héros |
+| échelle du chiffre du deuxième coup de la suite | `suiteDeLAttaque[1].echelleDuChiffre` | 1 fois la taille d'un chiffre |
+| chiffre du deuxième coup de la suite doré | `suiteDeLAttaque[1].chiffreDore` | non : blanc chaud |
 | durée de l'élan du troisième coup de la suite | `suiteDeLAttaque[2].elan` | 0,12 s |
 | fenêtre où touche le troisième coup de la suite | `suiteDeLAttaque[2].coup` | 0,1 s |
 | durée de la récupération du troisième coup de la suite | `suiteDeLAttaque[2].recuperation` | 0,3 s |
@@ -1217,6 +1221,8 @@ un test garde ce tableau égal à l'asset.
 | angle d'arrivée de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].angleDArriveeDeLaLame` | 175 °, depuis la droite du héros |
 | rayon de départ de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].rayonDeDepartDeLaLame` | 1,6 m du héros |
 | rayon d'arrivée de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].rayonDArriveeDeLaLame` | 1,6 m du héros |
+| échelle du chiffre du troisième coup de la suite | `suiteDeLAttaque[2].echelleDuChiffre` | 1,5 fois la taille d'un chiffre |
+| chiffre du troisième coup de la suite doré | `suiteDeLAttaque[2].chiffreDore` | oui |
 | délai de la suite | `delaiDeLaSuite` | 0,35 s après la récupération d'un coup, pour lancer le suivant |
 | durée de l'élan du coup de dash | `coupDeDash.elan` | 0,04 s |
 | fenêtre où touche le coup de dash | `coupDeDash.coup` | 0,08 s |
@@ -1230,6 +1236,8 @@ un test garde ce tableau égal à l'asset.
 | angle d'arrivée de la traînée de lame du coup de dash | `coupDeDash.angleDArriveeDeLaLame` | 90 °, depuis la droite du héros |
 | rayon de départ de la traînée de lame du coup de dash | `coupDeDash.rayonDeDepartDeLaLame` | 0,4 m du héros |
 | rayon d'arrivée de la traînée de lame du coup de dash | `coupDeDash.rayonDArriveeDeLaLame` | 1,7 m du héros |
+| échelle du chiffre du coup de dash | `coupDeDash.echelleDuChiffre` | 1,25 fois la taille d'un chiffre |
+| chiffre du coup de dash doré | `coupDeDash.chiffreDore` | oui |
 | fenêtre du coup de dash | `fenetreDuCoupDeDash` | 0,15 s après la fin du dash |
 | avancée maximale d'un coup | `avanceeMaximale` | 1,5 m, plafond de l'avancée de chaque coup |
 | fenêtre de l'appui gardé | `fenetreDeLAppuiGarde` | 0,2 s réelles |
@@ -1283,6 +1291,23 @@ un test garde ce tableau égal à l'asset.
 | opacité maximale des traces | `opaciteMaximaleDesTraces` | 0,4, plafond de la traînée de lame et des éclats |
 | taille du texte du mannequin | `tailleDuTexteDuMannequin` | 20 points |
 | hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 2 m au-dessus de son milieu |
+| départ d'un chiffre des dégâts | `hauteurDuChiffre` | 0,4 m au-dessus de la tête de la cible, ou du héros |
+| montée d'un chiffre | `monteeDuChiffre` | 0,8 m pendant sa durée |
+| montée maximale d'un chiffre | `monteeMaximaleDuChiffre` | 1,5 m, plafond de la montée |
+| durée d'un chiffre | `dureeDuChiffre` | 0,6 s de jeu ; il s'efface sur la seconde moitié |
+| durée maximale d'un chiffre | `dureeMaximaleDuChiffre` | 1 s, plafond de la durée |
+| taille d'un chiffre | `tailleDuChiffre` | 22 points, à l'échelle 1 |
+| taille maximale d'un chiffre | `tailleMaximaleDuChiffre` | 36 points, plafond de la taille |
+| échelle maximale d'un chiffre | `echelleMaximaleDuChiffre` | 2, plafond de l'échelle de chaque coup |
+| échelle du chiffre de la spéciale | `echelleDuChiffreDeLaSpeciale` | 1 fois la taille d'un chiffre |
+| chiffre de la spéciale doré | `chiffreDeLaSpecialeDore` | non : blanc chaud |
+| échelle du chiffre de l'ultime | `echelleDuChiffreDeLUltime` | 1,5 fois la taille d'un chiffre |
+| chiffre de l'ultime doré | `chiffreDeLUltimeDore` | oui |
+| chiffres à l'écran au plus | `chiffresMaximaux` | 24 ; au-delà, le plus ancien laisse sa place |
+| déplacement maximal d'un chiffre | `deplacementMaximalDuChiffre` | 80 pixels vers la place libre la plus proche ; au-delà, il ne s'écrit pas |
+| décalage de côté | `decalageDeCoteDuChiffre` | 28 pixels entre deux chiffres de suite sur la même cible |
+| épaisseur du contour d'un chiffre | `epaisseurDuContourDuChiffre` | 2 pixels |
+| valeur d'un point de vie à l'écran | `valeurDUnPointDeVie` | 10 : un point de vie perdu s'écrit « −10 » |
 | côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
 | écart entre deux marques | `ecartEntreLesMarques` | 10 pixels |
 | marge de la jauge | `margeDeLaJauge` | 24 pixels du coin haut gauche |
@@ -1305,12 +1330,27 @@ un test garde ce tableau égal à l'asset.
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
+| côté d'une icône du panneau | `tailleDUneIcone` | 28 pixels, la hauteur d'une rangée d'icônes |
+| côté d'une icône du panneau replié | `tailleDUneIconeRepliee` | 24 pixels |
+| écart entre deux icônes | `ecartEntreLesIcones` | 4 pixels |
+| espace entre deux rangées d'icônes | `espaceEntreLesRangeesDIcones` | 4 pixels |
+| hauteur maximale du panneau entier | `hauteurMaximaleDuPanneau` | 312 pixels |
+| hauteur maximale du panneau replié | `hauteurMaximaleDuPanneauReplie` | 44 pixels |
+| durée de l'allumage d'une icône | `dureeDeLAllumage` | 0,35 s de jeu |
+| durée maximale de l'allumage | `dureeMaximaleDeLAllumage` | 0,6 s, plafond de l'allumage |
 | marge du bandeau | `margeDuBandeau` | 16 pixels du coin haut droit |
 | largeur du bandeau | `largeurDuBandeau` | 560 pixels |
 | rembourrage du bandeau | `rembourrageDuBandeau` | 10 pixels |
 | taille du texte du bandeau | `tailleDuTexteDuBandeau` | 18 points |
 | hauteur d'une rangée du bandeau | `hauteurDUneRangeeDuBandeau` | 23 pixels |
 | rangées du bandeau | `rangeesDuBandeau` | 3 rangées |
+
+Les couleurs des chiffres des dégâts ne sont jamais celle du danger :
+`couleurDuChiffre`, un blanc chaud (1 ; 0,94 ; 0,82) ; `couleurDuChiffreDore`, l'or
+du héros (1 ; 0,8 ; 0,3) ; `couleurDuChiffreRecu`, un rouge clair (1 ; 0,55 ; 0,5) ;
+et `couleurDuContourDuChiffre`, un bleu presque noir qui les détache du sol. Un coup
+dont le chiffre n'a pas d'échelle est déclaré (`ReglagesDuHeros.FautesDesChiffres`) :
+son style ne se devine pas, et le coup reste jouable.
 
 ## Le jugement du temps
 
@@ -1618,10 +1658,12 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   échoue. La toile suit la hauteur de l'écran (une unité vaut un pixel à 1080
   de haut) : le panneau et son texte tiennent en entier de 1280 × 720 à
   1920 × 1080.
-- Les choix s'enregistrent dans `temps.json` (la tolérance, le retard du son et
-  le battement au sol), sous le dossier de données du joueur
-  (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs de
-  départ ; une valeur hors des bornes y est ramenée.
+- Les choix s'enregistrent dans `temps.json` (la tolérance, le retard du son, le
+  battement au sol et les chiffres des dégâts), sous le dossier de données du
+  joueur (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs de
+  départ ; une valeur hors des bornes y est ramenée. Les chiffres des dégâts sont
+  affichés au départ et s'enregistrent sous la clé `chiffresCaches` : un fichier
+  sans elle, écrit avant, se lit et les garde affichés.
 
 ### Le premier lancement
 
@@ -6772,13 +6814,25 @@ tableau égal à l'asset. Ils sont à revoir manette en main.
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
+| côté d'une icône du panneau | `tailleDUneIcone` | 28 pixels, la hauteur d'une rangée d'icônes |
+| côté d'une icône du panneau replié | `tailleDUneIconeRepliee` | 24 pixels |
+| écart entre deux icônes | `ecartEntreLesIcones` | 4 pixels |
+| espace entre deux rangées d'icônes | `espaceEntreLesRangeesDIcones` | 4 pixels |
+| hauteur maximale du panneau entier | `hauteurMaximaleDuPanneau` | 312 pixels |
+| hauteur maximale du panneau replié | `hauteurMaximaleDuPanneauReplie` | 44 pixels |
+| durée de l'allumage d'une icône | `dureeDeLAllumage` | 0,35 s de jeu |
+| durée maximale de l'allumage | `dureeMaximaleDeLAllumage` | 0,6 s, plafond de l'allumage |
 
-Les cinq dernières lignes du tableau sont les rangées que la page « Commandes et
+Les cinq lignes des phrases sont les rangées que la page « Commandes et
 règles » de la pause réserve à ses phrases : le panneau ne les lit plus, sa hauteur
 ne dépend que de ses lignes.
 
 Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
 `couleurDuTexteDuPanneau` (un blanc bleuté), sont froides et jamais celle du danger.
+De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
+`couleurDesBoutons` (un bleu ardoise), `couleurDuBoutonAllume` (un blanc bleuté) et
+`couleurDesSignes` (un blanc bleuté) ; `couleurDeLAllumage` est l'or du héros
+(1 ; 0,8 ; 0,3).
 
 ### Ses preuves
 
@@ -7911,7 +7965,7 @@ bourse vide, les cases aussi sauf celle de l'objet gardé.
 ## Le banc de réglage
 
 Le banc de réglage est un outil du propriétaire, pas du jeu : il sert à changer
-en jouant les chiffres de la main, des coups, de leur recul et de la fin de salle,
+en jouant les chiffres de la main, des coups, de leur recul, de la fin de salle et des chiffres des dégâts,
 à les sentir tout de suite, puis à les garder dans un fichier. Il ne décide d'aucune règle. Son code est
 `BancDeReglage`, ses chiffres `ChiffresDuBanc`, ses touches `EntreesDuBanc`.
 
@@ -7923,7 +7977,7 @@ build livré.
 **Ce qu'il montre.** Un panneau étroit au bord droit de l'écran, sous le
 bandeau de l'arène :
 
-- un titre, « Banc de réglage · 7 sur 56 » (la ligne choisie sur le nombre de
+- un titre, « Banc de réglage · 7 sur 59 » (la ligne choisie sur le nombre de
   lignes), qui ajoute « · écrit » après une écriture, tant qu'aucun chiffre n'a
   changé depuis ;
 - 12 rangées (`rangeesMontrees`), qui suivent la ligne choisie : la fenêtre en
@@ -8003,7 +8057,7 @@ ne change jamais un chiffre livré.
 
 ### La liste du banc
 
-Les 56 lignes de `ReglagesDuBanc.asset`, dans l'ordre de l'écran. Le livré est
+Les 59 lignes de `ReglagesDuBanc.asset`, dans l'ordre de l'écran. Le livré est
 lu dans l'asset du héros, du pillard ou de la salle ; le plafond est le champ de la
 même donnée qui borne la ligne, avec sa valeur livrée. Ni dégâts ni vie. Les
 chiffres entiers (les comptes d'éclats, l'apparition de la récompense) n'ont pas
@@ -8067,6 +8121,9 @@ de ligne.
 | ralenti, facteur | `ReglagesDeLaSalle.facteurDuRalenti` | 0,3 | 0,05 | 0,1 à 1 | — |
 | ralenti, durée | `ReglagesDeLaSalle.dureeDuRalenti` | 0,5 | 0,05 | 0,1 à 0,8 | `dureeMaximaleDuRalenti` (0,8) |
 | caméra, approche | `ReglagesDeLaSalle.approcheDeLaCamera` | 0,85 | 0,05 | 0,6 à 1 | — |
+| chiffres, durée | `ReglagesDuHeros.dureeDuChiffre` | 0,6 | 0,05 | 0,2 à 1 | `dureeMaximaleDuChiffre` (1) |
+| chiffres, montée | `ReglagesDuHeros.monteeDuChiffre` | 0,8 | 0,1 | 0,2 à 1,5 | `monteeMaximaleDuChiffre` (1,5) |
+| chiffres, taille | `ReglagesDuHeros.tailleDuChiffre` | 22 | 1 | 14 à 36 | `tailleMaximaleDuChiffre` (36) |
 
 ### La mise en page
 
@@ -8107,6 +8164,9 @@ couleurs sont froides, jamais celle du danger.
   elle se règle dans `ReglagesDeLaSalle.asset`, en mode direct. Les comptes
   d'éclats, des entiers, restent hors du banc aussi, et le retour du ralenti n'a
   pas de ligne.
+- Les trois lignes des chiffres des dégâts (la durée, pas de 0,05 ; la montée,
+  0,1 ; la taille, 1 point), leurs bornes, et la taille réglée en nombre décimal
+  pour que le banc reste fermé aux entiers.
 
 ### Ses preuves
 
