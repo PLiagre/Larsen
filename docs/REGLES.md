@@ -1525,21 +1525,26 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   Quitter le jeu.
   Monter et descendre font le tour.
 - **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
-  ouvre sa page à la place du panneau des lignes : à gauche, chaque ligne du
-  panneau des commandes (« Les légendes de l'arène »), tirée des liaisons
-  réelles, avec ce que le temps donne au geste ; à droite, les cinq phrases de
+  ouvre sa page à la place du panneau des lignes : à gauche, le panneau des
+  commandes entier en icônes (« Les légendes de l'arène » : les mêmes rangées,
+  tirées des liaisons réelles, avec les boutons du dernier appareil que le joueur
+  a utilisé), sans aucune ligne en texte ; à droite, les cinq phrases de
   règles (la zone, le hors-temps, la Vie, le combo, l'ultime), que le panneau ne
   porte plus ; aucune ne parle de l'anneau, que le joueur découvre en jouant ; en
-  bas, comment revenir, tiré des liaisons. Les lignes
-  sont les mêmes textes qu'au panneau ; la page est refaite à chaque ouverture :
-  une liaison changée s'y lit, et la phrase du combo ne parle ni du morceau ni
-  d'aucune couche ; sans les réglages des couches, dont elle tire ses chiffres, la
-  page n'a que quatre phrases. Valider,
+  bas, comment revenir, tiré des liaisons. Les icônes sont posées comme au
+  panneau, leurs signes à la taille `tailleDuSigneDeLaPage` des réglages du temps
+  (assez grande pour que le signe garde la taille minimale du texte sur le Steam
+  Deck) ; la page est refaite à chaque ouverture :
+  une liaison changée, un autre appareil s'y lisent, et la phrase du combo ne parle
+  ni du morceau ni d'aucune couche ; sans les réglages des couches, dont elle tire
+  ses chiffres, la page n'a que quatre phrases. Valider,
   cliquer, Échap, Start ou le bouton est referment la page sur sa ligne, la
   pause restée ouverte ; la page ouverte, rien d'autre ne compte. Fermer la
-  pause referme la page. Chaque texte se réserve ses rangées
-  (`hauteurDUneRangeeDeLaPage`, celles que les réglages du héros lui réservent) : la hauteur
-  de la page se calcule des réglages, et ses textes y tiennent de 1280 × 720 à
+  pause referme la page. Chaque phrase se réserve ses rangées
+  (`hauteurDUneRangeeDeLaPage`, celles que les réglages du héros lui réservent), la
+  colonne des icônes la hauteur des icônes du panneau sans son rembourrage : la
+  hauteur de la page se calcule des réglages et de la plus haute des deux colonnes,
+  et ses phrases comme ses icônes y tiennent, dans leur colonne, de 1280 × 720 à
   1920 × 1080 et sur le Steam Deck (1280 × 800).
 - **La page « Répertoire ».** Valider sa ligne (ou cliquer dessus) ouvre sa page
   à la place du panneau des lignes, opaque et centrée comme la page des
@@ -1759,6 +1764,7 @@ revoir manette en main.
 | marge de la page | `margeDeLaPage` | 40 unités |
 | écart entre les deux colonnes de la page | `ecartEntreLesColonnes` | 48 unités |
 | taille du texte de la page | `tailleDuTexteDeLaPage` | 22 points |
+| taille du signe d'un bouton sur la page | `tailleDuSigneDeLaPage` | 17 points : à 800 de haut (le Steam Deck), 12,6 pixels, au-dessus de la taille minimale du texte |
 | hauteur d'une rangée de la page | `hauteurDUneRangeeDeLaPage` | 30 unités |
 | écart entre deux textes d'une colonne | `ecartEntreLesTextesDeLaPage` | 10 unités |
 | hauteur du titre de la page | `hauteurDuTitreDeLaPage` | 72 unités |
@@ -1878,10 +1884,15 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     l'équipement relié, le panneau tient à l'écran et la page aussi, aux quatre
     tailles, au pire des noms ; combat suspendu 60 s d'horloge audio, le délai dit à
     l'ouverture est le nombre de marques allumées à la reprise ; la page « Commandes et règles », qui
-    s'ouvre et se referme, porte à gauche les lignes du panneau (les mêmes textes) et
+    s'ouvre et se referme, porte à gauche les rangées du panneau en icônes (les mêmes que
+    les légendes : une icône par bouton, une pointe, une icône par coup ; les boutons de
+    la famille de l'appareil, lettres, formes ou clavier) et
     à droite exactement les cinq phrases de règles, dans l'ordre et avec leurs rangées
     (une phrase retirée de la liste est vue ; sans couches, quatre phrases ; une liaison
-    changée change la ligne), la phrase du combo, qui ne nomme aucune couche et reste la
+    changée change l'icône ; aucune ligne en texte : tout ce qu'elle écrit de plus est le
+    signe d'un bouton, d'un mot ; elle prend la hauteur de la plus haute de ses deux
+    colonnes ; une icône qui sort de sa colonne, une page trop basse pour ses icônes sont
+    vues), la phrase du combo, qui ne nomme aucune couche et reste la
     même à chaque ouverture, sans objet, avec un rare porté ou l'équipement vidé, sans que
     la page bouge d'un pixel, une rangée de trop vue comme
     un blanc (la preuve se fait sur la phrase de la vie), et dont les textes
@@ -1968,8 +1979,8 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   combat avec son délai (« Combo : 3, qui commence à retomber dans 2 temps. ») ;
   la mesure en cours, ses touches nommées et
   le témoin au repos, l'horloge pourtant sur un temps ; la mesure refusée, ses chiffres et la voie à
-  la main ; la page « Commandes et règles » à la place des lignes (une ligne par
-  commande, les cinq phrases de règles, le titre, le retour) ; la confirmation de
+  la main ; la page « Commandes et règles » à la place des lignes (le panneau des
+  commandes en icônes, les cinq phrases de règles, le titre, le retour) ; la confirmation de
   quitter ; le retard réglé à la main, le témoin retardé d'autant, une ligne
   survolée, et la phrase du retard qui dit dans quel sens le régler ; la ligne
   « Battement au sol » passée sur « affiché ».
@@ -6821,9 +6832,11 @@ bas). Les pictogrammes des coups sont dessinés par le jeu aussi, originaux, en
 teinte froide. Ce que le temps donne à chaque geste a quitté le panneau : les règles
 se disent à la pause.
 
-**Ce que dit la pause.** Les cinq phrases de règles sont à droite de la page
-« Commandes et règles » de la pause (« Le jugement du temps »), refaites à chaque
-ouverture :
+**Ce que dit la pause.** La page « Commandes et règles » de la pause (« Le jugement du
+temps ») montre à gauche le panneau entier en icônes, les mêmes rangées que celui de
+l'arène, avec les boutons de l'appareil du joueur, refaites à chaque ouverture : une
+liaison changée s'y voit, et aucune ligne en texte ne les double. Les cinq phrases de
+règles sont à droite, refaites de même :
 
 - la zone qui se remplit sous l'ennemi annonce son coup, qui tombe quand elle est
   pleine ;
@@ -7046,11 +7059,11 @@ De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
     branchée prend la main, une DualShock donne ses formes, le dernier appareil
     utilisé change les boutons, un stick à peine poussé et la souris qui bouge ne
     changent rien, et le panneau montré prend les boutons d'une touche pressée ;
-  - `LegendesDesCommandesTests`, les lignes en texte de la page de la pause et les
-    phrases de règles : une ligne par action et une pour la pause ; une liaison
-    changée change le texte ; une action sans verbe, une liaison sans nom français,
-    une action sans manette ou sans clavier, un jeu sans ligne échouent ; les touches
-    courtes d'équiper (« B | F ») ; aucune des cinq phrases de la page ne dit
+  - `LegendesDesCommandesTests`, les touches courtes et les phrases de règles : les
+    touches de chaque action du héros et de la pause, de la manette et du clavier
+    (« B | F » pour équiper, ZQSD et WASD, les flèches) ; une liaison changée change
+    le texte ; une liaison sans nom français, une action sans manette ou sans clavier
+    échouent ; aucune des cinq phrases de la page ne dit
     « anneau » ; la phrase de la vie dit que chaque coup éteint des carrés (et jamais
     « un carré » tant qu'un dégât livré diffère de 1), le dernier coup et la relance ;
     la phrase du combo dit les chiffres des réglages des couches, change avec eux, ne
@@ -9517,8 +9530,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
   aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
   liaison posée sur le dash est vue.
-- `LegendesDesCommandesTests` : la ligne « équiper » et les touches courtes de
-  la carte, tirées des liaisons.
+- `LegendesDesCommandesTests` : les touches courtes d'équiper (« B | F ») et de la
+  carte, tirées des liaisons.
 - `ReglesDuHerosTests` : le tableau des réglages du seuil est égal à l'asset.
 - `AreneTests` : l'arène porte un seul équipement, lu du fichier du jeu, et un
   seul seuil, reliés au héros, à la salle et à sa porte, au morceau, au combo, à

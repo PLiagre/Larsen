@@ -1,40 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using UnityEngine.InputSystem;
 
 namespace Larsen
 {
-    // Une ligne du panneau des commandes : ce que fait l'action, les boutons de la manette, les touches du clavier ou de
-    // la souris, et ce que le temps lui donne (vide quand il ne lui donne rien).
-    public readonly struct LigneDeCommande
-    {
-        public readonly string action;
-        public readonly string verbe;
-        public readonly string manette;
-        public readonly string clavier;
-        public readonly string effetDuTemps;
-
-        public LigneDeCommande(string action, string verbe, string manette, string clavier, string effetDuTemps)
-        {
-            this.action = action;
-            this.verbe = verbe;
-            this.manette = manette;
-            this.clavier = clavier;
-            this.effetDuTemps = effetDuTemps;
-        }
-
-        // La ligne telle que le joueur la lit : le verbe, la manette et le clavier côte à côte, puis ce que le temps donne.
-        public string Texte => verbe + " : " + manette + " | " + clavier + (string.IsNullOrEmpty(effetDuTemps) ? "" : " — " + effetDuTemps);
-
-        // La même ligne sur autant de rangées qu'elle en demande : la première dit l'action, la seconde ce que le temps lui
-        // donne. Un panneau qui réserve ces rangées sait la hauteur de la ligne sans mesurer le texte.
-        public string Rangees => verbe + " : " + manette + " | " + clavier + (string.IsNullOrEmpty(effetDuTemps) ? "" : "\n" + effetDuTemps);
-        public int NombreDeRangees => 1 + (string.IsNullOrEmpty(effetDuTemps) ? 0 : 1);
-    }
-
     // Une icône du panneau des commandes : un bouton (la liaison d'une action, dans la famille de l'appareil du joueur) ou
     // un pictogramme. Elle dit le dessin à tracer (`DessinDesIcones`), l'étiquette du dessin qui s'allume (le bouton
     // pressé), le signe qui se pose dessus (une lettre, le nom d'une touche), la forme qui s'y pose (sur une manette
@@ -89,17 +60,15 @@ namespace Larsen
     //   - Un bouton est la première liaison de l'action dans la famille de l'appareil du joueur (`FamilleDAppareil`) : la
     //     manette (lettres sur une Xbox ou un Steam Deck, formes sur une PlayStation, noms des tranches et des gâchettes de
     //     chacune), ou le clavier et la souris (une touche et son nom dans la disposition du joueur, la souris et son bouton).
-    //   - Les lignes en texte (`Lignes`) servent la page « Commandes et règles » de la pause : une ligne par action publique
-    //     d'`EntreesDuHeros` (lues par réflexion : une action ajoutée a sa ligne ou fait échouer) et une pour l'ouverture de
-    //     la pause (`EntreesDuTemps.Ouvrir`).
+    //   - La page « Commandes et règles » de la pause montre ces mêmes rangées en icônes (`EcranDuTemps`) : aucune ligne en
+    //     texte ne les double.
     //   - Une action se lit dans `bindings` : les liaisons de la manette d'un côté, celles du clavier et de la souris de
     //     l'autre. Un composite est regroupé en un nom, ses parties dans l'ordre haut, gauche, bas, droite : « ZQSD » ; quatre
-    //     flèches se disent « flèches ».
-    //   - Un bouton de manette porte sa lettre sur une manette Xbox ou un Steam Deck et sa place ; une touche de lettre,
-    //     le nom que lui donne la disposition du joueur (la touche `w` est le Z d'un AZERTY), ou son propre nom sans clavier.
-    //   - Une action sans verbe, une liaison sans nom en français, une action sans manette ou sans clavier, ou un jeu sans
-    //     ligne lèvent une erreur qui le nomme : rien ne s'oublie en silence.
-    //   - Ce que le temps donne à une action se dit sur sa ligne ; le bonus de frapper vient des réglages du temps.
+    //     flèches se disent « flèches ». La carte du butin dit les touches d'une action en mots courts (`TouchesCourtes`).
+    //   - Un bouton de manette se dit par sa lettre sur une manette Xbox ou un Steam Deck ; une touche de lettre, le nom que
+    //     lui donne la disposition du joueur (la touche `w` est le Z d'un AZERTY), ou son propre nom sans clavier.
+    //   - Une liaison sans nom en français, une action sans manette ou sans clavier lèvent une erreur qui la nomme : rien ne
+    //     s'oublie en silence.
     //   - Les phrases disent ce que l'écran montre : la zone, le hors-temps, la vie, et le combo, dont chaque chiffre se
     //     lit dans les réglages des couches.
     public static class LegendesDesCommandes
@@ -115,41 +84,16 @@ namespace Larsen
         const string CLAVIER = "Keyboard";
         const string SOURIS = "Mouse";
 
-        static readonly Dictionary<string, string> VERBES = new Dictionary<string, string>
-        {
-            { "Marche", "marcher" },
-            { "Attaque", "frapper" },
-            { "Dash", "dasher" },
-            { "Parade", "parer" },
-            { "Speciale", "spéciale" },
-            { "Ultime", "ultime" },
-            { "Equiper", "équiper" },
-            { "Ouvrir", "pause" },
-        };
-
-        // Ce que le temps donne à une action, tel que docs/REGLES.md l'écrit. Frapper dit son bonus, lu des réglages.
-        static readonly Dictionary<string, Func<ReglagesDuTemps, string>> EFFETS = new Dictionary<string, Func<ReglagesDuTemps, string>>
-        {
-            { "Attaque", r => "sur le temps : plus fort (+" + r.bonusDeDegats.ToString("P0", POURCENT) + ")" },
-            { "Parade", r => "sur le temps : le coup est renvoyé" },
-            { "Dash", r => "sur le temps : le coup est traversé" },
-            { "Speciale", r => "plus large ; sur le temps : plus forte (+" + r.bonusDeDegats.ToString("P0", POURCENT) + ")" },
-            { "Ultime", r => "jauge pleine ; sur le temps : plus fort (+" + r.bonusDeDegats.ToString("P0", POURCENT) + ")" },
-        };
-
-        // Un pourcentage écrit « 50 % », avec son espace.
-        static readonly NumberFormatInfo POURCENT = new NumberFormatInfo { PercentPositivePattern = 0 };
-
         static readonly Dictionary<string, string> BOUTONS_DE_MANETTE = new Dictionary<string, string>
         {
-            { "buttonSouth", "A (bouton du bas)" },
-            { "buttonEast", "B (bouton de droite)" },
-            { "buttonWest", "X (bouton de gauche)" },
-            { "buttonNorth", "Y (bouton du haut)" },
-            { "leftShoulder", "LB (bouton de tranche gauche)" },
-            { "rightShoulder", "RB (bouton de tranche droit)" },
-            { "leftTrigger", "LT (gâchette gauche)" },
-            { "rightTrigger", "RT (gâchette droite)" },
+            { "buttonSouth", "A" },
+            { "buttonEast", "B" },
+            { "buttonWest", "X" },
+            { "buttonNorth", "Y" },
+            { "leftShoulder", "LB" },
+            { "rightShoulder", "RB" },
+            { "leftTrigger", "LT" },
+            { "rightTrigger", "RT" },
             { "leftStick", "stick gauche" },
             { "rightStick", "stick droit" },
             { "start", "Start" },
@@ -219,31 +163,13 @@ namespace Larsen
                 .ToList();
         }
 
-        // Les lignes du héros et de la pause. `nomDeLaTouche` donne le nom d'une touche de lettre dans la disposition du
-        // joueur ; sans lui, celle du clavier courant.
-        public static List<LigneDeCommande> Lignes(EntreesDuHeros heros, EntreesDuTemps temps, ReglagesDuTemps reglagesDuTemps, Func<string, string> nomDeLaTouche = null)
+        // Les touches d'une action en mots courts, la manette puis le clavier, tirées de ses liaisons : « B | F ». Un bouton
+        // de manette se dit par sa lettre ; plusieurs liaisons d'un côté se joignent par « ou ». `nomDeLaTouche` donne le nom
+        // d'une touche de lettre dans la disposition du joueur ; sans lui, celle du clavier courant.
+        public static string TouchesCourtes(InputAction action, Func<string, string> nomDeLaTouche = null)
         {
-            var actions = ActionsPubliques(heros);
-            if (temps == null) throw new InvalidOperationException(PREFIXE + "aucune entrée de l'écran du temps : la pause n'aurait pas de ligne");
-            actions.Add(temps.Ouvrir);
-            return Lignes(actions, reglagesDuTemps, nomDeLaTouche);
-        }
-
-        public static List<LigneDeCommande> Lignes(IEnumerable<InputAction> actions, ReglagesDuTemps reglagesDuTemps, Func<string, string> nomDeLaTouche = null)
-        {
-            if (reglagesDuTemps == null) throw new InvalidOperationException(PREFIXE + "sans les réglages du temps, le bonus d'un geste sur le temps n'est pas connu");
-            var lignes = new List<LigneDeCommande>();
-            foreach (var action in actions ?? Enumerable.Empty<InputAction>())
-                lignes.Add(Ligne(action, reglagesDuTemps, nomDeLaTouche ?? NomDeLaToucheDuJoueur));
-            if (lignes.Count == 0) throw new InvalidOperationException(PREFIXE + "aucune action : le panneau n'aurait aucune ligne");
-            return lignes;
-        }
-
-        static LigneDeCommande Ligne(InputAction action, ReglagesDuTemps reglagesDuTemps, Func<string, string> nomDeLaTouche)
-        {
-            if (!VERBES.TryGetValue(action.name, out string verbe))
-                throw new InvalidOperationException(PREFIXE + "l'action " + action.name + " n'a pas de verbe : elle n'aurait pas de ligne");
-
+            if (action == null) throw new InvalidOperationException(PREFIXE + "aucune action dont dire les touches");
+            var nomDeLaLettre = nomDeLaTouche ?? NomDeLaToucheDuJoueur;
             var manette = new List<string>();
             var clavier = new List<string>();
             var liaisons = action.bindings;
@@ -252,7 +178,7 @@ namespace Larsen
                 if (liaisons[i].isPartOfComposite) continue;
                 if (!liaisons[i].isComposite)
                 {
-                    var (peripherique, nom) = Nommer(action, liaisons[i].effectivePath, nomDeLaTouche);
+                    var (peripherique, nom) = Nommer(action, liaisons[i].effectivePath, nomDeLaLettre);
                     (peripherique == MANETTE ? manette : clavier).Add(nom);
                     continue;
                 }
@@ -262,34 +188,13 @@ namespace Larsen
                     var (peripherique, touche) = Decouper(action, liaisons[j].effectivePath);
                     parties.Add((liaisons[j].name, peripherique, touche));
                 }
-                var groupe = Grouper(action, parties.OrderBy(p => Rang(p.place)).ToList(), nomDeLaTouche);
+                var groupe = Grouper(action, parties.OrderBy(p => Rang(p.place)).ToList(), nomDeLaLettre);
                 (groupe.peripherique == MANETTE ? manette : clavier).Add(groupe.nom);
             }
-
             if (manette.Count == 0) throw new InvalidOperationException(PREFIXE + "l'action " + action.name + " n'a aucune liaison de manette");
             if (clavier.Count == 0) throw new InvalidOperationException(PREFIXE + "l'action " + action.name + " n'a aucune liaison de clavier ni de souris");
-
-            string effet = reglagesDuTemps != null && EFFETS.TryGetValue(action.name, out var dire) ? dire(reglagesDuTemps) : "";
-            return new LigneDeCommande(action.name, verbe, string.Join(" ou ", manette), string.Join(" ou ", clavier), effet);
+            return string.Join(" ou ", manette) + " | " + string.Join(" ou ", clavier);
         }
-
-        // Les touches d'une action en mots courts, la manette puis le clavier, tirées de ses liaisons comme sa ligne : « B | F ».
-        // Un bouton de manette se dit par sa lettre, sans sa place ; plusieurs liaisons d'un côté se joignent par « ou ».
-        // `nomDeLaTouche` donne le nom d'une touche de lettre dans la disposition du joueur ; sans lui, celle du clavier
-        // courant.
-        public static string TouchesCourtes(InputAction action, Func<string, string> nomDeLaTouche = null)
-        {
-            if (action == null) throw new InvalidOperationException(PREFIXE + "aucune action dont dire les touches");
-            var ligne = Ligne(action, null, nomDeLaTouche ?? NomDeLaToucheDuJoueur);
-            return Court(ligne.manette) + " | " + Court(ligne.clavier);
-        }
-
-        // Des noms joints par « ou », chacun sans sa place entre parenthèses : « B (bouton de droite) » devient « B ».
-        static string Court(string noms) => string.Join(" ou ", noms.Split(new[] { " ou " }, StringSplitOptions.None).Select(nom =>
-        {
-            int place = nom.IndexOf(" (", StringComparison.Ordinal);
-            return place > 0 ? nom.Substring(0, place) : nom;
-        }));
 
         // La place d'une partie de composite dans l'ordre où on la dit ; une partie inconnue passe après les autres, dans
         // l'ordre où elle a été ajoutée.

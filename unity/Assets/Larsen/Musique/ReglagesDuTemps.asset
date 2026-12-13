@@ -70,6 +70,7 @@ MonoBehaviour:
   margeDeLaPage: 40
   ecartEntreLesColonnes: 48
   tailleDuTexteDeLaPage: 22
+  tailleDuSigneDeLaPage: 17
   hauteurDUneRangeeDeLaPage: 30
   ecartEntreLesTextesDeLaPage: 10
   hauteurDuTitreDeLaPage: 72

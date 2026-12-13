@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -146,9 +147,11 @@ namespace Larsen
             return new Rect(rect.x * echelle, rect.y * echelle, rect.width * echelle, rect.height * echelle);
         }
 
-        // Le nombre de coups de la suite de l'arme portée : un seul coup pour un genre d'arme, sinon ceux de la suite des
-        // réglages.
-        int CoupsDeLaSuite => heros.Genre != null ? 1 : AttaqueDuHeros.CoupsDeLaSuite(heros.reglages);
+        // Le nombre de coups de la suite de l'arme portée par `heros` : un seul coup pour un genre d'arme, sinon ceux de la
+        // suite des réglages.
+        public static int CoupsDeLaSuiteDe(ControleDuHeros heros) => heros.Genre != null ? 1 : AttaqueDuHeros.CoupsDeLaSuite(heros.reglages);
+
+        int CoupsDeLaSuite => CoupsDeLaSuiteDe(heros);
 
         bool Pret => heros != null && heros.reglages != null && heros.reglages.dessinsDesIcones != null;
 
@@ -315,28 +318,51 @@ namespace Larsen
 
             var rect = Rectangle(r, rangees);
             Poser(fond.rectTransform, rect);
-            float taille = r.tailleDUneIcone;
-            float haut = rect.yMax - r.rembourrageDuPanneau;
-            foreach (var ligne in LignesDuPanneau(rangees))
-            {
-                float x = rect.x + r.rembourrageDuPanneau;
-                for (int i = 0; i < ligne.Count; i++)
-                {
-                    // Deux enchaînements sur une ligne s'écartent d'une demi-icône de plus.
-                    if (i > 0) x += taille * MOITIE;
-                    foreach (var bouton in ligne[i].boutons) x = PoserLIcone(icones, bouton, x, haut, taille);
-                    x = PoserLIcone(icones, IconeDuPanneau.Pictogramme(LegendesDesCommandes.PUIS), x, haut, taille);
-                    foreach (var coup in ligne[i].coups) x = PoserLIcone(icones, coup, x, haut, taille);
-                }
-                haut -= taille + r.espaceEntreLesRangeesDIcones;
-            }
+            icones.AddRange(Poser(toile.transform, new Vector2(rect.x + r.rembourrageDuPanneau, rect.yMax - r.rembourrageDuPanneau), rangees, r, dessins));
 
             var repli = RectangleDuRappel(r);
             Poser(fondDuRappel.rectTransform, repli);
             float tailleRepliee = r.tailleDUneIconeRepliee;
             float xRepli = repli.x + r.rembourrageDuPanneauReplie;
-            foreach (var icone in rangeeRepliee) xRepli = PoserLIcone(iconesDuRappel, icone, xRepli, repli.yMax - r.rembourrageDuPanneauReplie, tailleRepliee);
+            foreach (var icone in rangeeRepliee)
+            {
+                var posee = PoserUneIcone(toile.transform, icone, xRepli, repli.yMax - r.rembourrageDuPanneauReplie, tailleRepliee, r, dessins, r.tailleDuTexteDuPanneau);
+                iconesDuRappel.Add(posee);
+                xRepli += posee.image.rectTransform.sizeDelta.x + r.ecartEntreLesIcones;
+            }
+            foreach (var icone in icones.Concat(iconesDuRappel)) poses.Add(icone.image.gameObject);
             Colorer();
+        }
+
+        // Pose les rangées `rangees` en icônes sous `parent`, ligne par ligne (`LignesDuPanneau`), comme le panneau entier :
+        // les boutons, une pointe, puis les coups ; deux enchaînements sur une ligne s'écartent d'une demi-icône de plus. Le
+        // coin haut gauche de la première icône est en `coin`, dans le repère du coin bas gauche de `parent`. Rend les icônes
+        // posées, pointes comprises, dans l'ordre ; la page « Commandes et règles » de la pause s'en sert aussi, avec la taille
+        // de signe qui lui est propre (`tailleDuSigne`) ; sans elle, celle du texte du panneau.
+        public static List<IconeALEcran> Poser(Transform parent, Vector2 coin, IReadOnlyList<RangeeDuPanneau> rangees, ReglagesDuHeros r, DessinDesIcones dessins,
+            int? tailleDuSigne = null)
+        {
+            var posees = new List<IconeALEcran>();
+            int signe = tailleDuSigne ?? r.tailleDuTexteDuPanneau;
+            float taille = r.tailleDUneIcone;
+            float haut = coin.y;
+            foreach (var ligne in LignesDuPanneau(rangees))
+            {
+                float x = coin.x;
+                for (int i = 0; i < ligne.Count; i++)
+                {
+                    if (i > 0) x += taille * MOITIE;
+                    var suite = ligne[i].boutons.Concat(new[] { IconeDuPanneau.Pictogramme(LegendesDesCommandes.PUIS) }).Concat(ligne[i].coups);
+                    foreach (var donnee in suite)
+                    {
+                        var posee = PoserUneIcone(parent, donnee, x, haut, taille, r, dessins, signe);
+                        posees.Add(posee);
+                        x += posee.image.rectTransform.sizeDelta.x + r.ecartEntreLesIcones;
+                    }
+                }
+                haut -= taille + r.espaceEntreLesRangeesDIcones;
+            }
+            return posees;
         }
 
         // Les lignes du panneau entier : une par enchaînement, sauf les enchaînements simples (un bouton, et un pictogramme
@@ -372,15 +398,14 @@ namespace Larsen
             rect.sizeDelta = ou.size;
         }
 
-        // Pose l'icône `donnee` dont le coin haut gauche est en (`gauche`, `haut`), de `taille` de haut, et de large aussi,
-        // sauf un bouton dont le signe ne tient pas dans sa boîte à la taille du texte du panneau : l'icône s'élargit jusqu'à
-        // ce qu'il y tienne (« Espace », « Options »). Rend la gauche de l'icône suivante.
-        float PoserLIcone(List<IconeALEcran> liste, IconeDuPanneau donnee, float gauche, float haut, float taille)
+        // Pose sous `parent` l'icône `donnee` dont le coin haut gauche est en (`gauche`, `haut`), dans le repère du coin bas
+        // gauche de `parent`, de `taille` de haut, et de large aussi, sauf un bouton dont le signe ne tient pas dans sa boîte
+        // à la taille de signe `tailleDuSigne` : l'icône s'élargit jusqu'à ce qu'il y tienne (« Espace », « Options »).
+        static IconeALEcran PoserUneIcone(Transform parent, IconeDuPanneau donnee, float gauche, float haut, float taille, ReglagesDuHeros r, DessinDesIcones dessins,
+            int tailleDuSigne)
         {
-            var r = heros.reglages;
             var image = new GameObject("Icône " + donnee.dessin, typeof(RawImage)).GetComponent<RawImage>();
-            image.transform.SetParent(toile.transform, false);
-            poses.Add(image.gameObject);
+            image.transform.SetParent(parent, false);
             var rect = image.rectTransform;
             rect.anchorMin = rect.anchorMax = Vector2.zero;
             rect.pivot = new Vector2(0, 1);
@@ -403,7 +428,7 @@ namespace Larsen
             if (donnee.signe != null)
             {
                 if (!boite.HasValue) throw new InvalidOperationException("PANNEAU DES COMMANDES : le dessin « " + donnee.dessin + " » n'a pas où poser le signe « " + donnee.signe + " »");
-                icone.signe = NouveauSigne(image.transform, boite.Value, donnee.signe, surLAllume.HasValue ? r.couleurDuFondDuPanneau : r.couleurDesSignes);
+                icone.signe = NouveauSigne(image.transform, boite.Value, donnee.signe, surLAllume.HasValue ? r.couleurDuFondDuPanneau : r.couleurDesSignes, tailleDuSigne);
                 float largeur = Mathf.Max(taille, icone.signe.preferredWidth / boite.Value.width);
                 rect.sizeDelta = new Vector2(largeur, taille);
             }
@@ -418,18 +443,17 @@ namespace Larsen
                 forme.raycastTarget = false;
                 icone.forme = forme;
             }
-            liste.Add(icone);
-            return gauche + rect.sizeDelta.x + r.ecartEntreLesIcones;
+            return icone;
         }
 
-        Text NouveauSigne(Transform icone, Rect boite, string contenu, Color couleur)
+        static Text NouveauSigne(Transform icone, Rect boite, string contenu, Color couleur, int taille)
         {
             var texte = new GameObject("Signe " + contenu, typeof(Text)).GetComponent<Text>();
             texte.transform.SetParent(icone, false);
             Ancrer(texte.rectTransform, boite);
             texte.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             texte.fontStyle = FontStyle.Bold;
-            texte.fontSize = heros.reglages.tailleDuTexteDuPanneau;
+            texte.fontSize = taille;
             texte.alignment = TextAnchor.MiddleCenter;
             texte.horizontalOverflow = HorizontalWrapMode.Overflow;
             texte.verticalOverflow = VerticalWrapMode.Overflow;
@@ -461,11 +485,16 @@ namespace Larsen
         // (`LignesDuPanneau`) et de l'espace entre deux lignes.
         public static Rect Rectangle(ReglagesDuHeros reglages, IReadOnlyList<RangeeDuPanneau> rangees)
         {
-            int lignes = LignesDuPanneau(rangees ?? new List<RangeeDuPanneau>()).Count;
-            float hauteur = reglages.rembourrageDuPanneau + reglages.rembourrageDuPanneau
-                + lignes * reglages.tailleDUneIcone
-                + Mathf.Max(0, lignes - 1) * reglages.espaceEntreLesRangeesDIcones;
+            float hauteur = reglages.rembourrageDuPanneau + reglages.rembourrageDuPanneau + HauteurDesIcones(reglages, rangees);
             return new Rect(reglages.margeDuPanneau, reglages.margeDuPanneau, reglages.largeurDuPanneau, hauteur);
+        }
+
+        // La hauteur des icônes de `rangees` posées par `Poser`, sans rembourrage : une icône par ligne (`LignesDuPanneau`) et
+        // l'espace entre deux lignes.
+        public static float HauteurDesIcones(ReglagesDuHeros reglages, IReadOnlyList<RangeeDuPanneau> rangees)
+        {
+            int lignes = LignesDuPanneau(rangees ?? new List<RangeeDuPanneau>()).Count;
+            return lignes * reglages.tailleDUneIcone + Mathf.Max(0, lignes - 1) * reglages.espaceEntreLesRangeesDIcones;
         }
 
         // Le rayon, autour du héros, du disque de sol que le panneau ne couvre jamais : une zone dont le coup peut encore

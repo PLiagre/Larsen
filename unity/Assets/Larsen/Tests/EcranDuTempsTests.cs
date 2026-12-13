@@ -21,8 +21,8 @@ namespace Larsen.Tests
     // suivent pas la molette,
     // quitter qui demande une seconde validation, un clic qui choisit et
     // valide la ligne sous le pointeur, le pointeur qui bouge sur une ligne et la choisit, la pause ouverte qui coupe les
-    // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » : les lignes du panneau des
-    // commandes à gauche, les cinq phrases de règles à droite, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
+    // entrées du héros sans arrêter le morceau et dit le combo gardé avec son délai, la page « Commandes et règles » : le panneau des
+    // commandes en icônes à gauche, les cinq phrases de règles à droite, et la toile : un voile, un panneau opaque qui couvre tout le texte, une phrase par ligne de réglage et
     // la ligne des touches tirée des liaisons, et les emplacements du butin dits sous la phrase du combat, une rangée
     // chacun. L'horloge audio est posée là où le test la veut et n'avance que quand il la déplace.
     // Les objets sont posés loin de l'arène et détruits après chaque test ; le fichier de préférences vit dans un
@@ -2138,20 +2138,39 @@ namespace Larsen.Tests
             Assert.That(ecran.PageOuverte, Is.True, "un clic sur « Commandes et règles » n'ouvre pas sa page");
         }
 
-        // La page porte, à gauche, les lignes des légendes (les mêmes textes, dans le même ordre) et, à droite,
-        // exactement les cinq phrases de règles, avec leurs rangées : la zone, le hors-temps, la vie, le combo,
-        // l'ultime ; puis le retour tiré des liaisons. Le panneau n'a plus les phrases : la page est seule à les dire.
+        // Les rangées que la page doit montrer pour la famille `famille` : celles des légendes, sur les liaisons du héros et de
+        // la pause, la suite de l'arme portée comptant ses coups.
+        List<RangeeDuPanneau> RangeesAttendues(FamilleDAppareil famille) =>
+            LegendesDesCommandes.Rangees(controle.Entrees, ecran.Entrees, PanneauDesCommandes.CoupsDeLaSuiteDe(controle), famille, ecran.NomDeLaTouche);
+
+        // Les icônes de la page, avec la boîte de chacune depuis le coin haut gauche de la page, en unités de la toile.
+        List<(PanneauDesCommandes.IconeALEcran icone, Rect boite)> BoitesDesIcones()
+        {
+            var conteneur = (RectTransform)ecran.IconesDeLaPage[0].image.rectTransform.parent;
+            var colonne = new Rect(conteneur.anchoredPosition.x, -conteneur.anchoredPosition.y, conteneur.sizeDelta.x, conteneur.sizeDelta.y);
+            return ecran.IconesDeLaPage.Select(i =>
+            {
+                var rect = i.image.rectTransform;
+                return (i, new Rect(colonne.x + rect.anchoredPosition.x, colonne.y + colonne.height - rect.anchoredPosition.y, rect.sizeDelta.x, rect.sizeDelta.y));
+            }).ToList();
+        }
+
+        // La page porte, à gauche, le panneau des commandes entier en icônes (les mêmes rangées que les légendes pour la
+        // famille de l'appareil, une icône par bouton, une pointe et une icône par coup) et, à droite, exactement les cinq
+        // phrases de règles, avec leurs rangées : la zone, le hors-temps, la vie, le combo, l'ultime ; puis le retour tiré des
+        // liaisons. Le panneau n'a plus les phrases : la page est seule à les dire.
         [Test]
-        public void LaPagePorteLesLignesDuPanneauACaucheEtLesCinqPhrasesADroite()
+        public void LaPagePorteLePanneauEnIconesACaucheEtLesCinqPhrasesADroite()
         {
             couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
             var couches = couchesDuCombo;
             horloge.couches = couches;
             ecran.NomDeLaTouche = touche => touche;
+            ecran.FamilleImposee = FamilleDAppareil.Lettres;
             OuvrirLaPage();
 
-            var attendues = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps, touche => touche);
-            Assert.That(attendues, Is.Not.Empty, "aucune ligne des légendes : la comparaison ne prouve rien");
+            var attendues = RangeesAttendues(FamilleDAppareil.Lettres);
+            Assert.That(attendues, Is.Not.Empty, "aucune rangée des légendes : la comparaison ne prouve rien");
             var phrasesAttendues = new (string texte, int rangees)[]
             {
                 (LegendesDesCommandes.PHRASE_DE_LA_ZONE, reglages.rangeesDeLaPhraseDeLaZone),
@@ -2165,34 +2184,97 @@ namespace Larsen.Tests
             var duPanneau = PanneauDesCommandes.PhrasesDuPanneau(reglages, couches);
             Assert.That(duPanneau.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "les phrases que lit la pause ne sont pas les cinq attendues, avec leurs rangées");
 
-            Assert.That(ecran.LignesDeLaPage.Select(l => l.verbe), Is.EqualTo(attendues.Select(l => l.verbe)));
+            // À gauche : les rangées des légendes, et une icône par bouton, par pointe et par coup.
+            Assert.That(ecran.RangeesDeLaPage.Select(r => r.nom), Is.EqualTo(attendues.Select(r => r.nom)), "la page ne montre pas les rangées du panneau");
+            for (int i = 0; i < attendues.Count; i++)
+            {
+                Assert.That(ecran.RangeesDeLaPage[i].boutons, Is.EqualTo(attendues[i].boutons), "les boutons de la rangée « " + attendues[i].nom + " » ne sont pas ceux des légendes");
+                Assert.That(ecran.RangeesDeLaPage[i].coups, Is.EqualTo(attendues[i].coups), "les coups de la rangée « " + attendues[i].nom + " » ne sont pas ceux des légendes");
+            }
+            int boutons = attendues.Sum(r => r.boutons.Count);
+            int coups = attendues.Sum(r => r.coups.Count);
+            var icones = ecran.IconesDeLaPage;
+            Assert.That(icones.Count(i => i.donnee.EstUnBouton), Is.EqualTo(boutons), "la page n'a pas une icône par bouton");
+            Assert.That(icones.Count(i => i.donnee.dessin == LegendesDesCommandes.PUIS), Is.EqualTo(attendues.Count), "la page n'a pas une pointe par rangée");
+            Assert.That(icones.Count(i => !i.donnee.EstUnBouton && i.donnee.dessin != LegendesDesCommandes.PUIS), Is.EqualTo(coups), "la page n'a pas une icône par coup");
+            Assert.That(icones.Count(i => i.donnee.coup != null), Is.GreaterThan(0), "aucune icône de la page ne dit un coup : la preuve ne prouve rien");
+            Assert.That(icones.Select(i => i.donnee.dessin), Is.Not.Empty);
+            Assert.That(icones.Select(i => i.donnee.dessin), Has.All.Not.Empty);
+            foreach (var icone in icones)
+            {
+                Assert.That(icone.image.texture, Is.Not.Null, "l'icône « " + icone.donnee.dessin + " » n'est pas dessinée");
+                Assert.That(icone.image.rectTransform.sizeDelta.y, Is.EqualTo(reglages.tailleDUneIcone).Within(JEU_DE_LA_TOILE), "l'icône « " + icone.donnee.dessin + " » n'a pas la taille des réglages");
+            }
+            Assert.That(icones.Where(i => i.signe != null).Select(i => i.signe.fontSize), Has.All.EqualTo(temps.tailleDuSigneDeLaPage), "un signe de la page n'a pas la taille réglée pour elle");
+
+            // À droite : les cinq phrases, chacune sur ses rangées.
             Assert.That(ecran.PhrasesDeLaPage.Select(f => (f.texte, f.rangees)), Is.EqualTo(phrasesAttendues), "la page ne dit pas les cinq phrases, dans l'ordre, avec leurs rangées");
             var textes = ecran.TextesDeLaPage;
-            Assert.That(textes.Count, Is.EqualTo(attendues.Count + phrasesAttendues.Length), "la page n'a pas un texte par ligne et par phrase");
-            var colonneDeGauche = textes.Take(attendues.Count).ToList();
-            var colonneDeDroite = textes.Skip(attendues.Count).ToList();
-            Assert.That(colonneDeGauche.Select(t => t.text), Is.EqualTo(attendues.Select(l => l.Rangees)), "la colonne de gauche ne dit pas les lignes des légendes");
-            Assert.That(colonneDeDroite.Select(t => t.text), Is.EqualTo(phrasesAttendues.Select(p => p.texte)), "la colonne de droite ne dit pas les cinq phrases");
-            for (int i = 0; i < colonneDeDroite.Count; i++)
-                Assert.That(colonneDeDroite[i].rectTransform.sizeDelta.y, Is.EqualTo(phrasesAttendues[i].rangees * temps.hauteurDUneRangeeDeLaPage).Within(JEU_DE_LA_TOILE),
+            Assert.That(textes.Select(t => t.text), Is.EqualTo(phrasesAttendues.Select(p => p.texte)), "la colonne de droite ne dit pas les cinq phrases, et elles seules");
+            for (int i = 0; i < textes.Count; i++)
+                Assert.That(textes[i].rectTransform.sizeDelta.y, Is.EqualTo(phrasesAttendues[i].rangees * temps.hauteurDUneRangeeDeLaPage).Within(JEU_DE_LA_TOILE),
                     "la phrase " + i + " n'a pas les rangées qu'elle se réserve");
-            Assert.That(colonneDeGauche.First(t => t.text.StartsWith("frapper")).text, Does.Contain("sur le temps"), "la ligne de frapper ne dit pas ce que le temps lui donne");
 
-            // Deux colonnes : les commandes à gauche, les règles à droite, chacune de haut en bas.
-            var gauche = colonneDeGauche.Select(t => t.rectTransform.anchoredPosition).ToList();
-            var droite = colonneDeDroite.Select(t => t.rectTransform.anchoredPosition).ToList();
-            Assert.That(gauche, Is.Not.Empty);
-            Assert.That(droite, Is.Not.Empty);
-            Assert.That(gauche.Select(p => p.x).Distinct().Count(), Is.EqualTo(1), "les commandes ne sont pas en colonne");
+            // Deux colonnes : les icônes à gauche, les règles à droite, chacune de haut en bas.
+            var droite = textes.Select(t => t.rectTransform.anchoredPosition).ToList();
             Assert.That(droite.Select(p => p.x).Distinct().Count(), Is.EqualTo(1), "les règles ne sont pas en colonne");
-            Assert.That(droite[0].x, Is.GreaterThan(gauche[0].x + colonneDeGauche[0].rectTransform.sizeDelta.x - JEU_DE_LA_TOILE), "les deux colonnes se chevauchent");
-            for (int i = 1; i < gauche.Count; i++) Assert.That(gauche[i].y, Is.LessThan(gauche[i - 1].y), "les commandes ne descendent pas");
             for (int i = 1; i < droite.Count; i++) Assert.That(droite[i].y, Is.LessThan(droite[i - 1].y), "les règles ne descendent pas");
+            var boites = BoitesDesIcones();
+            Assert.That(boites.Max(b => b.boite.xMax), Is.LessThanOrEqualTo(droite[0].x + JEU_DE_LA_TOILE), "les icônes mordent sur la colonne des règles");
+            Assert.That(boites.Min(b => b.boite.xMin), Is.GreaterThanOrEqualTo(temps.margeDeLaPage - JEU_DE_LA_TOILE), "les icônes sortent de la page à gauche");
+            var hauts = boites.Select(b => b.boite.y).Distinct().OrderBy(y => y).ToList();
+            Assert.That(hauts, Has.Count.EqualTo(PanneauDesCommandes.LignesDuPanneau(attendues).Count), "les icônes ne sont pas posées une ligne par ligne du panneau");
+            Assert.That(boites.Min(b => b.boite.y), Is.EqualTo(temps.margeDeLaPage + temps.hauteurDuTitreDeLaPage + temps.ecartEntreLesTextesDeLaPage).Within(JEU_DE_LA_TOILE), "les icônes ne commencent pas sous le titre");
 
             Assert.That(ecran.TitreDeLaPage.text, Is.EqualTo("Commandes et règles"));
             var e = ecran.Entrees;
             foreach (var nom in EntreesDuTemps.Noms(e.Valider, e.Clic, e.Ouvrir, e.Reprendre))
                 Assert.That(ecran.RetourDeLaPage.text, Does.Contain(nom), "la ligne du retour ne nomme pas « " + nom + " »");
+        }
+
+        // Les textes d'une page qui seraient encore des lignes de commande : « verbe : manette | clavier », un nom de manette
+        // après deux points, ce que le temps donne.
+        static readonly Regex UNE_LIGNE_EN_TEXTE = new Regex(@" \| |: (A|B|X|Y|LB|RB|LT|RT|stick|Start|Select)\b|plus fort|le coup est (renvoyé|traversé)");
+
+        static List<string> LignesEnTexte(IEnumerable<string> textes) => textes.Where(t => UNE_LIGNE_EN_TEXTE.IsMatch(t)).ToList();
+
+        // Rouge d'abord : le contrôle voit une ancienne ligne et ne voit ni une phrase de règles ni un signe.
+        [Test]
+        public void LeControleDesLignesEnTexteSaitEchouer()
+        {
+            Assert.That(LignesEnTexte(new[] { "parer : LB (bouton de tranche gauche) | clic droit — sur le temps : le coup est renvoyé" }), Has.Count.EqualTo(1), "une ancienne ligne passe");
+            Assert.That(LignesEnTexte(new[] { "frapper : X | clic gauche" }), Has.Count.EqualTo(1));
+            Assert.That(LignesEnTexte(new[] { LegendesDesCommandes.PHRASE_DE_LA_ZONE, LegendesDesCommandes.PHRASE_HORS_DU_TEMPS, LegendesDesCommandes.PHRASE_DE_LA_VIE, "LB", "ZQSD", "Espace" }), Is.Empty,
+                "une phrase de règles ou un signe est vu comme une ligne en texte");
+        }
+
+        // La page ne porte plus aucune ligne en texte : tout ce qu'elle écrit, hors son titre, son retour et ses cinq phrases,
+        // est le signe d'un bouton, d'un seul mot, et aucun texte ne dit « verbe : manette | clavier » ni « sur le temps »
+        // à gauche.
+        [TestCase(FamilleDAppareil.Lettres)]
+        [TestCase(FamilleDAppareil.PlayStation)]
+        [TestCase(FamilleDAppareil.Clavier)]
+        public void LaPageNePorteAucuneLigneEnTexte(FamilleDAppareil famille)
+        {
+            couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
+            horloge.couches = couchesDuCombo;
+            ecran.NomDeLaTouche = touche => touche.ToUpperInvariant();
+            ecran.FamilleImposee = famille;
+            OuvrirLaPage();
+
+            var tous = ecran.Page.GetComponentsInChildren<Text>(true).ToList();
+            var signes = ecran.IconesDeLaPage.Where(i => i.signe != null).Select(i => i.signe).ToList();
+            Assert.That(signes, Is.Not.Empty, "la page n'a aucun signe : la preuve ne prouve rien");
+            var phrases = ecran.TextesDeLaPage.ToList();
+            var autres = tous.Except(signes).Except(phrases).Except(new[] { ecran.TitreDeLaPage, ecran.RetourDeLaPage }).ToList();
+            Assert.That(autres, Is.Empty, "la page écrit autre chose que des signes, ses phrases, son titre et son retour : " + string.Join(" / ", autres.Select(t => t.text)));
+            Assert.That(signes.Select(t => t.text), Has.All.Not.Contain(" "), "un signe de la page est une phrase");
+            Assert.That(signes.Select(t => t.text), Has.All.Not.Empty);
+            Assert.That(LignesEnTexte(signes.Concat(phrases).Select(t => t.text)), Is.Empty, "la page porte encore une ligne de commande en texte");
+            var conteneur = (RectTransform)ecran.IconesDeLaPage[0].image.rectTransform.parent;
+            var textesDeGauche = conteneur.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
+            Assert.That(textesDeGauche, Is.EquivalentTo(signes.Select(t => t.text)), "la colonne de gauche porte un autre texte que des signes");
+            Assert.That(textesDeGauche, Has.None.Contain("sur le temps"), "la colonne de gauche dit encore ce que le temps donne");
         }
 
         // La phrase de la vie, celle du combo et celle de l'ultime se lisent sur la page, avec leurs chiffres tirés des réglages.
@@ -2222,12 +2304,12 @@ namespace Larsen.Tests
             OuvrirLaPage();
             Assert.That(ecran.PhrasesDeLaPage, Has.Count.EqualTo(4), "sans couches, la page ne porte pas quatre phrases");
             Assert.That(ecran.TextesDeLaPage.Select(t => t.text), Has.None.StartsWith("Combo"));
-            Assert.That(ecran.TextesDeLaPage, Has.Count.EqualTo(ecran.LignesDeLaPage.Count + 4));
+            Assert.That(ecran.TextesDeLaPage, Has.Count.EqualTo(4));
         }
 
         // Ce que le héros porte ne change rien à la phrase du combo de la page : sans objet, avec un rare porté puis
         // l'équipement vidé, la page dit la même phrase, celle des réglages des couches, et elle ne nomme aucune couche. La
-        // hauteur de la page et la place de ses textes ne bougent pas.
+        // hauteur de la page et la place de ses textes et de ses icônes ne bougent pas.
         [Test]
         public void LaPhraseDuComboDeLaPageNeChangePasQuandOnEquipeUnRareNiQuandOnVideLEquipement()
         {
@@ -2243,6 +2325,8 @@ namespace Larsen.Tests
             float hauteur = ecran.Page.rectTransform.sizeDelta.y;
             var tailles = ecran.TextesDeLaPage.Select(t => t.rectTransform.sizeDelta).ToList();
             var positions = ecran.TextesDeLaPage.Select(t => t.rectTransform.anchoredPosition).ToList();
+            var placesDesIcones = ecran.IconesDeLaPage.Select(i => i.image.rectTransform.anchoredPosition).ToList();
+            Assert.That(placesDesIcones, Is.Not.Empty, "la page n'a aucune icône : la preuve ne prouve rien");
             Assert.That(Phrase(), Is.EqualTo(attendue), "sans objet, la page ne dit pas la phrase des réglages");
 
             ecran.FermerLaPage();
@@ -2256,6 +2340,7 @@ namespace Larsen.Tests
             Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(hauteur).Within(JEU_DE_LA_TOILE), "un rare porté a changé la hauteur de la page");
             Assert.That(ecran.TextesDeLaPage.Select(t => t.rectTransform.sizeDelta), Is.EqualTo(tailles), "un rare porté a changé la hauteur d'un texte");
             Assert.That(ecran.TextesDeLaPage.Select(t => t.rectTransform.anchoredPosition), Is.EqualTo(positions), "un rare porté a déplacé un texte");
+            Assert.That(ecran.IconesDeLaPage.Select(i => i.image.rectTransform.anchoredPosition), Is.EqualTo(placesDesIcones), "un rare porté a déplacé une icône");
 
             ecran.FermerLaPage();
             equipement.Vider();
@@ -2268,7 +2353,7 @@ namespace Larsen.Tests
         List<string> PhrasesAvecUneRangeeVide()
         {
             var r = temps;
-            return ecran.TextesDeLaPage.Skip(ecran.LignesDeLaPage.Count)
+            return ecran.TextesDeLaPage
                 .Where(t => t.preferredHeight <= t.rectTransform.sizeDelta.y - r.hauteurDUneRangeeDeLaPage)
                 .Select(t => t.text).ToList();
         }
@@ -2290,13 +2375,17 @@ namespace Larsen.Tests
             Assert.That(PhrasesAvecUneRangeeVide(), Has.Member(LegendesDesCommandes.PHRASE_DE_LA_VIE), "une rangée de trop n'est pas vue : la preuve du blanc ne sait pas échouer");
         }
 
-        // Une liaison du héros changée change la ligne de la page comme celle du panneau ; une liaison de la pause changée
+        // Le signe de l'icône du bouton de `action` sur la page.
+        string SigneDe(string action) => ecran.IconesDeLaPage.First(i => i.donnee.EstUnBouton && i.donnee.action == action).signe.text;
+
+        // Une liaison du héros changée change l'icône de la page comme celle du panneau ; une liaison de la pause changée
         // change la ligne du retour. La page se refait à chaque ouverture.
         [Test]
         public void UneLiaisonChangeeChangeLaPageEtLesLegendes()
         {
+            ecran.FamilleImposee = FamilleDAppareil.Lettres;
             OuvrirLaPage();
-            Assert.That(ecran.TextesDeLaPage.Single(t => t.text.StartsWith("parer")).text, Does.Contain("LB"));
+            Assert.That(SigneDe("Parade"), Is.EqualTo("LB"));
             ecran.FermerLaPage();
 
             controle.Entrees.Couper();
@@ -2306,12 +2395,78 @@ namespace Larsen.Tests
             ecran.Valider();
             Assert.That(ecran.PageOuverte, Is.True);
 
-            var page = ecran.TextesDeLaPage.Single(t => t.text.StartsWith("parer")).text;
-            Assert.That(page, Does.Contain("RB (bouton de tranche droit)").And.Not.Contain("LB"), "la page ne suit pas la liaison changée");
-            var legende = LegendesDesCommandes.Lignes(controle.Entrees, ecran.Entrees, temps).Single(l => l.verbe == "parer");
-            Assert.That(legende.Rangees, Is.EqualTo(page), "la page et les légendes ne disent pas la même ligne");
+            Assert.That(SigneDe("Parade"), Is.EqualTo("RB"), "la page ne suit pas la liaison changée");
+            Assert.That(ecran.IconesDeLaPage.Where(i => i.signe != null).Select(i => i.signe.text), Has.None.EqualTo("LB"), "l'ancienne liaison se lit encore sur la page");
+            var legende = LegendesDesCommandes.Bouton(controle.Entrees.Parade, FamilleDAppareil.Lettres);
+            Assert.That(ecran.IconesDeLaPage.Single(i => i.donnee.EstUnBouton && i.donnee.action == "Parade").donnee, Is.EqualTo(legende), "la page et les légendes ne disent pas la même icône");
             Assert.That(ecran.RetourDeLaPage.text, Does.Not.Contain("Espace").And.Contain(EntreesDuTemps.NomDuControle("<Keyboard>/tab")),
                 "la ligne du retour ne suit pas la liaison changée");
+        }
+
+        // Les boutons de la page sont ceux de la famille de l'appareil : des lettres sur une manette, des formes sur une
+        // PlayStation, des touches et la souris au clavier.
+        [Test]
+        public void LaPageSuitLaFamilleDeLAppareil()
+        {
+            ecran.NomDeLaTouche = touche => touche.ToUpperInvariant();
+            ecran.FamilleImposee = FamilleDAppareil.PlayStation;
+            OuvrirLaPage();
+            var attaque = ecran.IconesDeLaPage.First(i => i.donnee.EstUnBouton && i.donnee.action == "Attaque");
+            Assert.That(attaque.signe, Is.Null, "une manette PlayStation porte une lettre sur la page");
+            Assert.That(attaque.forme, Is.Not.Null, "une manette PlayStation n'a pas sa forme sur la page");
+            Assert.That(ecran.IconesDeLaPage.Single(i => i.donnee.EstUnBouton && i.donnee.action == "Parade").signe.text, Is.EqualTo("L1"));
+            ecran.FermerLaPage();
+
+            ecran.FamilleImposee = FamilleDAppareil.Clavier;
+            ecran.Valider();
+            Assert.That(ecran.PageOuverte, Is.True);
+            Assert.That(SigneDe("Dash"), Is.EqualTo("Espace"), "au clavier, la page ne dit pas la touche du dash");
+            Assert.That(SigneDe("Marche"), Is.EqualTo("WASD"));
+            Assert.That(ecran.IconesDeLaPage.First(i => i.donnee.EstUnBouton && i.donnee.action == "Attaque").donnee.dessin, Is.EqualTo("souris"), "au clavier, frapper n'est pas le clic");
+        }
+
+        // La page garde ses dessins pour la vie de l'écran : rouverte, elle ne les relit pas ; l'écran détruit, il les libère.
+        [Test]
+        public void LaPageRefaitSesIconesAChaqueOuvertureEtGardeSesDessins()
+        {
+            ecran.FamilleImposee = FamilleDAppareil.Lettres;
+            OuvrirLaPage();
+            var premieres = ecran.IconesDeLaPage.ToList();
+            var texture = premieres[0].image.texture;
+            Assert.That(premieres, Is.Not.Empty);
+            ecran.FermerLaPage();
+            ecran.Valider();
+            Assert.That(ecran.IconesDeLaPage, Has.Count.EqualTo(premieres.Count));
+            Assert.That(ecran.IconesDeLaPage.Select(i => i.image).Intersect(premieres.Select(i => i.image)), Is.Empty, "la page rouverte garde les icônes de la précédente");
+            Assert.That(ecran.IconesDeLaPage[0].image.texture, Is.SameAs(texture), "la page rouverte retrace ses dessins");
+            Assert.That(ecran.Page.GetComponentsInChildren<RawImage>(true).Count(i => i.name.StartsWith("Icône")), Is.EqualTo(ecran.IconesDeLaPage.Count), "des icônes d'une ouverture restent sous la page");
+        }
+
+        // La hauteur de la page suit la plus haute des deux colonnes : les phrases tant que les icônes (sans le rembourrage du
+        // panneau) sont plus basses, les icônes dès qu'elles dépassent.
+        [Test]
+        public void LaHauteurDeLaPageSuitLaPlusHauteDesDeuxColonnes()
+        {
+            couchesDuCombo = CouchesEnSceneTests.CouchesLivrees();
+            horloge.couches = couchesDuCombo;
+            OuvrirLaPage();
+            float icones = PanneauDesCommandes.HauteurDesIcones(reglages, ecran.RangeesDeLaPage);
+            float phrases = ecran.PhrasesDeLaPage.Sum(p => p.rangees) * temps.hauteurDUneRangeeDeLaPage + (ecran.PhrasesDeLaPage.Count - 1) * temps.ecartEntreLesTextesDeLaPage;
+            Assert.That(icones, Is.GreaterThan(0));
+            Assert.That(icones, Is.EqualTo(PanneauDesCommandes.Rectangle(reglages, ecran.RangeesDeLaPage).height - reglages.rembourrageDuPanneau - reglages.rembourrageDuPanneau).Within(JEU_DE_LA_TOILE),
+                "la hauteur des icônes n'est pas celle du panneau sans son rembourrage");
+            Assert.That(icones, Is.LessThan(phrases), "les icônes sont plus hautes que les phrases : le test de la hauteur des phrases ne prouve rien");
+            float fixe = temps.margeDeLaPage + temps.hauteurDuTitreDeLaPage + temps.ecartEntreLesTextesDeLaPage + temps.ecartEntreLesTextesDeLaPage
+                + temps.rangeesDuRetourDeLaPage * temps.hauteurDUneRangeeDeLaPage + temps.margeDeLaPage;
+            Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(fixe + phrases).Within(JEU_DE_LA_TOILE), "la page n'a pas la hauteur de la colonne des phrases");
+
+            ecran.FermerLaPage();
+            reglages.tailleDUneIcone = 70;
+            ecran.Valider();
+            float hautes = PanneauDesCommandes.HauteurDesIcones(reglages, ecran.RangeesDeLaPage);
+            Assert.That(hautes, Is.GreaterThan(phrases), "les icônes agrandies ne dépassent pas les phrases : le test ne prouve rien");
+            Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(fixe + hautes).Within(JEU_DE_LA_TOILE), "la page ne suit pas la hauteur des icônes");
+            Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(EcranDuTemps.HauteurDeLaPage(temps, hautes, ecran.PhrasesDeLaPage)).Within(JEU_DE_LA_TOILE));
         }
 
         // Les textes de la page tiennent dans leurs rangées, et la page dans la toile, aux quatre tailles d'écran.
@@ -2328,7 +2483,9 @@ namespace Larsen.Tests
                 OuvrirLaPage();
                 var fautes = ecran.FautesDeLaPage(largeur, hauteur);
                 Assert.That(fautes, Is.Empty, "à " + largeur + " × " + hauteur + " :\n" + string.Join("\n", fautes));
-                Assert.That(ecran.Page.rectTransform.sizeDelta.y, Is.EqualTo(EcranDuTemps.HauteurDeLaPage(temps, ecran.LignesDeLaPage, ecran.PhrasesDeLaPage)).Within(JEU_DE_LA_TOILE));
+                Assert.That(ecran.IconesDeLaPage, Is.Not.Empty, "la page n'a aucune icône : la preuve ne prouve rien");
+                Assert.That(ecran.Page.rectTransform.sizeDelta.y,
+                    Is.EqualTo(EcranDuTemps.HauteurDeLaPage(temps, PanneauDesCommandes.HauteurDesIcones(reglages, ecran.RangeesDeLaPage), ecran.PhrasesDeLaPage)).Within(JEU_DE_LA_TOILE));
 
                 // La phrase de la vie tient dans les rangées qu'elle se réserve, et les réserve toutes.
                 var vie = ecran.TextesDeLaPage.FirstOrDefault(t => t.text == LegendesDesCommandes.PHRASE_DE_LA_VIE);
@@ -2366,6 +2523,34 @@ namespace Larsen.Tests
                 horloge.couches = null;
                 Object.DestroyImmediate(couches);
             }
+        }
+
+        // Une colonne de gauche trop étroite pour ses icônes, une page trop basse pour elles, ou sans icône : le contrôle les voit.
+        [Test]
+        public void UneIconeQuiSortDeSaColonneOuDeLaPageEstVue()
+        {
+            ecran.FamilleImposee = FamilleDAppareil.Lettres;
+            OuvrirLaPage();
+            Assert.That(ecran.FautesDeLaPage(1920, 1080), Is.Empty, "la page livrée est fautive : la preuve ne prouve rien");
+
+            // Une page trop basse : le bas des icônes sort d'elle.
+            ecran.Page.rectTransform.sizeDelta = new Vector2(ecran.Page.rectTransform.sizeDelta.x, temps.hauteurDuTitreDeLaPage);
+            var basse = ecran.FautesDeLaPage(1920, 1080);
+            Assert.That(basse.Any(f => f.Contains("icône") && f.Contains("sort de la page")), Is.True, "une page trop basse pour ses icônes n'est pas vue : " + string.Join("\n", basse));
+            ecran.FermerLaPage();
+
+            // Une colonne trop étroite : les icônes les plus longues sortent d'elle.
+            temps.largeurDeLaPage = 400;
+            OuvrirLaPage();
+            var etroite = ecran.FautesDeLaPage(1920, 1080);
+            Assert.That(etroite.Any(f => f.Contains("icône") && f.Contains("sort de la colonne de gauche")), Is.True, "une colonne trop étroite pour ses icônes n'est pas vue : " + string.Join("\n", etroite));
+
+            // Une page haute comme la toile, une page sans icône.
+            var colonne = new Rect(40, 100, 700, 300);
+            Assert.That(EcranDuTemps.FautesDesIcones(colonne, new Vector2(1640, 900), new (string, Rect)[0]), Is.Not.Empty, "une page sans icône passe");
+            Assert.That(EcranDuTemps.FautesDesIcones(colonne, new Vector2(1640, 900), new[] { ("une icône", new Rect(40, 100, 36, 36)) }), Is.Empty, "une icône dans sa colonne est vue fautive");
+            Assert.That(EcranDuTemps.FautesDesIcones(colonne, new Vector2(1640, 900), new[] { ("une icône", new Rect(720, 100, 36, 36)) }), Has.Count.EqualTo(1), "une icône qui dépasse la colonne n'est pas vue");
+            Assert.That(EcranDuTemps.FautesDesIcones(colonne, new Vector2(1640, 350), new[] { ("une icône", new Rect(40, 360, 36, 36)) }).Count, Is.GreaterThanOrEqualTo(1), "une icône hors de la page n'est pas vue");
         }
 
         // Une page trop étroite fait déborder ses textes, une page trop large dépasse la toile du Steam Deck : le contrôle

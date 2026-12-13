@@ -1158,7 +1158,9 @@ namespace Larsen.Tests
             Rafraichir();
             Assert.That(pause.PageOuverte, Is.True, "la page des commandes ne s'ouvre pas");
             Assert.That(pause.TextesDeLaPage, Is.Not.Empty, "la page n'a aucun texte : la preuve ne prouve rien");
-            Verifier("la page des commandes", new[] { pause.TitreDeLaPage, pause.RetourDeLaPage }.Concat(pause.TextesDeLaPage).ToArray());
+            var signesDeLaPage = pause.IconesDeLaPage.Where(i => i.signe != null).Select(i => i.signe).ToArray();
+            Assert.That(signesDeLaPage, Is.Not.Empty, "la page n'a aucun signe de bouton : sa taille ne serait pas éprouvée");
+            Verifier("la page des commandes", new[] { pause.TitreDeLaPage, pause.RetourDeLaPage }.Concat(pause.TextesDeLaPage).Concat(signesDeLaPage).ToArray());
 
             // La page du répertoire, aux noms des objets connus : ceux des objets inconnus sont vides, donc non comptés.
             pause.FermerLaPage();

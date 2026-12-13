@@ -11,26 +11,21 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Tests
 {
-    // Les lignes du panneau des commandes sont dérivées des liaisons réelles : une par action d'`EntreesDuHeros` et une
-    // pour l'ouverture de la pause, chacune avec un nom de manette et un nom de clavier ou de souris. Une liaison changée
-    // change le texte ; une action sans verbe, une liaison sans nom français, une action sans manette ou sans clavier et un
-    // jeu sans ligne échouent. Les touches du clavier portent le nom de la disposition du joueur : le test en simule un
-    // AZERTY et un QWERTY par la fonction de nom. Le bonus du temps vient des réglages du temps.
+    // Les légendes du panneau des commandes sont dérivées des liaisons réelles : les rangées en icônes (une par enchaînement,
+    // une icône par bouton, par pointe et par coup) et les touches d'une action en mots courts, pour la carte du butin, de
+    // la manette et du clavier ou de la souris. Une liaison changée change l'icône et le texte ; une liaison sans nom
+    // français, une action sans manette ou sans clavier échouent. Les touches du clavier portent le nom de la disposition
+    // du joueur : le test en simule un AZERTY et un QWERTY par la fonction de nom.
     public class LegendesDesCommandesTests
     {
         EntreesDuHeros heros;
         EntreesDuTemps temps;
-        ReglagesDuTemps reglagesDuTemps;
 
         [SetUp]
         public void Preparer()
         {
             heros = new EntreesDuHeros();
             temps = new EntreesDuTemps();
-            var livre = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
-            Assert.That(livre, Is.Not.Null, "les réglages du temps ne sont pas à " + HorlogeDuMorceauTests.CHEMIN_DES_REGLAGES);
-            reglagesDuTemps = Object.Instantiate(livre);
-            reglagesDuTemps.bonusDeDegats = 0.5f;
         }
 
         [TearDown]
@@ -38,7 +33,6 @@ namespace Larsen.Tests
         {
             heros.Dispose();
             temps.Dispose();
-            Object.DestroyImmediate(reglagesDuTemps);
         }
 
         // Le nom que donne un clavier AZERTY aux touches de la marche, placées comme sur un QWERTY : la touche `w` est le Z.
@@ -54,14 +48,15 @@ namespace Larsen.Tests
 
         static string Qwerty(string touche) => touche.ToUpperInvariant();
 
-        List<LigneDeCommande> Lignes(Func<string, string> disposition = null) =>
-            LegendesDesCommandes.Lignes(heros, temps, reglagesDuTemps, disposition ?? Azerty);
+        // Les touches courtes d'une action du héros ou de la pause : « B | F ».
+        string Touches(InputAction action, Func<string, string> disposition = null) => LegendesDesCommandes.TouchesCourtes(action, disposition ?? Azerty);
 
-        LigneDeCommande Ligne(string verbe, Func<string, string> disposition = null)
+        // Les touches de la manette puis celles du clavier, séparées.
+        (string manette, string clavier) Cotes(InputAction action, Func<string, string> disposition = null)
         {
-            var lignes = Lignes(disposition).Where(l => l.verbe == verbe).ToList();
-            Assert.That(lignes, Has.Count.EqualTo(1), "il n'y a pas exactement une ligne « " + verbe + " »");
-            return lignes[0];
+            var coupees = Touches(action, disposition).Split(new[] { " | " }, StringSplitOptions.None);
+            Assert.That(coupees, Has.Length.EqualTo(2), "les touches courtes de " + action.name + " n'ont pas deux côtés : " + string.Join(" | ", coupees));
+            return (coupees[0], coupees[1]);
         }
 
         static int ActionsDe(Type type) =>
@@ -76,27 +71,21 @@ namespace Larsen.Tests
             return action;
         }
 
-        // ------------------------------- une ligne par action
+        // ------------------------------- les touches courtes
 
-        [Test]
-        public void ILYAUneLigneParActionDuHerosEtUneLignePourLaPause()
+        // Les actions du héros et l'ouverture de la pause : celles que la carte du butin et la page peuvent nommer.
+        List<InputAction> ToutesLesActions()
         {
-            var lignes = Lignes();
-            Assert.That(ActionsDe(typeof(EntreesDuHeros)), Is.GreaterThan(0), "aucune action lue sur les entrées du héros : le test ne prouve rien");
-            Assert.That(lignes, Has.Count.EqualTo(ActionsDe(typeof(EntreesDuHeros)) + 1), "il n'y a pas une ligne par action du héros, plus la pause");
-            Assert.That(lignes.Select(l => l.action), Is.EqualTo(new[] { heros.Marche.name, heros.Attaque.name, heros.Dash.name, heros.Parade.name, heros.Speciale.name, heros.Ultime.name, heros.Equiper.name, temps.Ouvrir.name }));
-            Assert.That(lignes.Select(l => l.verbe), Is.EqualTo(new[] { "marcher", "frapper", "dasher", "parer", "spéciale", "ultime", "équiper", "pause" }));
+            var actions = LegendesDesCommandes.ActionsPubliques(heros);
+            actions.Add(temps.Ouvrir);
+            return actions;
         }
 
-        // Le bouton d'équipement a sa ligne, et la carte du seuil le nomme en mots courts, tirés des mêmes liaisons : une
+        // Le bouton d'équipement a ses touches, et la carte du seuil le nomme en mots courts, tirés des mêmes liaisons : une
         // liaison changée change ce que la carte dit.
         [Test]
         public void EquiperNommeLeBoutonDeDroiteEtFEtLaCarteLeDitEnCourt()
         {
-            var equiper = Ligne("équiper");
-            Assert.That(equiper.manette, Is.EqualTo("B (bouton de droite)"));
-            Assert.That(equiper.clavier, Is.EqualTo("F"));
-            Assert.That(equiper.effetDuTemps, Is.Empty, "équiper n'est pas jugé sur le temps : le temps ne lui donne rien");
             Assert.That(LegendesDesCommandes.TouchesCourtes(heros.Equiper, Azerty), Is.EqualTo("B | F"));
 
             heros.Equiper.ApplyBindingOverride(0, "<Gamepad>/buttonNorth");
@@ -106,78 +95,64 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void ChaqueLigneADesNomsDeManetteEtDeClavier()
+        public void ChaqueActionADesToucheDeManetteEtDeClavier()
         {
-            foreach (var ligne in Lignes())
+            var actions = ToutesLesActions();
+            Assert.That(actions, Has.Count.EqualTo(ActionsDe(typeof(EntreesDuHeros)) + 1), "il n'y a pas une action par action du héros, plus la pause");
+            Assert.That(actions.Select(a => a.name), Is.EqualTo(new[] { heros.Marche.name, heros.Attaque.name, heros.Dash.name, heros.Parade.name, heros.Speciale.name, heros.Ultime.name, heros.Equiper.name, temps.Ouvrir.name }));
+            foreach (var action in actions)
             {
-                Assert.That(ligne.manette, Is.Not.Empty, "la ligne « " + ligne.verbe + " » n'a aucun nom de manette");
-                Assert.That(ligne.clavier, Is.Not.Empty, "la ligne « " + ligne.verbe + " » n'a aucun nom de clavier ni de souris");
-                foreach (var nom in new[] { ligne.manette, ligne.clavier })
-                    Assert.That(nom, Does.Not.Contain("<").And.Not.Contain("/"), "la ligne « " + ligne.verbe + " » montre un chemin de liaison : " + nom);
-                Assert.That(ligne.Texte, Does.Contain(ligne.verbe).And.Contain(ligne.manette).And.Contain(ligne.clavier));
+                var (manette, clavier) = Cotes(action);
+                Assert.That(manette, Is.Not.Empty, "l'action « " + action.name + " » n'a aucun nom de manette");
+                Assert.That(clavier, Is.Not.Empty, "l'action « " + action.name + " » n'a aucun nom de clavier ni de souris");
+                foreach (var nom in new[] { manette, clavier })
+                    Assert.That(nom, Does.Not.Contain("<").And.Not.Contain("/").And.Not.Contain("("), "l'action « " + action.name + " » montre un chemin de liaison : " + nom);
             }
         }
 
         // ------------------------------- les noms promis au joueur
 
         [Test]
-        public void LaParadeNommeLaGachetteHauteGaucheEtLeClicDroitEtDitCeQueLeTempsLuiDonne()
+        public void LaParadeNommeLeBoutonDeTrancheGaucheEtLeClicDroit()
         {
-            var parade = Ligne("parer");
-            Assert.That(parade.manette, Is.EqualTo("LB (bouton de tranche gauche)"));
-            Assert.That(parade.clavier, Is.EqualTo("clic droit"));
-            Assert.That(parade.effetDuTemps, Does.Contain("sur le temps").And.Contain("renvoyé"));
-            Assert.That(parade.Texte, Does.Contain("LB (bouton de tranche gauche)").And.Contain("clic droit").And.Contain("renvoyé"));
-            Assert.That(parade.Texte, Does.Not.Contain("gâchette"), "LB est un bouton de tranche : la gâchette est LT");
+            var (manette, clavier) = Cotes(heros.Parade);
+            Assert.That(manette, Is.EqualTo("LB"));
+            Assert.That(clavier, Is.EqualTo("clic droit"));
         }
 
         [Test]
-        public void FrapperNommeLeBoutonDeGaucheEtLeClicGaucheEtDitLePlusFort()
+        public void FrapperNommeLeBoutonDeGaucheEtLeClicGauche()
         {
-            var frappe = Ligne("frapper");
-            Assert.That(frappe.manette, Is.EqualTo("X (bouton de gauche)"));
-            Assert.That(frappe.clavier, Is.EqualTo("clic gauche"));
-            Assert.That(frappe.effetDuTemps, Does.Contain("sur le temps").And.Contain("plus fort").And.Contain("+50 %"));
-            Assert.That(frappe.Texte, Does.Contain("X (bouton de gauche)").And.Contain("clic gauche").And.Contain("+50 %"));
+            var (manette, clavier) = Cotes(heros.Attaque);
+            Assert.That(manette, Is.EqualTo("X"));
+            Assert.That(clavier, Is.EqualTo("clic gauche"));
         }
 
         [Test]
-        public void LePlusFortSuitLeBonusDesReglagesDuTemps()
+        public void DasherNommeLeBoutonDuBasEtEspace()
         {
-            reglagesDuTemps.bonusDeDegats = 0.25f;
-            var frappe = Ligne("frapper");
-            Assert.That(frappe.effetDuTemps, Does.Contain("+25 %"), "le bonus dit ne vient pas des réglages du temps");
-            Assert.That(frappe.effetDuTemps, Does.Not.Contain("+50 %"));
+            var (manette, clavier) = Cotes(heros.Dash);
+            Assert.That(manette, Is.EqualTo("A"));
+            Assert.That(clavier, Is.EqualTo("Espace"));
         }
 
         [Test]
-        public void DasherNommeLeBoutonDuBasEtEspaceEtDitQueLeCoupEstTraverse()
+        public void LaPauseNommeStartEtEchap()
         {
-            var dash = Ligne("dasher");
-            Assert.That(dash.manette, Is.EqualTo("A (bouton du bas)"));
-            Assert.That(dash.clavier, Is.EqualTo("Espace"));
-            Assert.That(dash.effetDuTemps, Does.Contain("sur le temps").And.Contain("traversé"));
-        }
-
-        [Test]
-        public void LaPauseNommeStartEtEchapEtNeDonneRienDuTemps()
-        {
-            var pause = Ligne("pause");
-            Assert.That(pause.manette, Is.EqualTo("Start"));
-            Assert.That(pause.clavier, Is.EqualTo("Échap"));
-            Assert.That(pause.effetDuTemps, Is.Empty);
+            var (manette, clavier) = Cotes(temps.Ouvrir);
+            Assert.That(manette, Is.EqualTo("Start"));
+            Assert.That(clavier, Is.EqualTo("Échap"));
         }
 
         [Test]
         public void MarcherNommeLeStickGaucheEtLesTouchesDeLaDispositionDuJoueur()
         {
-            var azerty = Ligne("marcher", Azerty);
+            var azerty = Cotes(heros.Marche, Azerty);
             Assert.That(azerty.manette, Is.EqualTo("stick gauche"));
             Assert.That(azerty.clavier, Does.Contain("ZQSD"), "sur un AZERTY, la marche dit ZQSD");
             Assert.That(azerty.clavier, Does.Contain("flèches"));
-            Assert.That(azerty.effetDuTemps, Is.Empty, "marcher ne reçoit rien du temps");
 
-            var qwerty = Ligne("marcher", Qwerty);
+            var qwerty = Cotes(heros.Marche, Qwerty);
             Assert.That(qwerty.clavier, Does.Contain("WASD"), "sur un QWERTY, la marche dit WASD");
             Assert.That(qwerty.clavier, Does.Not.Contain("ZQSD"));
         }
@@ -186,7 +161,7 @@ namespace Larsen.Tests
         public void UneToucheSansNomDansLaDispositionRetombeSurLeNomDeLaTouche()
         {
             foreach (Func<string, string> muette in new Func<string, string>[] { t => null, t => "" })
-                Assert.That(Ligne("marcher", muette).clavier, Does.Contain("WASD"));
+                Assert.That(Cotes(heros.Marche, muette).clavier, Does.Contain("WASD"));
         }
 
         // ------------------------------- une liaison changée change le texte
@@ -202,50 +177,47 @@ namespace Larsen.Tests
         public void UneLiaisonDeManetteChangeeChangeLeTexte()
         {
             heros.Parade.ChangeBinding(IndexDe(heros.Parade, "<Gamepad>/leftShoulder")).WithPath("<Gamepad>/rightShoulder");
-            var parade = Ligne("parer");
-            Assert.That(parade.manette, Is.EqualTo("RB (bouton de tranche droit)"));
-            Assert.That(parade.Texte, Does.Not.Contain("LB"));
+            Assert.That(Cotes(heros.Parade).manette, Is.EqualTo("RB"));
+            Assert.That(Touches(heros.Parade), Does.Not.Contain("LB"));
         }
 
         [Test]
         public void UneLiaisonDeClavierChangeeChangeLeTexte()
         {
             heros.Dash.ChangeBinding(IndexDe(heros.Dash, "<Keyboard>/space")).WithPath("<Keyboard>/e");
-            var dash = Ligne("dasher");
+            var dash = Cotes(heros.Dash);
             Assert.That(dash.clavier, Is.EqualTo("E"));
-            Assert.That(dash.Texte, Does.Not.Contain("Espace"));
+            Assert.That(Touches(heros.Dash), Does.Not.Contain("Espace"));
         }
 
         [Test]
         public void UneLiaisonDePauseChangeeChangeLeTexte()
         {
             temps.Ouvrir.ChangeBinding(IndexDe(temps.Ouvrir, "<Keyboard>/escape")).WithPath("<Keyboard>/p");
-            Assert.That(Ligne("pause").clavier, Is.EqualTo("P"));
+            Assert.That(Cotes(temps.Ouvrir).clavier, Is.EqualTo("P"));
         }
 
         [Test]
         public void UneLiaisonAjouteeSAjouteAuTexte()
         {
             heros.Attaque.AddBinding("<Gamepad>/rightTrigger");
-            Assert.That(Ligne("frapper").manette, Is.EqualTo("X (bouton de gauche) ou RT (gâchette droite)"));
+            Assert.That(Cotes(heros.Attaque).manette, Is.EqualTo("X ou RT"));
         }
 
         [Test]
-        public void LaSpecialeNommeLeBoutonDuHautEtLaToucheEEtDitLePlusFort()
+        public void LaSpecialeNommeLeBoutonDuHautEtLaToucheE()
         {
-            var speciale = Ligne("spéciale");
-            Assert.That(speciale.manette, Is.EqualTo("Y (bouton du haut)"));
-            Assert.That(speciale.clavier, Is.EqualTo("E"));
-            Assert.That(speciale.effetDuTemps, Does.Contain("plus large").And.Contain("sur le temps").And.Contain("+50 %"));
+            var (manette, clavier) = Cotes(heros.Speciale);
+            Assert.That(manette, Is.EqualTo("Y"));
+            Assert.That(clavier, Is.EqualTo("E"));
         }
 
         [Test]
-        public void LUltimeNommeLeBoutonDeTrancheDroitEtLaToucheREtDitSaJauge()
+        public void LUltimeNommeLeBoutonDeTrancheDroitEtLaToucheR()
         {
-            var ultime = Ligne("ultime");
-            Assert.That(ultime.manette, Is.EqualTo("RB (bouton de tranche droit)"));
-            Assert.That(ultime.clavier, Is.EqualTo("R"));
-            Assert.That(ultime.effetDuTemps, Does.Contain("jauge pleine").And.Contain("sur le temps").And.Contain("+50 %"));
+            var (manette, clavier) = Cotes(heros.Ultime);
+            Assert.That(manette, Is.EqualTo("RB"));
+            Assert.That(clavier, Is.EqualTo("R"));
         }
 
         [Test]
@@ -268,15 +240,6 @@ namespace Larsen.Tests
 
         // ------------------------------- ce qui doit échouer
 
-        [Test]
-        public void UneActionSansVerbeEchoue()
-        {
-            var saut = ActionDEssai("Saut", "<Gamepad>/buttonNorth", "<Keyboard>/e");
-            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(new[] { saut }, reglagesDuTemps, Azerty));
-            Assert.That(erreur.Message, Does.Contain("Saut"), "l'erreur ne nomme pas l'action sans verbe");
-            saut.Dispose();
-        }
-
         // Des entrées d'essai : les actions sont lues par réflexion, comme celles du héros ; ce qui n'est ni public ni une
         // action est ignoré.
         sealed class EntreesDEssai
@@ -289,15 +252,12 @@ namespace Larsen.Tests
         }
 
         [Test]
-        public void UneActionAjouteeAuxEntreesEstVueParLaReflexionEtEchoueSansVerbe()
+        public void UneActionAjouteeAuxEntreesEstVueParLaReflexion()
         {
             var entrees = new EntreesDEssai();
             var actions = LegendesDesCommandes.ActionsPubliques(entrees);
             Assert.That(actions.Select(a => a.name), Is.EqualTo(new[] { "Marche", "Saut" }));
             Assert.That(actions[0], Is.SameAs(entrees.Marche));
-
-            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(actions, reglagesDuTemps, Azerty));
-            Assert.That(erreur.Message, Does.Contain("Saut"));
         }
 
         [Test]
@@ -315,7 +275,7 @@ namespace Larsen.Tests
         public void UneLiaisonSansNomFrancaisEchoue(string manette, string clavier, string fautif)
         {
             var action = ActionDEssai("Marche", manette, clavier);
-            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(new[] { action }, reglagesDuTemps, Azerty));
+            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.TouchesCourtes(action, Azerty));
             Assert.That(erreur.Message, Does.Contain(fautif), "l'erreur ne nomme pas la liaison sans nom");
             action.Dispose();
         }
@@ -325,23 +285,9 @@ namespace Larsen.Tests
         public void UneActionSansManetteOuSansClavierEchoue(string manette, string clavier, string manquant)
         {
             var action = ActionDEssai("Marche", manette, clavier);
-            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(new[] { action }, reglagesDuTemps, Azerty));
+            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.TouchesCourtes(action, Azerty));
             Assert.That(erreur.Message, Does.Contain("Marche").And.Contain(manquant));
             action.Dispose();
-        }
-
-        [Test]
-        public void UnJeuSansLigneEchoue()
-        {
-            Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(new InputAction[0], reglagesDuTemps, Azerty));
-            Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes((IEnumerable<InputAction>)null, reglagesDuTemps, Azerty));
-        }
-
-        [Test]
-        public void SansReglagesDuTempsLeBonusNEstPasDevine()
-        {
-            var erreur = Assert.Throws<InvalidOperationException>(() => LegendesDesCommandes.Lignes(heros, temps, null, Azerty));
-            Assert.That(erreur.Message, Does.Contain("temps"));
         }
 
         // ------------------------------- les composites
@@ -354,8 +300,7 @@ namespace Larsen.Tests
             action.AddCompositeBinding("2DVector")
                 .With("Right", "<Keyboard>/d").With("Down", "<Keyboard>/s")
                 .With("Left", "<Keyboard>/a").With("Up", "<Keyboard>/w");
-            var marche = LegendesDesCommandes.Lignes(new[] { action }, reglagesDuTemps, Azerty).Single();
-            Assert.That(marche.clavier, Is.EqualTo("ZQSD"));
+            Assert.That(LegendesDesCommandes.TouchesCourtes(action, Azerty), Is.EqualTo("stick gauche | ZQSD"));
             action.Dispose();
         }
 
@@ -367,8 +312,7 @@ namespace Larsen.Tests
             action.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
                 .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
-            var marche = LegendesDesCommandes.Lignes(new[] { action }, reglagesDuTemps, Azerty).Single();
-            Assert.That(marche.clavier, Is.EqualTo("flèches"));
+            Assert.That(LegendesDesCommandes.TouchesCourtes(action, Azerty), Is.EqualTo("stick gauche | flèches"));
             action.Dispose();
         }
 

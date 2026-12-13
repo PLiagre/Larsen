@@ -262,8 +262,8 @@ namespace Larsen.Tests
         public void UnSigneDeDeuxMotsSeraitUnePhrase()
         {
             Assert.That("bouton du bas", Does.Contain(" "));
-            Assert.That(LegendesDesCommandes.Lignes(controle.Entrees, panneau.EntreesDeLaPause, temps, Azerty).Select(l => l.Texte), Has.Some.Contains(" "),
-                "les anciennes lignes en texte n'étaient pas des phrases : le contrôle ne sait pas échouer");
+            Assert.That("frapper : X | clic gauche — sur le temps : plus fort", Does.Contain(" ").And.Contain("temps"),
+                "une ligne en texte n'est pas vue comme une phrase : le contrôle ne sait pas échouer");
         }
 
         // Sur une manette à lettres, la lettre du bouton pressé ; sur une PlayStation, sa forme, et aucune lettre ; au clavier,

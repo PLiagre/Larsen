@@ -50,13 +50,15 @@ namespace Larsen
     //     sans phrase dessous : ◄ les cache, ► les affiche, valider (ou cliquer sur la ligne) la bascule, la flèche de
     //     son bout s'éteint, chaque changement s'enregistre, et la molette ne le change pas. Le héros lit la préférence
     //     à chaque coup : cachés, aucun chiffre ne se fabrique.
-    //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : chaque ligne du panneau des
-    //     commandes (`LegendesDesCommandes`, tirée des liaisons réelles) dans une colonne, les cinq phrases de règles (la zone,
-    //     le hors-temps, la vie, le combo, l'ultime : `PanneauDesCommandes.PhrasesDuPanneau`, que le panneau ne porte
-    //     plus) dans l'autre, et la ligne du retour, tirée des liaisons. Ses textes
-    //     se refont à chaque ouverture : une liaison changée s'y lit. Valider, cliquer, reprendre ou ouvrir la referment
-    //     sur sa ligne ; fermer la pause la referme aussi. Chaque texte se réserve ses rangées, et `FautesDeLaPage` liste
-    //     ce qui ne tient pas à une taille d'écran donnée.
+    //   - Valider « Commandes et règles » ouvre sa page à la place du panneau des lignes : le panneau des commandes entier
+    //     en icônes dans la colonne de gauche (les rangées de `LegendesDesCommandes`, tirées des liaisons réelles, posées
+    //     par `PanneauDesCommandes.Poser` avec les boutons du dernier appareil du joueur), les cinq phrases de règles (la
+    //     zone, le hors-temps, la vie, le combo, l'ultime : `PanneauDesCommandes.PhrasesDuPanneau`, que le panneau ne porte
+    //     plus) dans celle de droite, et la ligne du retour, tirée des liaisons. Icônes et textes se refont à chaque
+    //     ouverture : une liaison changée, un autre appareil s'y lisent. Valider, cliquer, reprendre ou ouvrir la referment
+    //     sur sa ligne ; fermer la pause la referme aussi. La colonne de gauche prend la hauteur des icônes sans le
+    //     rembourrage du panneau, que la page remplace par ses marges ; chaque texte se réserve ses rangées, et
+    //     `FautesDeLaPage` liste ce qui ne tient pas à une taille d'écran donnée, une icône qui sort de sa colonne comprise.
     //   - Valider « Répertoire » ouvre, de même, la page du répertoire, opaque et centrée comme l'autre : son titre, une
     //     rangée par emplacement du butin de `run`, dans l'ordre, avec une case par objet de l'emplacement, centrées. Un
     //     objet connu de `run.Repertoire` a la couleur de sa rareté et son nom dessous ; un objet inconnu, la couleur de
@@ -190,8 +192,13 @@ namespace Larsen
         Text titreDeLaPage;
         Text retourDeLaPage;
         readonly List<Text> textesDeLaPage = new List<Text>();
-        readonly List<LigneDeCommande> lignesDeLaPage = new List<LigneDeCommande>();
         readonly List<PhraseDuPanneau> phrasesDeLaPage = new List<PhraseDuPanneau>();
+        // Le panneau des commandes de la page : ses rangées, son conteneur et les icônes posées dedans, refaits à chaque
+        // ouverture ; les dessins, lus une fois, durent autant que l'écran.
+        readonly List<RangeeDuPanneau> rangeesDeLaPage = new List<RangeeDuPanneau>();
+        readonly List<PanneauDesCommandes.IconeALEcran> iconesDeLaPage = new List<PanneauDesCommandes.IconeALEcran>();
+        RectTransform conteneurDesIcones;
+        DessinDesIcones dessinsDeLaPage;
         Image pageDuRepertoire;
         Text titreDuRepertoire;
         Text compteDuRepertoire;
@@ -247,10 +254,12 @@ namespace Larsen
         public Image Page => page;
         public Text TitreDeLaPage => titreDeLaPage;
         public Text RetourDeLaPage => retourDeLaPage;
-        // Les textes de la page, un par ligne de commande puis un par phrase, à sa dernière ouverture.
+        // Les textes de la page, un par phrase, à sa dernière ouverture ; les commandes n'y sont qu'en icônes.
         public IReadOnlyList<Text> TextesDeLaPage => textesDeLaPage;
-        public IReadOnlyList<LigneDeCommande> LignesDeLaPage => lignesDeLaPage;
         public IReadOnlyList<PhraseDuPanneau> PhrasesDeLaPage => phrasesDeLaPage;
+        // Les rangées du panneau des commandes que la page montre, et leurs icônes posées, pointes comprises.
+        public IReadOnlyList<RangeeDuPanneau> RangeesDeLaPage => rangeesDeLaPage;
+        public IReadOnlyList<PanneauDesCommandes.IconeALEcran> IconesDeLaPage => iconesDeLaPage;
         // Le fond de la page du répertoire ; nul avant la construction.
         public Image PageDuRepertoire => pageDuRepertoire;
         public Text TitreDuRepertoire => titreDuRepertoire;
@@ -264,6 +273,9 @@ namespace Larsen
         public IReadOnlyList<Text> NomsDuRepertoire => nomsDuRepertoire;
         // Le nom d'une touche de lettre dans la disposition du joueur, pour la page ; nul : celle du clavier courant.
         public Func<string, string> NomDeLaTouche { get; set; }
+        // La famille des boutons à montrer sur la page quoi que dise l'appareil du joueur ; nulle : celle d'`AppareilDuJoueur`.
+        public FamilleDAppareil? FamilleImposee { get; set; }
+        FamilleDAppareil Famille => FamilleImposee ?? AppareilDuJoueur.Famille;
         public Image Temoin => temoin;
         // Les flèches de la tolérance.
         public RectTransform FlecheGauche => Fleche(flechesGauches, LigneDeLEcran.Tolerance);
@@ -329,6 +341,8 @@ namespace Larsen
             Fermer();
             entrees?.Dispose();
             entrees = null;
+            dessinsDeLaPage?.Detruire();
+            dessinsDeLaPage = null;
             if (disque != null) Detruire(disque.texture);
             Detruire(disque);
             disque = null;
@@ -584,15 +598,15 @@ namespace Larsen
             else Actualiser();
         }
 
-        // Ouvre la page « Commandes et règles » à la place du panneau des lignes, ses textes refaits des liaisons et des
-        // réglages d'aujourd'hui. Sans héros ni ses réglages, la page n'a rien à dire : elle ne s'ouvre pas, et le journal
-        // le dit.
+        // Ouvre la page « Commandes et règles » à la place du panneau des lignes, ses icônes et ses textes refaits des
+        // liaisons et des réglages d'aujourd'hui. Sans héros, sans ses réglages ou sans les dessins de ses icônes, la page
+        // n'a rien à dire : elle ne s'ouvre pas, et le journal le dit.
         public void OuvrirLaPage()
         {
             if (!Ouvert || page == null) return;
-            if (heros == null || heros.reglages == null)
+            if (heros == null || heros.reglages == null || heros.reglages.dessinsDesIcones == null)
             {
-                Debug.LogError("PAUSE : sans héros ni réglages du héros, la page des commandes n'a rien à dire, sur " + name);
+                Debug.LogError("PAUSE : sans héros, sans réglages du héros ou sans dessins d'icônes, la page des commandes n'a rien à dire, sur " + name);
                 return;
             }
             RemplirLaPage();
@@ -875,43 +889,51 @@ namespace Larsen
             return textes == 0 ? 0 : hauteur + (textes - 1) * r.ecartEntreLesTextesDeLaPage;
         }
 
-        // La hauteur de la page, en unités de la toile : ses marges, son titre, la plus haute des deux colonnes et la ligne
-        // du retour, chacun à l'écart des réglages. Elle se calcule des réglages et des rangées, jamais du texte mesuré.
-        public static float HauteurDeLaPage(ReglagesDuTemps r, IReadOnlyList<LigneDeCommande> lignes, IReadOnlyList<PhraseDuPanneau> phrases)
+        // La hauteur de la page, en unités de la toile : ses marges, son titre, la plus haute des deux colonnes (les icônes des
+        // commandes, de `hauteurDesIcones`, ou les phrases) et la ligne du retour, chacun à l'écart des réglages. Elle se
+        // calcule des réglages et des rangées, jamais du texte mesuré.
+        public static float HauteurDeLaPage(ReglagesDuTemps r, float hauteurDesIcones, IReadOnlyList<PhraseDuPanneau> phrases)
         {
-            float colonnes = Mathf.Max(HauteurDUneColonne(r, lignes.Select(l => l.NombreDeRangees)), HauteurDUneColonne(r, phrases.Select(p => p.rangees)));
+            float colonnes = Mathf.Max(hauteurDesIcones, HauteurDUneColonne(r, phrases.Select(p => p.rangees)));
             return r.margeDeLaPage + r.hauteurDuTitreDeLaPage + r.ecartEntreLesTextesDeLaPage + colonnes
                 + r.ecartEntreLesTextesDeLaPage + r.rangeesDuRetourDeLaPage * r.hauteurDUneRangeeDeLaPage + r.margeDeLaPage;
         }
 
-        // Refait les textes de la page : les lignes des commandes à gauche, les phrases à droite, de haut en bas sous le
-        // titre, puis la ligne du retour en bas.
+        // Refait la page : le panneau des commandes en icônes à gauche, les phrases à droite, de haut en bas sous le titre,
+        // puis la ligne du retour en bas.
         void RemplirLaPage()
         {
             var r = horloge.reglages;
-            foreach (var ancien in textesDeLaPage)
-            {
-                if (ancien == null) continue;
-                ancien.gameObject.SetActive(false);
-                Detruire(ancien.gameObject);
-            }
+            var h = heros.reglages;
+            foreach (var ancien in textesDeLaPage) Retirer(ancien);
+            Retirer(conteneurDesIcones);
+            conteneurDesIcones = null;
             textesDeLaPage.Clear();
-            lignesDeLaPage.Clear();
             phrasesDeLaPage.Clear();
-            lignesDeLaPage.AddRange(LegendesDesCommandes.Lignes(heros.Entrees, Entrees, r, NomDeLaTouche));
-            phrasesDeLaPage.AddRange(PanneauDesCommandes.PhrasesDuPanneau(heros.reglages, horloge.couches));
+            rangeesDeLaPage.Clear();
+            iconesDeLaPage.Clear();
+
+            AppareilDuJoueur.Ecouter();
+            if (dessinsDeLaPage == null) dessinsDeLaPage = DessinDesIcones.Lire(h.dessinsDesIcones.text);
+            rangeesDeLaPage.AddRange(LegendesDesCommandes.Rangees(heros.Entrees, Entrees, PanneauDesCommandes.CoupsDeLaSuiteDe(heros), Famille, NomDeLaTouche, dessinsDeLaPage.Connait));
+            phrasesDeLaPage.AddRange(PanneauDesCommandes.PhrasesDuPanneau(h, horloge.couches));
 
             float largeur = LargeurDUneColonne(r);
             float debut = r.margeDeLaPage + r.hauteurDuTitreDeLaPage + r.ecartEntreLesTextesDeLaPage;
+            float hauteurDesIcones = PanneauDesCommandes.HauteurDesIcones(h, rangeesDeLaPage);
+            conteneurDesIcones = new GameObject("Icônes des commandes", typeof(RectTransform)).GetComponent<RectTransform>();
+            conteneurDesIcones.SetParent(page.transform, false);
+            conteneurDesIcones.anchorMin = conteneurDesIcones.anchorMax = conteneurDesIcones.pivot = new Vector2(0, 1);
+            conteneurDesIcones.sizeDelta = new Vector2(largeur, hauteurDesIcones);
+            conteneurDesIcones.anchoredPosition = new Vector2(r.margeDeLaPage, -debut);
+            iconesDeLaPage.AddRange(PanneauDesCommandes.Poser(conteneurDesIcones, new Vector2(0, hauteurDesIcones), rangeesDeLaPage, h, dessinsDeLaPage, r.tailleDuSigneDeLaPage));
+
             float haut = debut;
-            foreach (var ligne in lignesDeLaPage)
-                haut = EcrireUnTexteDeLaPage("Ligne " + ligne.action, ligne.Rangees, ligne.NombreDeRangees, r.margeDeLaPage, haut, largeur, r.couleurDuTexte, r);
-            haut = debut;
             float droite = r.margeDeLaPage + largeur + r.ecartEntreLesColonnes;
             for (int i = 0; i < phrasesDeLaPage.Count; i++)
                 haut = EcrireUnTexteDeLaPage("Phrase " + i, phrasesDeLaPage[i].texte, phrasesDeLaPage[i].rangees, droite, haut, largeur, r.couleurDesPhrases, r);
 
-            float hauteur = HauteurDeLaPage(r, lignesDeLaPage, phrasesDeLaPage);
+            float hauteur = HauteurDeLaPage(r, hauteurDesIcones, phrasesDeLaPage);
             page.rectTransform.sizeDelta = new Vector2(r.largeurDeLaPage, hauteur);
             var e = Entrees;
             retourDeLaPage.text = RETOUR + EntreesDuTemps.Decrire(e.Valider, e.Clic, e.Ouvrir, e.Reprendre);
@@ -1093,7 +1115,39 @@ namespace Larsen
                 textes.Add((texte.text, texte.preferredHeight, new Rect(rect.anchoredPosition.x, -rect.anchoredPosition.y, rect.sizeDelta.x, rect.sizeDelta.y)));
             }
             var taille = page != null ? page.rectTransform.sizeDelta : Vector2.zero;
-            return Fautes(taille, toileALEcran, textesDeLaPage.Count, textes);
+            var fautes = Fautes(taille, toileALEcran, textesDeLaPage.Count, textes);
+
+            // Les icônes se mesurent dans le conteneur de leur colonne, posé depuis le coin haut gauche de la page.
+            var colonne = conteneurDesIcones != null ? BoiteDeLaPage(conteneurDesIcones) : Rect.zero;
+            var icones = new List<(string nom, Rect boite)>();
+            foreach (var icone in iconesDeLaPage)
+            {
+                var rect = icone.image.rectTransform;
+                var boite = new Rect(colonne.x + rect.anchoredPosition.x, colonne.y + colonne.height - rect.anchoredPosition.y, rect.sizeDelta.x, rect.sizeDelta.y);
+                icones.Add(("l'icône « " + icone.donnee.dessin + (icone.signe != null ? " " + icone.signe.text : "") + " »", boite));
+            }
+            fautes.AddRange(FautesDesIcones(colonne, taille, icones));
+            return fautes;
+        }
+
+        // Les fautes des icônes de la page : aucune icône ne prouve rien, et une icône qui sort de la colonne de gauche (un
+        // signe long qui l'élargit trop) ou de la page est une faute. Les boîtes se mesurent depuis le coin haut gauche de la
+        // page, comme celles des textes.
+        public static List<string> FautesDesIcones(Rect colonne, Vector2 page, IReadOnlyList<(string nom, Rect boite)> icones)
+        {
+            var fautes = new List<string>();
+            if (icones.Count == 0)
+            {
+                fautes.Add("la page n'a aucune icône : le contrôle ne prouve rien");
+                return fautes;
+            }
+            foreach (var (nom, boite) in icones)
+            {
+                bool horsDeLaColonne = boite.xMin < colonne.xMin - JEU || boite.yMin < colonne.yMin - JEU || boite.xMax > colonne.xMax + JEU || boite.yMax > colonne.yMax + JEU;
+                if (horsDeLaColonne) fautes.Add("« " + nom + " » sort de la colonne de gauche : " + boite + " dans " + colonne);
+                if (HorsDeLaPage(boite, page)) fautes.Add("« " + nom + " » sort de la page : " + boite + " dans " + page);
+            }
+            return fautes;
         }
 
         // Les fautes de mise en page : une page plus large ou plus haute que la toile, un texte plus haut que la boîte qu'il
