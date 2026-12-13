@@ -513,7 +513,7 @@ namespace Larsen.Tests
                     + "\n\nles mesures :\n" + string.Join("\n", mesures.Select(LisibiliteDuLieu.Ligne)));
             }
 
-            // La zone pleine d'un pillard, sous la traînée de lame et les éclats du premier coup au milieu de sa fenêtre, au plus
+            // La zone pleine d'un pillard, sous la traînée de lame et les éclats du premier coup à la fin de sa fenêtre, au plus
             // fort, dans la première salle de la donnée : son contraste tient le seuil de l'ambiance, et ses pixels sous les
             // traces gardent leur contraste et la teinte du danger. Rouge d'abord : la matière des traces passée après celle du
             // danger (une copie à la file 3010), les mêmes pixels perdent la teinte du danger, et c'est vu.
@@ -536,17 +536,21 @@ namespace Larsen.Tests
                     banc.AuTempsDeLaFrappe(ennemi);
                     Assert.That(ennemi.Automate.PartRemplie, Is.EqualTo(1).Within(1e-3f), "la zone du pillard n'est pas pleine");
 
-                    // Le héros, à un coup du pillard, frappe vers lui : au milieu de la fenêtre du premier coup, la traînée est
-                    // à sa plus forte opacité et les éclats viennent de partir.
+                    // Le héros, à un coup du pillard, frappe vers lui : à la fin de la fenêtre du premier coup, la traînée est
+                    // au plus long, sa pointe à sa plus forte opacité sur la zone, et les éclats viennent de partir.
                     var heros = banc.heros;
                     var vers = ennemi.transform.position - heros.transform.position;
                     vers.y = 0;
                     heros.Placer(ennemi.transform.position - vers.normalized * (heros.reglages.suiteDeLAttaque[0].portee * 0.7f) + Vector3.up * (heros.transform.position.y - ennemi.transform.position.y));
                     Physics.SyncTransforms();
+                    // Les ennemis posés pour la photo ont leur contrôle éteint (`CiblesDuLieu`) : le coup ne toucherait pas une
+                    // cible éteinte. Il se rallume le temps du coup, puis s'éteint de nouveau pour la photo.
+                    ennemi.enabled = true;
                     Assert.That(heros.Commander(ActionDuHeros.Attaque, new Vector2(vers.x, vers.z)), Is.True, "l'attaque est refusée");
                     const float pas = 1f / 240;
-                    for (int i = 0; i < 2000 && !(heros.Automate.Etat == EtatDuHeros.Coup && heros.Automate.TempsDansLEtat >= heros.Automate.AttaqueEnCours.coup / 2); i++)
+                    for (int i = 0; i < 2000 && !(heros.Automate.Etat == EtatDuHeros.Coup && heros.Automate.TempsDansLEtat >= heros.Automate.AttaqueEnCours.coup * FIN_DE_LA_FENETRE); i++)
                         heros.Avancer(pas);
+                    ennemi.enabled = false;
                     Assert.That(heros.CoupsPortes, Is.GreaterThan(0), "le coup ne touche pas le pillard : le test ne prouve rien");
                     var traces = heros.Traces;
                     traces.Dessiner();
@@ -560,29 +564,39 @@ namespace Larsen.Tests
                     foreach (var r in rendus) r.enabled = true;
                     var zone = mesure.cibles[rang];
                     var sous = LisibiliteDuLieu.SousLesTraces(avec, sans.eclairee, code, zone.luminanceDuSol, banc.danger);
-                    TestContext.WriteLine(LisibiliteDuLieu.Ligne(mesure) + "\nsous les traces : " + sous.pixels + " px, contraste " + sous.contraste + ", écart de teinte " + sous.ecartDeTeinte);
-                    var fautes = Fautes(new[] { mesure }, reglages, null).Concat(LisibiliteDuLieu.FautesSousLesTraces(sous, reglages.contrasteMinimalDuDanger)).ToList();
-                    Assert.That(fautes, Is.Empty, "la zone du pillard ne se lit plus sous les traces :\n" + string.Join("\n", fautes));
-
+                    TestContext.WriteLine(LisibiliteDuLieu.Ligne(mesure) + "\nsous les traces : " + sous.pixels + " px, contraste " + sous.contraste + ", écart de teinte " + sous.ecartDeTeinte + ", hors de la teinte " + sous.horsDeLaTeinte + " px");
+                    // La zone seule est jugée : pleine, elle entoure le corps du pillard, qui n'a plus de sol autour de lui
+                    // pour mesurer son propre contraste ; celui des corps a sa mesure, « ChaqueDecorDuLieuSeLitDUnCoupDOeil ».
+                    var fautes = LisibiliteDuLieu.FautesSousLesTraces(sous, reglages.contrasteMinimalDuDanger);
+                    if (zone.pixels == 0) fautes.Add("aucun pixel de la zone du pillard dans l'image");
+                    else if (!(zone.contraste >= reglages.contrasteMinimalDuDanger)) fautes.Add("la zone du pillard a un contraste de " + zone.contraste + " sur le sol, sous " + reglages.contrasteMinimalDuDanger);
+                    if (zone.recouverts > 0) fautes.Add(zone.recouverts + " pixel(s) de décor recouvrent la zone du pillard");
+                    if (mesure.pixelsDeLaFamille > 0) fautes.Add(mesure.pixelsDeLaFamille + " pixel(s) hors des zones sont de la famille du danger : une trace se lit comme le danger");
+                    // Rouge d'abord : les mêmes traces, leur matière passée après celle du danger, sur la même photo.
                     var apres = Object.Instantiate(heros.reglages.matiereDesTraces);
+                    (int pixels, double contraste, double ecartDeTeinte, int horsDeLaTeinte) sousDessus;
                     try
                     {
+                        apres.SetFloat("_QueueOffset", 10);
                         apres.renderQueue = danger.renderQueue + 10;
                         foreach (var r in rendus) r.sharedMaterial = apres;
                         var (dessus, _) = banc.Photographier(decor, place, cibles, rendus);
-                        var sousDessus = LisibiliteDuLieu.SousLesTraces(dessus, sans.eclairee, code, zone.luminanceDuSol, banc.danger);
-                        TestContext.WriteLine("traces après le danger : " + sousDessus.pixels + " px, contraste " + sousDessus.contraste + ", écart de teinte " + sousDessus.ecartDeTeinte);
-                        Assert.That(LisibiliteDuLieu.FautesSousLesTraces(sousDessus, reglages.contrasteMinimalDuDanger), Is.Not.Empty, "des traces dessinées après le danger passent la mesure : elle ne sait pas échouer");
+                        sousDessus = LisibiliteDuLieu.SousLesTraces(dessus, sans.eclairee, code, zone.luminanceDuSol, banc.danger);
+                        TestContext.WriteLine("traces après le danger : " + sousDessus.pixels + " px, contraste " + sousDessus.contraste + ", écart de teinte " + sousDessus.ecartDeTeinte + ", hors de la teinte " + sousDessus.horsDeLaTeinte + " px");
                     }
                     finally
                     {
                         foreach (var r in rendus) r.sharedMaterial = heros.reglages.matiereDesTraces;
                         Object.DestroyImmediate(apres);
                     }
+                    Assert.That(fautes, Is.Empty, "la zone du pillard ne se lit plus sous les traces :\n" + string.Join("\n", fautes));
+                    Assert.That(LisibiliteDuLieu.FautesSousLesTraces(sousDessus, reglages.contrasteMinimalDuDanger), Is.Not.Empty, "des traces dessinées après le danger passent la mesure : elle ne sait pas échouer");
                 }
             }
 
             const string CHEMIN_DU_DANGER = "Assets/Larsen/Rendu/Danger.mat";
+            // La part de la fenêtre du coup où la photo se prend : la traînée y est au plus long, sa pointe au plus opaque.
+            const float FIN_DE_LA_FENETRE = 0.9f;
 
             // Rouge d'abord : un tertre forgé haut entre la caméra et le héros recouvre le héros, et c'est vu.
             [Test]

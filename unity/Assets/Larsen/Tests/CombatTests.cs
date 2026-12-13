@@ -155,7 +155,8 @@ namespace Larsen.Tests
             var sens = new Vector2(1, -2).normalized;
             var dirige = new Tremblement();
             dirige.Declencher(Amplitude, DureeDuTremblement, r.frequenceDuTremblement, sens * 3);
-            Assert.That(dirige.Sens, Is.EqualTo(sens), "le sens n'est pas ramené à la longueur 1");
+            // Deux normalisations d'un même sens peuvent différer d'un arrondi : la comparaison tolère l'écart d'un flottant.
+            Assert.That(Vector2.Distance(dirige.Sens, sens), Is.LessThan(1e-6f), "le sens n'est pas ramené à la longueur 1, dans son axe");
             var premier = dirige.Avancer(dt);
             Assert.That(premier.magnitude, Is.EqualTo(Amplitude).Within(1e-6f), "le premier pas d'un tremblement dirigé ne rend pas son amplitude");
             Assert.That(Vector2.Dot(premier.normalized, sens), Is.GreaterThan(0.9999f), "le premier écart ne va pas dans le sens du coup");

@@ -429,23 +429,29 @@ namespace Larsen
             return image;
         }
 
-        // Un canal qui change de moins que ceci entre deux photos n'a pas changé : l'arrondi du rendu.
-        const int CHANGE_MIN = 3;
+        // Un pixel n'est sous les traces que si l'un de ses canaux change d'au moins ceci entre les deux photos : en deçà, la
+        // queue presque transparente d'une traînée ne cache rien, et ne dit rien de l'ordre où la zone et les traces passent.
+        const int CHANGE_MIN = 12;
+        // La plus grande part des pixels de la zone sous les traces dont la teinte peut sortir de la famille du danger : le bord
+        // anticrénelé d'un éclat prête une autre teinte à quelques pixels (vers 0,2 % sur la première salle), quand des traces
+        // dessinées par-dessus la zone en tirent près d'un tiers.
+        public const double PART_HORS_DE_LA_TEINTE_MAX = 0.01;
 
         // La zone de code `code` sous des traces : ses pixels intérieurs (à plus de la marge de son bord) que les traces
         // changent, d'une photo `sans` elles à la photo de `avec` ; leur contraste moyen sur `luminanceDuSol` (le sol autour
         // de la zone, mesuré par `Mesurer`), et l'écart moyen de leur teinte à celle du danger, en part d'un tour (-1 : non
-        // calculés, faute de pixels). Une zone qui passe par-dessus les traces garde sa teinte ; des traces qui passent
-        // par-dessus la zone la tirent vers la leur. Une fonction pure.
-        public static (int pixels, double contraste, double ecartDeTeinte) SousLesTraces(ImageDuLieu avec, Color32[] sans, int code, double luminanceDuSol, Color danger)
+        // calculés, faute de pixels), et ceux dont la teinte sort de la famille du danger (au-delà de l'écart de teinte qui la
+        // définit). Une zone qui passe par-dessus les traces garde sa teinte en chaque pixel ; des traces qui passent par-dessus
+        // la zone la tirent vers la leur là où elles sont le plus opaques. Une fonction pure.
+        public static (int pixels, double contraste, double ecartDeTeinte, int horsDeLaTeinte) SousLesTraces(ImageDuLieu avec, Color32[] sans, int code, double luminanceDuSol, Color danger)
         {
             if (avec == null || sans == null || sans.Length != avec.eclairee.Length) throw new ArgumentException("les deux photos n'ont pas les mêmes pixels");
             var boites = Boites(avec, avec.visibles);
             var boite = Boite(avec, boites, code, MARGE_DE_LA_CIBLE_PX + 1);
-            if (boite.width == 0) return (0, -1, -1);
+            if (boite.width == 0) return (0, -1, -1, 0);
             var horsDeLaZone = Distances(avec.largeur, boite, i => avec.visibles[i] != code);
             Color.RGBToHSV(danger, out float teinteDuDanger, out _, out _);
-            int pixels = 0;
+            int pixels = 0, hors = 0;
             double luminance = 0, ecart = 0;
             for (int y = 0; y < boite.height; y++)
                 for (int x = 0; x < boite.width; x++)
@@ -459,14 +465,16 @@ namespace Larsen
                     Color.RGBToHSV(new Color32(a.r, a.g, a.b, 255), out float teinte, out _, out _);
                     float d = Mathf.Abs(teinte - teinteDuDanger);
                     ecart += Mathf.Min(d, 1 - d);
+                    if (Mathf.Min(d, 1 - d) > ECART_DE_TEINTE) hors++;
                 }
-            if (pixels == 0 || !(luminanceDuSol >= 0)) return (pixels, -1, pixels == 0 ? -1 : ecart / pixels);
-            return (pixels, Contraste(luminance / pixels, luminanceDuSol), ecart / pixels);
+            if (pixels == 0 || !(luminanceDuSol >= 0)) return (pixels, -1, pixels == 0 ? -1 : ecart / pixels, hors);
+            return (pixels, Contraste(luminance / pixels, luminanceDuSol), ecart / pixels, hors);
         }
 
         // Les fautes de la zone sous les traces : aucun pixel sous les traces, un contraste sous `minimumDuDanger`, une teinte
-        // tirée hors de la famille du danger (au-delà de l'écart de teinte qui la définit). Une fonction pure.
-        public static List<string> FautesSousLesTraces((int pixels, double contraste, double ecartDeTeinte) mesure, float minimumDuDanger)
+        // tirée hors de la famille du danger (au-delà de l'écart de teinte qui la définit), en moyenne ou dans plus de
+        // `PART_HORS_DE_LA_TEINTE_MAX` de ses pixels. Une fonction pure.
+        public static List<string> FautesSousLesTraces((int pixels, double contraste, double ecartDeTeinte, int horsDeLaTeinte) mesure, float minimumDuDanger)
         {
             var fautes = new List<string>();
             if (mesure.pixels == 0)
@@ -475,6 +483,7 @@ namespace Larsen
                 return fautes;
             }
             if (!(mesure.contraste >= minimumDuDanger)) fautes.Add("la zone sous les traces a un contraste de " + Texte(mesure.contraste) + " sur le sol, sous " + Texte(minimumDuDanger));
+            if ((double)mesure.horsDeLaTeinte / mesure.pixels > PART_HORS_DE_LA_TEINTE_MAX) fautes.Add(mesure.horsDeLaTeinte + " pixel(s) de la zone sous les traces sur " + mesure.pixels + " sortent de la teinte du danger, au-delà de la part " + Texte(PART_HORS_DE_LA_TEINTE_MAX));
             if (!(mesure.ecartDeTeinte <= ECART_DE_TEINTE)) fautes.Add("la zone sous les traces s'écarte de " + Texte(mesure.ecartDeTeinte) + " tour de la teinte du danger, au-delà de " + Texte(ECART_DE_TEINTE));
             return fautes;
         }

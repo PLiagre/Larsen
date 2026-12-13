@@ -255,9 +255,14 @@ namespace Larsen.Tests
                     essai.Salle.EstNettoyee += () => partie.nettoyee = image;
                     essai.PlacerLeHerosDansLeCercle();
                     var abattus = new HashSet<ControleDeLEnnemi>();
+                    float imageDuJeu = (float)(essai.DureeDUnTemps / SalleLivreeEnEssai.IMAGES_PAR_TEMPS);
                     for (; image < TEMPS_MAX * SalleLivreeEnEssai.IMAGES_PAR_TEMPS && partie.nettoyee < 0; image++)
                     {
                         essai.Image((double)image / SalleLivreeEnEssai.IMAGES_PAR_TEMPS);
+                        // Le banc ne fait avancer que les ennemis vivants ; en jeu, chaque ennemi avance à chaque image, tombés
+                        // compris : un corps tombé avance ici d'une image, pour glisser puis éclater comme en jeu.
+                        foreach (var ennemi in essai.Salle.GetComponentsInChildren<ControleDeLEnnemi>(true))
+                            if (ennemi.Automate.Etat == EtatDeLEnnemi.Tombe) ennemi.Avancer(imageDuJeu);
                         // Un abattu qui vient d'éclater compte un éclatement ; un corps retiré par la salle sort du compte.
                         foreach (var ennemi in abattus.ToList())
                         {

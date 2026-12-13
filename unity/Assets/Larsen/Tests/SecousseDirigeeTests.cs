@@ -22,6 +22,9 @@ namespace Larsen.Tests
         static readonly Vector3 AILLEURS = new Vector3(500, 0, -500);
         const float IMAGE = 1f / 60;
         const int IMAGES_MAX = 2000;
+        // m : l'arrondi d'une position en flottants loin de l'origine (le montage est à 700 m d'elle, où un flottant a un pas de
+        // l'ordre de 6e-5 m) ; sous le dixième de millimètre, un écart n'est pas une secousse.
+        const float ARRONDI_M = 1e-4f;
         // La photo du jeu : la taille de l'écran que la caméra rend.
         const int LARGEUR = 1600;
         const int HAUTEUR = 900;
@@ -203,7 +206,7 @@ namespace Larsen.Tests
             foreach (float angle in SENS)
             {
                 releve.Add(Frapper(angle));
-                Assert.That(Vector3.Distance(camera.transform.position, Repos), Is.EqualTo(amplitude).Within(1e-4f), "le premier écart vers " + angle + "° n'est pas l'amplitude de la ligne");
+                Assert.That(Vector3.Distance(camera.transform.position, Repos), Is.EqualTo(amplitude).Within(ARRONDI_M), "le premier écart vers " + angle + "° n'est pas l'amplitude de la ligne");
                 Ranger();
                 Preparer();
             }
@@ -220,13 +223,13 @@ namespace Larsen.Tests
             int images = 0;
             for (int i = 0; i < IMAGES_MAX && heros.Tremblement.EnCours; i++)
             {
-                Assert.That(Vector3.Distance(camera.transform.position, Repos), Is.LessThanOrEqualTo(amplitude + 1e-5f), "la caméra s'écarte au-delà de l'amplitude de la ligne, image " + i);
+                Assert.That(Vector3.Distance(camera.transform.position, Repos), Is.LessThanOrEqualTo(amplitude + ARRONDI_M), "la caméra s'écarte au-delà de l'amplitude de la ligne, image " + i);
                 Image();
                 images++;
             }
             Assert.That(images, Is.GreaterThan(1), "la secousse ne dure qu'une image : le test ne prouve rien");
             Image();
-            Assert.That(Vector3.Distance(camera.transform.position, Repos), Is.LessThan(1e-5f), "la caméra ne revient pas à son repos après la secousse");
+            Assert.That(Vector3.Distance(camera.transform.position, Repos), Is.LessThan(ARRONDI_M), "la caméra ne revient pas à son repos après la secousse");
         }
 
         // À coup égal, la secousse est la même, image par image.

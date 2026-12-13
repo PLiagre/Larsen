@@ -17,9 +17,10 @@ namespace Larsen.Captures
     //     l'écran, sans rien à toucher ; pour le deuxième et le troisième coup, il enchaîne la suite en pressant dans la
     //     récupération du coup précédent. La photo est au milieu de la fenêtre du coup : la traînée de lame est à une part de
     //     son chemin, son ruban est dessiné et se voit avec le héros dans l'image.
-    //   - « d-trainee-coup-de-dash » : même chose pour le coup de dash, pressé au milieu d'un dash vers le haut de l'écran.
+    //   - « d-trainee-coup-de-dash » : même chose pour le coup de dash, pressé au milieu d'un dash vers la droite de l'écran :
+    //     de côté, sa traînée droite ne se cache pas derrière le héros.
     //   - « e-eclats-sur-un-pillard » : un pillard (`contact`) est posé à portée, à droite du héros, qui le frappe du premier
-    //     coup ; le jeu avance jusqu'à l'image qui le touche, puis de deux images : les éclats du coup sont en vol et
+    //     coup ; le jeu avance jusqu'à l'image qui le touche, puis d'un douzième de seconde : les éclats du coup sont en vol et
     //     dessinés, avec le pillard et le héros dans l'image.
     //   - « f-pillard-en-annonce-touche » : un pillard annonce son coup, sa zone du danger à mi-remplissage ; le premier coup
     //     du héros le touche. Il reste en annonce, sa zone reste où elle était et pleine à la part de l'horloge, et ni lui ni
@@ -47,8 +48,9 @@ namespace Larsen.Captures
         // finie.
         const float PART_MINIMALE_DE_LA_TRAINEE = 0.3f;
         const float PART_MAXIMALE_DE_LA_TRAINEE = 0.8f;
-        // Les pas du héros qui suivent l'image où son coup touche, pour que les éclats aient volé un peu.
-        const int PAS_APRES_LE_TOUCHER = 2;
+        // Les pas du héros qui suivent l'image où son coup touche, ou l'éclatement du pillard : un douzième de seconde, pour
+        // que les éclats, partis tous du même point, aient volé et se voient chacun.
+        const int PAS_APRES_LE_TOUCHER = 20;
         // m : l'écart toléré sur une place, un centre ou une distance qui ne doit pas changer.
         const float TOLERANCE_M = 1e-3f;
         // L'écart toléré entre la part remplie de la zone de l'ennemi et celle que l'horloge dit.
@@ -93,12 +95,13 @@ namespace Larsen.Captures
         [ScenarioDeCapture(GROUPE, "d-trainee-coup-de-dash")]
         static IEnumerator TraineeDuCoupDeDash(Camera camera)
         {
-            var haut = E.HautDeLaCamera(camera);
-            var controle = MettreEnPlace(haut);
+            // De côté : la traînée du coup de dash va droit devant le héros, qu'une caméra placée derrière lui cacherait.
+            var droite = E.DroiteDeLaCamera(camera);
+            var controle = MettreEnPlace(droite);
             var automate = controle.Automate;
-            var visee = new Vector2(haut.x, haut.z);
+            var visee = new Vector2(droite.x, droite.z);
 
-            // Le dash part vers le haut de l'écran ; l'attaque le coupe en son milieu : c'est le coup de dash.
+            // Le dash part vers la droite de l'écran ; l'attaque le coupe en son milieu : c'est le coup de dash.
             automate.Diriger(visee);
             E.Exiger(controle.Commander(ActionDuHeros.Dash), "le dash du héros ne part pas");
             automate.Diriger(Vector2.zero);
@@ -235,6 +238,10 @@ namespace Larsen.Captures
                 E.Exiger(pas < PAS_MAX, "le pillard n'éclate pas en " + PAS_MAX + " pas : il est " + ennemi.Automate.Etat);
                 ennemi.Avancer(E.PAS_DU_JEU_S);
             }
+
+            // Le jeu avance d'un douzième de seconde : les éclats de l'éclatement, partis du même point, s'écartent.
+            for (int i = 0; i < PAS_APRES_LE_TOUCHER; i++)
+                Pas(controle, PAS_S);
 
             var heros = controle.transform.position;
             var eclatement = ennemi.transform.position;
