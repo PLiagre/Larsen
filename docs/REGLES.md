@@ -7688,6 +7688,230 @@ laisse aussi tomber au boss de la fonderie, par son cercle ou au bout de la run,
 relance, et se retrouve devant les deux cercles, le morceau du lieu revenu, la
 bourse vide, les cases aussi sauf celle de l'objet gardé.
 
+## Le banc de réglage
+
+Le banc de réglage est un outil du propriétaire, pas du jeu : il sert à changer
+en jouant les chiffres de la main et des coups, à les sentir tout de suite, puis
+à les garder dans un fichier. Il ne décide d'aucune règle. Son code est
+`BancDeReglage`, ses chiffres `ChiffresDuBanc`, ses touches `EntreesDuBanc`.
+
+**Ce que c'est.** Le champ `allume` de `ReglagesDuBanc.asset` l'allume. Éteint
+(ou sans cet asset), la touche ne fait rien, aucune de ses entrées n'est
+active, aucun fichier n'est lu et aucune toile n'existe. Il est allumé dans le
+build livré.
+
+**Ce qu'il montre.** Un panneau étroit au bord droit de l'écran, sous le
+bandeau de l'arène :
+
+- un titre, « Banc de réglage · 7 sur 46 » (la ligne choisie sur le nombre de
+  lignes), qui ajoute « · écrit » après une écriture, tant qu'aucun chiffre n'a
+  changé depuis ;
+- 12 rangées (`rangeesMontrees`), qui suivent la ligne choisie : la fenêtre la
+  garde vers son milieu, sans sortir de la liste. Chaque rangée dit
+  « nom : livré → mien », la virgule pour décimale, par exemple « dash, durée :
+  0,14 → 0,13 ». La ligne choisie est en gras, et le chiffre qui diffère du
+  livré prend sa couleur (`couleurDuChiffreChange`) ;
+- la ligne des touches, tirée des liaisons telles qu'elles valent.
+
+Sa toile passe sous celle de la pause et de l'écran de mort, et au-dessus du
+bandeau. Il ne suspend rien et ne coupe aucune entrée du héros : on se bat
+panneau ouvert. Son rectangle se calcule des réglages du banc, de ceux du
+bandeau et de la taille de l'écran, jamais du texte mesuré.
+
+**Les liaisons.** La manette et le clavier sont actifs ensemble.
+
+| geste | manette | clavier |
+|---|---|---|
+| ouvrir ou fermer | Select | F1 |
+| choisir | croix haut et bas | Page↑ et Page↓ |
+| changer d'un cran | croix gauche et droite | « - » et « = », lues à leur place |
+| rejouer | clic du stick droit | F5 |
+| écrire | clic du stick gauche | F6 |
+
+La croix fait le tour de la liste. Écrire et rejouer ne se font que panneau
+ouvert : un clic de stick en plein combat ne fait rien. Aucune liaison du banc ne
+sert au combat, ni à équiper, ni aux touches de clavier de la pause, et aucune
+ne sert à deux gestes du banc. La croix sert aussi à la pause et à l'écran de
+mort, mais jamais en même temps : le banc ne lit rien tant que le combat est
+suspendu (la pause, la chute, l'écran de fin), et ces écrans ne lisent rien tant
+qu'il ne l'est pas.
+
+**Les bornes.** Un chiffre ne sort jamais de [minimum ; maximum] de sa ligne, ni
+du plafond que sa donnée porte pour lui : le maximum de la ligne est ramené sous
+ce plafond. Un minimum est toujours plus que 0, car 0 veut dire « non réglé ».
+Un cran ajoute ou retire le pas de la ligne, compté en décimal : dix crans de
+0,01 font 0,1, et le chiffre revenu au livré lui est égal.
+
+Le chiffre est écrit dans la donnée même (`ReglagesDuHeros`,
+`ReglagesDeLEnnemi`). Le geste suivant du héros ou de l'ennemi le lit ; un coup
+déjà parti garde les siens, figés à sa pression. Ce qui se lit à chaque image (la
+course, la durée d'un dash en cours, les reculs) change à l'image suivante. Une
+ligne mal réglée (champ ou plafond inconnu, pas ou minimum qui n'est pas plus que
+0, maximum sous le minimum ou au-dessus du plafond, livré hors de ses bornes,
+ligne en double) est dite au journal (« BANC : … ») au branchement ; une ligne
+dont le champ est inconnu, ou dont le pas n'est pas plus que 0, ne se change pas.
+
+**Rejouer** (`Relance.Rejouer`). La relance sur place (« La mort et la
+relance »), puis la première salle ouverte sur le temps qui suit, sans repasser
+par le cercle. La run en cours est close comme à une mort, et une run neuve part
+(`ControleDeLaRun.PartirSansLeCercle`). Les chiffres changés restent.
+
+**Le fichier.** `chiffres-du-banc.txt` (`nomDuFichier`) à côté de `Larsen.exe` ;
+dans l'éditeur, `unity/Temp/`. Il porte une ligne `asset.champ = valeur` par
+chiffre qui diffère du livré, dans l'ordre de la liste, la valeur en culture
+invariante (point décimal) et telle qu'elle se relit à l'identique, par exemple :
+
+```
+ReglagesDuHeros.dureeDuDash = 0.13
+```
+
+Au lancement, le banc allumé le relit et l'applique. Une ligne illisible, un
+champ que la liste ne montre pas ou une valeur hors de ses bornes est dite au
+journal (« BANC : … ») et ignorée. Le banc détruit rend les chiffres livrés à
+leurs données : l'éditeur ne garde rien de ce qu'on a changé.
+
+**Le fichier n'est pas la donnée.** Un agent en mode direct reporte ce fichier
+dans les données (`ReglagesDuHeros.asset`, `ReglagesDeLEnnemi.asset`). Le banc
+ne change jamais un chiffre livré.
+
+### La liste du banc
+
+Les 46 lignes de `ReglagesDuBanc.asset`, dans l'ordre de l'écran. Le livré est
+lu dans l'asset du héros ou du pillard ; le plafond est le champ de la même
+donnée qui borne la ligne, avec sa valeur livrée. Ni dégâts ni vie.
+
+| nom à l'écran | champ | livré | pas | bornes | plafond |
+|---|---|---|---|---|---|
+| course, vitesse | `ReglagesDuHeros.vitesseDeMarche` | 7,5 | 0,25 | 4 à 12 | — |
+| course, départ | `ReglagesDuHeros.dureeDeLaMontee` | 0,05 | 0,01 | 0,01 à 0,1 | `dureeMaximaleDeLaMonteeEtDeLArret` (0,1) |
+| course, arrêt | `ReglagesDuHeros.dureeDeLArret` | 0,04 | 0,01 | 0,01 à 0,1 | `dureeMaximaleDeLaMonteeEtDeLArret` (0,1) |
+| dash, distance | `ReglagesDuHeros.distanceDuDash` | 3,6 | 0,1 | 1,5 à 7 | — |
+| dash, durée | `ReglagesDuHeros.dureeDuDash` | 0,14 | 0,01 | 0,06 à 0,4 | — |
+| appui gardé, fenêtre | `ReglagesDuHeros.fenetreDeLAppuiGarde` | 0,2 | 0,02 | 0,02 à 0,3 | `fenetreMaximaleDeLAppuiGarde` (0,3) |
+| coup 1, élan | `ReglagesDuHeros.suiteDeLAttaque[0].elan` | 0,06 | 0,01 | 0,01 à 0,4 | — |
+| coup 1, coup | `ReglagesDuHeros.suiteDeLAttaque[0].coup` | 0,08 | 0,01 | 0,02 à 0,3 | — |
+| coup 1, récupération | `ReglagesDuHeros.suiteDeLAttaque[0].recuperation` | 0,18 | 0,01 | 0,05 à 0,6 | — |
+| coup 1, avancée | `ReglagesDuHeros.suiteDeLAttaque[0].avancee` | 0,5 | 0,1 | 0,1 à 1,5 | `avanceeMaximale` (1,5) |
+| coup 2, élan | `ReglagesDuHeros.suiteDeLAttaque[1].elan` | 0,06 | 0,01 | 0,01 à 0,4 | — |
+| coup 2, coup | `ReglagesDuHeros.suiteDeLAttaque[1].coup` | 0,08 | 0,01 | 0,02 à 0,3 | — |
+| coup 2, récupération | `ReglagesDuHeros.suiteDeLAttaque[1].recuperation` | 0,2 | 0,01 | 0,05 à 0,6 | — |
+| coup 2, avancée | `ReglagesDuHeros.suiteDeLAttaque[1].avancee` | 0,5 | 0,1 | 0,1 à 1,5 | `avanceeMaximale` (1,5) |
+| coup 3, élan | `ReglagesDuHeros.suiteDeLAttaque[2].elan` | 0,12 | 0,01 | 0,01 à 0,4 | — |
+| coup 3, coup | `ReglagesDuHeros.suiteDeLAttaque[2].coup` | 0,1 | 0,01 | 0,02 à 0,3 | — |
+| coup 3, récupération | `ReglagesDuHeros.suiteDeLAttaque[2].recuperation` | 0,3 | 0,01 | 0,05 à 0,6 | — |
+| coup 3, avancée | `ReglagesDuHeros.suiteDeLAttaque[2].avancee` | 0,9 | 0,1 | 0,1 à 1,5 | `avanceeMaximale` (1,5) |
+| coup de dash, élan | `ReglagesDuHeros.coupDeDash.elan` | 0,04 | 0,01 | 0,01 à 0,4 | — |
+| coup de dash, coup | `ReglagesDuHeros.coupDeDash.coup` | 0,08 | 0,01 | 0,02 à 0,3 | — |
+| coup de dash, récupération | `ReglagesDuHeros.coupDeDash.recuperation` | 0,2 | 0,01 | 0,05 à 0,6 | — |
+| coup de dash, avancée | `ReglagesDuHeros.coupDeDash.avancee` | 1,2 | 0,1 | 0,1 à 1,5 | `avanceeMaximale` (1,5) |
+| suite, délai | `ReglagesDuHeros.delaiDeLaSuite` | 0,35 | 0,05 | 0,05 à 1 | — |
+| impact coup 1, arrêt | `ReglagesDuHeros.suiteDeLAttaque[0].impact.arret` | 0,05 | 0,01 | 0,01 à 0,12 | `arretSurImageMaximal` (0,12) |
+| impact coup 1, secousse | `ReglagesDuHeros.suiteDeLAttaque[0].impact.amplitudeDeLaSecousse` | 0,08 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| impact coup 2, arrêt | `ReglagesDuHeros.suiteDeLAttaque[1].impact.arret` | 0,05 | 0,01 | 0,01 à 0,12 | `arretSurImageMaximal` (0,12) |
+| impact coup 2, secousse | `ReglagesDuHeros.suiteDeLAttaque[1].impact.amplitudeDeLaSecousse` | 0,08 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| impact coup 3, arrêt | `ReglagesDuHeros.suiteDeLAttaque[2].impact.arret` | 0,08 | 0,01 | 0,01 à 0,12 | `arretSurImageMaximal` (0,12) |
+| impact coup 3, secousse | `ReglagesDuHeros.suiteDeLAttaque[2].impact.amplitudeDeLaSecousse` | 0,16 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| impact coup de dash, arrêt | `ReglagesDuHeros.coupDeDash.impact.arret` | 0,06 | 0,01 | 0,01 à 0,12 | `arretSurImageMaximal` (0,12) |
+| impact coup de dash, secousse | `ReglagesDuHeros.coupDeDash.impact.amplitudeDeLaSecousse` | 0,1 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| impact spéciale, arrêt | `ReglagesDuHeros.impactDeLaSpeciale.arret` | 0,09 | 0,01 | 0,01 à 0,12 | `arretSurImageMaximal` (0,12) |
+| impact spéciale, secousse | `ReglagesDuHeros.impactDeLaSpeciale.amplitudeDeLaSecousse` | 0,18 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| impact ultime, arrêt | `ReglagesDuHeros.impactDeLUltime.arret` | 0,12 | 0,01 | 0,01 à 0,12 | `arretSurImageMaximal` (0,12) |
+| impact ultime, secousse | `ReglagesDuHeros.impactDeLUltime.amplitudeDeLaSecousse` | 0,3 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| impact bloqué, arrêt | `ReglagesDuHeros.impactDuCoupBloque.arret` | 0,03 | 0,01 | 0,01 à 0,12 | `arretSurImageMaximal` (0,12) |
+| impact bloqué, secousse | `ReglagesDuHeros.impactDuCoupBloque.amplitudeDeLaSecousse` | 0,05 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| impact renvoyé, arrêt | `ReglagesDuHeros.impactDuCoupRenvoye.arret` | 0,1 | 0,01 | 0,01 à 0,12 | `arretSurImageMaximal` (0,12) |
+| impact renvoyé, secousse | `ReglagesDuHeros.impactDuCoupRenvoye.amplitudeDeLaSecousse` | 0,2 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| impact reçu, secousse | `ReglagesDuHeros.impactDuCoupRecu.amplitudeDeLaSecousse` | 0,25 | 0,01 | 0,01 à 0,3 | `amplitudeMaximaleDuTremblement` (0,3) |
+| aimantation, portée | `ReglagesDuHeros.porteeDeLAimantation` | 3,5 | 0,25 | 0,5 à 8 | — |
+| aimantation, angle | `ReglagesDuHeros.angleDAimantation` | 35 | 5 | 5 à 45 | `angleMaximalDAimantation` (45) |
+| pillard, recul | `ReglagesDeLEnnemi.distanceDuRecul` | 0,5 | 0,1 | 0,1 à 3 | — |
+| pillard, durée du recul | `ReglagesDeLEnnemi.dureeDuRecul` | 0,1 | 0,02 | 0,02 à 0,5 | — |
+| pillard, coup fort | `ReglagesDeLEnnemi.distanceDuCoupFort` | 2,5 | 0,25 | 0,25 à 6 | — |
+| pillard, durée du coup fort | `ReglagesDeLEnnemi.dureeDuCoupFort` | 0,25 | 0,05 | 0,05 à 1 | — |
+
+### La mise en page
+
+Les tailles et les marges sont en pixels de référence de la toile ; les
+couleurs sont froides, jamais celle du danger.
+
+| réglage | champ | valeur |
+|---|---|---|
+| marge au bord droit | `margeDuBanc` | 16 |
+| largeur du panneau | `largeurDuBanc` | 340 |
+| rembourrage | `rembourrageDuBanc` | 10 |
+| rangées de lignes montrées | `rangeesMontrees` | 12 |
+| rangées de la ligne des touches | `rangeesDeLAide` | 3 |
+| taille du texte, en points | `tailleDuTexte` | 14 |
+| hauteur d'une rangée | `hauteurDUneRangee` | 18 |
+| écart sous le bandeau | `ecartSousLeBandeau` | 8 |
+| fond | `couleurDuFond` | 0,09 ; 0,12 ; 0,18, opacité 0,92 |
+| texte | `couleurDuTexte` | 0,82 ; 0,9 ; 1 |
+| ligne choisie | `couleurDeLaLigneChoisie` | 0,93 ; 0,97 ; 1 |
+| chiffre changé | `couleurDuChiffreChange` | 0,55 ; 0,85 ; 1 |
+
+### À revoir à la démo
+
+- Les liaisons choisies : Select et F1 pour ouvrir, la croix pour choisir et
+  changer, les clics des sticks pour rejouer et écrire.
+- Rejouer clôt la run comme une mort (la bourse et les cases se vident, sauf
+  l'objet gardé ; le fichier du joueur enregistre la fin), et la run neuve part
+  sur une graine neuve.
+- Les pas et les bornes de chaque ligne.
+- Une durée de dash changée pendant un dash vaut pour lui dès l'image suivante.
+- Le panneau ouvert peut recouvrir un repère au bord droit de l'écran.
+- La fin de salle et les effets du coup n'ont pas encore de chiffres ; ils
+  s'ajouteront à la liste, une ligne chacun.
+
+### Ses preuves
+
+Les tests EditMode de `Larsen.Tests` :
+
+- `BancDeReglageTests`. Les données et le fichier : une liste vide, un champ ou
+  un plafond inconnu, un pas ou un minimum fautif, un maximum au-dessus du
+  plafond et un livré hors de ses bornes sont vus ; un cran change le chiffre
+  dans la donnée même, y compris dans une structure ; un chiffre poussé au-delà
+  de sa borne ou de son plafond y reste ; écrire puis relire rend les mêmes
+  chiffres ; seuls les chiffres qui diffèrent du livré sont écrits ; une ligne
+  illisible, inconnue ou hors bornes est ignorée et dite au journal ; rendre les
+  livrés remet les données. La liste livrée : chaque ligne nomme un champ qui
+  existe, sous le plafond de sa donnée, et la liste ne montre ni dégâts ni vie.
+  `Ecran` : éteint, aucune toile et le fichier n'est pas lu ; ouvert, les cinq
+  actions partent dans l'image sans suspendre le combat ; la croix change un
+  chiffre que seul le coup suivant lit ; le recul suivant du pillard lit le
+  chiffre changé ; combat suspendu, le banc ne lit rien ; écrire pose le fichier,
+  et panneau fermé il n'écrit rien ; le rectangle tient dans l'écran sous le
+  bandeau ; le banc détruit rend les chiffres livrés. `RejouerLaSalle` : panneau
+  fermé, F5 ne fait rien ; ouvert, le héros est à sa place, la vie pleine et
+  libre, une run neuve est partie, la salle est rouverte sur le temps qui suit
+  sans le cercle, et le chiffre changé est resté.
+- `AreneTests` : le banc de la scène est relié au héros, à la relance et aux
+  réglages livrés, allumés.
+- `ManetteSeuleTests` : chaque geste du banc a une liaison de manette, et ses
+  sept actions appartiennent chacune à un geste.
+- `EntreesTests` : aucune liaison du banc ne sert au combat, aucune touche de
+  clavier du banc ne sert à la pause, aucune liaison ne sert à deux actions du
+  banc, et une liaison posée sur le dash est vue.
+
+Puis la capture, regardée à l'œil : `-larsenScenario banc`, « a-ouvert » (le
+combat de la première salle à côté du panneau ouvert) et « b-ligne-changee »
+(la ligne « dash, durée » raccourcie d'un cran, dans la couleur du chiffre
+changé).
+
+### Ce que le propriétaire essaie manette en main
+
+Dans le build figé :
+
+- nettoyer la première salle d'un trait sans s'arrêter de bouger ;
+- marteler l'attaque ;
+- enchaîner les trois coups, puis dasher au milieu du troisième ;
+- frapper au sortir du dash ;
+- parer en plein élan ;
+- ouvrir le banc, raccourcir le dash et allonger la fenêtre de l'appui gardé,
+  rejouer la salle d'une touche, comparer ;
+- écrire, voir le fichier à côté de `Larsen.exe`, fermer, relancer et retrouver
+  ses chiffres ;
+- dire ce qui manque encore à la sensation.
+
 ## Le butin
 
 Le butin pose ce que le héros peut porter : des objets, chacun à son

@@ -72,7 +72,7 @@ namespace Larsen.Captures
         static Vector3 positionDuCadre;
 
         [ScenarioDeCapture("premiere-salle", "a-marques")]
-        static IEnumerator Marques(Camera camera)
+        internal static IEnumerator Marques(Camera camera)
         {
             var controle = Retrouver<ControleDuHeros>();
             var salle = Retrouver<ControleDeLaSalle>();
@@ -171,7 +171,7 @@ namespace Larsen.Captures
         }
 
         [ScenarioDeCapture("premiere-salle", "b-mi-sortie")]
-        static IEnumerator MiSortie(Camera camera)
+        internal static IEnumerator MiSortie(Camera camera)
         {
             var salle = Retrouver<ControleDeLaSalle>();
             var horloge = Retrouver<HorlogeDuMorceau>();
@@ -216,7 +216,7 @@ namespace Larsen.Captures
         }
 
         [ScenarioDeCapture("premiere-salle", "c-a-plusieurs")]
-        static IEnumerator APlusieurs(Camera camera)
+        internal static IEnumerator APlusieurs(Camera camera)
         {
             var controle = Retrouver<ControleDuHeros>();
             var salle = Retrouver<ControleDeLaSalle>();
