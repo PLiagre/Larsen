@@ -12,8 +12,8 @@
   "lods": false,
   "sortie": "unity/Assets/Larsen/Modeles/brandr",
   "execution_pc": true,
-  "prompt": "Fallen dark-fantasy Nordic warrior gripping a heavy forged sword in his right hand, standing in neutral A-pose, arms angled away from torso, legs slightly apart, sturdy boots. Chunky broadsword with bold crossguard, pommel, and wide thick blade angled forward and outward clear of hip and right leg; empty left hand, no shield. Lean athletic build, broad shoulders, bare head, no helmet, stern sculpted face, swept-back hair, short braided beard. Wool tunic under short leather and steel lamellar vest, short fur-trimmed shoulder mantle, no long cape, leather bracers, thick belt.",
-  "consigne_texture": "Stylized flat matte painted blocks, crisp dark ink creases, zero shine: deep Nordic blue wool tunic, desaturated charcoal leather, slate-grey steel plates, bright frosted steel blade edge, snow-white shoulder fur, antique gold-amber on guard, pommel, buckle, clasp. No red, orange, or green.",
+  "prompt": "Nordic warrior holding a huge forged broadsword in his clenched right fist, the thick wide blade as long as his leg, pointing diagonally forward and down, far from his body. Bareheaded broad-shouldered warrior, short beard, wearing a blue tunic, chunky leather vest with steel plates, thick snow-white fur shoulder mantle, belt with bold gold buckle, bracers and boots. His clenched right fist tightly grips the sword hilt with a bold golden crossguard and pommel, holding the massive wide thick blade diagonally forward and down, far out from his right leg.",
+  "consigne_texture": "Bold flat matte cel-painted blocks, dark ink outlines, no fine detail: bright pure snow-white shoulder fur, medium Nordic blue tunic, cool grey-brown leather and boots, bright frosted steel sword blade and plates, bright yellow-gold crossguard, pommel, belt buckle. No red, orange, or green.",
   "actions_meshy": {
     "repos": 89,
     "course": 658,
