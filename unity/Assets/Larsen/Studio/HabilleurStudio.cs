@@ -63,7 +63,7 @@ namespace Larsen
         public const string CLE_MANNEQUIN = "decor:mannequin";
         public const string CLE_PILIER = "decor:pilier-ampli";
         // Les clés du décor que le jeu lit : celles que l'habilleur pose, et celles du décor des salles (`FormesDuDecor`).
-        public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER, FormesDuDecor.CLE_TERTRE, FormesDuDecor.CLE_FEU };
+        public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER, FormesDuDecor.CLE_TERTRE, FormesDuDecor.CLE_FEU, FormesDuDecor.CLE_MURET };
         public const string PHRASE_SANS_EMPLOI = "STUDIO : clé sans emploi ";
         public const string PHRASE_BANQUE_VIDE = "STUDIO : banque de sons vide, le coup reste muet : ";
 
@@ -322,8 +322,8 @@ namespace Larsen
 
         // Habille le décor de la scène des modèles du catalogue, chacun une fois : les deux portes de chaque salle
         // (`decor:porte-arene`), le mannequin (`decor:mannequin`) et le plateau de l'étal (`decor:etal-marchand`), rhabillé
-        // quand il change de taille. Sans modèle pour une clé, sa cible garde sa forme simple. Les tertres, les feux et les
-        // pierres dressées sont posés par le décor des salles (`PoseurDuDecor`).
+        // quand il change de taille. Sans modèle pour une clé, sa cible garde sa forme simple. Les tertres, les feux, les
+        // pierres dressées et les murets sont posés par le décor des salles (`PoseurDuDecor`).
         public void AppliquerAuDecor()
         {
             if (catalogue == null || catalogue.objets == null || catalogue.objets.Count == 0) return;
