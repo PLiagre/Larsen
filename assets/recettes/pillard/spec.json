@@ -1,0 +1,26 @@
+{
+  "id": "pillard",
+  "categorie": "animation",
+  "classe": "ennemi",
+  "slot": "modele:pillard",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 2.0,
+  "budget_triangles": 8000,
+  "resolution_texture": "2k",
+  "pose": "a-pose",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Modeles/pillard",
+  "execution_pc": true,
+  "prompt": "Gaunt undead Nordic warrior standing upright in a neutral front-facing A-pose, arms angled out from body, legs slightly apart. Firmly gripping a chunky notched forged-iron short blade by its wrapped hilt in his closed right fist, blade extending downward and forward clear of his leg. Empty left hand. Emaciated angular build, narrow shoulders, wiry limbs. Sunken pale corpse face under a simple dented hornless iron helm. Short frosted shoulder fur, battered iron chest plates and dark leather straps over a tattered mid-thigh wool tunic, worn leather boots. No cape, no shield.",
+  "consigne_texture": "Cold dead northern matte palette only, flat painted blocks and dark ink creases: pale bone and icy blue-grey parchment skin, dark forged iron, dull steel blade, charcoal slate wool, anthracite leather, pale frosted fur. No green, no glowing eyes, no red, no orange, no ember, no gold.",
+  "actions_meshy": {
+    "repos": 89,
+    "marche": 669,
+    "annonce": 128,
+    "coup-recu": 178,
+    "projection": 608,
+    "chute": 8,
+    "etourdi": 650
+  }
+}
