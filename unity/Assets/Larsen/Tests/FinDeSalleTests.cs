@@ -240,8 +240,8 @@ namespace Larsen.Tests
                 long frappe = -1;
                 for (int i = 0; i < TEMPS_MAX * SalleLivreeEnEssai.IMAGES_PAR_TEMPS && frappe < 0; i++)
                 {
-                    var attaque = dernier.Automate.Attaque;
-                    if (attaque != null && attaque.Frappe > t + PAS) frappe = attaque.Frappe;
+                    // L'attaque annoncée ne vaut que dans l'état Annonce.
+                    if (dernier.Automate.Etat == EtatDeLEnnemi.Annonce && dernier.Automate.Attaque.Frappe > t + PAS) frappe = dernier.Automate.Attaque.Frappe;
                     else Image(essai, t += PAS);
                 }
                 Assert.That(frappe, Is.GreaterThan(0), "le dernier pillard n'annonce aucun coup");
