@@ -228,8 +228,8 @@ MonoBehaviour:
   dureeDeLaTraineeDeLame: 0.12
   hauteurDeLaLame: 1
   largeurDeLaTraineeDeLame: 0.35
-  couleurDeLaLame: {r: 1, g: 0.8, b: 0.35, a: 0.6}
-  couleurDesEclats: {r: 1, g: 0.45, b: 0.12, a: 0.6}
+  couleurDeLaLame: {r: 1, g: 0.8, b: 0.35, a: 0.4}
+  couleurDesEclats: {r: 1, g: 0.45, b: 0.12, a: 0.4}
   vitesseDesEclats: 6
   ouvertureDesEclats: 35
   tailleDUnEclat: 0.12
@@ -237,7 +237,7 @@ MonoBehaviour:
   dureeDesEclats: 0.25
   eclatsMaximauxParCoup: 16
   eclatsVivantsMaximaux: 256
-  opaciteMaximaleDesTraces: 0.6
+  opaciteMaximaleDesTraces: 0.4
   matiereDesTraces: {fileID: 2100000, guid: 4f8d1896de2c448b994c4794ff231bd8, type: 2}
   tailleDuTexteDuMannequin: 20
   hauteurDuTexteDuMannequin: 2

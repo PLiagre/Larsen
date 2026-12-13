@@ -34,6 +34,9 @@ namespace Larsen
     //   - Chaque cible qu'un coup porté touche reçoit, avec ses dégâts, ce que la ligne du coup fait à son corps (`CoupPorte`) :
     //     la force, le sens, la part du recul sous son plafond et l'arrêt sous son plafond. L'arrêt est partagé : la cible se
     //     fige comme le héros, et une pression acceptée ne lève que l'arrêt du héros.
+    //   - Le coup de l'attaque fait partir de chaque cible touchée ses éclats par cible (`Eclats`), dans le sens du coup, sans
+    //     que le coup entier passe le plafond d'éclats par coup ; sa traînée de lame (`Lame`) suit le coup figé à la
+    //     pression. Leur rendu (`Traces`) est posé à part dans le monde. Ils ne changent rien à ce que fait le héros.
     //   - Chaque cible qu'un coup porté touche est annoncée (`UneCibleEstTouchee`) ; celle qu'un coup porté ou renvoyé
     //     vient de rendre intouchable (un ennemi tombé, le boss vaincu) l'est aussi (`UneCibleEstAbattue`).
     //   - Chaque pression est jugée sur l'horloge du morceau à l'image de la pression, et annoncée (`UnGesteEstJuge`)
@@ -187,7 +190,31 @@ namespace Larsen
                 return;
             }
             _ = Gestes;
+            _ = Traces;
         }
+
+        // Les éclats du combat : ceux de ses coups portés, et ceux des ennemis qui éclatent ; une réserve au plafond des éclats
+        // vivants, fabriquée à la première demande.
+        public EclatsDuCombat Eclats => eclats ?? (eclats = new EclatsDuCombat(reglages.eclatsVivantsMaximaux));
+        EclatsDuCombat eclats;
+        // La traînée de lame de son attaque, menée par l'automate.
+        public TraineeDeLame Lame { get; } = new TraineeDeLame();
+
+        // Le rendu de la traînée et des éclats, posé à part dans le monde, dans la scène du héros, à la première demande : ni
+        // son éclair ni ses gestes ne le touchent. Il part avec le héros.
+        public TracesDuCoup Traces
+        {
+            get
+            {
+                if (traces != null) return traces;
+                var objet = new GameObject("Traces du coup de " + name);
+                if (gameObject.scene.IsValid() && objet.scene != gameObject.scene) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(objet, gameObject.scene);
+                traces = objet.AddComponent<TracesDuCoup>();
+                traces.heros = this;
+                return traces;
+            }
+        }
+        TracesDuCoup traces;
 
         // Les gestes du héros sur son habit, posés au démarrage : ils suivent l'automate et ne le changent pas.
         public GestesDuHeros Gestes
@@ -230,6 +257,9 @@ namespace Larsen
         {
             entrees?.Dispose();
             entrees = null;
+            if (traces == null) return;
+            if (Application.isPlaying) Destroy(traces.gameObject);
+            else DestroyImmediate(traces.gameObject);
         }
 
         void Update() => JouerUneImage(Time.deltaTime);
@@ -433,6 +463,10 @@ namespace Larsen
             PeindreLEclair();
             eclatRestant = 0;
             if (eclat != null) eclat.enabled = false;
+            eclats?.Vider();
+            Lame.Effacer();
+            numeroDesEclats = -1;
+            eclatsDuCoup = 0;
             Placer(position);
             transform.rotation = rotation;
             PoserLesCorps(false);
@@ -461,10 +495,48 @@ namespace Larsen
             Orienter();
             SuivreLeDash(enDash, dt);
             // L'éclat d'avant s'éteint avant que le coup de cette image n'en allume un : un coup porté garde son
-            // éclat toute sa durée, même sur une image longue.
+            // éclat toute sa durée, même sur une image longue. Les éclats du combat volent de même avant que le coup de cette
+            // image n'en fasse partir d'autres, et la traînée de lame suit l'automate, en temps de l'image.
             Eteindre(dt);
             EteindreLEclair(dt);
+            Eclats.Avancer(dt);
+            Lame.Suivre(Automate, Pieds, reglages.dureeDeLaTraineeDeLame, dt);
             Frapper();
+        }
+
+        // Les pieds du héros : le bas de son corps.
+        Vector3 Pieds
+        {
+            get
+            {
+                var ici = transform.position;
+                return Corps.enabled ? new Vector3(ici.x, Corps.bounds.min.y, ici.z) : ici;
+            }
+        }
+
+        // Le numéro de l'attaque dont les éclats se comptent, et ceux qu'elle a déjà fait partir.
+        int numeroDesEclats = -1;
+        int eclatsDuCoup;
+
+        // Le coup de l'attaque en cours touche `cible` : ses éclats par cible partent du bord de la cible du côté du héros,
+        // à mi-hauteur de son corps, dans le sens du coup, sans que le coup entier passe le plafond d'éclats par coup ; à la
+        // braise du héros sous le plafond d'opacité des traces, à la taille d'un éclat sous son plafond.
+        void EmettreLesEclats(Cible cible)
+        {
+            if (numeroDesEclats != Automate.NumeroDAttaque)
+            {
+                numeroDesEclats = Automate.NumeroDAttaque;
+                eclatsDuCoup = 0;
+            }
+            int nombre = Mathf.Min(Automate.AttaqueEnCours.eclatsParCible, reglages.eclatsMaximauxParCoup - eclatsDuCoup);
+            if (nombre <= 0) return;
+            eclatsDuCoup += nombre;
+            var sens = SensDuCoup(cible);
+            var la = cible.Corps != null ? cible.Corps.bounds.center : cible.transform.position;
+            var origine = la - new Vector3(sens.x, 0, sens.y) * cible.Rayon;
+            var couleur = reglages.couleurDesEclats;
+            couleur.a = Mathf.Min(couleur.a, reglages.opaciteMaximaleDesTraces);
+            Eclats.Emettre(origine, sens, nombre, reglages.vitesseDesEclats, reglages.ouvertureDesEclats, reglages.TailleDUnEclatBornee(reglages.tailleDUnEclat), reglages.dureeDesEclats, couleur);
         }
 
         // La traînée du dash vit en temps de l'image : un pas où le héros dashait (au début ou à la fin du pas, le pas qui
@@ -626,6 +698,7 @@ namespace Larsen
             var ligne = LigneDe(rendu);
             var porte = new CoupPorte(ligne.force, SensDuCoup(cible), reglages.PartDuReculBornee(ligne), ArretDe(ligne));
             DernierCoupPorte = porte;
+            if (rendu == CoupRendu.Attaque) EmettreLesEclats(cible);
             cible.Encaisser(reglages, DegatsDuCoup, coupJuge ? coupSurLeTemps : (bool?)null, porte);
             UneCibleEstTouchee?.Invoke(cible);
             if (!cible.Touchable) UneCibleEstAbattue?.Invoke(cible);

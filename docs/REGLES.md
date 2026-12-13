@@ -945,6 +945,37 @@ genres, masse de ferraille, peau à clous et croc de fonte font un coup de
   plein : il se voit de loin sans couvrir le sol.
 - La traînée du dash (« Le dash ») se dessine comme eux, à la même hauteur, de la
   même matière et de la même couleur, sous le même plafond d'opacité.
+- **La traînée de lame.** Chaque coup de la suite et le coup de dash laissent
+  un ruban plat à `hauteurDeLaLame` (1 m) au-dessus des pieds du héros, large
+  de `largeurDeLaTraineeDeLame`, le long du chemin de la pointe : pendant la
+  fenêtre du coup, la pointe va de l'angle et du rayon de départ du coup à son
+  angle et son rayon d'arrivée (l'angle compté depuis la droite du héros, 90°
+  devant lui). Le premier coup balaie de la droite vers la gauche, le deuxième
+  en sens inverse, le troisième plus large, le coup de dash droit devant, de
+  près vers loin. Elle est menée par l'automate, le coup figé à la pression,
+  jamais par un os. Son opacité croît de la queue à la pointe ; à la fin de la
+  fenêtre, ou quand le coup est coupé, elle s'éteint en
+  `dureeDeLaTraineeDeLame` (0,12 s), en temps de l'image. Son rayon ne dépasse
+  jamais `tailleMaximaleDesEffets`.
+- **Les éclats.** Chaque cible que touche un coup de la suite ou le coup de
+  dash fait partir ses éclats par cible (6, 6, 12 et 8), de son bord du côté du
+  héros, dans le sens du coup, répartis sans hasard dans `ouvertureDesEclats`
+  de part et d'autre, à `vitesseDesEclats`, de `tailleDUnEclat` (sous
+  `tailleMaximaleDUnEclat`) ; le coup entier n'en fait jamais partir plus de
+  `eclatsMaximauxParCoup` (16), et jamais plus de `eclatsVivantsMaximaux` ne
+  vivent ensemble : au-delà, le plus vieux laisse sa place. Ils s'éteignent en
+  `dureeDesEclats` (0,25 s), en temps de l'image, sans allocation à chaque
+  coup. La spéciale et l'ultime n'en font pas partir.
+- La traînée de lame est à l'or du héros (`couleurDeLaLame`), les éclats à sa
+  braise (`couleurDesEclats`), jamais dans la famille du vert, sous
+  `opaciteMaximaleDesTraces` (0,4). Leur matière (`Rendu/TraineeEtEclats.mat`,
+  `matiereDesTraces`) est transparente et se dessine avant celle du danger :
+  une zone sous une traînée la recouvre et garde sa teinte.
+  `LisibiliteDuLieuTests` le mesure sur la photo de la première salle : la
+  zone pleine d'un pillard, sous la traînée et les éclats au plus fort, garde
+  son contraste au seuil de l'ambiance, et ses pixels sous les traces gardent
+  la teinte du danger ; la matière passée après le danger est vue. Le tempo ne
+  change rien à ces effets.
 - **En taille** : aucun effet ne se dessine au-delà de
   `tailleMaximaleDesEffets`, quelle que soit la portée du coup.
 - **En opacité** : aucun effet n'est plus opaque que
@@ -1249,7 +1280,7 @@ un test garde ce tableau égal à l'asset.
 | durée des éclats | `dureeDesEclats` | 0,25 s |
 | éclats maximaux par coup | `eclatsMaximauxParCoup` | 16, toutes cibles comprises |
 | éclats vivants maximaux | `eclatsVivantsMaximaux` | 256 ensemble |
-| opacité maximale des traces | `opaciteMaximaleDesTraces` | 0,6, plafond de la traînée de lame et des éclats |
+| opacité maximale des traces | `opaciteMaximaleDesTraces` | 0,4, plafond de la traînée de lame et des éclats |
 | taille du texte du mannequin | `tailleDuTexteDuMannequin` | 20 points |
 | hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 2 m au-dessus de son milieu |
 | côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
