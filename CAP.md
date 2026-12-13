@@ -30,14 +30,15 @@ salles, ni la halte, ni le boss, ni les écrans du butin. Ce que les paliers
 13 à 17 ont posé reste dans le jeu tel quel ; on n'y revient que là où la
 première salle le demande.
 
-Le palier 17 (le champ de tertres) finit les lots qu'il a ouverts. Le palier
-suivant est la première tranche du premier combat (« L'étape 1 — le premier
-combat »).
+Les paliers 18 et 19 mènent les trois premières tranches (« L'étape 1 — le
+premier combat »). Le 13 décembre, le propriétaire a joué le build du
+palier 18 : « c'est pas mal ». Il a demandé quatre choses, qui passent
+devant la suite (« Ce que le propriétaire a demandé le 13 décembre »).
 
 ### Ce que veut dire « la sensation de Hades »
 
 La référence est une sensation, pas un modèle : rien ne se reprend de Hades,
-ni un coup, ni un ennemi, ni une salle (principe 9). Elle tient en sept
+ni un coup, ni un ennemi, ni une salle (principe 9). Elle tient en neuf
 choses, qui sont la grille de l'étape :
 
 | la sensation | ce qui la fait | où en est le jeu le 12 décembre |
@@ -49,6 +50,8 @@ choses, qui sont la grille de l'étape :
 | **les ennemis donnent la réplique** | les pillards sortent de la neige, viennent à plusieurs, frappent tôt, et éclatent en tombant ; la salle en compte assez pour ne jamais souffler | trois pillards en deux vagues, la première huit temps après l'entrée ; ils apparaissent d'un coup |
 | **la salle a une fin** | le dernier coup ralentit le temps un instant, la caméra s'approche, la musique retombe, la récompense apparaît | rien ne marque la fin du combat |
 | **les corps sont ceux du jeu** | Brandr et le pillard de Meshy, leurs animations calées sur l'instant de chaque coup | des corps d'essai ; Brandr est en cours au Studio, le pillard prêt à partir |
+| **on lit ce que font les coups** | les dégâts portés s'écrivent un instant sur l'ennemi touché, les dégâts reçus sur le héros ; les enchaînements possibles se lisent en icônes | les dégâts ne s'écrivent qu'au-dessus du mannequin ; les dégâts reçus nulle part ; les commandes sont des lignes de texte |
+| **la salle est un lieu** | une salle fermée, dessinée, dont les bords se voient, dans le style du jeu ; l'arrivée et la salle sont le même endroit | des formes simples sur un sol uni ; le décor change d'un coup en entrant dans le cercle |
 
 Chaque chiffre de cette grille (la fenêtre de l'appui gardé, l'avancée d'un
 coup, la force de l'aimantation, la durée du ralenti) vit dans une donnée,
@@ -66,6 +69,45 @@ Trois contraintes tiennent la grille dans les principes du jeu :
 - **le ralenti de fin ne part que salle vide** : aucun ennemi vivant n'a
   d'attaque à tenir sur le temps.
 
+### Ce que le propriétaire a demandé le 13 décembre
+
+Après avoir joué le palier 18, le propriétaire veut quatre choses. Elles
+font partie du premier combat et passent devant le son des coups.
+
+1. **Voir les dégâts.** Chaque coup porté écrit ses dégâts un instant à côté
+   de l'ennemi touché ; chaque coup reçu écrit les siens à côté du héros. Le
+   chiffre monte et s'efface vite ; le troisième coup de la suite et le coup
+   de dash se distinguent des autres. Les dégâts reçus ne prennent pas la
+   couleur du danger, qui reste aux attaques ennemies, et aucun chiffre ne
+   se pose sur la zone d'une attaque (principe 6). Un réglage de la pause
+   les cache. Le héros a cinq points de vie : un « 1 » reçu ne dit rien. Le
+   CTO peut changer l'échelle des points de vie du héros et des coups
+   ennemis, sans changer combien de coups il encaisse.
+2. **De vrais corps.** Brandr et le pillard de Meshy remplacent les corps
+   d'essai, puis le porte-bouclier et l'archer de tertre quand ils sont
+   livrés. Le lot qui met un corps en jeu dépend de sa demande au Studio
+   (« Dépend de : » la demande de Brandr, celle du pillard) et part dès
+   qu'elle est livrée. Les trois gestes de plus de Brandr (« Les corps »,
+   plus bas) partent dans une seconde demande après la livraison des neuf :
+   changer la demande en cours referait payer à Meshy les gestes déjà faits.
+3. **Une vraie salle, dans son style.** La première salle devient un lieu
+   fermé et dessiné : ses bords se voient (murets, tertres, pierres
+   dressées), son sol a sa matière, une lumière froide et la braise des
+   feux. L'arrivée devant le cercle et la salle sont le même endroit : plus
+   de décor qui change d'un coup. Chaque pièce du décor est un modèle de
+   Meshy dans le style de la planche (« Ce qui se prépare à côté ») ; tant
+   que la planche manque, le CTO fixe le style d'après la vision. Le vert du
+   danger ne sert qu'aux attaques, et le décor ne cache jamais une zone
+   d'attaque.
+4. **Les enchaînements en icônes.** Un panneau montre chaque enchaînement
+   possible de l'arme (la suite de trois coups, le coup de dash, la parade,
+   la spéciale, l'ultime) en icônes : les boutons de la manette branchée, ou
+   les touches du clavier, puis l'icône du coup. Les icônes remplacent les
+   lignes de texte du panneau des commandes. Il se montre entier devant le
+   cercle et dans la pause ; pendant le combat, le CTO décide s'il se replie
+   en rappel ou s'il allume un instant le coup que Brandr vient de porter.
+   Il ne masque jamais une attaque.
+
 ## Rien de neuf avant la tranche tenue
 
 Jusqu'à ce que le propriétaire dise la tranche tenue, **aucun palier n'ajoute
@@ -77,7 +119,9 @@ la tranche ».
 La suite de trois coups et le coup de dash ne sont pas une arme de plus :
 ils remplacent l'attaque de l'arme qui tranche, et entrent dans le premier
 combat. Le banc de réglage n'est pas du jeu : c'est un outil du propriétaire,
-absent d'un build de joueur.
+absent d'un build de joueur. Les chiffres de dégâts et les icônes des
+enchaînements n'ajoutent rien au jeu non plus : ils montrent ce que le combat
+fait déjà.
 
 Les trois changements de règle que la vision voulait sont entrés, chacun
 avec ses tests : le butin n'ouvre plus de couche de musique, l'intensité du
@@ -196,8 +240,8 @@ qu'il veut, et c'est la matière de la finition.
 | 11 | les contraintes : plus dur, meilleur butin |
 | 12 | un second lieu, les Orgues, et son boss |
 
-Puis cinq paliers de finition, du 5 au 12 décembre 2026. Aucun n'a été dit
-tenu.
+Puis sept paliers de finition, du 5 au 13 décembre 2026. Aucun n'a été dit
+tenu ; le propriétaire a joué le 18 et l'a trouvé « pas mal ».
 
 | palier | ce qui se joue |
 |---|---|
@@ -205,11 +249,15 @@ tenu.
 | 14 | le héros sur son squelette : un corps d'essai et ses neuf gestes |
 | 15 | trois corps d'essai pour les guerriers morts ; les coups repoussent, renversent, abattent |
 | 16 | la musique suit l'intensité du combat ; le temps ne se montre qu'à la réussite ; les coups passent au-dessus de la musique ; un morceau déposé se joue |
-| 17 | le champ de tertres : la neige, la nuit, le danger en vert, chaque salle son coin du champ. En cours |
+| 17 | le champ de tertres : la neige, la nuit, le danger en vert, chaque salle son coin du champ ; la veilleuse de feu tient la halte ; le danger se lit dans chaque salle |
+| 18 | la main de Brandr : l'appui gardé, la suite de trois coups, le coup de dash, l'aimantation ; dix pillards en trois vagues qui sortent de la neige ; le banc de réglage |
+| 19 | le coup porte, jusqu'au dernier : l'arrêt partagé, le recul, l'éclat du pillard ; la fin de la salle ; le banc du coup. En cours |
 
-Ce qui manque encore n'est pas du contenu. Les corps sont des corps d'essai ;
-ceux de Meshy sont en route. Aucun vrai morceau n'est en jeu. Et le combat
-n'a pas encore la sensation voulue : c'est l'étape 1.
+Ce qui manque encore n'est pas du contenu. Les corps sont des corps d'essai :
+Brandr est resté bloqué au Studio du 12 au 13 décembre, sur une tâche de
+Meshy dont la réponse s'était perdue, et il est reparti. La salle n'est pas
+encore un lieu. Aucun vrai morceau n'est en jeu. Et le combat n'a pas encore
+la sensation voulue : c'est l'étape 1.
 
 ## La finition
 
@@ -235,7 +283,7 @@ CTO prend le choix réversible et le note.
 | quoi | ce que c'est | ce qui l'attend |
 |---|---|---|
 | **les consignes des modèles** | l'univers est décidé (vision, « L'univers ») : Brandr, les trois guerriers morts, le roi de tertre, la veilleuse de feu, le champ de tertres. Il reste à écrire, pour chacun, la consigne de son modèle : sa silhouette, ses matières, sa pose | les modèles de Meshy ; Brandr et le pillard d'abord, pour le premier combat |
-| **la planche de style** | une même scène du jeu rendue avec le rendu à contours, la palette froide à accents chauds et le vert spectral du danger, sur deux ou trois modèles d'essai de Meshy | l'habillage de tout ce qui suit |
+| **la planche de style** | une même scène du jeu rendue avec le rendu à contours, la palette froide à accents chauds et le vert spectral du danger, sur deux ou trois modèles d'essai de Meshy | la salle du premier combat, puis l'habillage de tout ce qui suit |
 | **les consignes de musique** | pour chaque morceau : le genre, le tempo, la structure, les couches à sortir. Le morceau du lieu d'abord, celui du boss ensuite | la première salle le joue dès qu'il est déposé ; l'étape 2 l'exige ; l'étape 4 attend celui du boss |
 
 ### L'étape 1 — le premier combat
@@ -246,7 +294,11 @@ que ce combat n'a pas la sensation de Hades.
 
 Ses tranches, dans cet ordre. Deux partent ensemble dans un palier quand
 leurs fichiers ne se croisent pas ; la grille de « Ce que veut dire la
-sensation de Hades » dit ce que chacune vise.
+sensation de Hades » dit ce que chacune vise. Les paliers 18 et 19 ont mené
+les trois premières. Les tranches 4 à 6 sont les demandes du propriétaire du
+13 décembre : elles partent ensemble au palier qui suit le 19, car l'écran,
+les corps et le décor ne touchent pas les mêmes fichiers. Le son vient
+ensuite.
 
 1. **La main.** L'appui gardé ; la suite de trois coups et son avancée ; le
    coup de dash ; l'aimantation ; la course et le dash revus (le départ,
@@ -266,14 +318,22 @@ sensation de Hades » dit ce que chacune vise.
    dans les deux secondes après l'entrée, la suivante dès que la précédente
    faiblit. La fin de salle : le ralenti, la caméra, la musique qui retombe,
    la récompense.
-4. **Les corps.** Brandr et le pillard de Meshy prennent la place des corps
-   d'essai. La suite de trois coups et le coup de dash demandent leurs
-   animations : le dossier du héros passe de neuf gestes à douze (trois
-   attaques et le coup de dash), et la demande de Brandr au Studio les
-   porte. Chaque animation se cale sur les instants de son coup. Si la
-   bibliothèque de Meshy ne tient pas la barre, le CTO propose l'achat d'un
-   pack d'animations de combat, avec son prix.
-5. **Le son des coups.** Les sons définitifs de chaque coup de la suite, du
+4. **Ce qui se lit.** Les dégâts portés et reçus à côté de qui les prend ;
+   les enchaînements en icônes (« Ce que le propriétaire a demandé le
+   13 décembre », points 1 et 4).
+5. **Les corps.** Brandr et le pillard de Meshy prennent la place des corps
+   d'essai, chacun dès que le Studio l'a livré. La suite de trois coups et
+   le coup de dash demandent leurs animations : le dossier du héros passe de
+   neuf gestes à douze (trois attaques et le coup de dash), par une seconde
+   demande au Studio après la livraison des neuf. Chaque animation se cale
+   sur les instants de son coup. Si la bibliothèque de Meshy ne tient pas la
+   barre, le CTO propose l'achat d'un pack d'animations de combat, avec son
+   prix.
+6. **La salle, un lieu.** La première salle fermée, dessinée et éclairée
+   dans le style du jeu, l'arrivée comprise (point 3 de la même section).
+   Les onze autres salles et la halte attendent l'étape 3 et suivront sa
+   barre.
+7. **Le son des coups.** Les sons définitifs de chaque coup de la suite, du
    coup de dash, de la parade, du coup reçu, du pillard touché et du pillard
    qui tombe. Le vrai morceau du lieu dès qu'il est déposé.
 
@@ -293,13 +353,22 @@ l'étape d'après. Le propriétaire peut mettre la chaîne en pause
 - pendant l'arrêt sur image, la cible ne bouge pas, et l'instant de sa
   prochaine attaque ne change pas ;
 - le ralenti de fin ne part jamais tant qu'un ennemi vit ;
-- la cadence d'images tient salle pleine, au seuil de la donnée.
+- la cadence d'images tient salle pleine, au seuil de la donnée ;
+- un coup porté écrit, à côté de sa cible, les dégâts que les données
+  donnent à ce coup de la suite ; un coup reçu écrit, à côté du héros, la vie
+  qu'il a perdue ; aucun chiffre ne se pose sur une zone d'attaque ennemie ;
+- le panneau des enchaînements se dérive des liaisons réelles et de l'arme :
+  changer une liaison change son icône, sans toucher au panneau.
 
 *Ce que le propriétaire essaie* : entrer dans la salle et la nettoyer sans
 s'arrêter de bouger ; marteler l'attaque et sentir chaque appui partir ;
 enchaîner les trois coups puis dasher au milieu du troisième ; dasher sur un
 pillard qui arme son coup et le frapper au sortir du dash ; parer en plein
 élan ; sentir le dernier coup de la salle ; rejouer la salle par plaisir.
+Lire d'un coup d'œil ce que vaut chaque coup et ce qu'on vient de prendre,
+sans que les chiffres gênent la lecture des attaques ; retrouver un
+enchaînement dans le panneau sans lire de texte ; regarder la salle avant
+d'entrer dans le cercle et croire au lieu.
 
 ### L'étape 2 — la première série
 
@@ -320,7 +389,8 @@ jouer une salle les yeux sur le combat et entendre la musique monter quand
 Le premier lieu devient le champ de tertres : des tombes sous la neige, des
 pierres dressées, des feux funéraires, une lumière froide et la braise pour
 seule chaleur. Le palier 17 en a posé la neige, la nuit et les coins du
-champ. La veilleuse de feu tient la halte. Ses douze salles, ses portes, sa
+champ ; l'étape 1 aura fait de la première salle un lieu : c'est sa barre.
+La veilleuse de feu tient la halte. Ses douze salles, ses portes, sa
 halte et son marchand reçoivent leur décor, leurs effets et leurs
 transitions. La lisibilité se vérifie salle par salle : le vert spectral du
 danger ne sert qu'aux attaques ennemies.
