@@ -1130,11 +1130,11 @@ l'ennemi qui tombe sont dits à « Les ennemis ».
 
 | son | volume | hauteur | banque | repli |
 |---|---|---|---|---|
-| le sifflement du premier coup de la suite (`suiteDeLAttaque[0].sifflement`) | 0,45 | 1 | `lame` | `dash` à 1,5 |
-| le sifflement du deuxième coup (`suiteDeLAttaque[1].sifflement`) | 0,45 | 1,08 | `lame` | `dash` à 1,6 |
-| le sifflement du troisième coup (`suiteDeLAttaque[2].sifflement`) | 0,6 | 0,85 | `lame` | `dash` à 1,2 |
-| le sifflement du coup de dash (`coupDeDash.sifflement`) | 0,5 | 1,15 | `lame` | `dash` à 1,7 |
-| le sifflement de la spéciale (`sifflementDeLaSpeciale`) | 0,6 | 0,8 | `lame` | `dash` à 1,1 |
+| le sifflement du premier coup de la suite (`suiteDeLAttaque[0].sifflement`) | 0,33 | 1 | `lame` | `dash` à 1,5 |
+| le sifflement du deuxième coup (`suiteDeLAttaque[1].sifflement`) | 0,33 | 1,08 | `lame` | `dash` à 1,6 |
+| le sifflement du troisième coup (`suiteDeLAttaque[2].sifflement`) | 0,42 | 0,85 | `lame` | `dash` à 1,2 |
+| le sifflement du coup de dash (`coupDeDash.sifflement`) | 0,37 | 1,15 | `lame` | `dash` à 1,7 |
+| le sifflement de la spéciale (`sifflementDeLaSpeciale`) | 0,42 | 0,8 | `lame` | `dash` à 1,1 |
 | l'ennemi touché (`sonDeLEnnemiTouche`) | 0,6 | 1 | `ennemi_touche` | sans repli |
 | l'ennemi qui tombe (`sonDeLEnnemiTombe`) | 0,9 | 1 | `ennemi_tombe` | `impact` à 0,6 |
 
@@ -6417,6 +6417,7 @@ l'oreille, en mode direct, dans la journée.
 | niveau de l'interface | `niveauDeLInterface` | 1 de la pleine échelle |
 | crête maximale de la musique | `creteMaximaleDeLaMusique` | 0,5 de la pleine échelle |
 | marge des coups sur la musique | `margeDesCoupsSurLaMusique` | 6 dB |
+| écart sous le claquement | `ecartSousLeClaquement` | 6 dB : un sifflement et l'ennemi touché sonnent au moins de tant sous le claquement de leur coup |
 | durée du niveau d'un son | `dureeDuNiveau` | 0,1 s |
 
 ### Ses preuves

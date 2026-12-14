@@ -41,7 +41,7 @@ MonoBehaviour:
       partDuRecul: 1
     sifflement:
       banque: lame
-      volume: 0.45
+      volume: 0.33
       hauteur: 1
       repli: dash
       hauteurDuRepli: 1.5
@@ -76,7 +76,7 @@ MonoBehaviour:
       partDuRecul: 1.2
     sifflement:
       banque: lame
-      volume: 0.45
+      volume: 0.33
       hauteur: 1.08
       repli: dash
       hauteurDuRepli: 1.6
@@ -111,7 +111,7 @@ MonoBehaviour:
       partDuRecul: 0
     sifflement:
       banque: lame
-      volume: 0.6
+      volume: 0.42
       hauteur: 0.85
       repli: dash
       hauteurDuRepli: 1.2
@@ -148,7 +148,7 @@ MonoBehaviour:
       partDuRecul: 1.6
     sifflement:
       banque: lame
-      volume: 0.5
+      volume: 0.37
       hauteur: 1.15
       repli: dash
       hauteurDuRepli: 1.7
@@ -277,7 +277,7 @@ MonoBehaviour:
   dureeDeLEclairDuMannequin: 0.15
   sifflementDeLaSpeciale:
     banque: lame
-    volume: 0.6
+    volume: 0.42
     hauteur: 0.8
     repli: dash
     hauteurDuRepli: 1.1

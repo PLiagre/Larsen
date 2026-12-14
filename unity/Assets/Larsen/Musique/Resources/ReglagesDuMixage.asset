@@ -17,4 +17,5 @@ MonoBehaviour:
   niveauDeLInterface: 1
   creteMaximaleDeLaMusique: 0.5
   margeDesCoupsSurLaMusique: 6
+  ecartSousLeClaquement: 6
   dureeDuNiveau: 0.1
