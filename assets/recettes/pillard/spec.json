@@ -1,0 +1,27 @@
+{
+  "id": "pillard",
+  "categorie": "animation",
+  "classe": "ennemi",
+  "slot": "modele:pillard",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 2.0,
+  "budget_triangles": 8000,
+  "resolution_texture": "2k",
+  "pose": "a-pose",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Modeles/pillard",
+  "execution_pc": true,
+  "prompt": "Short sword bound to a gaunt undead Nordic warrior: a short broad notched iron sword lashed tightly to his right fist and forearm with leather cords, the thick wide blade extending 60 cm beyond his knuckles, pointing down and forward, clear of the leg; left hand empty, no shield. Full-body standing emaciated warrior, narrow shoulders, wiry limbs, sunken dead face under a dented hornless iron helm, frosted shoulder fur, battered iron chest plates, dark leather straps, ragged wool tunic ending at mid-thigh, worn leather boots.",
+  "consigne_texture": "Cold dead northern matte palette only, flat painted blocks and dark ink creases: pale bone and icy blue-grey parchment skin, dark forged iron, dull steel blade, charcoal slate wool, anthracite leather, pale frosted fur. No green, no glowing eyes, no red, no orange, no ember, no gold.",
+  "actions_meshy": {
+    "repos": 89,
+    "marche": 669,
+    "annonce": 128,
+    "coup-recu": 178,
+    "projection": 608,
+    "chute": 8,
+    "etourdi": 650
+  },
+  "note": "Décision du CTO au déblocage de #262 : le livrable est le corps seul et ses sept gestes. Meshy ne rend pas d'arme tenue en a-pose ni en t-pose (trois générations, mains vides). La lame courte est un objet à part, attaché à l'os de la main droite par la chaîne principale : son absence dans ce maillage n'est pas un constat bloquant. Le prompt reste inchangé pour reprendre la génération déjà payée. Pour etourdi (clip 650, Mummy_Stagger_inplace), un pas chancelant en boucle tient lieu d'étourdissement."
+}
