@@ -274,6 +274,19 @@
       "outil": "blender"
     },
     {
+      "id": "objet-croc-de-fonte",
+      "categorie": "3d",
+      "slot": "objet:croc-de-fonte",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/objets/croc-de-fonte/objet-croc-de-fonte.fbx",
+        "unity/Assets/Larsen/Assets/3d/objets/croc-de-fonte/objet-croc-de-fonte.blend"
+      ],
+      "recette": "assets/recettes/objet-croc-de-fonte",
+      "outil": "meshy"
+    },
+    {
       "id": "objet-gilet-de-cuir-brut",
       "categorie": "3d",
       "slot": "objet:gilet-de-cuir-brut",
