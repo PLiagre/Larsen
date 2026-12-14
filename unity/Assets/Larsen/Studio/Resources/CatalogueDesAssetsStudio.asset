@@ -84,3 +84,5 @@ MonoBehaviour:
     modele: {fileID: 919132149155446097, guid: ddd8138045c95a5429ed123fba58cfbd, type: 3}
   - cle: objet:perle-de-verre
     modele: {fileID: 919132149155446097, guid: 11949cd30ad877a4593de463cb1b7027, type: 3}
+  - cle: decor:muret
+    modele: {fileID: 919132149155446097, guid: de1014aa7f26f164d9f70369b11129a8, type: 3}
