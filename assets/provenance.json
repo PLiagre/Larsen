@@ -387,6 +387,28 @@
       "prompt": "Tall slender upright dark-fantasy Nordic funerary standing stone monolith on a narrow vertical column silhouette, height over three times its width. Anchored in a tight narrow base of compact angular cairn stones and packed snow. Faceted fractured basalt and cold granite shaft with bold chiseled planes and rough chipped edges, rising to a split jagged peak capped with thick snow. Bound tightly by two heavy riveted dark forged-iron bands circling the stone. Front face deeply carved with a few bold original geometric recessed runes. Front-facing, solid, flat grounded base."
     },
     {
+      "id": "pillard",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/pillard/pillard.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@repos.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@marche.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@projection.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@chute.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/pillard@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/pillard/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Short sword bound to a gaunt undead Nordic warrior: a short broad notched iron sword lashed tightly to his right fist and forearm with leather cords, the thick wide blade extending 60 cm beyond his knuckles, pointing down and forward, clear of the leg; left hand empty, no shield. Full-body standing emaciated warrior, narrow shoulders, wiry limbs, sunken dead face under a dented hornless iron helm, frosted shoulder fur, battered iron chest plates, dark leather straps, ragged wool tunic ending at mid-thigh, worn leather boots."
+    },
+    {
       "id": "porte-bouclier",
       "categorie": "animation",
       "fichiers": [
