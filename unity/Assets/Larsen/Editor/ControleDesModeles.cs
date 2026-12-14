@@ -55,7 +55,7 @@ namespace Larsen
         public const string HEROS_ACTUEL = "Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx";
         public const string AUCUN_SQUELETTE = "aucun squelette";
         // La lame que le Studio livre au héros, et celle d'essai qui la remplace d'ici là (`LameDEssai`).
-        public const string SLOT_DE_LA_LAME = "arme:lame-de-brandr";
+        public const string SLOT_DE_LA_LAME = HabilleurStudio.CLE_LAME_DU_HEROS;
         public const string CHEMIN_DE_LA_LAME_D_ESSAI = ImportDesModeles.DOSSIER + "/LameDEssai.prefab";
         static readonly string[] CLES_DE_PROVENANCE = { "outil", "formule", "date" };
         static readonly Regex LIGNE_DE_PROVENANCE = new Regex(@"^\s*([^:#]+?)\s*:\s*(.*?)\s*$");
