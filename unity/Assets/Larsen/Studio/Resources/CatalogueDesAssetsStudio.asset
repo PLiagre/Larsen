@@ -88,3 +88,5 @@ MonoBehaviour:
     modele: {fileID: 919132149155446097, guid: de1014aa7f26f164d9f70369b11129a8, type: 3}
   - cle: decor:feu-funeraire
     modele: {fileID: 919132149155446097, guid: b351401c6e69a9f4ebc7c05a7611323f, type: 3}
+  - cle: decor:tertre
+    modele: {fileID: 919132149155446097, guid: 90e5602bfe9dc0946a6bf7a77a871927, type: 3}

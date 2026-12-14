@@ -547,6 +547,19 @@
       ],
       "recette": "assets/recettes/sfx-ultime-braise",
       "outil": "synthese"
+    },
+    {
+      "id": "tertre-funeraire",
+      "categorie": "3d",
+      "slot": "decor:tertre",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire/tertre-funeraire.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire/tertre-funeraire.blend"
+      ],
+      "recette": "assets/recettes/tertre-funeraire",
+      "outil": "meshy"
     }
   ]
 }
