@@ -926,6 +926,111 @@ namespace Larsen.Tests
             }
         }
 
+        // Une copie du corps d'essai sous le nom `nom`, avec ses neuf gestes, ses trois gestes facultatifs si `avecLesFacultatifs`,
+        // sa provenance et son calage passé par `calage` ; `essai` reçoit le chemin du dossier, puis la copie est supprimée.
+        static void AvecUneCopieDuCorpsDEssai(string nom, bool avecLesFacultatifs, System.Func<string, string> calage, System.Action<string> essai)
+        {
+            string dossier = ImportDesModeles.DOSSIER + "/" + nom;
+            Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " existe déjà : un essai précédent l'a laissé");
+            try
+            {
+                AssetDatabase.CreateFolder(ImportDesModeles.DOSSIER, nom);
+                Assert.That(AssetDatabase.CopyAsset(CORPS_D_ESSAI, dossier + "/" + nom + ".fbx"), Is.True);
+                var gestes = avecLesFacultatifs ? CalageDesGestes.GESTES_DU_HEROS.Concat(CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS) : CalageDesGestes.GESTES_DU_HEROS;
+                foreach (var geste in gestes)
+                    Assert.That(AssetDatabase.CopyAsset(GesteDEssai(geste), dossier + "/" + nom + "@" + geste + ".fbx"), Is.True, geste);
+                Assert.That(AssetDatabase.CopyAsset(DOSSIER_D_ESSAI + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE, dossier + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE), Is.True);
+                string chemin = dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
+                File.WriteAllText(Path.Combine(Application.dataPath, "..", chemin), calage(TexteDuCalage()), new System.Text.UTF8Encoding(false));
+                AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
+                essai(dossier);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(dossier);
+                Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " n'a pas été supprimé");
+            }
+        }
+
+        // Un héros sans ses trois gestes facultatifs est accepté : leur absence n'est pas une faute, même quand son calage
+        // en dit les lignes.
+        [Test]
+        public void UneCopieDuCorpsDEssaiSansSesGestesFacultatifsEstAcceptee()
+        {
+            AvecUneCopieDuCorpsDEssai("essai-sans-facultatifs", false, t => t, dossier =>
+            {
+                Assert.That(ControleDesModeles.ControlerLeDossier(dossier, true).Ligne, Is.EqualTo("essai-sans-facultatifs : accepté"));
+                Assert.That(ControleDesModeles.FautesDesGestesFacultatifs(dossier), Is.Empty);
+            });
+        }
+
+        // La ligne du troisième coup, telle que le corps d'essai la livre.
+        const string LIGNE_DU_COUP_LOURD = "attaque-3 : une fois ; coup 0,12 0,22";
+
+        // Une copie du corps d'essai dont `attaque-3` est fautif (`ligne` remplace la sienne) : le dossier jugé comme un héros
+        // est refusé, chaque faute nommant `attaque-3`, et `faute` est parmi elles ; le corps que le build composerait de
+        // ce dossier écarte `attaque-3`, le dit, reste sans faute, et le troisième coup y joue `attaque` quand le deuxième
+        // joue `attaque-2`.
+        static void UnCoupLourdFautifEstRefuseEtLeBuildGardeLAttaque(string nom, string ligne, string faute)
+        {
+            AvecUneCopieDuCorpsDEssai(nom, true, t =>
+            {
+                Assert.That(t.Split('\n').Select(l => l.TrimEnd('\r')), Does.Contain(LIGNE_DU_COUP_LOURD), "le calage livré n'a pas la ligne du coup lourd : l'essai ne prouve rien");
+                return string.Join("\n", t.Split('\n').Select(l => l.TrimEnd('\r') == LIGNE_DU_COUP_LOURD ? ligne : l));
+            }, dossier =>
+            {
+                var verdict = ControleDesModeles.ControlerLeDossier(dossier, true);
+                Assert.That(verdict.Accepte, Is.False, "un coup lourd fautif passe : " + verdict.Ligne);
+                Assert.That(verdict.raisons.All(r => r.Contains("« attaque-3 »")), Is.True, verdict.Ligne);
+                Assert.That(verdict.raisons, Has.Some.StartsWith(faute), verdict.Ligne);
+
+                var ecartes = new List<string>();
+                var corps = CorpsDuHerosAuBuild.CorpsDuDossier(nom, ecartes);
+                try
+                {
+                    Assert.That(ecartes, Has.Count.EqualTo(1).And.Some.StartsWith("« attaque-3 » est écarté, le coup qu'il joue garde « attaque » : "), string.Join("\n", ecartes));
+                    Assert.That(corps.Animation("attaque-3"), Is.Null, "le corps du build porte le geste fautif");
+                    Assert.That(corps.Fautes(), Is.Empty, string.Join("\n", corps.Fautes()));
+                    Assert.That(CorpsDuHerosAuBuild.FautesDuJeu(corps, ControleDesModeles.Reglages()), Is.Empty);
+                    Assert.That(corps.GestesJouables(), Is.EquivalentTo(new[] { "attaque-2", "coup-de-dash" }));
+                    using (var banc = new BancDuHeros(false, null, null, corps))
+                    {
+                        const float DT = 1f / 60;
+                        var joues = new Dictionary<int, string>();
+                        Assert.That(banc.Image(DT, ActionDuHeros.Attaque), Is.True);
+                        for (int i = 0; i < 5000 && joues.Count < 3; i++)
+                        {
+                            var a = banc.Automate;
+                            if (a.Etat == EtatDuHeros.Coup && !joues.ContainsKey(a.AttaqueEnCours.rang)) joues[a.AttaqueEnCours.rang] = banc.Animation.Geste;
+                            bool enchaine = a.Etat == EtatDuHeros.Recuperation && a.AttaqueEnCours.rang < 2;
+                            Assert.That(banc.Image(DT, enchaine ? ActionDuHeros.Attaque : (ActionDuHeros?)null), Is.True);
+                        }
+                        Assert.That(joues, Is.EquivalentTo(new Dictionary<int, string> { [0] = "attaque", [1] = "attaque-2", [2] = "attaque" }));
+                    }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(corps);
+                }
+            });
+        }
+
+        // Le coup lourd calé si tard que son élan joue l'animation au-delà de la vitesse maximale : refusé, nommé.
+        [Test]
+        public void UnCoupLourdDontLElanVaTropViteEstRefuseEtLeBuildGardeLAttaque()
+        {
+            UnCoupLourdFautifEstRefuseEtLeBuildGardeLAttaque("essai-elan-trop-vif", "attaque-3 : une fois ; coup 0,4 0,45",
+                "« attaque-3 », le coup 3 de la suite : l'élan joue l'animation de 0 s à 0,4 s");
+        }
+
+        // Le coup lourd calé pendant son élan, la lame encore levée derrière lui : la lame hors de la part de disque, nommée.
+        [Test]
+        public void UnCoupLourdDontLaLameEstHorsDuCoupEstRefuseEtLeBuildGardeLAttaque()
+        {
+            UnCoupLourdFautifEstRefuseEtLeBuildGardeLAttaque("essai-lame-hors-du-coup", "attaque-3 : une fois ; coup 0,08 0,22",
+                "« attaque-3 » : au repère du coup (0,08 s), la lame pointe à");
+        }
+
         // L'intégration d'une copie du héros livré à laquelle on ajoute un geste facultatif (son attaque recopiée en
         // `attaque-2`) écrit la ligne de ce geste en fin de calage, mesurée sur la lame tenue, et ne change aucune ligne déjà
         // là ; la copie, jugée comme un héros, est acceptée ; rejouée, l'intégration ne réécrit rien.
