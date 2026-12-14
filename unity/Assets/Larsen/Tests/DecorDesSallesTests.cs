@@ -843,15 +843,18 @@ namespace Larsen.Tests
         }
 
         // Un décor forgé : un tertre au milieu du sol est vu par le contrôle du sol ; un tertre haut, hors des bords au
-        // sud-ouest, ne coupe pas le sol mais cache le sol à la caméra, et c'est vu.
+        // sud-ouest, ne coupe pas le sol mais cache le sol à la caméra, et c'est vu. Les tertres forgés sont posés sans modèle
+        // au catalogue, en forme simple qui monte au haut de sa boîte, et la hauteur rendue du tertre haut est mesurée avant
+        // que la vue soit jugée.
         [Test]
         public void UnTertreForgeSurLeSolOuDevantLaCameraEstVu()
         {
             var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+            CatalogueDesAssetsStudio sansTertre = null;
             try
             {
                 var gabarit = forge.GabaritDe(FormesDuDecor.CLE_TERTRE);
-                gabarit.hauteur = 6;
+                gabarit.hauteur = HAUTEUR_DU_TERTRE_FORGE_M;
                 PlaceDuDecor Tertre(float x, float z) => new PlaceDuDecor { cle = FormesDuDecor.CLE_TERTRE, x = x, z = z, angle = 0, taille = 1 };
                 forge.salles = forge.salles.Concat(new[]
                 {
@@ -862,6 +865,8 @@ namespace Larsen.Tests
                 {
                     var poseur = Unique<PoseurDuDecor>(scene);
                     poseur.decor = forge;
+                    sansTertre = CatalogueSansModele(poseur.catalogue, FormesDuDecor.CLE_TERTRE);
+                    poseur.catalogue = sansTertre;
                     var lecture = Lire(scene);
 
                     Assert.That(poseur.Poser("tertre sur le sol"), Is.True);
@@ -870,6 +875,9 @@ namespace Larsen.Tests
                     Assert.That(poseur.Poser("tertre devant la caméra"), Is.True);
                     Assert.That(FautesDuSol(poseur, lecture.arene, "tertre devant la caméra"), Is.Empty, "le tertre forgé devant la caméra coupe le sol : l'essai ne prouve rien");
                     Assert.That(FautesDesCollisions(poseur, "tertre devant la caméra"), Is.Empty);
+                    float haut = HautDeLaPlace(poseur, 0, MarchandDeLaHalte.SolDe(poseur.salle));
+                    Assert.That(haut, Is.GreaterThanOrEqualTo(HAUTEUR_DU_TERTRE_FORGE_M - TOLERANCE_M),
+                        "le tertre forgé ne monte qu'à " + haut.ToString("0.00") + " m au lieu de " + HAUTEUR_DU_TERTRE_FORGE_M.ToString("0.00") + " m : l'essai ne prouve rien");
                     var vue = FautesDeLaVue(poseur, lecture, "tertre devant la caméra");
                     Assert.That(vue, Has.Some.Contains("il cache le sol"), "un tertre haut devant la caméra passe le contrôle de la vue :\n" + string.Join("\n", vue));
                 });
@@ -877,8 +885,16 @@ namespace Larsen.Tests
             finally
             {
                 Object.DestroyImmediate(forge);
+                if (sansTertre != null) Object.DestroyImmediate(sansTertre);
             }
         }
+
+        // La hauteur du tertre forgé haut.
+        const float HAUTEUR_DU_TERTRE_FORGE_M = 6f;
+
+        // Le haut rendu de la place posée de rang `rang`, au-dessus du sol `niveauDuSol` ; -1 sans place ou sans rendu.
+        public static float HautDeLaPlace(PoseurDuDecor poseur, int rang, float niveauDuSol) =>
+            rang < poseur.Poses.Count && HabilleurStudio.Bornes(poseur.Poses[rang].gameObject, out var bornes) ? bornes.max.y - niveauDuSol : -1;
 
         // Une collision ajoutée à un décor posé est vue.
         [Test]

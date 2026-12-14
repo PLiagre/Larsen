@@ -698,17 +698,21 @@ namespace Larsen.Tests
             // La part de la fenêtre du coup où la photo se prend : la traînée y est au plus long, sa pointe au plus opaque.
             const float FIN_DE_LA_FENETRE = 0.9f;
 
-            // Rouge d'abord : un tertre forgé haut entre la caméra et le héros recouvre le héros, et c'est vu.
+            // Rouge d'abord : un tertre forgé haut entre la caméra et le héros recouvre le héros, et c'est vu. Il est posé sans
+            // modèle au catalogue, en forme simple qui monte au haut de sa boîte, et sa hauteur rendue est mesurée avant l'image.
             [Test]
             public void UnTertreForgeDevantLeHerosEstVu()
             {
                 var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+                CatalogueDesAssetsStudio sansTertre = null;
                 try
                 {
                     forge.GabaritDe(FormesDuDecor.CLE_TERTRE).hauteur = HAUTEUR_DU_TERTRE_FORGE_M;
                     using (var banc = new Banc())
                     {
                         banc.poseur.decor = forge;
+                        sansTertre = DecorDesSallesSurLaSceneTests.CatalogueSansModele(banc.poseur.catalogue, FormesDuDecor.CLE_TERTRE);
+                        banc.poseur.catalogue = sansTertre;
                         var ou = banc.Places()[0].ou;
                         var cibles = banc.PoserLesCibles(ou, banc.types, true);
                         var versLaCamera = banc.camera.transform.position - banc.heros.transform.position;
@@ -723,6 +727,10 @@ namespace Larsen.Tests
                                 places = new[] { new PlaceDuDecor { cle = FormesDuDecor.CLE_TERTRE, x = tertre.x - pivot.x, z = tertre.y - pivot.z, angle = 0, taille = 1 } },
                             },
                         }).ToArray();
+                        Assert.That(banc.poseur.Poser("tertre devant le héros"), Is.True);
+                        float haut = DecorDesSallesSurLaSceneTests.HautDeLaPlace(banc.poseur, 0, MarchandDeLaHalte.SolDe(banc.poseur.salle));
+                        Assert.That(haut, Is.GreaterThanOrEqualTo(HAUTEUR_DU_TERTRE_FORGE_M - 1e-3f),
+                            "le tertre forgé ne monte qu'à " + haut.ToString("0.00") + " m au lieu de " + HAUTEUR_DU_TERTRE_FORGE_M.ToString("0.00") + " m : l'essai ne prouve rien");
                         var mesure = banc.Mesurer("tertre devant le héros", Lieu.Salle, -1, CENTRE, true, cibles);
                         var fautes = Fautes(new[] { mesure }, banc.ambiance.reglages, null);
                         Assert.That(fautes, Has.Some.Contains("de décor recouvrent « " + NOM_DU_HEROS + " »"), "un tertre haut devant le héros n'est pas vu :\n" + string.Join("\n", fautes));
@@ -731,6 +739,7 @@ namespace Larsen.Tests
                 finally
                 {
                     Object.DestroyImmediate(forge);
+                    if (sansTertre != null) Object.DestroyImmediate(sansTertre);
                 }
             }
 

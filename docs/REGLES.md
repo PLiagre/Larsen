@@ -6840,7 +6840,9 @@ lieux en scène »).
     clarté du champ et une image sans champ sont vus. Sur la première scène, chaque décor de la donnée tient la
     règle, au centre et aux quatre coins ; rouge d'abord, un tertre forgé haut devant
     le héros, un feu forgé vert et une neige forgée opaque sont vus, chacun par sa
-    faute ; la première salle, au centre, tient `contrasteDuSol` sur le champ, et
+    faute ; le tertre forgé est posé sans modèle au catalogue, en butte qui monte
+    au haut de sa boîte, et sa hauteur rendue est mesurée d'abord (« l'essai ne
+    prouve rien » sous 6 m) ; la première salle, au centre, tient `contrasteDuSol` sur le champ, et
     son sol forgé dans la matière du champ est vu ; ses murets y sont du décor, et
     un muret sud forgé à 6 m devant le héros, à 2,5 m du bord, le recouvre sur
     l'image, quand les murets livrés ne le recouvrent pas ; le muret forgé est
@@ -11948,7 +11950,10 @@ ce tableau égal à l'asset.
   - sur la première scène du build, pour chaque salle : aucune collision, tout
     hors du sol et de ses bords, rien entre la caméra et un point du sol
     jouable où que soit le héros. Un tertre forgé sur le sol, puis un tertre
-    forgé haut devant la caméra, sont vus ;
+    forgé haut devant la caméra, sont vus ; ils sont posés sans modèle au
+    catalogue, en butte qui monte au haut de sa boîte, et la hauteur rendue du
+    tertre haut est mesurée avant que la vue soit jugée (« l'essai ne prouve
+    rien » sous 6 m) ;
   - sur la première scène du build, la salle du départ : ses murets couvrent
     chaque bord sur toute sa longueur, bout à bout, la face intérieure sur
     celle du corps, sans mordre sur une porte, sans collision ; du côté de la
