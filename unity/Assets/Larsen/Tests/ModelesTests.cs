@@ -32,7 +32,7 @@ namespace Larsen.Tests
         public const string CALAGE_D_ESSAI = DOSSIER_D_ESSAI + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
 
         // Le dossier que les réglages livrés nomment pour le héros : seul `LesReglagesNommentLeHerosLivre` l'épingle.
-        public const string HEROS_LIVRE = "heros-essai";
+        public const string HEROS_LIVRE = "brandr";
 
         public static string GesteDEssai(string geste) => DOSSIER_D_ESSAI + "/" + NOM_D_ESSAI + "@" + geste + ".fbx";
 
@@ -737,6 +737,51 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
             Assert.That(fautes, Has.Some.StartsWith("« attaque » : au repère du coup (0,05 s), l'arme est derrière le corps"));
             Assert.That(fautes.Any(f => f.StartsWith("« attaque » : au repère du coup (0,05 s), la lame pointe à") && f.EndsWith("le coup touche à 60° de part et d'autre")), Is.True, string.Join("\n", fautes));
+        }
+
+        // Une ligne du calage du héros nommé, pour le geste `geste`, et son calage lu.
+        static (string ligne, CalageDesGestes.CalageDUnGeste cale) LigneDuHeros(string geste)
+        {
+            string texte = TexteDuCalageDuHeros();
+            string ligne = texte.Split('\n').Select(l => l.TrimEnd('\r')).FirstOrDefault(l => l.StartsWith(geste + " :"));
+            Assert.That(ligne, Is.Not.Null, "le calage du héros nommé n'a pas de ligne pour « " + geste + " »");
+            return (ligne, CalageDesGestes.LireLeCalage(texte).gestes[geste]);
+        }
+
+        static string Nombre(float x) => x.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+
+        // Le calage du héros nommé privé de ses « depuis » : les élans des coups partiraient du début de leur animation, et
+        // ceux qui iraient alors au-delà de la vitesse maximale sont refusés, chacun nommé.
+        [Test]
+        public void LeCalageDuHerosPriveDeSesDepuisEstRefuseEtNomme()
+        {
+            var (ligne, attaque) = LigneDuHeros("attaque");
+            Assert.That(attaque.depart, Is.True, "l'attaque du héros nommé ne dit pas d'où part son élan : l'essai ne prouve rien");
+            var heros = ReglagesDuHerosLivres();
+            float plafond = ControleDesModeles.Reglages().vitesseMaximaleDeLElan;
+            var livre = CalageDesGestes.LireLeCalage(TexteDuCalageDuHeros());
+            Assert.That(CalageDesGestes.FautesDeLElan(livre, heros, plafond), Is.Empty);
+
+            string sans = string.Join("\n", TexteDuCalageDuHeros().Split('\n').Select(l => System.Text.RegularExpressions.Regex.Replace(l.TrimEnd('\r'), @"\s*;\s*depuis\s+\S+", "")));
+            Assert.That(CalageDesGestes.LireLeCalage(sans).gestes.Values.Any(g => g.depart), Is.False, "un « depuis » reste : l'essai ne prouve rien");
+            var fautes = CalageDesGestes.FautesDeLElan(CalageDesGestes.LireLeCalage(sans), heros, plafond);
+            Assert.That(fautes, Has.Some.StartsWith("« attaque », le coup de dash : "), string.Join("\n", fautes));
+            Assert.That(fautes.All(f => f.StartsWith("« attaque »") || f.StartsWith("« speciale »") || f.StartsWith("« ultime »")), Is.True, string.Join("\n", fautes));
+        }
+
+        // Le coup de l'attaque du héros nommé calé au départ de son élan, quand la lame est encore armée : l'arme derrière le
+        // corps ou la lame hors de la part de disque est vue.
+        [Test]
+        public void UnCoupDuHerosCaleSurSonElanEstVu()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(CorpsDuHeros);
+            var (ligne, attaque) = LigneDuHeros("attaque");
+            Assert.That(attaque.DepartDeLElan, Is.LessThan(attaque.debut));
+            string faux = TexteDuCalageDuHeros().Replace(ligne, "attaque : une fois ; coup " + Nombre(attaque.DepartDeLElan) + " " + Nombre(attaque.fin));
+            Assert.That(faux, Is.Not.EqualTo(TexteDuCalageDuHeros()));
+            var fautes = ControleDesModeles.FautesDeLArme(corps, ClipsDuHeros(), CalageDesGestes.LireLeCalage(faux), CalageDesGestes.HEROS, ReglagesDuHerosLivres(),
+                null, ControleDesModeles.ArmeAPoser(corps), ControleDesModeles.Reglages());
+            Assert.That(fautes, Has.Some.StartsWith("« attaque » : au repère du coup (" + CalageDesGestes.Secondes(attaque.DepartDeLElan) + "), "), string.Join("\n", fautes));
         }
 
         // La pointe de l'arme du corps d'essai est le bout de sa lame, à environ un mètre de la main.

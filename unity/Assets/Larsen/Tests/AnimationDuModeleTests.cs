@@ -486,7 +486,7 @@ namespace Larsen.Tests
             Assert.That(ReglesDuHerosTests.Tableau(squelette), Is.Not.Empty, "aucune ligne de tableau dans « Le héros sur son squelette » : le contrôle ne prouve rien");
             Assert.That(ReglesDuHerosTests.Tableau(ennemis), Is.Not.Empty, "aucune ligne de tableau dans « Les ennemis sur leur squelette » : le contrôle ne prouve rien");
             var champs = ChampsChiffres(ReglagesLivres());
-            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle",
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle", "margeDuFonduDUnEnnemi",
                 "vitesseMaximaleDeLElan", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme" }));
             var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, ennemis), champs);
             Assert.That(fautes, Is.Empty, "les tableaux de docs/REGLES.md disent autre chose que l'asset :\n" + string.Join("\n", fautes));
@@ -545,8 +545,10 @@ namespace Larsen.Tests
                 faux.margeDuFondu = 0.9f;
                 faux.fonduDUnEnnemiVersUnGeste = 0;
                 faux.fonduDUnEnnemiVersUneBoucle = -0.1f;
+                faux.margeDuFonduDUnEnnemi = 0.9f;
                 var fautes = faux.Fautes();
-                Assert.That(fautes, Has.Count.EqualTo(5), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Count.EqualTo(6), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("margeDuFonduDUnEnnemi :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduDUnEnnemiVersUnGeste :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduDUnEnnemiVersUneBoucle :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersUnGeste :"));

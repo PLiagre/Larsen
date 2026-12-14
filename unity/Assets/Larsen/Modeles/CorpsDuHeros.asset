@@ -12,26 +12,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b31680dce4c7d44a8a636caa1fefb06, type: 3}
   m_Name: CorpsDuHeros
   m_EditorClassIdentifier: 
-  nom: heros-essai
-  corps: {fileID: 919132149155446097, guid: 03a70f39cdf6c944ea20261f24d41e62, type: 3}
+  nom: brandr
+  corps: {fileID: 919132149155446097, guid: 704555424508937488698b29d263673f, type: 3}
   gestes:
   - geste: repos
-    animation: {fileID: -623603649343465320, guid: d99a164a3e389ed46ad215169bdf3906, type: 3}
+    animation: {fileID: -3964022487478357608, guid: 1f88fa199d0bd94429adf006bd7dadd6, type: 3}
   - geste: course
-    animation: {fileID: -623603649343465320, guid: 35ef669a8cd19124c88d315cfa8e156a, type: 3}
+    animation: {fileID: 8364299004462335238, guid: 0ba4290c587563144ac2671edb98a9fe, type: 3}
   - geste: attaque
-    animation: {fileID: -623603649343465320, guid: 713cf11255eb35745af89c45fbe62add, type: 3}
+    animation: {fileID: 5392990168159487488, guid: 06487171eb7fdf545853541610aaee52, type: 3}
   - geste: speciale
-    animation: {fileID: -623603649343465320, guid: 8be7f3d02cf61244d93bf1378158b22d, type: 3}
+    animation: {fileID: 2254710934856326103, guid: bf244fbdaf0f2674c8ac47e75535e9a2, type: 3}
   - geste: ultime
-    animation: {fileID: -623603649343465320, guid: 6f084f0174707ea4db19c49cd85396c4, type: 3}
+    animation: {fileID: -3759535885183849003, guid: c0aa8bd2ddde52349b5c831ac80aa606, type: 3}
   - geste: dash
-    animation: {fileID: -623603649343465320, guid: b1a0419d3eb824047ab582e8c1f47635, type: 3}
+    animation: {fileID: -6713292760394893215, guid: 1d23dc57b4b439b40ba7a593292c62e8, type: 3}
   - geste: parade
-    animation: {fileID: -623603649343465320, guid: f182a9c5b012d5e4da5b010deaad5425, type: 3}
+    animation: {fileID: 1270146436142616998, guid: 56a4033eed41f704a8a72eeae4df7241, type: 3}
   - geste: coup-recu
-    animation: {fileID: -623603649343465320, guid: 72016cdc99c6d764aafe99c954c2c91e, type: 3}
+    animation: {fileID: 8970099879989002870, guid: 5543a8d8e8f0c5941bcc9a2933974d89, type: 3}
   - geste: chute
-    animation: {fileID: -623603649343465320, guid: e2ce2e4f2bd9f6f4f99910b9b174ff7f, type: 3}
-  calage: {fileID: 4900000, guid: 26133fcc11083594eb78f24bced20024, type: 3}
-  arme: {fileID: 0}
+    animation: {fileID: -8258069934850400648, guid: ab52c7b96e61db14e815f16d56508a90, type: 3}
+  calage: {fileID: 4900000, guid: 094186648a9a6cc4ab420b895f02f1e9, type: 3}
+  arme: {fileID: 5938654163165912507, guid: 053dd20790a1c6648acda0730427fb97, type: 3}

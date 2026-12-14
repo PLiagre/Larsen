@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -464,15 +465,98 @@ namespace Larsen.Tests
             return matieres;
         }
 
-        // Aucune matière d'un corps à squelette n'a la couleur du danger, ni le nom ou le ton de celles du héros.
+        // Les matières du héros livré : celles de son corps (`CorpsDuHeros.asset`) et celles de l'arme qu'il tient comme une
+        // pièce à part, s'il en tient une.
+        static List<Material> MatieresDuHeros()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<CorpsDuHeros>(CorpsDuHerosAuBuild.CHEMIN);
+            Assert.That(corps, Is.Not.Null, CorpsDuHerosAuBuild.CHEMIN + " ne se charge pas");
+            var matieres = MatieresDe(AssetDatabase.GetAssetPath(corps.corps));
+            if (corps.arme != null)
+                matieres.AddRange(corps.arme.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).Where(m => m != null && !matieres.Contains(m)));
+            return matieres;
+        }
+
+        // La moyenne des pixels de la texture `texture`, lue dans son fichier : une texture importée sans lecture permise ne
+        // se lit pas pixel par pixel.
+        static Color MoyenneDe(Texture texture)
+        {
+            string chemin = AssetDatabase.GetAssetPath(texture);
+            Assert.That(chemin, Is.Not.Empty, "la texture « " + texture.name + " » n'a pas de fichier");
+            var lue = new Texture2D(2, 2);
+            try
+            {
+                Assert.That(lue.LoadImage(File.ReadAllBytes(Path.Combine(Application.dataPath, "..", chemin))), Is.True, chemin + " ne se lit pas comme une image");
+                var pixels = lue.GetPixels32();
+                Assert.That(pixels, Is.Not.Empty, chemin + " n'a aucun pixel");
+                double r = 0, g = 0, b = 0;
+                foreach (var p in pixels)
+                {
+                    r += p.r;
+                    g += p.g;
+                    b += p.b;
+                }
+                double n = pixels.Length * 255.0;
+                return new Color((float)(r / n), (float)(g / n), (float)(b / n), 1);
+            }
+            finally
+            {
+                Object.DestroyImmediate(lue);
+            }
+        }
+
+        // Le ton qu'une matière peint : son ton, multiplié par la moyenne de sa texture si elle en a une.
+        static Color TonPeint(Material matiere)
+        {
+            var ton = TonDe(matiere);
+            var texture = matiere.HasProperty("_BaseMap") ? matiere.GetTexture("_BaseMap") : null;
+            if (texture == null) return ton;
+            var moyenne = MoyenneDe(texture);
+            return new Color(ton.r * moyenne.r, ton.g * moyenne.g, ton.b * moyenne.b, ton.a);
+        }
+
+        // Chaque matière dont le ton, ou le ton qu'elle peint avec sa texture, est de la famille du danger.
+        static List<string> FautesDuDanger(IEnumerable<Material> matieres, Color danger)
+        {
+            var fautes = new List<string>();
+            foreach (var matiere in matieres)
+            {
+                var ton = TonDe(matiere);
+                var peint = TonPeint(matiere);
+                if (CouleurDuDangerTests.DansLaFamilleDuDanger(ton, danger) || CouleurDuDangerTests.DansLaFamilleDuDanger(peint, danger))
+                    fautes.Add("la matière « " + matiere.name + " » (ton " + ton + ", peint " + peint + ") est de la famille du danger " + danger);
+            }
+            return fautes;
+        }
+
+        // Aucune matière du héros livré ni de sa lame n'est de la famille du danger : ni son ton, ni le ton moyen que sa
+        // texture peint. Une matière au ton du danger est vue.
+        [Test]
+        public void LesMatieresDuHerosEtDeSaLameNeSontPasDeLaFamilleDuDanger()
+        {
+            var danger = CouleurDuDangerTests.CouleurDuDanger();
+            var matieres = MatieresDuHeros();
+            foreach (var m in matieres)
+                TestContext.WriteLine("« " + m.name + " » : ton " + TonDe(m) + ", peint " + TonPeint(m));
+            var fautes = FautesDuDanger(matieres, danger);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+
+            var duDanger = Object.Instantiate(matieres[0]);
+            aDetruire.Add(duDanger);
+            duDanger.SetTexture("_BaseMap", null);
+            duDanger.SetColor("_BaseColor", danger);
+            Assert.That(FautesDuDanger(new[] { duDanger }, danger), Has.Count.EqualTo(1), "une matière au ton du danger passe");
+        }
+
+        // Aucune matière d'un corps à squelette n'a la couleur du danger, ni le nom ou le ton de celles du héros livré.
         [Test]
         public void LesMatieresDesTroisCorpsNeSontNiLeDangerNiCellesDuHeros()
         {
             var reglages = ControleDesModeles.Reglages();
             Assert.That(reglages, Is.Not.Null, "les réglages des modèles manquent");
             var danger = CouleurDuDangerTests.CouleurDuDanger();
-            var duHeros = MatieresDe(ModelesTests.CORPS_D_ESSAI);
-            Assert.That(duHeros.Select(m => m.name), Is.EquivalentTo(new[] { "HerosEssai", "Lame" }));
+            var duHeros = MatieresDuHeros();
+            Assert.That(duHeros, Is.Not.Empty, "le héros livré n'a aucune matière");
             foreach (string type in TROIS_TYPES)
             {
                 string dossier = DossierNomme(reglages, type);
@@ -487,7 +571,8 @@ namespace Larsen.Tests
         {
             var danger = CouleurDuDangerTests.CouleurDuDanger();
             Assert.That(CouleurDuDangerTests.DansLaFamilleDuDanger(danger, danger), Is.True);
-            var duHeros = MatieresDe(ModelesTests.CORPS_D_ESSAI);
+            var duHeros = MatieresDuHeros();
+            Assert.That(duHeros, Has.Count.GreaterThanOrEqualTo(2), "le héros livré n'a pas deux matières : l'essai ne prouve rien");
             var os = MatieresDe(CorpsDuDossier(ControleDesModeles.Reglages().DossierDuType("contact"))).First();
 
             var duDanger = Object.Instantiate(os);

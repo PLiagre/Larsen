@@ -616,9 +616,10 @@ namespace Larsen.Tests
         // Ce qu'un os doit avoir tourné, en degrés, pour qu'une pose diffère d'une autre ; ce que la racine peut bouger.
         const float TOLERANCE_DEG = 0.01f;
         const float IMMOBILE_M = 1e-5f;
-        // Sous cette hauteur au-dessus des pieds, le bassin est couché ; au-dessus de celle-ci, le héros est debout.
-        const float BASSIN_COUCHE_M = 0.4f;
+        // Au-dessus de cette hauteur au-dessus des pieds, le héros est debout ; à terre, son bassin est sous cette part de sa
+        // hauteur debout.
         const float BASSIN_DEBOUT_M = 0.8f;
+        const float PART_DU_BASSIN_A_TERRE = 0.5f;
 
         readonly List<Object> enScene = new List<Object>();
         readonly List<GestesDuHeros> aLiberer = new List<GestesDuHeros>();
@@ -1018,18 +1019,23 @@ namespace Larsen.Tests
             const float IMAGE = 1f / 60;
             var c = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
             ImageEnScene(c, IMAGE);
-            Assert.That(HauteurDuBassin(c), Is.GreaterThan(BASSIN_DEBOUT_M), "le héros n'est pas debout au départ : le test ne prouve rien");
+            float debout = HauteurDuBassin(c);
+            Assert.That(debout, Is.GreaterThan(BASSIN_DEBOUT_M), "le héros n'est pas debout au départ : le test ne prouve rien");
             c.Recevoir(c.reglages.pointsDeVie);
             Assert.That(c.Tombe, Is.True);
+            // La pose se relève une demi-seconde après la fin de la chute du corps livré, puis une seconde après : elle est tenue.
+            float duree = c.Gestes.corps.Durees()[AnimationDuHeros.CHUTE];
+            int tenueA = Mathf.CeilToInt((duree + 0.5f) * 60), images = Mathf.CeilToInt((duree + 1.5f) * 60);
             Quaternion[] tenue = null;
-            for (int i = 0; i < 3 * 60; i++)
+            for (int i = 0; i < images; i++)
             {
                 ImageEnScene(c, IMAGE);
-                if (i == 2 * 60) tenue = PoseEnScene(c);
+                if (i == tenueA) tenue = PoseEnScene(c);
             }
             Assert.That(c.Gestes.Animation.Geste, Is.EqualTo(AnimationDuHeros.CHUTE));
             Assert.That(SautDePose.Ecart(PoseEnScene(c), tenue), Is.LessThan(TOLERANCE_DEG), "la chute ne tient pas sa dernière pose");
-            Assert.That(HauteurDuBassin(c), Is.LessThan(BASSIN_COUCHE_M), "le héros tombé n'est pas à terre");
+            TestContext.WriteLine("bassin debout " + debout + " m, à terre " + HauteurDuBassin(c) + " m");
+            Assert.That(HauteurDuBassin(c), Is.LessThan(debout * PART_DU_BASSIN_A_TERRE), "le héros tombé n'est pas à terre : son bassin est à " + HauteurDuBassin(c) + " m, debout à " + debout + " m");
 
             c.Relever(AILLEURS, Quaternion.identity);
             ImageEnScene(c, IMAGE);
