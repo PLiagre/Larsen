@@ -15,6 +15,26 @@
       "outil": "blender"
     },
     {
+      "id": "archer-de-tertre",
+      "categorie": "animation",
+      "slot": "modele:archer-de-tertre",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@repos.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@marche.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@projection.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@chute.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/provenance.txt"
+      ],
+      "recette": "assets/recettes/archer-de-tertre",
+      "outil": "meshy"
+    },
+    {
       "id": "arme-hache-du-grand-ampli",
       "categorie": "3d",
       "slot": "arme:hache-du-grand-ampli",
