@@ -99,6 +99,59 @@ namespace Larsen.Tests
             Assert.That(nonRegles, Is.Empty, "champs à 0 ou négatifs, donc non réglés : " + string.Join(", ", nonRegles));
             // Les coups de la suite et le coup de dash ne sont pas des champs chiffrés : leur réglage se lit par leurs fautes.
             Assert.That(asset.Fautes(), Is.Empty, "coups non réglés : " + string.Join(", ", asset.Fautes()));
+            Assert.That(asset.FautesDesChiffres(), Is.Empty, "coups sans style de chiffre : " + string.Join(", ", asset.FautesDesChiffres()));
+        }
+
+        // Le style du chiffre de chaque coup se déclare : un coup de la suite, le coup de dash, la spéciale ou l'ultime sans
+        // échelle est nommé, et le coup reste jouable (le style n'est pas dans `Fautes`).
+        [Test]
+        public void UnCoupSansStyleDeChiffreEstDeclare()
+        {
+            var reglages = HerosTests.ReglageLivre();
+            try
+            {
+                Assert.That(reglages.FautesDesChiffres(), Is.Empty, "le réglage livré a des fautes de chiffre : la preuve ne part pas du vert");
+                reglages.suiteDeLAttaque[2].echelleDuChiffre = 0;
+                reglages.coupDeDash.echelleDuChiffre = 0;
+                reglages.echelleDuChiffreDeLaSpeciale = 0;
+                reglages.echelleDuChiffreDeLUltime = 0;
+                var fautes = reglages.FautesDesChiffres();
+                Assert.That(fautes, Has.Count.EqualTo(4), string.Join(", ", fautes));
+                Assert.That(fautes, Has.Some.Contains("coup 3"));
+                Assert.That(fautes, Has.Some.Contains("coup de dash"));
+                Assert.That(fautes, Has.Some.Contains("spéciale"));
+                Assert.That(fautes, Has.Some.Contains("ultime"));
+                Assert.That(reglages.Fautes(), Is.Empty, "un style de chiffre manquant rend le coup injouable");
+            }
+            finally
+            {
+                Object.DestroyImmediate(reglages);
+            }
+        }
+
+        // La durée, la montée et la taille d'un chiffre, son échelle et l'allumage d'une icône se lisent sous leur plafond.
+        [Test]
+        public void LesChiffresEtLAllumageSeLisentSousLeurPlafond()
+        {
+            var reglages = HerosTests.ReglageLivre();
+            try
+            {
+                Assert.That(reglages.DureeDuChiffre, Is.EqualTo(reglages.dureeDuChiffre), "la durée livrée passe son plafond");
+                Assert.That(reglages.DureeDeLAllumage, Is.EqualTo(reglages.dureeDeLAllumage), "l'allumage livré passe son plafond");
+                reglages.dureeDuChiffre = reglages.dureeMaximaleDuChiffre * 2;
+                reglages.monteeDuChiffre = reglages.monteeMaximaleDuChiffre * 2;
+                reglages.tailleDuChiffre = reglages.tailleMaximaleDuChiffre * 2;
+                reglages.dureeDeLAllumage = reglages.dureeMaximaleDeLAllumage * 2;
+                Assert.That(reglages.DureeDuChiffre, Is.EqualTo(reglages.dureeMaximaleDuChiffre));
+                Assert.That(reglages.MonteeDuChiffre, Is.EqualTo(reglages.monteeMaximaleDuChiffre));
+                Assert.That(reglages.TailleDuChiffre, Is.EqualTo(reglages.tailleMaximaleDuChiffre));
+                Assert.That(reglages.DureeDeLAllumage, Is.EqualTo(reglages.dureeMaximaleDeLAllumage));
+                Assert.That(reglages.EchelleDuChiffreBornee(reglages.echelleMaximaleDuChiffre * 2), Is.EqualTo(reglages.echelleMaximaleDuChiffre));
+            }
+            finally
+            {
+                Object.DestroyImmediate(reglages);
+            }
         }
 
         // Le même automate sur un réglage aux durées de l'élan du premier coup et du dash allongées : il sort de ces phases plus

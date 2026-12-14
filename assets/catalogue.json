@@ -54,6 +54,28 @@
       "outil": "blender"
     },
     {
+      "id": "brandr",
+      "categorie": "animation",
+      "slot": "modele:brandr",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/brandr/brandr.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@repos.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@course.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@attaque.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@speciale.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@ultime.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@dash.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@parade.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@chute.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/provenance.txt"
+      ],
+      "recette": "assets/recettes/brandr",
+      "outil": "meshy"
+    },
+    {
       "id": "brandr-essai",
       "categorie": "animation",
       "slot": "modele:brandr-essai",

@@ -62,6 +62,30 @@
       "prompt": "Masse de guerre nordique commune de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,75 m, pivot au sol centré sur Z = 0, face avant orientée -Y) aux formes franches, courtes et trapues immédiatement lisibles en vue de trois quarts. Arme de mêlée rustique et brutale assemblée de fers de récupération forgés (lames brisées, fers et clous reforgés) : tête octogonale lourde bâtie autour d'un noyau et d'une calotte sommitale de fer forgé martelé, blindée de plaques de fer forgé biseautées et rivetées complétées de rustines de fer oxydé, hérissée au centre des faces, en couronne haute et au sommet de pointes forgées pyramidales et de gros clous forgés à tête carrée martelée, le tout cerclé de deux lourdes frettes de fer forgé rivetées à agrafes de recouvrement et maintenu par quatre attelles forgées. Manche court octogonal en bois charbonné renforcé de frettes de fer rivetées, gainé de lanières de cuir anthracite enroulées en biais jusqu'à un lourd pommeau octogonal forgé, présenté redressé sur une petite base d'appui octogonale stable en fer forgé posée à plat sur Z = 0. Palette froide de champ de tertres (fer forgé froid patiné, fer noirci, patine d'oxyde très sombre et désaturée, bois charbonné, cuir anthracite froid et arêtes en acier gris-bleu givré cohérentes avec la rareté commune), sans aucune émission lumineuse et strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
     },
     {
+      "id": "brandr",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/brandr/brandr.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@repos.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@course.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@attaque.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@speciale.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@ultime.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@dash.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@parade.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@chute.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Nordic warrior in T-pose, arms stretched horizontally to the sides, clenched right fist gripping a huge broadsword, wide thick blade pointing straight up vertically, perpendicular to his arm, fully visible from the front, far from head and body, one solid piece with his fist; open empty left hand. Bareheaded broad-shouldered warrior, short beard, wearing a blue tunic, chunky leather vest with steel plates, thick snow-white fur shoulder mantle, belt with bold gold buckle, bracers and boots. Clenched right fist holds the bold golden crossguard and pommel, wide blade straight up."
+    },
+    {
       "id": "brandr-essai",
       "categorie": "animation",
       "fichiers": [
