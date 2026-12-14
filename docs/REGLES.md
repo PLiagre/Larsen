@@ -3932,11 +3932,15 @@ PC :
 - `CorpsDuHerosAuBuild.Commande` sort 1 sans la lame en main (« le corps ne tient
   aucune arme dans sa main droite, et aucune pièce ne lui est posée »), 0 avec.
 
-La capture `-larsenScenario heros-anime`, regardée à l'œil : la course ; la lame
+La capture `-larsenScenario heros-anime`, regardée à l'œil : la course ; Brandr
+au repos, la lame dans la main droite, de près et de trois quarts (la première
+photo : la capture échoue si la main ne tient rien) ; la lame
 sur le mannequin au milieu du coup (sa première image se photographie dans le
 groupe « ennemis-essai », « f-lame-au-coup ») ; la spéciale ; l'ultime ; le dash qui coupe une
 attaque ; la garde devant un coup annoncé, la zone du danger restant ce qui se
-voit le mieux ; le coup reçu, éclairé en blanc ; la chute. La mesure de la
+voit le mieux ; le coup reçu, éclairé en blanc ; la chute ; Brandr relevé au
+milieu de quatre pillards en attente, sur leur vrai corps, caméra du jeu reculée
+(la dernière photo : on dit si on le distingue d'un coup d'œil). La mesure de la
 cadence (« La cadence des modèles ») se joue avec le héros mené par son lecteur
 parmi les corps.
 
@@ -4168,8 +4172,15 @@ corps à squelette que la run peut en mettre à l'écran :
   n'étaient pas animés), un ennemi ou le héros hors du champ, un ennemi ou le
   héros sans squelette, un héros touché, un héros ou des ennemis qui n'ont pas
   joué au moins deux gestes différents (le repos ne compte pas), un héros qui
-  n'a écrit aucun chiffre des dégâts, ou une salle qui se lance.
-- **Le relevé** dit le nombre de corps, le décor posé (ses décors, ses feux et
+  n'a écrit aucun chiffre des dégâts, ou une salle qui se lance. La mesure ne
+  commence pas (2) quand le héros de la scène ne porte pas le dossier que
+  `ReglagesDesModeles.heros` nomme (le nom de son corps diffère, ou l'un des noms
+  est vide), ou ne mène pas son squelette, ou quand son corps doit recevoir une
+  lame et que sa main droite ne la tient pas.
+- **Le relevé** dit le nombre de corps, le héros (« héros : brandr, lame
+  tenue » : le dossier qu'il porte, et sa lame quand la main droite de son corps
+  posé tient la pièce que le jeu lui pose, « son arme » quand le corps tient la
+  sienne), le décor posé (ses décors, ses feux et
   le nom de sa salle), la neige (ses flocons vivants au début et à la fin), les
   chiffres des dégâts (écrits, montrés ensemble au plus), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
   les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
@@ -4224,7 +4235,9 @@ moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
   - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, le
     jugement des durées d'images, celui des gestes du héros (aucun geste, ou
     un seul, ne prouve rien) et celui des chiffres des dégâts (aucun chiffre
-    écrit ne prouve rien) ;
+    écrit ne prouve rien), la ligne du héros du relevé (un corps qui ne porte
+    pas le dossier nommé, ou un nom vide, n'a pas de ligne ; le corps et les
+    réglages livrés donnent « héros : brandr, lame tenue ») ;
   - pour le héros sur son squelette, ses preuves sont dans « Le héros sur son
     squelette ».
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la

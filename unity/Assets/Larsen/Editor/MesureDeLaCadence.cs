@@ -25,6 +25,11 @@ namespace Larsen
     //     chaque image (`GestesDeLEnnemi`), avec sa zone au sol ; sa place suit le héros. Le dernier corps est le héros de
     //     la scène, sur son propre squelette, qu'il mène lui-même. La caméra du jeu rend à chaque image dans une cible de
     //     1600 × 900.
+    //   - Le héros de la scène porte le dossier que `ReglagesDesModeles.heros` nomme (`CorpsDuHeros.nom`, `FauteDuHeros`) et
+    //     mène son squelette : sinon la mesure ne commence pas (code 2), avec son message au journal. Le relevé dit ce
+    //     héros (`LigneDuHeros`) : son dossier, et « lame tenue » quand la main droite de son corps posé tient la pièce que
+    //     le jeu lui pose, « son arme » quand le corps tient la sienne. Un corps qui doit recevoir une lame sans la tenir
+    //     ne se mesure pas non plus.
     //   - Les ennemis jouent leurs gestes : à chaque image, la mesure mène leur automate sur l'horloge audio, vers le héros,
     //     et leur corps suit son pas. Ils marchent, annoncent et frappent, mais aucun de leurs coups n'est résolu : rien ne
     //     touche le héros. Les coups du héros les touchent comme en jeu ; un ennemi tombé, son temps à terre passé, est
@@ -58,13 +63,13 @@ namespace Larsen
     //   - Après la chauffe, la durée de chaque image est relevée pendant la mesure ; le jugement (`Juger`) veut qu'au
     //     moins `partDesImagesTenues` des images durent au plus 1 / `imagesParSecondeAuMoins` seconde, sur les
     //     réglages de l'affichage livrés ou sur ceux de `-larsenAffichage`.
-    // Le relevé dit le nombre de corps, le décor posé (ses décors, ses feux, ses murets et le nom de sa salle), les flocons vivants au
+    // Le relevé dit le nombre de corps, le héros (son dossier et sa lame), le décor posé (ses décors, ses feux, ses murets et le nom de sa salle), les flocons vivants au
     // début et à la fin, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont joués, les éclats
     // émis, vivants au plus et éclatés, les chiffres écrits et montrés au plus, et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est pas ou si la
     // mesure ne prouve rien (un ennemi ou le héros hors du champ, un décor, un feu ou un muret absent, une neige disparue ou sans
     // flocon vivant, l'horloge audio arrêtée, le héros ou un ennemi sans squelette, le héros ou les ennemis qui n'ont pas
     // joué au moins `GESTES_DISTINCTS_MIN` gestes différents, aucun éclat émis, aucun éclatement, aucun chiffre écrit), 2 si elle n'a pas pu
-    // commencer.
+    // commencer (dont un héros qui ne porte pas le dossier nommé ou qui ne mène pas son squelette).
     [InitializeOnLoad]
     public static class MesureDeLaCadence
     {
@@ -199,6 +204,24 @@ namespace Larsen
             if (ecrits <= 0) fautes.Add("aucun chiffre des dégâts écrit par les coups du héros pendant le relevé : la mesure ne prouve rien");
             return fautes;
         }
+
+        // Ce que le héros de la scène a de faux face aux réglages des modèles : `nomme` est le dossier que
+        // `ReglagesDesModeles.heros` nomme, `porte` celui que le corps du héros (`CorpsDuHeros.nom`) porte. Nulle s'ils
+        // s'accordent ; sinon la faute, qui dit les deux noms : un nom absent d'un côté ou de l'autre, ou deux noms différents.
+        public static string FauteDuHeros(string nomme, string porte)
+        {
+            if (string.IsNullOrWhiteSpace(nomme)) return "les réglages des modèles ne nomment pas le dossier du héros";
+            if (string.IsNullOrWhiteSpace(porte)) return "le corps du héros ne porte aucun dossier, les réglages des modèles nomment « " + nomme + " »";
+            if (porte != nomme) return "le corps du héros porte « " + porte + " », les réglages des modèles nomment « " + nomme + " »";
+            return null;
+        }
+
+        // La ligne du relevé qui dit le héros : le dossier qu'il porte, et s'il tient une lame que le jeu lui pose
+        // (`lameTenue`, lue sur son corps posé : la main droite tient la pièce) ou sa propre arme. Nulle quand le corps ne
+        // porte pas le dossier nommé ou que l'un des noms est vide (`FauteDuHeros` dit pourquoi) : le relevé ne dit rien de
+        // faux.
+        public static string LigneDuHeros(string nomme, string porte, bool lameTenue) =>
+            FauteDuHeros(nomme, porte) != null ? null : "héros : " + porte + ", " + (lameTenue ? "lame tenue" : "son arme");
 
         // Les types que la mesure fabrique, chacun à son tour : ceux du catalogue qui ont un corps à squelette.
         public static List<string> TypesASquelette(CatalogueDesEnnemis catalogue)
@@ -337,6 +360,8 @@ namespace Larsen
         // La neige de la scène et ses flocons vivants au début et à la fin de la mesure.
         static NeigeQuiTombe neige;
         static int floconsAuDebut, floconsALaFin;
+        // La ligne du relevé qui dit le héros de la scène, lue à sa préparation.
+        static string ligneDuHeros;
 
         // Une mesure qui ne peut pas commencer : elle sort avec `CODE_REFUS`, non avec l'échec d'une mesure commencée.
         sealed class RefusDeLaMesure : InvalidOperationException
@@ -351,6 +376,7 @@ namespace Larsen
             decorsPoses = feuxPoses = muretsPoses = 0;
             neige = null;
             floconsAuDebut = floconsALaFin = 0;
+            ligneDuHeros = null;
             heros = null;
             morceau = null;
             salle = null;
@@ -531,16 +557,26 @@ namespace Larsen
 
         static Vector3 Horizontal(Vector3 v) => new Vector3(v.x, 0, v.z);
 
-        // Prend le héros de la scène pour dernier corps : il doit mener son squelette, avoir posé son corps et être dans le
-        // champ de la caméra du jeu. La salle reste en attente : son cercle de départ se retire, comme le fait le boss, pour
-        // qu'aucun ennemi n'entre et ne touche le héros.
+        // Prend le héros de la scène pour dernier corps : il doit mener son squelette, porter le dossier que les réglages des
+        // modèles nomment, avoir posé son corps et être dans le champ de la caméra du jeu. Sans squelette ou avec un autre
+        // dossier, la mesure ne commence pas. La salle reste en attente : son cercle de départ se retire, comme le fait le
+        // boss, pour qu'aucun ennemi n'entre et ne touche le héros.
         static void PreparerLeHeros()
         {
             heros = UnityEngine.Object.FindFirstObjectByType<ControleDuHeros>();
             if (heros == null) throw new InvalidOperationException("aucun héros dans la scène : la mesure ne prouve rien");
             var gestes = heros.Gestes;
-            if (!gestes.MeneUnSquelette) throw new InvalidOperationException("le héros ne mène pas de squelette : la mesure ne prouve rien");
-            if (gestes.CorpsPose == null || gestes.Animation == null) throw new InvalidOperationException("le héros mène son squelette, mais n'a pas posé son corps : la mesure ne prouve rien");
+            if (!gestes.MeneUnSquelette) throw new RefusDeLaMesure("le héros ne mène pas de squelette : la mesure ne prouve rien");
+            string faute = FauteDuHeros(ControleDesModeles.NomDuHeros(), gestes.corps != null ? gestes.corps.nom : null);
+            if (faute != null) throw new RefusDeLaMesure(faute + " : la mesure ne prouve rien");
+            if (gestes.CorpsPose == null || gestes.Animation == null) throw new RefusDeLaMesure("le héros mène son squelette, mais n'a pas posé son corps : la mesure ne prouve rien");
+            // La lame est tenue quand la main droite du corps posé tient la pièce que le jeu lui pose ; un corps qui doit la
+            // recevoir sans la tenir ne se mesure pas.
+            var piece = ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestes.CorpsPose));
+            bool lameTenue = piece != null && piece.gameObject.activeInHierarchy;
+            if (gestes.corps.arme != null && !lameTenue)
+                throw new RefusDeLaMesure("la main droite du héros ne tient pas la lame que son corps lui donne : la mesure ne prouve rien");
+            ligneDuHeros = LigneDuHeros(ControleDesModeles.NomDuHeros(), gestes.corps.nom, lameTenue);
             morceau = heros.horloge != null ? heros.horloge : UnityEngine.Object.FindFirstObjectByType<HorlogeDuMorceau>();
             if (morceau == null) throw new InvalidOperationException("aucun morceau dans la scène : les gestes du héros ne se règlent sur rien, la mesure ne prouve rien");
             // Les chiffres des dégâts s'affichent quoi que le joueur ait choisi : la préférence lue est forcée en mémoire, sans
@@ -761,6 +797,7 @@ namespace Larsen
             var lignes = new List<string>
             {
                 "corps : " + (ennemisPoses.Count + 1) + " corps à contours, " + ennemisPoses.Count + " ennemis sur leurs corps à squelette (" + string.Join(", ", parType) + ") et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
+                ligneDuHeros,
                 "décor : " + decorsPoses + " décors, " + feuxPoses + " feux et " + muretsPoses + " murets posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
                 "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",

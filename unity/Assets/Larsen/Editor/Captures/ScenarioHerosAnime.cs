@@ -8,11 +8,15 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // Le héros qui joue ses gestes sur son corps à squelette (groupe « heros-anime » : `-larsenScenario heros-anime`),
-    // huit photos dans l'ordre de leur nom. Le héros est celui de la scène, avec le corps que son composant de gestes pose
+    // dix photos dans l'ordre de leur nom (comparaison ordinale : « a-course » passe avant « a0-lame-en-main », et aucun
+    // des deux ne compte sur l'autre). Le héros est celui de la scène, avec le corps que son composant de gestes pose
     // sous sa racine ; le scénario le mène par ses vraies commandes (`Commander`, `Recevoir`, la charge de l'ultime, le
     // stick) et ne retient rien du jeu : il pose la scène et attend des images. Chaque photo échoue si le héros ne mène pas
     // son squelette, si le lecteur ne joue pas le geste annoncé, ou si l'enveloppe des rendus du corps sort de l'image.
     //   - « a-course » : le héros court, la course tenue hors de son fondu ; caméra cadrée sur lui.
+    //   - « a0-lame-en-main » : le héros au repos, relevé à sa place de départ, cadré de près de trois quarts : le corps
+    //     entier et l'arme de sa main droite se voient. Elle échoue si cette main ne tient rien : la pièce que le corps lui
+    //     pose (`ArmeTenue`), active et rendue, ou, pour un corps qui tient la sienne, une pointe d'arme dans la main.
     //   - « b-lame-au-coup » : face au mannequin, au milieu du coup de l'attaque, la lame qui balaie le mannequin (dès la
     //     première image du coup, elle est déjà devant le héros, vers le mannequin) ; caméra cadrée sur le héros et le
     //     mannequin.
@@ -26,8 +30,12 @@ namespace Larsen.Captures
     //   - « g-coup-recu » : le héros reçoit un coup qui ne le tue pas : il est éclairé en blanc et la couche du coup reçu
     //     pèse sur son geste ; caméra cadrée sur lui.
     //   - « h-chute » : le héros reçoit tout son reste de vie et tombe ; la chute est jouée jusqu'au bout et tenue ; caméra
-    //     cadrée sur lui, l'écran de mort éteint pour que le corps tombé se voie. Elle passe la dernière : le héros est
-    //     tombé.
+    //     cadrée sur lui, l'écran de mort éteint pour que le corps tombé se voie.
+    //   - « i-parmi-les-pillards » : le héros relevé de sa chute, au repos, au milieu de quatre pillards fabriqués par le
+    //     catalogue des ennemis de la salle, sur leur vrai corps à squelette, à quelques mètres de lui, en attente, sans
+    //     attaquer ; caméra du jeu, reculée pour tout garder dans l'image : le héros se distingue des pillards d'un coup
+    //     d'œil. Elle échoue si l'un des corps sort de l'image ou si un pillard ne mène pas son squelette. Elle passe la
+    //     dernière.
     // Le temps du jeu est arrêté dès le premier scénario : le scénario fait avancer l'automate du héros par petits pas, et
     // donne à son corps le même pas, car un corps à squelette ne lit que le pas de jeu qu'on lui donne. Chaque scénario range
     // ce que le précédent a posé (les ennemis fabriqués) et relève le héros à sa place de départ, au repos. Le mannequin ne
@@ -67,6 +75,13 @@ namespace Larsen.Captures
         const float TOLERANCE = 0.01f;
         // Les images de plus que la fin de la chute : le geste est tenu, il ne bouge plus.
         const int PAS_DE_TENUE = 12;
+        // Le héros reste au repos au moins ce temps, et jusqu'à ce que son repos ne soit plus mêlé au geste d'avant.
+        const float DUREE_DU_REPOS_S = 0.4f;
+        // Les pillards du groupe : leur type au catalogue des ennemis, leur nombre, et leur distance au héros, posés en carré
+        // autour de lui sur les diagonales de l'écran (aucun n'est entre la caméra et le héros).
+        const string TYPE_DU_PILLARD = "contact";
+        const int NOMBRE_DE_PILLARDS = 4;
+        const float DISTANCE_DES_PILLARDS_M = 2.2f;
 
         // Une horloge audio arrêtée là où le scénario la pose.
         sealed class SourceAudioFigee : ISourceAudio
@@ -113,6 +128,24 @@ namespace Larsen.Captures
                 yield return null;
             Verifier(camera, controle, AnimationDuHeros.COURSE, "la course");
             if (animation.EnFondu) throw new InvalidOperationException("la course est encore mêlée à un geste d'avant : elle n'est pas lisible");
+        }
+
+        [ScenarioDeCapture(GROUPE, "a0-lame-en-main")]
+        static IEnumerator LameEnMain(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            NoterLaScene(camera, controle);
+            Repartir(controle, VersLaDroite());
+            MontrerLeMannequin(false);
+            AttendreLeRepos(controle);
+
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            Cadrer(camera, controle);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            VerifierQueLaMainTientUneArme(controle);
+            Verifier(camera, controle, AnimationDuHeros.REPOS, "la lame en main");
         }
 
         [ScenarioDeCapture(GROUPE, "b-lame-au-coup")]
@@ -385,6 +418,69 @@ namespace Larsen.Captures
             Verifier(camera, controle, AnimationDuHeros.CHUTE, "la chute");
         }
 
+        [ScenarioDeCapture(GROUPE, "i-parmi-les-pillards")]
+        static IEnumerator ParmiLesPillards(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            NoterLaScene(camera, controle);
+            var droite = VersLaDroite();
+            // Le héros tombé par le scénario d'avant est relevé : sa vie pleine, au repos, son corps à squelette avec lui.
+            Repartir(controle, droite);
+            MontrerLeMannequin(false);
+            AttendreLeRepos(controle);
+            if (controle.Tombe) throw new InvalidOperationException("le héros est encore tombé : il ne se tient pas parmi les pillards");
+
+            var salle = Retrouver<ControleDeLaSalle>();
+            if (salle.catalogue == null) throw new InvalidOperationException("la salle de la scène n'a pas de catalogue des ennemis");
+            var avant = Vector3.ProjectOnPlane(rotationDeJeu.Value * Vector3.forward, Vector3.up).normalized;
+            var centre = controle.transform.position;
+            centre.y = 0;
+            // Les pillards se posent sans morceau (aucun coup ne s'annonce) et leur contrôle est éteint : ils restent en
+            // attente à leur place, au repos, tournés vers le héros, et ne se réveillent pas à son approche.
+            var pillards = new List<ControleDeLEnnemi>();
+            var gestesDesPillards = new List<GestesDeLEnnemi>();
+            for (int i = 0; i < NOMBRE_DE_PILLARDS; i++)
+            {
+                float angle = (45f + 360f / NOMBRE_DE_PILLARDS * i) * Mathf.Deg2Rad;
+                var autour = (droite * Mathf.Cos(angle) + avant * Mathf.Sin(angle)) * DISTANCE_DES_PILLARDS_M;
+                var pillard = salle.catalogue.Fabriquer(TYPE_DU_PILLARD, centre + autour, controle, null, -autour);
+                fabriques.Add(pillard);
+                pillard.enabled = false;
+                var gestes = pillard.GetComponent<GestesDeLEnnemi>();
+                if (gestes == null) throw new InvalidOperationException("le pillard " + (i + 1) + " n'a pas ses gestes");
+                if (!gestes.MeneUnSquelette) throw new InvalidOperationException("le pillard " + (i + 1) + " ne mène pas son squelette : la photo ne montrerait que son habit");
+                pillards.Add(pillard);
+                gestesDesPillards.Add(gestes);
+            }
+            Physics.SyncTransforms();
+            camera.transform.rotation = rotationDeJeu.Value;
+
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            // Chaque pillard a posé son corps à squelette ; la caméra du jeu recule le long de son axe jusqu'à ce que le
+            // héros et les pillards tiennent dans l'image.
+            var enveloppe = ScenarioCorps.Enveloppe(ScenarioCorps.CorpsDuSquelette(controle.Gestes));
+            for (int i = 0; i < pillards.Count; i++)
+            {
+                if (gestesDesPillards[i].CorpsPose == null || gestesDesPillards[i].Animation == null)
+                    throw new InvalidOperationException("le pillard " + (i + 1) + " n'a pas posé son corps à squelette");
+                enveloppe.Encapsulate(ScenarioCorps.EnveloppeDeLEnnemi(gestesDesPillards[i]));
+            }
+            CadrerSansTourner(camera, enveloppe);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            for (int i = 0; i < pillards.Count; i++)
+            {
+                if (pillards[i].Automate.Etat != EtatDeLEnnemi.Attente)
+                    throw new InvalidOperationException("le pillard " + (i + 1) + " n'est pas en attente : " + pillards[i].Automate.Etat);
+                if (pillards[i].CoupsResolus != 0) throw new InvalidOperationException("le pillard " + (i + 1) + " a frappé pendant la pose");
+                ScenarioCorps.VerifierQueLeCorpsSeVoit(camera, "le pillard " + (i + 1), ScenarioCorps.EnveloppeDeLEnnemi(gestesDesPillards[i]));
+            }
+            if (controle.Tombe) throw new InvalidOperationException("le héros est tombé avant la photo");
+            Verifier(camera, controle, AnimationDuHeros.REPOS, "le héros parmi les pillards");
+        }
+
         // ----- la scène -----
 
         // Une fois, au premier scénario : la place du héros, la caméra du jeu, le mannequin ; et le temps du jeu s'arrête.
@@ -473,6 +569,47 @@ namespace Larsen.Captures
             controle.Avancer(dt);
             controle.Gestes.Actualiser(dt);
             GarderLaSalleEnAttente();
+        }
+
+        // Le héros relevé reste au repos, sans stick : des pas donnent à l'automate et au corps au moins `DUREE_DU_REPOS_S`, et
+        // jusqu'à ce que le lecteur joue le repos hors de son fondu. Échoue si le repos n'arrive pas en `PAS_MAX` pas.
+        static void AttendreLeRepos(ControleDuHeros controle)
+        {
+            var animation = controle.Gestes.Animation;
+            float ecoule = 0;
+            for (int pas = 0; ecoule < DUREE_DU_REPOS_S || animation.Geste != AnimationDuHeros.REPOS || animation.EnFondu; pas++)
+            {
+                if (pas >= PAS_MAX)
+                    throw new InvalidOperationException("le héros n'est pas au repos, hors de son fondu, en " + PAS_MAX + " pas : le lecteur joue « " + animation.Geste + " »");
+                controle.Automate.Diriger(Vector2.zero);
+                Pas(controle, PAS_S);
+                ecoule += PAS_S;
+            }
+        }
+
+        // La main droite du corps posé tient une arme : la pièce que le corps lui donne (`ArmeTenue`), active et rendue, ou,
+        // pour un corps qui tient la sienne, une pointe d'arme dans cette main. Échoue sinon, en disant ce qui manque.
+        static void VerifierQueLaMainTientUneArme(ControleDuHeros controle)
+        {
+            var gestes = controle.Gestes;
+            if (gestes == null) throw new InvalidOperationException("le héros n'a pas ses gestes");
+            if (!gestes.MeneUnSquelette) throw new InvalidOperationException("le héros ne mène pas son squelette : aucune lame ne se tient dans sa main");
+            var corpsPose = gestes.CorpsPose;
+            if (corpsPose == null) throw new InvalidOperationException("le héros mène son squelette, mais n'a pas posé son corps : aucune lame ne se tient dans sa main");
+            var main = ArmeTenue.MainDroite(corpsPose);
+            if (main == null) throw new InvalidOperationException("le corps du héros n'a pas de main droite (squelette humanoïde) : aucune lame ne s'y tient");
+            if (gestes.corps != null && gestes.corps.arme != null)
+            {
+                var piece = ArmeTenue.PieceDe(main);
+                if (piece == null)
+                    throw new InvalidOperationException("la main droite du héros ne tient pas la pièce « " + ArmeTenue.NOM + " » que son corps lui donne (" + gestes.corps.arme.name + ")");
+                if (!piece.gameObject.activeInHierarchy) throw new InvalidOperationException("la pièce « " + ArmeTenue.NOM + " » de la main droite du héros est éteinte");
+                if (!piece.GetComponentsInChildren<Renderer>().Any(r => r.enabled))
+                    throw new InvalidOperationException("la pièce « " + ArmeTenue.NOM + " » de la main droite du héros n'a aucun rendu allumé");
+                return;
+            }
+            if (!ControleDesModeles.PointeDeLArme(corpsPose, main, out _))
+                throw new InvalidOperationException("la main droite du héros ne tient aucune arme : le corps n'en pose aucune et n'a aucun sommet pesé sur cette main");
         }
 
         // Donne des pas de `pas` secondes jusqu'à `but`. Échoue si `perdu` dit que `but` ne viendra plus, ou si `PAS_MAX` pas
