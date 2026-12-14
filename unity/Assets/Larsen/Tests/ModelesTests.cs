@@ -887,6 +887,92 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Some.StartsWith("« attaque » : au repère du coup (" + CalageDesGestes.Secondes(attaque.DepartDeLElan) + "), "), string.Join("\n", fautes));
         }
 
+        // ---- Les gestes facultatifs du contrôle et du corps au build ----
+
+        // Les trois gestes facultatifs du corps d'essai sont sans faute : le corps que son dossier donne les porte tous, et
+        // les joue. Brandr n'en porte aucun : son corps est celui des neuf gestes.
+        [Test]
+        public void LeCorpsDEssaiPorteSesTroisGestesFacultatifsEtBrandrAucun()
+        {
+            var fautes = ControleDesModeles.FautesDesGestesFacultatifs(DOSSIER_D_ESSAI);
+            Assert.That(fautes.Keys, Is.EqualTo(CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS));
+            foreach (var paire in fautes) Assert.That(paire.Value, Is.Empty, paire.Key + " :\n" + string.Join("\n", paire.Value));
+            Assert.That(ControleDesModeles.ControlerLeDossier(DOSSIER_D_ESSAI, true).Ligne, Is.EqualTo(NOM_D_ESSAI + " : accepté"));
+
+            var ecartes = new List<string>();
+            var essai = CorpsDuHerosAuBuild.CorpsDuDossier(NOM_D_ESSAI, ecartes);
+            try
+            {
+                Assert.That(ecartes, Is.Empty, string.Join("\n", ecartes));
+                Assert.That(essai.gestes.Select(g => g.geste), Is.EqualTo(CalageDesGestes.GESTES_DU_HEROS.Concat(CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS)));
+                Assert.That(essai.Fautes(), Is.Empty, string.Join("\n", essai.Fautes()));
+                Assert.That(essai.GestesJouables(), Is.EquivalentTo(CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS));
+                Assert.That(CorpsDuHerosAuBuild.FautesDuJeu(essai, ControleDesModeles.Reglages()), Is.Empty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(essai);
+            }
+
+            Assert.That(ControleDesModeles.FautesDesGestesFacultatifs(DossierDuHeros), Is.Empty, "le héros livré porte un geste facultatif");
+            var brandr = CorpsDuHerosAuBuild.CorpsDuDossier(NomDuHeros);
+            try
+            {
+                Assert.That(brandr.gestes.Select(g => g.geste), Is.EqualTo(CalageDesGestes.GESTES_DU_HEROS));
+            }
+            finally
+            {
+                Object.DestroyImmediate(brandr);
+            }
+        }
+
+        // L'intégration d'une copie du héros livré à laquelle on ajoute un geste facultatif (son attaque recopiée en
+        // `attaque-2`) écrit la ligne de ce geste en fin de calage, mesurée sur la lame tenue, et ne change aucune ligne déjà
+        // là ; la copie, jugée comme un héros, est acceptée ; rejouée, l'intégration ne réécrit rien.
+        [Test]
+        public void LIntegrationAjouteLaLigneDUnGesteFacultatifSansToucherAuxAutres()
+        {
+            const string NOM = "heros-plus-revers";
+            string dossier = ImportDesModeles.DOSSIER + "/" + NOM;
+            Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " existe déjà : un essai précédent l'a laissé");
+            try
+            {
+                AssetDatabase.CreateFolder(ImportDesModeles.DOSSIER, NOM);
+                Assert.That(AssetDatabase.CopyAsset(CorpsDuHeros, dossier + "/" + NOM + ".fbx"), Is.True);
+                foreach (var geste in CalageDesGestes.GESTES_DU_HEROS)
+                    Assert.That(AssetDatabase.CopyAsset(GesteDuHeros(geste), dossier + "/" + NOM + "@" + geste + ".fbx"), Is.True, geste);
+                Assert.That(AssetDatabase.CopyAsset(GesteDuHeros("attaque"), dossier + "/" + NOM + "@attaque-2.fbx"), Is.True);
+                Assert.That(AssetDatabase.CopyAsset(DossierDuHeros + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE, dossier + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE), Is.True);
+                Assert.That(AssetDatabase.CopyAsset(CalageDuHeros, dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE), Is.True);
+
+                string fichier = Path.Combine(Application.dataPath, "..", dossier, CalageDesGestes.FICHIER_DE_CALAGE);
+                string avant = File.ReadAllText(fichier);
+                string fait = MesureDuCalage.EcrireLeCalage(dossier);
+                Assert.That(fait, Is.EqualTo("calage déjà là, gardé ; mesuré et ajouté : attaque-2"));
+                string apres = File.ReadAllText(fichier);
+                Assert.That(apres.StartsWith(avant.TrimEnd('\n')), Is.True, "une ligne déjà là a changé :\n" + apres);
+                var ajoutees = apres.Substring(avant.TrimEnd('\n').Length).Split('\n').Where(l => l.Trim().Length > 0).ToList();
+                TestContext.WriteLine(string.Join("\n", ajoutees));
+                Assert.That(ajoutees, Has.Count.EqualTo(1).And.Some.StartsWith("attaque-2 : une fois ; coup "), string.Join("\n", ajoutees));
+                var avantLu = CalageDesGestes.LireLeCalage(avant);
+                var apresLu = CalageDesGestes.LireLeCalage(apres);
+                Assert.That(apresLu.fautes, Is.Empty, string.Join("\n", apresLu.fautes));
+                foreach (var geste in CalageDesGestes.GESTES_DU_HEROS)
+                    Assert.That(MesureDuCalage.Ligne(apresLu.gestes[geste]), Is.EqualTo(MesureDuCalage.Ligne(avantLu.gestes[geste])), geste);
+
+                var verdict = ControleDesModeles.ControlerLeDossier(dossier, true);
+                Assert.That(verdict.Accepte, Is.True, verdict.Ligne);
+
+                Assert.That(MesureDuCalage.EcrireLeCalage(dossier), Is.EqualTo("calage déjà là, gardé"));
+                Assert.That(File.ReadAllText(fichier), Is.EqualTo(apres), "l'intégration rejouée a réécrit le calage");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(dossier);
+                Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " n'a pas été supprimé");
+            }
+        }
+
         // La pointe de l'arme du corps d'essai est le bout de sa lame, à environ un mètre de la main.
         [Test]
         public void LaPointeDeLArmeEstLeBoutDeLaLame()

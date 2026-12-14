@@ -32,7 +32,10 @@ namespace Larsen
     //     dit que la règle y est sans objet ;
     //   - pour le héros, si l'élan d'un coup, joué de son départ au début du coup avec les durées de `ReglagesDuHeros.asset`,
     //     va à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation (`CalageDesGestes.FautesDeLElan`) ;
-    //   - pour le héros, si le plafond de la longueur de l'arme tenue dépasse la portée du premier coup de la suite.
+    //   - pour le héros, si le plafond de la longueur de l'arme tenue dépasse la portée du premier coup de la suite ;
+    //   - pour le héros, si un geste facultatif qu'il porte (`attaque-2`, `attaque-3`, `coup-de-dash`) est fautif : sa ligne
+    //     de calage, son mouvement, l'élan de son coup, l'arme devant le corps et la lame dans la part de disque de son coup
+    //     (`FautesDUnGesteFacultatif`), chaque faute le nommant. Un geste facultatif absent n'est pas une faute.
     // Un héros qui ne tient rien dans sa main droite se juge avec la pièce que le jeu lui pose (`ArmeAPoser`) : le modèle du
     // catalogue du Studio sous `arme:lame-de-brandr`, ou la lame d'essai (`LameDEssai.prefab`).
     // Le dossier que `ReglagesDesModeles.veilleuse` nomme porte le jeu de la veilleuse (`CalageDesGestes.VEILLEUSE`) : son
@@ -459,14 +462,84 @@ namespace Larsen
                 fautes.AddRange(FautesDeLaLongueurDeLArme(reglages, heros));
             }
             fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes, arme, reglages));
+            // Chaque geste facultatif présent se juge seul : fautif, il fait refuser le dossier, chaque faute le nomme.
+            if (jeu == CalageDesGestes.HEROS)
+                foreach (var paire in FautesDesGestesFacultatifs(dossier, nom, fichiers, calage, corps, reglages, heros, arme))
+                    fautes.AddRange(paire.Value);
+            return fautes;
+        }
+
+        // Les fautes de chaque geste facultatif du héros dont le fichier `<nom>@<geste>.fbx` est dans le dossier `dossier`
+        // (« Assets/Larsen/Modeles/<nom> »), dans l'ordre des facultatifs ; une liste vide pour un geste sans faute. Le
+        // corps, le calage, les réglages et la pièce posée dans la main droite sont lus du dossier et du projet.
+        public static Dictionary<string, List<string>> FautesDesGestesFacultatifs(string dossier)
+        {
+            string nom = Path.GetFileName(dossier.TrimEnd('/'));
+            var fichiers = Directory.Exists(dossier)
+                ? Directory.GetFiles(dossier).Select(Path.GetFileName).Where(f => f.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)).ToList()
+                : new List<string>();
+            string chemin = Path.Combine(dossier, CalageDesGestes.FICHIER_DE_CALAGE);
+            var calage = File.Exists(chemin) ? CalageDesGestes.LireLeCalage(File.ReadAllText(chemin)) : null;
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
+            var heros = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(CHEMIN_DES_REGLAGES_DU_HEROS);
+            return FautesDesGestesFacultatifs(dossier, nom, fichiers, calage, corps, Reglages(), heros, ArmeAPoser(corps));
+        }
+
+        // Les fautes de chaque geste facultatif présent parmi `fichiers`, sur le corps `corps` qui tient `arme` (nulle : la
+        // sienne).
+        static Dictionary<string, List<string>> FautesDesGestesFacultatifs(string dossier, string nom, IEnumerable<string> fichiers, CalageDesGestes.Calage calage,
+            GameObject corps, ReglagesDesModeles modeles, ReglagesDuHeros heros, GameObject arme)
+        {
+            var resultat = new Dictionary<string, List<string>>();
+            var liste = fichiers.ToList();
+            foreach (var geste in CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS)
+            {
+                string fichier = liste.FirstOrDefault(f => string.Equals(f, nom + "@" + geste + ".fbx", StringComparison.OrdinalIgnoreCase));
+                if (fichier == null) continue;
+                var clip = AnimationDe(dossier + "/" + fichier);
+                resultat[geste] = clip == null
+                    ? new List<string> { fichier + " : aucune animation" }
+                    : FautesDUnGesteFacultatif(corps, geste, clip, calage, modeles, heros, arme);
+            }
+            return resultat;
+        }
+
+        // Ce que le geste facultatif `geste`, d'animation `clip`, a de faux sur le corps `corps` d'un héros : sa ligne de
+        // calage (`CalageDesGestes.FautesDUnGeste`), son mouvement (il n'est pas immobile), l'élan de son coup sous
+        // `vitesseMaximaleDeLElan` avec la durée de l'élan du coup qu'il joue, et, au début de son coup, l'arme devant le
+        // corps et la lame dans la part de disque de ce coup. Chaque faute nomme le geste. Un calage faux, ou des réglages qui
+        // manquent, arrêtent le jugement : le reste ne se lirait pas.
+        public static List<string> FautesDUnGesteFacultatif(GameObject corps, string geste, AnimationClip clip, CalageDesGestes.Calage calage,
+            ReglagesDesModeles modeles, ReglagesDuHeros heros, GameObject arme)
+        {
+            var durees = new Dictionary<string, float> { [geste] = clip.length };
+            var fautes = CalageDesGestes.FautesDUnGeste(calage, durees, CalageDesGestes.HEROS, geste);
+            if (fautes.Count > 0) return fautes;
+            if (modeles == null || modeles.Fautes().Count > 0)
+                return new List<string> { "« " + geste + " » : les réglages des modèles (" + CHEMIN_DES_REGLAGES + ") manquent ou sont faux : son mouvement ne se mesure pas" };
+            if (heros == null)
+                return new List<string> { "« " + geste + " » : les réglages du héros (" + CHEMIN_DES_REGLAGES_DU_HEROS + ") manquent : son coup ne se lit pas" };
+            if (CalageDesGestes.CoupDuGeste(heros, geste) == null)
+                return new List<string> { "« " + geste + " » : la suite des réglages du héros n'a pas le coup qu'il joue" };
+            var clips = new Dictionary<string, AnimationClip> { [geste] = clip };
+            fautes.AddRange(FautesDuMouvement(corps, clips, modeles, CalageDesGestes.HEROS));
+            fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, modeles.vitesseMaximaleDeLElan, new[] { geste })
+                .Where(f => f.StartsWith("« " + geste + " »", StringComparison.Ordinal)));
+            fautes.AddRange(FautesDeLArme(corps, clips, calage, CalageDesGestes.HEROS, heros, null, arme, modeles));
             return fautes;
         }
 
         // Le demi-angle de la part de disque que touche le coup du geste `geste` du héros, lu dans `r` ; nul pour l'ultime,
-        // qui touche tout autour, et pour tout autre geste. Le geste d'attaque joue chaque coup de la suite et le coup de
-        // dash : sa lame doit tenir dans la part de chacun, la plus étroite.
-        public static float? DemiAngleDuCoup(ReglagesDuHeros r, string geste) =>
-            r == null ? (float?)null : geste == "attaque" ? DemiAngleDeLAttaque(r) : geste == "speciale" ? r.demiAngleDeLaSpeciale : (float?)null;
+        // qui touche tout autour, et pour tout autre geste. Le geste d'attaque peut jouer chaque coup de la suite et le coup
+        // de dash : sa lame doit tenir dans la part de chacun, la plus étroite. Un geste facultatif ne joue que son coup
+        // (`CalageDesGestes.CoupDuGeste`) : sa lame tient dans la part de ce coup.
+        public static float? DemiAngleDuCoup(ReglagesDuHeros r, string geste)
+        {
+            if (r == null) return null;
+            if (geste == CalageDesGestes.ATTAQUE) return DemiAngleDeLAttaque(r);
+            if (geste == "speciale") return r.demiAngleDeLaSpeciale;
+            return CalageDesGestes.CoupDuGeste(r, geste)?.demiAngle;
+        }
 
         // Le plus petit demi-angle des coups de la suite et du coup de dash de `r`.
         static float DemiAngleDeLAttaque(ReglagesDuHeros r)
@@ -487,7 +560,7 @@ namespace Larsen
         {
             var fautes = new List<string>();
             if (modele == null || clips == null || calage == null || jeu == null) return fautes;
-            var aJuger = jeu.GestesAuRepereDuCoup
+            var aJuger = jeu.GestesAuRepereDuCoup.Concat(jeu.facultatifs)
                 .Where(g => clips.ContainsKey(g) && calage.gestes.TryGetValue(g, out var c) && c.repere == CalageDesGestes.COUP)
                 .ToList();
             if (aJuger.Count == 0) return fautes;
