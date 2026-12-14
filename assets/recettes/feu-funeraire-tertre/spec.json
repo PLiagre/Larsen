@@ -1,0 +1,15 @@
+{
+  "id": "feu-funeraire-tertre",
+  "categorie": "3d",
+  "slot": "decor:feu-funeraire",
+  "classe": "decor",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 0.3,
+  "budget_triangles": 4000,
+  "resolution_texture": "2k",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre",
+  "prompt": "Low wide circular dark-fantasy Nordic funerary stone fire hearth, broad flat ring silhouette over three times wider than tall. Thick ring of heavy angular rough-hewn basalt and chiseled stone blocks seated on a flat frosted stone collar dusted with snow. Strapped around the outside with chunky blackened forged-iron bands, heavy riveted clasps and iron brackets. Recessed circular basin packed with a low compact bed of chunky charred wood logs and hot red-orange ember coals level with the stone rim. No flames, no smoke, no legs, no pedestal. Solid flat grounded circular base.",
+  "consigne_texture": "Cold anthracite basalt and blue-grey slate stone ring with snow-white frost around base and rim, blackened forged-iron clasps, crisp dark ink joint lines. Inner bed of charcoal logs and bright matte fiery red-orange and warm amber ember coals. No green, no cyan, no teal, no moss, no lichen."
+}
