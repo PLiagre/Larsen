@@ -215,6 +215,19 @@
       "outil": "meshy"
     },
     {
+      "id": "muret-tertre",
+      "categorie": "3d",
+      "slot": "decor:muret",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/muret-tertre/muret-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/muret-tertre/muret-tertre.blend"
+      ],
+      "recette": "assets/recettes/muret-tertre",
+      "outil": "meshy"
+    },
+    {
       "id": "objet-broigne-a-fusibles",
       "categorie": "3d",
       "slot": "objet:broigne-a-fusibles",
