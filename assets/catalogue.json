@@ -189,6 +189,19 @@
       "outil": "blender"
     },
     {
+      "id": "feu-funeraire-tertre",
+      "categorie": "3d",
+      "slot": "decor:feu-funeraire",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre/feu-funeraire-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre/feu-funeraire-tertre.blend"
+      ],
+      "recette": "assets/recettes/feu-funeraire-tertre",
+      "outil": "meshy"
+    },
+    {
       "id": "heros-guerrier",
       "categorie": "3d",
       "slot": "heros",
