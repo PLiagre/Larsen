@@ -38,7 +38,12 @@ namespace Larsen
     //     que le coup entier passe le plafond d'éclats par coup ; sa traînée de lame (`Lame`) suit le coup figé à la
     //     pression. Leur rendu (`Traces`) est posé à part dans le monde. Ils ne changent rien à ce que fait le héros.
     //   - Chaque cible qu'un coup porté touche est annoncée (`UneCibleEstTouchee`) ; celle qu'un coup porté ou renvoyé
-    //     vient de rendre intouchable (un ennemi tombé, le boss vaincu) l'est aussi (`UneCibleEstAbattue`).
+    //     vient de rendre intouchable (un ennemi tombé, le boss vaincu) l'est aussi (`UneCibleEstAbattue`). Un ennemi abattu
+    //     qui éclate l'annonce par lui (`AnnoncerLEclatement`, `UnEnnemiEclate`).
+    //   - Chaque coup de l'attaque (un coup de la suite, le coup de dash) et la spéciale annoncent leur départ
+    //     (`UnCoupPart`), avec le sifflement de leur lame, à l'image où ils partent : un appui gardé à l'image où il part,
+    //     un appui refusé jamais. L'ultime ne l'annonce pas : il n'a que sa banque. Le temps n'y entre pas.
+    //   - Il compte ses pas (`Images`), pour qu'un son ne parte qu'une fois par image.
     //   - Chaque pression est jugée sur l'horloge du morceau à l'image de la pression, et annoncée (`UnGesteEstJuge`)
     //     quand son action part : un appui gardé porte le jugement de sa pression, pas celui de l'image où il part. Le
     //     jugement ne retarde, n'annule ni n'abrège rien. L'attaque,
@@ -78,7 +83,8 @@ namespace Larsen
     //     habit, sans rien changer à ce qu'il fait, ni au corps qui touche.
     // Tous les chiffres viennent de `reglages`, des réglages du temps de `horloge` et du fichier d'objets de `equipement`.
     // Des réglages dont l'attaque ne peut pas jouer (`ReglagesDuHeros.Fautes` : une suite vide, un coup non réglé) sont
-    // refusés au démarrage, nommés au journal, et le héros reste éteint.
+    // refusés au démarrage, nommés au journal, et le héros reste éteint. Une ligne de son non réglée
+    // (`ReglagesDuHeros.FautesDesSons`) est nommée au journal, en avertissement, et le héros joue.
     [RequireComponent(typeof(CharacterController))]
     public sealed class ControleDuHeros : MonoBehaviour
     {
@@ -104,6 +110,11 @@ namespace Larsen
         public event Action<Cible> UneCibleEstTouchee;
         // Cette cible vient de ne plus pouvoir être touchée sous un coup du héros, porté ou renvoyé : elle est abattue.
         public event Action<Cible> UneCibleEstAbattue;
+        // Un coup de l'attaque (un coup de la suite ou le coup de dash) ou la spéciale vient de partir, avec le sifflement de
+        // sa lame tel que les réglages le donnent ; l'ultime ne l'annonce pas.
+        public event Action<ActionDuHeros, LigneDeSon> UnCoupPart;
+        // Un ennemi que son coup a abattu vient d'éclater.
+        public event Action<ControleDeLEnnemi> UnEnnemiEclate;
 
         Heros automate;
         readonly AppuiGarde appui = new AppuiGarde();
@@ -131,6 +142,8 @@ namespace Larsen
         public CharacterController Corps => corps != null ? corps : (corps = GetComponent<CharacterController>());
         public int CoupsPortes { get; private set; }
         public int CoupsRecus { get; private set; }
+        // Les images du héros : une de plus à chaque pas (`Avancer`), depuis sa création ; la relance ne le remet pas à zéro.
+        public int Images { get; private set; }
         // Le dernier coup qui a rendu son impact ; nul avant le premier et après la relance.
         public CoupRendu? DernierImpact { get; private set; }
         // Ce que le dernier coup porté a fait au corps de la dernière cible touchée : sa force, son sens, sa part du recul et
@@ -199,7 +212,13 @@ namespace Larsen
             var fautesDesChiffres = reglages.FautesDesChiffres();
             if (fautesDesChiffres.Count > 0)
                 Debug.LogError("HÉROS : ces coups n'écriront pas leurs dégâts, sur " + name + " : " + string.Join(" ; ", fautesDesChiffres));
+            var fautesDesSons = reglages.FautesDesSons();
+            if (fautesDesSons.Count > 0)
+                Debug.LogWarning(PHRASE_SONS_NON_REGLES + name + " : " + string.Join(" ; ", fautesDesSons));
         }
+
+        // Le début de ce que le journal dit d'une ligne de son non réglée : elle reste muette, le héros joue.
+        public const string PHRASE_SONS_NON_REGLES = "HÉROS : ces sons resteront muets, sur ";
 
         // Les éclats du combat : ceux de ses coups portés, et ceux des ennemis qui éclatent ; une réserve au plafond des éclats
         // vivants, fabriquée à la première demande.
@@ -372,9 +391,14 @@ namespace Larsen
             if (geste.SurLeTemps && action != ActionDuHeros.Ultime) Automate.Charger();
             arret.Lever();
             Orienter();
+            if (action == ActionDuHeros.Attaque) UnCoupPart?.Invoke(action, Automate.AttaqueEnCours.sifflement);
+            else if (action == ActionDuHeros.Speciale) UnCoupPart?.Invoke(action, reglages.sifflementDeLaSpeciale);
             UnGesteEstJuge?.Invoke(geste);
             return true;
         }
+
+        // `ennemi`, abattu, vient d'éclater : le héros l'annonce (`UnEnnemiEclate`), sans rien changer à ce qu'il fait.
+        public void AnnoncerLEclatement(ControleDeLEnnemi ennemi) => UnEnnemiEclate?.Invoke(ennemi);
 
         // L'appui gardé vieillit de `dt` secondes de l'image ; s'il est encore dans sa fenêtre et que l'automate l'accepte,
         // il part, avec le jugement de sa pression.
@@ -526,6 +550,7 @@ namespace Larsen
         // le corps se déplace, puis le coup touche ce qui est à sa portée.
         public void Avancer(float dt)
         {
+            Images++;
             PoserLesEffets();
             bool enDash = Automate.Etat == EtatDuHeros.Dash;
             var deplacement = Automate.Avancer(arret.Filtrer(dt));

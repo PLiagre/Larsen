@@ -10,8 +10,8 @@ namespace Larsen.Captures
     //     (préférences de départ, sans fichier) : rien ne se dessine sous lui. Le scénario échoue si l'anneau se dessine.
     //   - « 2-eclat » : le héros frappe le mannequin pile sur ce temps : l'éclat blanc s'ouvre à ses pieds, et le coup porte
     //     son bonus. Le scénario échoue si l'anneau n'est pas allumé à la taille de l'éclat, si le coup ne porte pas son
-    //     bonus, ou si, l'habilleur du Studio présent, la pression fait partir un autre son qu'un seul de la banque
-    //     `geste_juste`.
+    //     bonus, ou si, l'habilleur du Studio présent, la pression fait partir autre chose qu'un seul son de la banque
+    //     `geste_juste` et le sifflement du coup, une fois s'il a de quoi jouer.
     //   - « 3-reglages » : la pause ouverte par-dessus, calibrage en cours.
     static class ScenarioGesteSurLeTemps
     {
@@ -114,10 +114,20 @@ namespace Larsen.Captures
             if (!anneau.Allume) throw new InvalidOperationException("le geste juste n'allume pas l'anneau à l'image de la pression");
             if (habilleur != null)
             {
-                int partis = habilleur.SonsPartis.Count - sonsAvant;
-                if (partis != 1) throw new InvalidOperationException("la pression du geste juste fait partir " + partis + " sons au lieu d'un");
-                string cle = habilleur.SonsPartis[habilleur.SonsPartis.Count - 1].cle;
-                if (cle != HabilleurStudio.SON_GESTE_JUSTE) throw new InvalidOperationException("le son du geste juste vient de la banque « " + cle + " »");
+                // Un seul son du temps, de la banque du geste juste, et le sifflement du coup, une fois s'il a de quoi jouer.
+                var sifflement = controle.reglages.SifflementQuiJoue(controle.Automate.AttaqueEnCours.sifflement);
+                string lame = sifflement.banque;
+                int sifflementsVoulus = HabilleurStudio.SonQuiJoue(habilleur.catalogue, sifflement, out _, out _) ? 1 : 0;
+                int justes = 0, sifflements = 0;
+                for (int i = sonsAvant; i < habilleur.SonsPartis.Count; i++)
+                {
+                    var parti = habilleur.SonsPartis[i];
+                    if (parti.cle == HabilleurStudio.SON_GESTE_JUSTE) justes++;
+                    else if (parti.banqueDeLaLigne == lame) sifflements++;
+                    else throw new InvalidOperationException("la pression du geste juste fait partir un son de la banque « " + parti.cle + " », ni du geste juste ni du sifflement du coup");
+                }
+                if (justes != 1) throw new InvalidOperationException("la pression du geste juste fait partir " + justes + " sons du geste juste au lieu d'un");
+                if (sifflements != sifflementsVoulus) throw new InvalidOperationException("la pression du geste juste fait partir " + sifflements + " sifflements au lieu de " + sifflementsVoulus);
             }
             else Debug.Log("CAPTURE : aucun habilleur du Studio dans la scène, le son du geste juste n'est pas vérifié");
 

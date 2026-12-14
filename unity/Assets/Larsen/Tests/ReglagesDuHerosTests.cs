@@ -100,6 +100,8 @@ namespace Larsen.Tests
             // Les coups de la suite et le coup de dash ne sont pas des champs chiffrés : leur réglage se lit par leurs fautes.
             Assert.That(asset.Fautes(), Is.Empty, "coups non réglés : " + string.Join(", ", asset.Fautes()));
             Assert.That(asset.FautesDesChiffres(), Is.Empty, "coups sans style de chiffre : " + string.Join(", ", asset.FautesDesChiffres()));
+            // Les lignes de son ne bloquent pas le héros, mais une ligne livrée non réglée resterait muette.
+            Assert.That(asset.FautesDesSons(), Is.Empty, "lignes de son non réglées : " + string.Join(", ", asset.FautesDesSons()));
         }
 
         // Le style du chiffre de chaque coup se déclare : un coup de la suite, le coup de dash, la spéciale ou l'ultime sans

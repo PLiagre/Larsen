@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using Larsen.Coeur;
@@ -11,18 +12,24 @@ namespace Larsen
 {
     // Le relevé du mixage, et ce qu'il mesure :
     //   Unity -batchmode -projectPath unity -executeMethod Larsen.Mixage.Relever
-    // Codes de sortie : 0 accepté ; 1 sous la marge (un son de coup sous `margeDesCoupsSurLaMusique`, une crête au-delà de
-    // `creteMaximaleDeLaMusique`, une banque de coups sans clip, un morceau qui ne se mesure pas) ; 2 une donnée livrée
-    // manque.
+    // Codes de sortie : 0 accepté ; 1 sous la marge (un son de coup sous `margeDesCoupsSurLaMusique`, un sifflement ou
+    // l'ennemi touché à moins de `ecartSousLeClaquement` sous son claquement, une crête au-delà de
+    // `creteMaximaleDeLaMusique`, un son de coup muet, sans clip ni repli, un morceau qui ne se mesure pas) ; 2 une donnée
+    // livrée manque.
     //   - Le morceau mesuré est celui que jouent les salles : le morceau déposé que nomme la donnée des salles, coupé à sa
     //     boucle comme le jeu le coupe ; sans lui, ou refusé, la synthèse fabriquée depuis les réglages livrés, à
     //     `FREQUENCE_DE_LA_SYNTHESE`. Ses quatre pistes sont toutes ouvertes et sommées, au niveau de la musique.
     //   - Sa crête est celle de cette somme ; le niveau de la musique est la valeur efficace de sa mesure la plus forte.
-    //   - Chaque son de coup se mesure une fois par usage : chaque ligne d'impact des réglages du héros, à son volume, et
-    //     chaque geste pressé qui fait partir sa banque (`HabilleurStudio.SONS_DES_GESTES`), à pleine échelle ; chaque
-    //     variation de la banque, lue dans son clip importé. Son niveau est la valeur efficace de ses `dureeDuNiveau`
-    //     premières secondes, portée par son volume et le niveau des coups ; sa marge, ce niveau moins celui de la musique.
-    //     La hauteur d'une ligne n'y entre pas.
+    //   - Chaque son de coup se mesure une fois par usage (`Usages`) : chaque ligne d'impact des réglages du héros, la chute
+    //     de l'ennemi, chaque sifflement et l'ennemi touché, à leur volume, et chaque geste pressé qui fait partir sa banque
+    //     (`HabilleurStudio.SONS_DES_GESTES`), à pleine échelle ; chaque variation de la banque qui joue vraiment
+    //     (`HabilleurStudio.SonQuiJoue` : la sienne, ou son repli tant qu'elle n'a aucun clip), lue dans son clip importé.
+    //     Une banque vide qui joue son repli s'imprime « attend le Studio, joue <repli> », sans faute ; sans repli,
+    //     « attend le Studio, muet », une faute pour un son jugé sur la musique. Son niveau est la valeur efficace de ses
+    //     `dureeDuNiveau` premières secondes, portée par son volume et le niveau des coups ; sa marge, ce niveau moins celui
+    //     de la musique. Les claquements, la chute et les gestes pressés tiennent la marge sur la musique ; un sifflement et
+    //     l'ennemi touché n'en ont pas, et sonnent au moins `ecartSousLeClaquement` sous la plus faible variation du
+    //     claquement de leur coup. La hauteur d'une ligne n'y entre pas.
     //   - Les notes d'annonce des ennemis, de synthèse, sont imprimées « non jugées » : aucun son ne les remplace encore.
     // Les fonctions qui font le travail prennent leurs données en paramètres : un test mesure un catalogue, une musique ou
     // un mixage changés.
@@ -53,12 +60,28 @@ namespace Larsen
 
         static readonly CultureInfo CHIFFRES = CultureInfo.InvariantCulture;
 
-        // Un usage d'une banque de coups : ce qui la fait partir, et à quel volume.
+        public const string ATTEND_LE_STUDIO = "attend le Studio, ";
+        public const string JOUE = "joue ";
+        public const string MUET = "muet";
+        public const string AUCUN_CLIP = "aucun clip";
+
+        // Ce qu'est un usage, et sur quoi il se juge : un claquement (une ligne d'impact), la chute d'un ennemi et un geste
+        // pressé passent au-dessus de la musique ; un sifflement et l'ennemi touché sonnent sous le claquement de leur coup.
+        public enum GenreDUsage { Claquement, Chute, Geste, Sifflement, Toucher }
+
+        // Un usage d'une banque de coups : ce qui la fait partir, à quel volume, la ligne de son entière, repli compris, telle
+        // que l'habilleur la joue, son genre, et, pour un usage jugé sous le claquement, les claquements sous lesquels il
+        // sonne (le plus faible compte).
         public struct Usage
         {
             public string Banque;
             public string Nom;
             public float Volume;
+            public LigneDeSon Ligne;
+            public GenreDUsage Genre;
+            public string[] SousLe;
+
+            public bool SurLaMusique => Genre != GenreDUsage.Sifflement && Genre != GenreDUsage.Toucher;
         }
 
         // Le morceau mesuré : ses pistes entrelacées, toutes de même longueur, et la carte que le jeu lui fait suivre.
@@ -74,18 +97,28 @@ namespace Larsen
             public string Remarque;
         }
 
-        // Un son mesuré : sa banque, son usage, son clip, son niveau et sa marge en décibels.
+        // Un son mesuré : la banque qui joue, celle que sa ligne nomme, son usage, son clip, son niveau et sa marge en
+        // décibels ; pour un usage jugé sous le claquement, ce claquement et l'écart du son sous lui ; ce qu'il attend du
+        // Studio, quand sa banque est vide.
         public sealed class SonMesure
         {
             public string Banque;
+            public string BanqueDeLaLigne;
             public string Usage;
             public string Clip;
-            // Le clip importé mesuré ; nul pour une note de synthèse.
+            // Le clip importé mesuré ; nul pour une note de synthèse et pour un usage muet.
             public AudioClip ClipMesure;
             public double Niveau;
             public double Marge;
-            // Faux pour une note d'annonce : imprimée, jamais jugée.
+            // Vrai pour un son jugé sur la musique ; faux pour une note d'annonce, imprimée « non jugée », un usage jugé sous
+            // le claquement et un usage muet.
             public bool Juge;
+            // Le claquement sous lequel il sonne, et son écart sous la plus faible variation de ce claquement ; nul et NaN
+            // sinon.
+            public string SousLe;
+            public double EcartSousLeClaquement = double.NaN;
+            // « attend le Studio, joue <repli> » ou « attend le Studio, muet » quand sa banque n'a aucun clip ; nul sinon.
+            public string Attente;
         }
 
         // Ce que le relevé a vu, son verdict et son code de sortie.
@@ -113,8 +146,13 @@ namespace Larsen
                 Ligne(t, "mesure", Mesure >= 0 ? "la plus forte, " + Mesure + " : " + Decibels(NiveauDeLaMesure) : "aucune");
                 Ligne(t, "marge voulue", Decibels(MargeVoulue));
                 foreach (var son in Sons)
-                    t.AppendLine(string.Format(CHIFFRES, "{0,-12} {1,-22} {2,-34} niveau {3,9}   marge {4,9}{5}",
-                        son.Banque, son.Usage, son.Clip, Decibels(son.Niveau), Decibels(son.Marge), son.Juge ? "" : "   " + NON_JUGEE));
+                {
+                    string jugement = son.SousLe != null
+                        ? "sous " + son.SousLe + " de " + Decibels(son.EcartSousLeClaquement)
+                        : son.ClipMesure == null && son.Attente != null ? "" : "marge " + Decibels(son.Marge) + (son.Juge ? "" : "   " + NON_JUGEE);
+                    t.AppendLine(string.Format(CHIFFRES, "{0,-14} {1,-30} {2,-34} niveau {3,9}   {4}{5}",
+                        son.BanqueDeLaLigne ?? son.Banque, son.Usage, son.Clip, Decibels(son.Niveau), jugement, son.Attente != null ? "   " + son.Attente : ""));
+                }
                 t.Append(Accepte ? ACCEPTE : SOUS_LA_MARGE + Fautes.Count + " faute(s)");
                 foreach (var faute in Fautes) t.Append("\n  - ").Append(faute);
                 return t.ToString();
@@ -159,20 +197,52 @@ namespace Larsen
 
         // ------------------------------- ce qui se mesure
 
-        // Les usages des banques de coups : chaque ligne d'impact de `heros`, à son volume, dans l'ordre de ses champs ; puis
-        // chaque geste pressé qui fait partir sa banque, à pleine échelle.
+        // Les usages des banques de coups, chacun tel que l'habilleur le joue (sous les plafonds des réglages du héros, le
+        // sifflement sans repli quand les sifflements d'emprunt sont muets) :
+        //   - les claquements : chaque ligne d'impact de tête de `heros`, dans l'ordre de ses champs, puis celle de chaque coup
+        //     de la suite (`suiteDeLAttaque[0].impact`…) et du coup de dash (`coupDeDash.impact`) ;
+        //   - la chute d'un ennemi (`sonDeLEnnemiTombe`) ;
+        //   - chaque geste pressé qui fait partir sa banque, à pleine échelle ;
+        //   - le sifflement de chaque coup de la suite, du coup de dash et de la spéciale, sous le claquement de son coup ;
+        //   - l'ennemi touché (`sonDeLEnnemiTouche`), sous les claquements des coups portés (la suite, le coup de dash, la
+        //     spéciale, l'ultime) : il suit chacun d'eux.
         public static List<Usage> Usages(ReglagesDuHeros heros)
         {
             var usages = new List<Usage>();
+            var portes = new List<string>();
             foreach (var champ in typeof(ReglagesDuHeros).GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
                 if (champ.FieldType != typeof(ImpactDUnCoup)) continue;
-                var ligne = (ImpactDUnCoup)champ.GetValue(heros);
-                usages.Add(new Usage { Banque = ligne.banque, Nom = champ.Name, Volume = ligne.volume });
+                Ajouter(usages, heros, champ.Name, ((ImpactDUnCoup)champ.GetValue(heros)).Son, GenreDUsage.Claquement);
+                if (champ.Name == nameof(ReglagesDuHeros.impactDeLaSpeciale) || champ.Name == nameof(ReglagesDuHeros.impactDeLUltime)) portes.Add(champ.Name);
             }
+            var suite = heros.suiteDeLAttaque ?? new CoupDeLaSuite[0];
+            for (int i = 0; i < suite.Length; i++)
+            {
+                string nom = "suiteDeLAttaque[" + i + "].impact";
+                Ajouter(usages, heros, nom, suite[i].impact.Son, GenreDUsage.Claquement);
+                portes.Add(nom);
+            }
+            const string IMPACT_DU_DASH = "coupDeDash.impact";
+            Ajouter(usages, heros, IMPACT_DU_DASH, heros.coupDeDash.impact.Son, GenreDUsage.Claquement);
+            portes.Add(IMPACT_DU_DASH);
+            Ajouter(usages, heros, nameof(ReglagesDuHeros.sonDeLEnnemiTombe), heros.sonDeLEnnemiTombe, GenreDUsage.Chute);
             foreach (var banque in HabilleurStudio.SONS_DES_GESTES)
-                usages.Add(new Usage { Banque = banque, Nom = GESTE_PRESSE, Volume = 1 });
+                usages.Add(new Usage { Banque = banque, Nom = GESTE_PRESSE, Volume = 1, Ligne = new LigneDeSon { banque = banque, volume = 1, hauteur = 1 }, Genre = GenreDUsage.Geste });
+            for (int i = 0; i < suite.Length; i++)
+                Ajouter(usages, heros, "suiteDeLAttaque[" + i + "].sifflement", heros.SifflementQuiJoue(suite[i].sifflement), GenreDUsage.Sifflement, "suiteDeLAttaque[" + i + "].impact");
+            Ajouter(usages, heros, "coupDeDash.sifflement", heros.SifflementQuiJoue(heros.coupDeDash.sifflement), GenreDUsage.Sifflement, IMPACT_DU_DASH);
+            Ajouter(usages, heros, nameof(ReglagesDuHeros.sifflementDeLaSpeciale), heros.SifflementQuiJoue(heros.sifflementDeLaSpeciale), GenreDUsage.Sifflement, nameof(ReglagesDuHeros.impactDeLaSpeciale));
+            Ajouter(usages, heros, nameof(ReglagesDuHeros.sonDeLEnnemiTouche), heros.sonDeLEnnemiTouche, GenreDUsage.Toucher, portes.ToArray());
             return usages;
+        }
+
+        // L'usage `nom` de `ligne`, sous les plafonds des réglages `heros`, de genre `genre`, jugé sous les claquements
+        // `sousLe` s'il en a.
+        static void Ajouter(List<Usage> usages, ReglagesDuHeros heros, string nom, LigneDeSon ligne, GenreDUsage genre, params string[] sousLe)
+        {
+            var bornee = heros.SonBorne(ligne);
+            usages.Add(new Usage { Banque = bornee.banque, Nom = nom, Volume = bornee.volume, Ligne = bornee, Genre = genre, SousLe = sousLe });
         }
 
         // Le morceau que jouent les salles : `depose` coupé à sa boucle s'il est accepté ; la synthèse des réglages livrés
@@ -270,37 +340,92 @@ namespace Larsen
             if (!(releve.Crete <= mixage.creteMaximaleDeLaMusique))
                 releve.Fautes.Add("la crête du morceau à pleines couches est " + Nombre(releve.Crete, "F3") + ", au-delà de " + Nombre(mixage.creteMaximaleDeLaMusique, "F3"));
 
+            // Les variations mesurées de chaque usage, par nom : les claquements y sont cherchés par les usages qui sonnent sous
+            // eux.
+            var mesures = new Dictionary<string, List<SonMesure>>();
+            var sousLeClaquement = new List<Usage>();
             foreach (var usage in Usages(heros))
             {
-                var clips = catalogue.ClipsSon(usage.Banque);
-                int mesures = 0;
-                foreach (var clip in clips)
+                // La banque qui joue vraiment, comme l'habilleur la choisit : celle de la ligne, ou son repli tant qu'elle n'a
+                // aucun clip. Rien ne joue : l'usage est muet, une faute pour un son jugé sur la musique.
+                if (!HabilleurStudio.SonQuiJoue(catalogue, usage.Ligne, out string joue, out _))
+                {
+                    releve.Sons.Add(new SonMesure
+                    {
+                        Banque = usage.Banque,
+                        BanqueDeLaLigne = usage.Banque,
+                        Usage = usage.Nom,
+                        Clip = AUCUN_CLIP,
+                        Niveau = double.NegativeInfinity,
+                        Marge = double.NegativeInfinity,
+                        Attente = ATTEND_LE_STUDIO + MUET,
+                    });
+                    if (usage.SurLaMusique)
+                        releve.Fautes.Add("la banque " + usage.Banque + " (" + usage.Nom + ") " + ATTEND_LE_STUDIO + MUET + " : un son de coup n'a aucun clip au catalogue" + (usage.Ligne.ARepli ? ", ni son repli " + usage.Ligne.repli : ", et pas de repli"));
+                    continue;
+                }
+                string attente = joue == usage.Banque ? null : ATTEND_LE_STUDIO + JOUE + joue;
+                var sons = new List<SonMesure>();
+                foreach (var clip in catalogue.ClipsSon(joue))
                 {
                     if (clip == null) continue;
-                    mesures++;
                     var donnees = Echantillons(clip);
                     if (donnees == null)
                     {
-                        releve.Fautes.Add("le clip " + clip.name + " de la banque " + usage.Banque + " ne se lit pas : il doit être décompressé au chargement");
+                        releve.Fautes.Add("le clip " + clip.name + " de la banque " + joue + " ne se lit pas : il doit être décompressé au chargement");
                         continue;
                     }
                     double efficace = NiveauxDuSon.Efficace(donnees, clip.channels, clip.frequency, mixage.dureeDuNiveau);
                     double gain = usage.Volume * mixage.niveauDesCoups;
                     var son = new SonMesure
                     {
-                        Banque = usage.Banque,
+                        Banque = joue,
+                        BanqueDeLaLigne = usage.Banque,
                         Usage = usage.Nom,
                         Clip = clip.name,
                         ClipMesure = clip,
                         Niveau = NiveauxDuSon.Decibels(efficace * gain),
                         Marge = NiveauxDuSon.Marge(efficace, gain, efficaceDeLaMusique, mixage.niveauDeLaMusique),
-                        Juge = true,
+                        Juge = usage.SurLaMusique,
+                        Attente = attente,
                     };
                     releve.Sons.Add(son);
-                    if (!(son.Marge >= mixage.margeDesCoupsSurLaMusique))
+                    sons.Add(son);
+                    if (son.Juge && !(son.Marge >= mixage.margeDesCoupsSurLaMusique))
                         releve.Fautes.Add(son.Banque + " (" + son.Usage + ", " + son.Clip + ") ne dépasse la musique que de " + Decibels(son.Marge));
                 }
-                if (mesures == 0) releve.Fautes.Add("la banque " + usage.Banque + " (" + usage.Nom + ") n'a aucun clip au catalogue");
+                mesures[usage.Nom] = sons;
+                if (!usage.SurLaMusique) sousLeClaquement.Add(usage);
+            }
+
+            // Un sifflement, et l'ennemi touché, sonnent sous le claquement de leur coup : leur variation la plus forte, au
+            // moins `ecartSousLeClaquement` sous la plus faible variation du plus faible de leurs claquements. Un usage muet
+            // n'a rien à juger ; un claquement muet est déjà une faute.
+            foreach (var usage in sousLeClaquement)
+            {
+                var sons = mesures[usage.Nom];
+                if (sons.Count == 0) continue;
+                string sous = null;
+                double plancher = double.PositiveInfinity;
+                foreach (string claquement in usage.SousLe ?? new string[0])
+                {
+                    if (!mesures.TryGetValue(claquement, out var variations) || variations.Count == 0) continue;
+                    double faible = variations.Min(v => v.Niveau);
+                    if (faible < plancher)
+                    {
+                        plancher = faible;
+                        sous = claquement;
+                    }
+                }
+                if (sous == null) continue;
+                foreach (var son in sons)
+                {
+                    son.SousLe = sous;
+                    son.EcartSousLeClaquement = plancher - son.Niveau;
+                }
+                var plusFort = sons.OrderBy(s => s.EcartSousLeClaquement).First();
+                if (!(plusFort.EcartSousLeClaquement >= mixage.ecartSousLeClaquement))
+                    releve.Fautes.Add(plusFort.Banque + " (" + usage.Nom + ", " + plusFort.Clip + ") ne sonne que " + Decibels(plusFort.EcartSousLeClaquement) + " sous son claquement " + sous + ", au lieu de " + Decibels(mixage.ecartSousLeClaquement));
             }
 
             if (ennemis != null && ennemis.types != null)
