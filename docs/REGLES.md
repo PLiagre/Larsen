@@ -724,9 +724,11 @@ son avancée et sa ligne d'impact :
   `angleDAimantation` au plus (35°, plafond `angleMaximalDAimantation`, 45°). Hors
   du cône, rien ne tourne ; l'aimantation ne déplace jamais le héros, qui
   n'avance que de l'avancée du coup.
-- Tous ces chiffres sont des points de départ, à régler au banc. Les trois coups
-  et le coup de dash jouent encore le geste d'attaque du corps d'essai, chacun à
-  ses durées : leurs animations propres arrivent avec les corps.
+- Tous ces chiffres sont des points de départ, à régler au banc. Chaque coup de
+  la suite et le coup de dash jouent leur propre geste quand le corps du héros le
+  porte (`attaque`, `attaque-2`, `attaque-3`, `coup-de-dash`, « Les gestes d'un
+  héros ») ; sinon ils jouent `attaque`, chacun à ses durées. Brandr n'a pas
+  encore les trois derniers : ses quatre coups jouent `attaque`.
 - **À revoir à la démo** : les lignes d'impact des coups 2 et 3 et du coup de
   dash (« Les impacts ») ; la suite qui repart du premier coup après une
   spéciale ou un ultime ; la spéciale (25 points), plus faible que le troisième
@@ -3172,7 +3174,21 @@ fait ce que ses fichiers ne disent pas :
   (de la main droite sans arme) qui en gardent au moins `partDuPicDuCoup` ;
   la garde, les images où la main la plus haute dépasse `partDeLaGarde` de sa
   course au-dessus du bassin. Le fichier mesuré le dit sur sa quatrième
-  ligne ; un calage déjà là n'est jamais réécrit.
+  ligne ; un calage déjà là n'est jamais réécrit ;
+- **la ligne de chaque geste facultatif** d'un héros (« Les gestes d'un
+  héros ») présent dans le dossier et que le calage ne dit pas : elle s'ajoute
+  en fin de fichier, sans réécrire une ligne déjà là, et l'intégration rejouée
+  n'écrit rien. Elle se mesure sur la lame tenue, avec les durées du coup que le
+  geste joue (`ReglagesDuHeros.asset`) : le début du coup est la première image
+  de la fenêtre autour du pic où la lame (du poignet à la pointe) entre dans la
+  part de disque du coup ; la fin, celle de la fenêtre, au moins une image après ;
+  le `depuis`, la pose la plus armée (la lame la plus loin du regard), la plus
+  tardive à égalité, parmi celles d'où l'élan joue l'animation à
+  `vitesseMaximaleDeLElan` fois sa vitesse au plus, avec un millième de seconde de
+  marge pour l'arrondi. Un dossier neuf mesure ces lignes avec les autres. Sur une
+  copie de Brandr dont l'attaque est recopiée en `attaque-2`, la mesure écrit
+  `attaque-2 : une fois ; coup 0,583 0,717 ; depuis 0,5`, près du calage retouché
+  de son attaque (0,6 et 0,51).
 
 La capture `studio-personnage` (`-larsenModele <nom>`) le pose dans l'arène,
 jouant son coup au milieu de son repère, puis le montre frappé, dans l'éclair
@@ -3190,9 +3206,11 @@ la tunique bleue) colore, et le squelette `mixamo` sans os des doigts. Sa main
 droite est vide : il tient la lame d'essai comme une pièce à part (« Les gestes
 d'un héros »). Ses neuf gestes viennent de la bibliothèque de Meshy, à 30 images
 par seconde ; leur calage a été mesuré sur la main, puis retouché sur la lame
-tenue (« Les gestes d'un héros »). Les trois gestes d'attaque de la suite et
-celui du coup de dash viendront d'une seconde demande au Studio : d'ici là, les
-trois coups et le coup de dash jouent `attaque`, chacun à sa durée.
+tenue (« Les gestes d'un héros »). Il n'a pas ses trois gestes facultatifs
+(`attaque-2`, `attaque-3`, `coup-de-dash`) : ils viendront d'une seconde demande
+au Studio, qui part de la table de `outils/assets/gestes_meshy.toml`. D'ici là,
+les trois coups et le coup de dash jouent `attaque`, chacun à sa durée ; le jour
+où ils sont livrés dans `Modeles/brandr/`, le jeu les prend sans code.
 
 ### Les gestes d'un héros
 
@@ -3217,6 +3235,37 @@ secondes de l'animation, avec la virgule ou le point pour les décimales :
   l'élan part de 0. Une animation de bibliothèque arme son geste longtemps (le
   coup de l'attaque de Brandr commence à 0,6 s, quand l'élan du jeu dure
   0,06 s) : son élan se joue de là où l'arme est déjà armée.
+
+**Les trois gestes facultatifs.** Le dossier d'un héros peut porter, en plus de
+ses neuf gestes exigés, `attaque-2`, `attaque-3` et `coup-de-dash`. Le premier
+coup de la suite joue `attaque` ; le deuxième joue `attaque-2`, le troisième
+`attaque-3`, le coup de dash `coup-de-dash`, quand le corps les joue ; sinon chacun
+joue `attaque`. Le rang du coup et le coup de dash se lisent sur l'attaque figée à
+la pression (`AttaqueDuHeros`), le geste qui le joue sur `CalageDesGestes.GesteDuCoup`.
+Un geste facultatif est joué quand son animation est là et que le calage dit son
+coup par son début et sa fin.
+
+- **Leur calage** s'écrit comme celui de `attaque` : `une fois ; coup <début>
+  <fin> ; depuis <instant>`, le `depuis` facultatif. Ses règles sont celles de
+  `attaque`, jugées avec les durées de leur coup dans `ReglagesDuHeros.asset` (le
+  deuxième coup, le troisième, le coup de dash) : l'élan sous
+  `vitesseMaximaleDeLElan`, la lame dans la part de disque du coup (60°) à sa
+  première image, l'arme devant le corps, une animation qui n'est pas immobile.
+- **Absent, il n'est pas une faute** : le dossier est jugé sur ses neuf gestes, et
+  une ligne de calage d'un geste facultatif sans animation n'est pas lue.
+- **Présent et fautif**, il fait refuser le dossier par le contrôle des modèles,
+  qui sort 1, chaque faute le nommant (« « attaque-3 », le coup 3 de la suite :
+  l'élan joue l'animation de 0 s à 0,4 s en 0,12 s… », « « attaque-3 » : au repère
+  du coup (0,08 s), la lame pointe à … du regard »). Le corps du héros au build
+  l'écarte, le dit au journal (« MODELES : le corps du héros « … » : « attaque-3 »
+  est écarté, le coup qu'il joue garde « attaque » : … ») et ne fait pas échouer
+  le build : ce coup joue `attaque`.
+- **La table du Studio** (`outils/assets/gestes_meshy.toml`) donne leurs clips de
+  la bibliothèque de Meshy, après les neuf : `attaque-2`, `Left_Slash` (97) ;
+  `attaque-3`, `Charged_Axe_Chop` (237) ; `coup-de-dash`, `Thrust_Slash` (240).
+  Choisis sur les aperçus de Meshy, aucun n'est un geste à l'épée sur place ; leur
+  note dit ce qu'ils tiennent mal. Un test refuse une table qui nomme un geste que
+  le jeu ne connaît pas, ou qui ne les range pas après les neuf, dans leur ordre.
 
 Le champ `heros` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset` nomme
 ce dossier ; il vaut « brandr ». Un autre dossier, comme le témoin, n'a pas
@@ -3249,7 +3298,8 @@ ce dossier ; il vaut « brandr ». Un autre dossier, comme le témoin, n'a pas
 - **l'arme n'est pas devant le corps** au repère d'un coup, ou le corps ne tient
   rien dans sa main droite (« Les gestes d'un ennemi », qui dit la règle pour le
   héros comme pour l'ennemi) ; et la lame ne pointe pas dans la part de disque du
-  coup de l'attaque ou de la spéciale (« Le héros sur son squelette »).
+  coup de l'attaque ou de la spéciale (« Le héros sur son squelette ») ;
+- **un geste facultatif présent est fautif** (« Les trois gestes facultatifs »).
 
 Si le dossier nommé par `heros` manque, le relevé du contrôle le dit (« Le
 squelette ») et sort 1.
@@ -3309,13 +3359,22 @@ Les animations sont écrites à 60 images par seconde, aux durées de
 `course` 30 (0,5 s, pour 3,5 m), `attaque` 24 (0,4 s), `speciale` 43
 (≈ 0,717 s), `ultime` 37 (≈ 0,617 s), `dash` 11 (≈ 0,183 s), `parade` 39
 (0,65 s), `coup-recu` 12 (0,2 s), `chute` 24 (0,4 s, sa dernière pose se tient).
+Il porte aussi les trois gestes facultatifs, aux durées de leur coup :
+`attaque-2` 20 images (≈ 0,333 s), un revers armé à sa gauche qui balaie vers sa
+droite, la lame à 38° à gauche du regard au début du coup ; `attaque-3` 31
+(≈ 0,517 s), un coup lourd d'une main, la lame levée derrière la tête pendant
+l'élan, basculée devant lui au début du coup (23° à droite, encore haute) puis
+abattue jusqu'aux genoux ; `coup-de-dash` 19 (≈ 0,317 s), une fente sur la jambe
+avant, la lame droit devant (16° à droite au début du coup).
 Ce sont des chiffres de départ, et les animations sont faites par script : elles
 prouvent le chemin et le calage, pas le niveau d'un jeu vendu. Le corps d'essai
 n'est plus le héros du build : Brandr a pris sa place en changeant `heros`, sans
 code, et le build n'emporte plus rien de `heros-essai/`. Il reste le banc du
-chemin : l'import, la copie d'un dossier, la lecture du calage et sa lame se
-jugent sur lui (son calage : l'attaque 0,08 à 0,18 s, la spéciale 0,25 à 0,37 s,
-l'ultime 0,2 à 0,32 s, la parade 0,06 à 0,4 s, la course 3,5 m, aucun `depuis`).
+chemin : l'import, la copie d'un dossier, la lecture du calage, sa lame et les
+gestes facultatifs se jugent sur lui (son calage : l'attaque 0,08 à 0,18 s, la
+spéciale 0,25 à 0,37 s, l'ultime 0,2 à 0,32 s, la parade 0,06 à 0,4 s, la course
+3,5 m, `attaque-2` 0,06 à 0,14 s, `attaque-3` 0,12 à 0,22 s, `coup-de-dash` 0,04 à
+0,12 s, aucun `depuis`).
 
 **Le corps de Brandr** (`Modeles/brandr/`, « Brandr en jeu ») joue les neuf
 gestes de la bibliothèque de Meshy, à 30 images par seconde : `repos` 1,667 s,
@@ -3757,7 +3816,9 @@ corps d'essai tient sa lame dans son propre maillage et ne les lit pas.
   du calage, en la durée de l'élan ; le coup joue du début à la fin du coup, en
   la durée du coup ; la récupération joue le reste, en sa durée. Les durées sont
   celles de l'attaque figée à la pression : les genres gelés jouent `attaque` à
-  leurs durées. Changer une durée dans `ReglagesDuHeros.asset` change la vitesse
+  leurs durées. Un coup de la suite ou le coup de dash qui joue son geste
+  facultatif (« Les gestes d'un héros ») est calé sur la ligne de ce geste, de la
+  même façon. Changer une durée dans `ReglagesDuHeros.asset` change la vitesse
   de l'animation, jamais l'inverse : à la première image du coup, l'animation est
   au début du coup de son calage, à une image près.
 - **Le plafond de l'élan.** L'élan n'est jamais joué à plus de
@@ -3775,7 +3836,9 @@ corps d'essai tient sa lame dans son propre maillage et ne les lit pas.
   regard du héros un angle d'au plus le demi-angle du coup de
   `ReglagesDuHeros.asset` (`demiAngleDuCoup`, 60°, ou celui de l'arme figée à la
   pression ; `demiAngleDeLaSpeciale`, 100°). La règle vaut pour chacun des trois
-  coups de la suite et pour le coup de dash, qui jouent tous `attaque`. La pointe
+  coups de la suite et pour le coup de dash : `attaque` est jugé sur la plus
+  étroite de leurs parts de disque, chaque geste facultatif sur celle du coup
+  qu'il joue. La pointe
   est celle de l'arme tenue comme une pièce à part, son sommet le plus loin de la
   main ; pour un corps qui tient sa propre arme, le sommet le plus éloigné de la
   main droite parmi ceux qui sont pesés surtout sur elle, à la pose de liaison.
@@ -3835,9 +3898,11 @@ corps d'essai tient sa lame dans son propre maillage et ne les lit pas.
   était de 1,5 (son pire passage fondu, 1,46 fois).
 - **Le corps.** Le héros porte le dossier que nomme `heros`. L'éditeur en remplit
   `unity/Assets/Larsen/Modeles/CorpsDuHeros.asset` (`CorpsDuHerosAuBuild`) : le
-  nom du dossier, son corps, l'animation de chacun des neuf gestes et son calage,
-  chacun de son fichier, et l'arme tenue quand le corps ne tient rien dans sa
-  main droite (aujourd'hui `LameDEssai.prefab`). L'asset ne s'écrit pas à la main ; il se remplit avant
+  nom du dossier, son corps, l'animation de chacun des neuf gestes et de chaque
+  geste facultatif sans faute, et son calage, chacun de son fichier, et l'arme
+  tenue quand le corps ne tient rien dans sa main droite (aujourd'hui
+  `LameDEssai.prefab`). Un geste facultatif fautif est écarté et dit au journal,
+  sans faire échouer le build. L'asset ne s'écrit pas à la main ; il se remplit avant
   chaque build, après chaque import sous `Modeles/`, et par la commande :
 
   ```powershell
@@ -3899,7 +3964,13 @@ PC :
   par seconde), les héros y sont menés à pas fin, et l'image de la pression garde
   la durée d'une image de la cadence ; un lecteur qui finit l'animation coupée,
   ou qui fige, est vu sur un départ pressé depuis le coup à 60 images par seconde
-  et depuis l'élan du premier coup à 30. L'arrêt sur image fige le squelette ;
+  et depuis l'élan du premier coup à 30. Sur le corps d'essai, à la première image
+  du deuxième coup, du troisième et du coup de dash, aux trois cadences,
+  l'animation joue `attaque-2`, `attaque-3` et `coup-de-dash`, au début du coup de
+  leur calage à une image près ; un relevé qui dit `attaque` pour ces coups est vu,
+  un relevé vide échoue. Sur Brandr, les quatre coups jouent `attaque`, à chaque
+  image de leur élan, de leur coup et de leur récupération, à l'instant que donne
+  le calage de `attaque`. L'arrêt sur image fige le squelette ;
   la chute tient jusqu'à la relance, où le héros est debout ; le coup reçu ne
   change ni l'état ni le geste ; la racine et le `CharacterController` ne bougent
   jamais ; le corps est ramené à la hauteur du `CharacterController`, aux pieds.
@@ -3908,7 +3979,13 @@ PC :
   début, au milieu et à la fin de l'état, et la fin naturelle de chaque geste :
   le plus grand tour d'un os en une image tient sous la marge du fondu. Avec des
   fondus de 0 seconde, des passages sont refusés, chacun nommé ; une liste vide
-  échoue.
+  échoue. Sur le corps d'essai, le passage vers chacun des trois gestes
+  facultatifs, et depuis chacun le dash et la parade, au milieu de l'élan puis du
+  coup, tiennent sous la marge livrée (le pire, 1,08 fois sa référence). Ses
+  animations sont si vives (une image de `attaque-3` tourne un os de 173°) qu'une
+  coupe sèche n'y dépasse pas une image de l'animation : avec des fondus de 0
+  seconde, le contrôle juge ces passages à la marge de leur pire passage fondu, et
+  en refuse, chacun nommé (3 sur 15, jusqu'à 1,31 fois).
 - `GestesSansEffetTests` : le même combat joué sans gestes et avec le héros à
   squelette (et, dans la salle, les ennemis à squelette), dans une salle du jeu (sans arme et avec les deux armes à genre du
   fichier à genres) et contre le boss, rend les mêmes positions, les mêmes vies,
@@ -3924,7 +4001,14 @@ PC :
   est accepté comme héros ; le build emporte `brandr` et la lame d'essai, et rien
   de `heros-essai/` ; le calage de Brandr privé de ses `depuis` est refusé, le
   coup de dash nommé ; le coup de son attaque calé au départ de son élan, la lame
-  encore armée, est vu.
+  encore armée, est vu. Les gestes facultatifs : le corps d'essai porte les trois,
+  sans faute, et son corps composé les joue ; Brandr n'en porte aucun ; un dossier
+  sans eux est accepté ; une copie du corps d'essai dont `attaque-3` a un élan
+  au-delà du plafond, ou une lame hors de la part de disque, est refusée, chaque
+  faute nommant `attaque-3`, et le corps que le build en compose l'écarte, le dit,
+  reste sans faute, et joue `attaque`, `attaque-2`, `attaque` aux trois coups ; une
+  copie de Brandr à laquelle on ajoute `attaque-2` reçoit sa ligne de calage, les
+  neuf lignes d'avant identiques, et l'intégration rejouée ne réécrit rien.
 - `SilhouettesTests` : aucune matière de Brandr ni de sa lame n'est de la famille
   du danger, ni par son ton, ni par le ton moyen que sa texture peint ; une
   matière au ton du danger est vue. Les matières des ennemis ne reprennent ni le
@@ -3940,7 +4024,12 @@ groupe « ennemis-essai », « f-lame-au-coup ») ; la spéciale ; l'ultime ; le
 attaque ; la garde devant un coup annoncé, la zone du danger restant ce qui se
 voit le mieux ; le coup reçu, éclairé en blanc ; la chute ; Brandr relevé au
 milieu de quatre pillards en attente, sur leur vrai corps, caméra du jeu reculée
-(la dernière photo : on dit si on le distingue d'un coup d'œil). La mesure de la
+(on dit si on le distingue d'un coup d'œil) ; puis, le héros portant le corps
+d'essai le temps de quatre photos, face au mannequin et de trois quarts, la
+première image du coup 1, du coup 2, du coup 3 et du coup de dash : quatre poses
+qui se distinguent à l'œil (chaque photo échoue si le lecteur ne joue pas
+`attaque`, `attaque-2`, `attaque-3` ou `coup-de-dash`). Tout autre scénario du
+groupe rend d'abord au héros son corps livré. La mesure de la
 cadence (« La cadence des modèles ») se joue avec le héros mené par son lecteur
 parmi les corps.
 
@@ -3952,7 +4041,19 @@ première salle. Il dit quelle animation traîne, saute, ou ment sur l'instant d
 coup : chaque calage (`calage.txt`) et chaque fondu se retouche en mode direct
 dans la journée. À regarder d'abord : frapper le mannequin et dire si la lame
 ment encore sur l'instant du coup ; elle doit le traverser à l'image où le coup
-claque (« La lame sur la cible »).
+claque (« La lame sur la cible »). Une fois les gestes facultatifs de Brandr
+livrés : presser l'attaque trois fois devant le mannequin (la lame part de droite
+à gauche, revient de gauche à droite, puis s'abat), puis dasher et frapper (il se
+fend) ; dire quel geste traîne, saute ou ment sur l'instant du coup, et si le
+dash ou la parade coupent chacun d'eux tout de suite.
+
+**À revoir à la démo** : les trois clips de la table (`Left_Slash`,
+`Charged_Axe_Chop`, `Thrust_Slash`) ont été choisis sur les aperçus de Meshy, et
+aucun n'est un geste à l'épée sur place ; le calage mesuré d'un geste facultatif
+prend la première image où la lame entre dans la part de disque, et le `depuis`
+la pose la plus armée sous le plafond ; une ligne de calage d'un geste facultatif
+sans son animation n'est pas lue ; sur le corps d'essai, le test des passages secs
+juge à la marge du pire passage fondu, pas à la marge livrée.
 
 ### Les ennemis sur leur squelette
 
@@ -11718,9 +11819,12 @@ ne lit est écrite au journal (`STUDIO : clé sans emploi <clé>`). Une clé est
 quand c'est un type du catalogue des ennemis, boss compris (`ennemi:<type>`), un
 son que le jeu joue (`sfx:impact`, `sfx:parade`, `sfx:dash`,
 `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`), un objet du
-fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des sept clés du
-décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
-n'attend pas en silence.
+fichier d'objets (`objet:<nom>` ou `arme:<nom>`), l'une des sept clés du
+décor, ou une pièce que le jeu pose sur un corps : `arme:lame-de-brandr`, la lame
+que le héros tient dans sa main droite quand son corps ne tient rien (« L'arme
+tenue »). La liste des clés lues est celle de `HabilleurStudio`, et le contrôle
+des modèles y prend la clé de la lame. Un test garde le catalogue livré sans clé
+sans emploi : un asset livré n'attend pas en silence.
 
 ### Le décor des salles
 
@@ -11906,7 +12010,9 @@ ce tableau égal à l'asset.
 - `IntegrationStudioTests` : chaque clé du catalogue livré a un emploi, et le
   catalogue en a au moins une ; des clés inventées sont rendues sans emploi,
   à côté des clés lues du décor (le mannequin, le tertre, le feu, le muret),
-  et la phrase se lit au journal. Rouge d'abord : le témoin du Studio
+  et la phrase se lit au journal. Un catalogue forgé qui range un modèle sous
+  `arme:lame-de-brandr` n'a aucune clé sans emploi ; la même clé mal tapée
+  (`arme:lame-de-brand`) est dite sans emploi. Rouge d'abord : le témoin du Studio
   (`Tests/TemoinDuStudio/`, fabriqué par Blender), intégré, porte sur chaque
   rendu une matière à contours rangée dans `Materiaux/`, sa texture embarquée
   pour ton sur sa boule peinte, et le ton du FBX sur sa boule unie ; intégré de
