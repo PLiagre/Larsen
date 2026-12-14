@@ -293,6 +293,26 @@
       "outil": "meshy"
     },
     {
+      "id": "porte-bouclier",
+      "categorie": "animation",
+      "slot": "modele:porte-bouclier",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@repos.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@marche.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@projection.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@chute.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/provenance.txt"
+      ],
+      "recette": "assets/recettes/porte-bouclier",
+      "outil": "meshy"
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "slot": "sfx:coup_recu",

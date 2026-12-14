@@ -335,6 +335,28 @@
       "prompt": "Tall slender upright dark-fantasy Nordic funerary standing stone monolith on a narrow vertical column silhouette, height over three times its width. Anchored in a tight narrow base of compact angular cairn stones and packed snow. Faceted fractured basalt and cold granite shaft with bold chiseled planes and rough chipped edges, rising to a split jagged peak capped with thick snow. Bound tightly by two heavy riveted dark forged-iron bands circling the stone. Front face deeply carved with a few bold original geometric recessed runes. Front-facing, solid, flat grounded base."
     },
     {
+      "id": "porte-bouclier",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@repos.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@marche.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@projection.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@chute.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Stocky undead Norse shield-bearer, full body, standing upright facing forward in a T-pose, arms spread wide, legs apart. His closed left fist holds up a large round wooden shield with riveted iron rim and iron boss, shield face turned forward beside his left forearm. His closed right fist grips a short heavy bearded war axe, axe head pointing up, well away from his torso and leg. Very broad shoulders, iron pauldrons, fur collar, dark iron cuirass, hornless nasal helmet, pale corpse face, short tunic, heavy iron-shod boots. No cape."
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "fichiers": [
