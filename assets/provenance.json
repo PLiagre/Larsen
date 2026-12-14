@@ -424,6 +424,28 @@
       "prompt": "Long low dark-fantasy Nordic funerary stone wall section with a gate in its middle third, rectangular silhouette seen front-on, length three times its height and six times its thickness. One continuous snow-capped stone crest and lintel spans end to end, no arch. Each outer third is a wide straight wall of rough-hewn basalt and slate blocks, as long as the gate, with flat vertical ends. Middle third holds closed double doors of vertical timber planks on a low threshold, braced with forged-iron strap hinges, bolts and central locking bar. Equally solid front and back, flat grounded base."
     },
     {
+      "id": "roi-de-tertre",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@repos.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@marche.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@projection.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@chute.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Towering massive undead Nordic barrow king, broad imposing silhouette, full body standing upright facing forward in a neutral A-pose, arms held wide away from torso, empty open hands, legs straight and clearly separated. Broken iron funerary crown welded atop a hornless Nordic war helm framing a gaunt pale frosted corpse face. Layered angular forged-iron pauldrons, thick frosted fur shoulder collar, riveted iron plate cuirass strapped with charcoal leather, armored forearms, short split slate-blue tabard above the knees, heavy iron-shod boots. No weapon, no shield, no cape."
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "fichiers": [

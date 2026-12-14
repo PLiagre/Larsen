@@ -372,6 +372,26 @@
       "outil": "meshy"
     },
     {
+      "id": "roi-de-tertre",
+      "categorie": "animation",
+      "slot": "modele:roi-de-tertre",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@repos.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@marche.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@projection.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@chute.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/provenance.txt"
+      ],
+      "recette": "assets/recettes/roi-de-tertre",
+      "outil": "meshy"
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "slot": "sfx:coup_recu",
