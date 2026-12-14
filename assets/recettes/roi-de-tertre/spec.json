@@ -1,0 +1,27 @@
+{
+  "id": "roi-de-tertre",
+  "categorie": "animation",
+  "classe": "boss",
+  "slot": "modele:roi-de-tertre",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 3.6,
+  "budget_triangles": 20000,
+  "resolution_texture": "2k",
+  "pose": "a-pose",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Modeles/roi-de-tertre",
+  "execution_pc": true,
+  "prompt": "Towering massive undead Nordic barrow king, broad imposing silhouette, full body standing upright facing forward in a neutral A-pose, arms held wide away from torso, empty open hands, legs straight and clearly separated. Broken iron funerary crown welded atop a hornless Nordic war helm framing a gaunt pale frosted corpse face. Layered angular forged-iron pauldrons, thick frosted fur shoulder collar, riveted iron plate cuirass strapped with charcoal leather, armored forearms, short split slate-blue tabard above the knees, heavy iron-shod boots. No weapon, no shield, no cape.",
+  "consigne_texture": "Cel-shaded flat matte color blocks, dark ink outlines, no shine: anthracite forged iron, cold frosted steel, faded slate-blue wool, charcoal leather, pale blue-grey corpse skin, white frost and snow fur. No green, turquoise, cyan, red, orange, ember, gold, brown, glow or runes.",
+  "actions_meshy": {
+    "repos": 89,
+    "marche": 669,
+    "annonce": 128,
+    "coup-recu": 178,
+    "projection": 608,
+    "chute": 8,
+    "etourdi": 650
+  },
+  "note": "Conformément aux décisions du CTO sur #260 et #266, le livrable est le corps seul aux mains vides en a-pose (sans arme tenue ni cape longue) et ses sept gestes d'ennemi/boss recopiés de outils/assets/gestes_meshy.toml ; l'arme du roi de tertre sera attachée séparément à l'os de la main par la chaîne principale. Hauteur cible 3,6 m alignée sur ReglagesDuBoss.asset (hauteurDuCorps = 3,6 m, rayonDuCorps = 1,8 m). Pour etourdi (clip 650, Mummy_Stagger_inplace), la bibliothèque Meshy n'a pas d'étourdissement : un pas chancelant en boucle en tient lieu."
+}
