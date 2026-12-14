@@ -1,0 +1,15 @@
+{
+  "id": "porte-tertre",
+  "categorie": "3d",
+  "slot": "decor:porte-arene",
+  "classe": "decor",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 1.0,
+  "budget_triangles": 4000,
+  "resolution_texture": "2k",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/decors/porte-tertre",
+  "prompt": "Low wide horizontal dark-fantasy Nordic funerary stone-and-timber gate, flat rectangular silhouette seen front-on, width three times its height and six times its depth. Thick squat rough-hewn basalt and slate block jambs with flat vertical outer ends, low cut-stone threshold, heavy horizontal stone lintel beam, no arch. Two closed massive double doors of vertical aged dark timber planks braced with wide blackened forged-iron strap hinges, bands, bolts and central locking bar. Snowdrifts on jambs, lintel and threshold, equally solid front and back, flat grounded base.",
+  "consigne_texture": "Cold northern matte colors: anthracite basalt, blue-grey slate, bluish-white snow on top and base, desaturated cold grey-brown wood, blackened iron with frosted steel edges, dark ink joint lines. No runes, no glow, no cyan, no green, no moss, no teal, no red, no orange, no ember, no gold."
+}
