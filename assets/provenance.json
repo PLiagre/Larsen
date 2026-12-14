@@ -387,6 +387,21 @@
       "prompt": "Stocky undead Norse shield-bearer, full body, standing upright facing forward in a T-pose, arms spread wide, legs apart. His closed left fist holds up a large round wooden shield with riveted iron rim and iron boss, shield face turned forward beside his left forearm. His closed right fist grips a short heavy bearded war axe, axe head pointing up, well away from his torso and leg. Very broad shoulders, iron pauldrons, fur collar, dark iron cuirass, hornless nasal helmet, pale corpse face, short tunic, heavy iron-shod boots. No cape."
     },
     {
+      "id": "porte-tertre",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/porte-tertre/porte-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/porte-tertre/porte-tertre.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Long low dark-fantasy Nordic funerary stone wall section with a gate in its middle third, rectangular silhouette seen front-on, length three times its height and six times its thickness. One continuous snow-capped stone crest and lintel spans end to end, no arch. Each outer third is a wide straight wall of rough-hewn basalt and slate blocks, as long as the gate, with flat vertical ends. Middle third holds closed double doors of vertical timber planks on a low threshold, braced with forged-iron strap hinges, bolts and central locking bar. Equally solid front and back, flat grounded base."
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "fichiers": [
