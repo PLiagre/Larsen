@@ -623,6 +623,21 @@
       "ia_generative": false,
       "date": "2026-12-11",
       "prompt": "Banque de 4 variations de SFX de déclenchement de l'ultime circulaire de Brandr (« lame » et « tison », rayon 6 m) dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, épique et sincère, sans futur ni aucune machine), remplaçant l'ancien asset sfx-ultime sur le slot sfx:ultime. Timbre puissant, grave, organique et contenu — strictement sans claquement d'ampli à lampes, sans basse darksynth et sans aucune onde dent de scie (saw) ni carrée (square) — assemblant cinq couches purement organiques : grande frappe tendue de tambour de guerre nordique à l'appui (sinusoïde 135 -> 54 Hz, attaque 1,5 ms, déclin 170 ms, gain 0,76), souffle profond de cor de guerre en corne et bois à la quinte ancré sur la note de l'ultime (sinusoïde 110 -> 68 Hz, attaque souple 15 ms, déclin 435 ms, gain 0,66 ; triangle 165 -> 102 Hz, attaque souple 16 ms, déclin 375 ms, gain 0,42), bouffée ardente de braise et d'air déplacé qui balaye la neige autour du héros (bruit filtré passe-bas à 1 500 Hz, attaque 20 ms, déclin 330 ms, gain 0,62) et bref crépitement d'embrasement à l'amorce (bruit filtré passe-bas à 3 800 Hz, attaque 1,5 ms, déclin 35 ms, gain 0,42). Durée nette de 0,59 s alignée sur le geste complet de l'ultime (0,20 s élan + 0,12 s coup + 0,30 s récupération = 0,62 s, et dureeDuSonDeLUltime = 0,60 s dans ReglagesDuHeros.asset), sans traîne excessive si l'action est coupée par un dash ou une parade. WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur), normalisé à -1,5 dBFS (crête <= -0,5 dBFS) avec fondu cosinus anti-clic 5 ms aux bornes. Joué à volume 1,0 et hauteur 1,0 par HabilleurStudio, indépendant de la musique et lisible au-dessus du folk nordique et du metal, tout en laissant place 0,20 s plus tard au claquement de sfx:impact (hauteur 0,70) ainsi qu'aux bandes d'annonces ennemies (49 Hz onde du boss, 82 Hz lourd, 220 Hz contact, 880 Hz tireur, 1 175 Hz salve du boss) et au signal de geste juste (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen."
+    },
+    {
+      "id": "tertre-funeraire",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire/tertre-funeraire.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire/tertre-funeraire.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Low wide circular dark-fantasy Nordic funerary burial mound, broad low closed dome silhouette three times wider than tall. Rounded faceted mound of packed snowdrifts and frozen earth, ringed at its base by an irregular circle of heavy angular rough-hewn basalt and slate kerb stones with bold chiseled planes. Two or three heavy tilted half-buried stone tomb slabs emerging slightly on the flanks below the low crest, with a few small blackened forged-iron clasps. No tall stones, no spikes, no grass, no moss. Solid flat grounded circular base."
     }
   ]
 }
