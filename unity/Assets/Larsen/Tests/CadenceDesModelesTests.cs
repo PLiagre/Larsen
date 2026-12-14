@@ -177,6 +177,29 @@ namespace Larsen.Tests
             Assert.That(MesureDeLaCadence.FauteDuHeros(null, "brandr"), Does.Contain("ne nomment pas"));
         }
 
+        // Le temps du jeu va à sa vitesse pour la mesure : une autre échelle est refusée, et la faute la nomme.
+        [Test]
+        public void UnTempsDuJeuQuiNeVaPasASaVitesseEstRefuseEtNomme()
+        {
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(1f), Is.Null);
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(0.3f), Does.Contain("0,3").And.Contain("Time.timeScale"));
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(2f), Is.Not.Null, "un temps accéléré passe");
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(0f), Is.Not.Null, "un temps arrêté passe");
+        }
+
+        // Le temps du jeu livré va à sa vitesse : le réglage du projet (`ProjectSettings/TimeManager.asset`), lu sur le
+        // disque, vaut 1. `Time.timeScale` ne le dit pas : les tests le remettent à 1 avant de jouer, quoi que dise le fichier.
+        [Test]
+        public void LeTempsDuJeuLivreVaASaVitesse()
+        {
+            string chemin = Path.Combine(Application.dataPath, "..", "ProjectSettings", "TimeManager.asset");
+            Assert.That(File.Exists(chemin), Is.True, "ProjectSettings/TimeManager.asset est introuvable");
+            var ligne = File.ReadAllLines(chemin).Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("m_TimeScale:"));
+            Assert.That(ligne, Is.Not.Null, "ProjectSettings/TimeManager.asset ne dit pas m_TimeScale");
+            float echelle = float.Parse(ligne.Substring("m_TimeScale:".Length).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(echelle), Is.Null, "le projet livre un temps du jeu qui ne va pas à sa vitesse : " + ligne);
+        }
+
         [Test]
         public void LaLigneDuHerosLivreEstBrandrEtSaLame()
         {

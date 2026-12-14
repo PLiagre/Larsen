@@ -69,7 +69,8 @@ namespace Larsen
     // mesure ne prouve rien (un ennemi ou le héros hors du champ, un décor, un feu ou un muret absent, une neige disparue ou sans
     // flocon vivant, l'horloge audio arrêtée, le héros ou un ennemi sans squelette, le héros ou les ennemis qui n'ont pas
     // joué au moins `GESTES_DISTINCTS_MIN` gestes différents, aucun éclat émis, aucun éclatement, aucun chiffre écrit), 2 si elle n'a pas pu
-    // commencer (dont un héros qui ne porte pas le dossier nommé ou qui ne mène pas son squelette).
+    // commencer (dont un héros qui ne porte pas le dossier nommé ou qui ne mène pas son squelette, et un temps du jeu qui
+    // ne va pas à sa vitesse, `Time.timeScale` différent de 1 : `FauteDuTempsDuJeu`).
     [InitializeOnLoad]
     public static class MesureDeLaCadence
     {
@@ -214,6 +215,16 @@ namespace Larsen
             if (string.IsNullOrWhiteSpace(porte)) return "le corps du héros ne porte aucun dossier, les réglages des modèles nomment « " + nomme + " »";
             if (porte != nomme) return "le corps du héros porte « " + porte + " », les réglages des modèles nomment « " + nomme + " »";
             return null;
+        }
+
+        // Ce que le temps du jeu a de faux pour la mesure : `echelle` est `Time.timeScale`. Nulle à 1 ; sinon la faute, qui
+        // dit l'échelle : à une autre vitesse, le combat ne joue pas ce qu'il joue en jeu, et la cadence relevée ne prouve
+        // rien.
+        public static string FauteDuTempsDuJeu(float echelle)
+        {
+            if (Mathf.Abs(echelle - 1f) <= 1e-6f) return null;
+            return "le temps du jeu va à " + echelle.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',')
+                + " fois sa vitesse (Time.timeScale), il faut 1";
         }
 
         // La ligne du relevé qui dit le héros : le dossier qu'il porte, et s'il tient une lame que le jeu lui pose
@@ -713,6 +724,8 @@ namespace Larsen
         {
             camera = Camera.main ?? UnityEngine.Object.FindFirstObjectByType<Camera>();
             if (camera == null) throw new InvalidOperationException("aucune caméra dans la scène");
+            string fauteDuTemps = FauteDuTempsDuJeu(Time.timeScale);
+            if (fauteDuTemps != null) throw new RefusDeLaMesure(fauteDuTemps + " : la mesure ne prouve rien");
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             RenduAContours.AppliquerLesReglagesLivres();

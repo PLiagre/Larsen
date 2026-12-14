@@ -4177,7 +4177,11 @@ corps à squelette que la run peut en mettre à l'écran :
   commence pas (2) quand le héros de la scène ne porte pas le dossier que
   `ReglagesDesModeles.heros` nomme (le nom de son corps diffère, ou l'un des noms
   est vide), ou ne mène pas son squelette, ou quand son corps doit recevoir une
-  lame et que sa main droite ne la tient pas.
+  lame et que sa main droite ne la tient pas ; ni quand le temps du jeu ne va pas
+  à sa vitesse (`Time.timeScale` différent de 1 : « le temps du jeu va à 0,3 fois
+  sa vitesse ») : un ralenti de fin de salle resté dans le réglage du projet
+  (`ProjectSettings/TimeManager.asset`) faisait mesurer un combat au ralenti, et
+  un test exige que ce réglage livré vaille 1.
 - **Le relevé** dit le nombre de corps, le héros (« héros : brandr, lame
   tenue » : le dossier qu'il porte, et sa lame quand la main droite de son corps
   posé tient la pièce que le jeu lui pose, « son arme » quand le corps tient la
@@ -4195,14 +4199,27 @@ l'affichage de performance ouvert. Avec le décor du boss (dix décors et deux
 feux), neuf ennemis et 480 flocons, le PC tenait de 208 à 221 images par seconde
 en moyenne, la plus longue sous 15 ms, toutes sous 1/60 s.
 
-Le 14 décembre 2026, avec le décor de la première salle (12 décors, 3 feux, 34
-murets), dix ennemis (4 pillards, 3 archers, 3 porte-boucliers), 480 flocons et
-Brandr, la mesure ne tient pas : de 113 à 123 images par seconde en moyenne, de
-96,7 à 98,8 % des images sous 1/60 s, pour 99 % exigés, et des images de 27 à
-34 ms. Ce n'est pas Brandr : le corps d'essai, mesuré dans la même salle entre
-deux mesures de Brandr, tient 116 images par seconde et 96,5 %. Son corps ne
-coûte presque rien de plus : son lecteur pose son squelette en 0,19 ms, le corps
-d'essai en 0,18 ms, et sa peau se calcule en 0,1 ms, contre 0,04 ms.
+**La preuve ne tient pas aujourd'hui.** Le 14 décembre 2026, avec le décor de la
+première salle (12 décors, 3 feux, 34 murets), dix ennemis (4 pillards, 3
+archers, 3 porte-boucliers) et 480 flocons, la mesure sort 1, avec Brandr comme
+avec le corps d'essai. Six mesures dans la même session, le temps du jeu à sa
+vitesse, aucun autre Unity ouvert, les deux corps en alternance (le dossier que
+nomme `heros` changé entre deux mesures) ; les dix ennemis restent dans le champ
+à chacune :
+
+| mesure | héros | images par seconde en moyenne | part des images sous 1/60 s | image la plus longue |
+|---|---|---|---|---|
+| 1 | Brandr | 129,8 | 98,7 % | 23,6 ms |
+| 2 | corps d'essai | 127,1 | 98 % | 29,4 ms |
+| 3 | Brandr | 127,6 | 98,4 % | 27,2 ms |
+| 4 | corps d'essai | 121,3 | 98,2 % | 24,1 ms |
+| 5 | Brandr | 121,1 | 97,5 % | 24,8 ms |
+| 6 | corps d'essai | 120,1 | 98,3 % | 28,1 ms |
+
+Ce n'est pas Brandr : le corps d'essai ne tient pas mieux. Son corps coûte
+presque rien de plus : son lecteur pose son squelette en 0,19 ms (le corps
+d'essai, 0,18 ms), et sa peau se calcule en 0,1 ms (0,04 ms). Ce qui coûte est
+à chercher dans la salle : le décor, les dix ennemis, la neige, les chiffres.
 
 ### Ses preuves
 
@@ -4247,7 +4264,9 @@ d'essai en 0,18 ms, et sa peau se calcule en 0,1 ms, contre 0,04 ms.
     un seul, ne prouve rien) et celui des chiffres des dégâts (aucun chiffre
     écrit ne prouve rien), la ligne du héros du relevé (un corps qui ne porte
     pas le dossier nommé, ou un nom vide, n'a pas de ligne ; le corps et les
-    réglages livrés donnent « héros : brandr, lame tenue ») ;
+    réglages livrés donnent « héros : brandr, lame tenue ») ; un temps du jeu à
+    0,3 refusé et nommé, à 1 accepté, et le réglage livré du projet
+    (`ProjectSettings/TimeManager.asset`, lu sur le disque) à 1 ;
   - pour le héros sur son squelette, ses preuves sont dans « Le héros sur son
     squelette ».
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la
