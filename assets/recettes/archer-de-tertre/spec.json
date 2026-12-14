@@ -1,0 +1,27 @@
+{
+  "id": "archer-de-tertre",
+  "categorie": "animation",
+  "classe": "ennemi",
+  "slot": "modele:archer-de-tertre",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 2.6,
+  "budget_triangles": 8000,
+  "resolution_texture": "2k",
+  "pose": "a-pose",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Modeles/archer-de-tertre",
+  "execution_pc": true,
+  "prompt": "Very tall, gaunt, lanky undead Nordic archer, slim narrow silhouette, full body standing upright facing forward in a neutral A-pose, arms held wide away from torso, empty open hands, legs straight and clearly separated. Pointed dark wool hood framing a pale frosted corpse face. Fitted long split slate-blue wool tunic under a supple strapped charcoal leather chest guard with dull iron buckles, reinforced archery bracer on left forearm, back quiver of weathered wood and leather filled with grey-white fletched arrows, frosted leggings and tall boots. No bow, no weapon, no cape.",
+  "consigne_texture": "Cel-shaded flat matte color blocks, dark ink outlines, no shine: dark wool hood, faded slate-blue tunic, charcoal leather, cold grey wood quiver, grey-white fletching, dull iron, pale blue-grey corpse skin, white frost. No brown, green, turquoise, cyan, red, orange, ember, gold or glow.",
+  "actions_meshy": {
+    "repos": 89,
+    "marche": 669,
+    "annonce": 128,
+    "coup-recu": 178,
+    "projection": 608,
+    "chute": 8,
+    "etourdi": 650
+  },
+  "note": "Conformément aux décisions du CTO sur #260 et #266, le livrable est le corps seul aux mains vides en a-pose (sans arc tenu) et ses sept gestes d'ennemi issus de outils/assets/gestes_meshy.toml ; l'arc sera attaché comme pièce à part par la chaîne principale. Pour etourdi (clip 650, Mummy_Stagger_inplace), un pas chancelant en boucle tient lieu d'étourdissement."
+}
