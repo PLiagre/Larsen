@@ -740,12 +740,15 @@ namespace Larsen.Tests
             const float HEROS_DEVANT_LE_MURET_M = 2.5f;
 
             // Rouge d'abord : le héros à `HEROS_DEVANT_LE_MURET_M` de la face intérieure du bord sud, du côté de la caméra. Les
-            // murets livrés de la salle du départ ne recouvrent aucun de ses pixels ; forgés à `HAUTEUR_DU_MURET_FORGE_M`, ils
-            // le recouvrent, et la mesure sur l'image le voit comme du décor.
+            // murets livrés de la salle du départ, mesurés avec le catalogue de la scène, ne recouvrent aucun de ses pixels.
+            // Le muret forgé à `HAUTEUR_DU_MURET_FORGE_M` est posé sans modèle au catalogue, en pavé qui remplit sa boîte, et sa
+            // hauteur rendue est mesurée avant l'image : il recouvre alors le héros, et la mesure sur l'image le voit comme
+            // du décor.
             [Test]
             public void UnMuretForgeHautDuCoteDeLaCameraEstVuSurLImage()
             {
                 var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+                CatalogueDesAssetsStudio sansMuret = null;
                 try
                 {
                     string depart = forge.salleDuDepart;
@@ -767,9 +770,14 @@ namespace Larsen.Tests
                         Assert.That(livree.cibles[heros].pixels, Is.GreaterThan(0), "le héros n'est pas dans l'image : le test ne prouve rien");
                         Assert.That(livree.cibles[heros].recouverts, Is.EqualTo(0), "un muret livré recouvre le héros : " + LisibiliteDuLieu.Ligne(livree));
 
+                        sansMuret = DecorDesSallesSurLaSceneTests.CatalogueSansModele(banc.poseur.catalogue, FormesDuDecor.CLE_MURET);
+                        banc.poseur.catalogue = sansMuret;
                         enclos.tailleSud = HAUTEUR_DU_MURET_FORGE_M / forge.GabaritDe(FormesDuDecor.CLE_MURET).hauteur;
                         banc.poseur.decor = forge;
                         Assert.That(banc.poseur.Poser(depart), Is.True);
+                        float haut = DecorDesSallesSurLaSceneTests.HautDesMurets(banc.poseur, BordDeLEnclos.Sud, MarchandDeLaHalte.SolDe(banc.poseur.salle));
+                        Assert.That(haut, Is.GreaterThanOrEqualTo(HAUTEUR_DU_MURET_FORGE_M - 1e-3f),
+                            "le muret sud forgé ne monte qu'à " + haut.ToString("0.00") + " m au lieu de " + HAUTEUR_DU_MURET_FORGE_M.ToString("0.00") + " m : l'essai ne prouve rien");
                         var forgee = banc.Mesurer(depart, Lieu.Salle, -1, "devant le muret sud forgé", true, cibles);
                         var fautes = Fautes(new[] { forgee }, banc.ambiance.reglages, null);
                         Assert.That(fautes, Has.Some.Contains("de décor recouvrent « " + NOM_DU_HEROS + " »"), "un muret haut devant le héros n'est pas vu sur l'image :\n" + string.Join("\n", fautes));
@@ -778,6 +786,7 @@ namespace Larsen.Tests
                 finally
                 {
                     Object.DestroyImmediate(forge);
+                    if (sansMuret != null) Object.DestroyImmediate(sansMuret);
                 }
             }
 
