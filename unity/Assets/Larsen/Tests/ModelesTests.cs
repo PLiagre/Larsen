@@ -572,15 +572,33 @@ namespace Larsen.Tests
         {
             var calage = CalageDesGestes.LireLeCalage(TexteDuCalage());
             Assert.That(calage.fautes, Is.Empty, string.Join("\n", calage.fautes));
-            Assert.That(calage.gestes.Keys, Is.EquivalentTo(CalageDesGestes.GESTES_DU_HEROS));
+            // Le corps d'essai porte les neuf gestes d'un héros et les trois facultatifs : il est le banc du chemin.
+            Assert.That(calage.gestes.Keys, Is.EquivalentTo(CalageDesGestes.GESTES_DU_HEROS.Concat(CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS)));
             Assert.That(calage.gestes["repos"].boucle && calage.gestes["course"].boucle, Is.True);
             Assert.That(calage.gestes["course"].cycle, Is.EqualTo(3.5f).Within(1e-5f));
             var attaque = calage.gestes["attaque"];
             Assert.That((attaque.repere, attaque.debut, attaque.fin), Is.EqualTo((CalageDesGestes.COUP, 0.08f, 0.18f)));
             var parade = calage.gestes["parade"];
             Assert.That((parade.repere, parade.debut, parade.fin), Is.EqualTo((CalageDesGestes.GARDE, 0.06f, 0.4f)));
+            // Chaque geste facultatif dit le coup de sa fenêtre des réglages du héros, sans « depuis ».
+            foreach (var (geste, debut, fin) in new[] { ("attaque-2", 0.06f, 0.14f), ("attaque-3", 0.12f, 0.22f), ("coup-de-dash", 0.04f, 0.12f) })
+            {
+                var g = calage.gestes[geste];
+                Assert.That((g.boucle, g.repere, g.instant, g.debut, g.fin, g.depart), Is.EqualTo((false, CalageDesGestes.COUP, false, debut, fin, false)), geste);
+            }
             var fautes = CalageDesGestes.FautesDuCalage(calage, DureesDEssai());
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            // Avec les trois animations facultatives, leurs lignes sont jugées, et tiennent ; le corps les joue toutes.
+            var toutes = DureesDEssai();
+            foreach (var geste in CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS)
+            {
+                var clip = ControleDesModeles.AnimationDe(GesteDEssai(geste));
+                Assert.That(clip, Is.Not.Null, GesteDEssai(geste) + " n'a pas d'animation");
+                toutes[geste] = clip.length;
+            }
+            var avecLesFacultatifs = CalageDesGestes.FautesDuCalage(calage, toutes);
+            Assert.That(avecLesFacultatifs, Is.Empty, string.Join("\n", avecLesFacultatifs));
+            Assert.That(CalageDesGestes.GestesJouables(calage, toutes), Is.EquivalentTo(CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS));
         }
 
         // Une ligne du calage livré remplacée par une autre : la faute attendue est vue, seule.
