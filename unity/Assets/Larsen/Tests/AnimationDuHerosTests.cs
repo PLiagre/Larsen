@@ -210,6 +210,120 @@ namespace Larsen.Tests
             Assert.That(FautesDuRepere(null), Has.Count.EqualTo(1));
         }
 
+        // ---- Chaque coup joue son geste ----
+
+        // Ce qu'on relève à la première image d'un coup : le geste que son rang demande, et celui que l'animation joue.
+        public struct ReleveDuGeste
+        {
+            public string nom;
+            public string attendu;
+            public string joue;
+        }
+
+        // Chaque relevé où l'animation ne joue pas le geste de son coup ; un relevé vide est une faute.
+        public static List<string> FautesDuGeste(IList<ReleveDuGeste> releves)
+        {
+            if (releves == null || releves.Count == 0) return new List<string> { "aucun relevé : le geste de chaque coup ne se prouve pas" };
+            return releves.Where(r => r.joue != r.attendu)
+                .Select(r => r.nom + " : l'animation joue « " + r.joue + " », le coup joue « " + r.attendu + " »").ToList();
+        }
+
+        // Les trois coups qui ont un geste facultatif : le deuxième et le troisième de la suite, et le coup de dash, avec ce
+        // geste.
+        static readonly (string cas, string geste)[] COUPS_A_GESTE_FACULTATIF =
+        {
+            ("coup2", AnimationDuHeros.ATTAQUE_2), ("coup3", AnimationDuHeros.ATTAQUE_3), ("coupDeDash", AnimationDuHeros.COUP_DE_DASH),
+        };
+
+        static IEnumerable<TestCaseData> ChaqueGesteFacultatifChaqueCadence()
+        {
+            foreach (var (cas, geste) in COUPS_A_GESTE_FACULTATIF)
+                foreach (int cadence in CADENCES)
+                    yield return new TestCaseData(cas, geste, cadence).SetName("GesteFacultatif_" + cas + "_a_" + cadence + "ips");
+        }
+
+        // Sur le corps d'essai, qui porte les trois gestes facultatifs : à la première image du deuxième coup, du troisième et
+        // du coup de dash, à chaque cadence, l'animation joue le geste de ce coup, au début du coup de son propre calage, à
+        // une image de coup près. Rouge d'abord : un relevé qui dit `attaque` pour ce coup est vu, comme un relevé en retard.
+        [TestCaseSource(nameof(ChaqueGesteFacultatifChaqueCadence))]
+        public void SurLeCorpsDEssaiChaqueCoupJoueSonGesteAuRepereDeSonCalage(string cas, string geste, int cadence)
+        {
+            var c = CoupDuCas(cas);
+            float dt = 1f / cadence;
+            var corps = BancDuHeros.CorpsDEssai();
+            try
+            {
+                using (var banc = new BancDuHeros(false, null, null, corps))
+                {
+                    MenerAuCoup(c, dt, () => banc.Automate, ImageDuBanc(banc));
+                    var releveDuGeste = new ReleveDuGeste { nom = c.nom + " à " + cadence + " images par seconde", attendu = geste, joue = banc.Animation.Geste };
+                    var fautes = FautesDuGeste(new[] { releveDuGeste });
+                    Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+                    var commeAvant = releveDuGeste;
+                    commeAvant.joue = AnimationDuHeros.ATTAQUE;
+                    Assert.That(FautesDuGeste(new[] { commeAvant }), Has.Count.EqualTo(1), "un coup qui joue « attaque » au lieu de son geste passe");
+
+                    var cale = corps.Calage.gestes[geste];
+                    Assert.That(cale.debut, Is.Not.EqualTo(corps.Calage.gestes[AnimationDuHeros.ATTAQUE].debut), "le geste et l'attaque commencent leur coup au même instant : le repère ne les distingue pas");
+                    var releve = new ReleveDuCoup
+                    {
+                        nom = c.nom + " à " + cadence + " images par seconde",
+                        instant = banc.Animation.Instant,
+                        repere = cale.debut,
+                        uneImage = dt * (cale.fin - cale.debut) / DureeDuCoupMene(c, banc.Automate, banc.reglages),
+                    };
+                    var fautesDuRepere = FautesDuRepere(new[] { releve });
+                    Assert.That(fautesDuRepere, Is.Empty, string.Join("\n", fautesDuRepere));
+                    var enRetard = releve;
+                    enRetard.instant += 2 * releve.uneImage;
+                    Assert.That(FautesDuRepere(new[] { enRetard }), Has.Count.EqualTo(1), "un coup joué deux images trop tard passe");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(corps);
+            }
+        }
+
+        [Test]
+        public void UnReleveVideDuGesteEchoue()
+        {
+            Assert.That(FautesDuGeste(new List<ReleveDuGeste>()), Has.Count.EqualTo(1));
+            Assert.That(FautesDuGeste(null), Has.Count.EqualTo(1));
+        }
+
+        // Le héros livré n'a pas encore ses gestes facultatifs : les trois coups de la suite et le coup de dash jouent
+        // `attaque`, et à chaque image de leur élan, de leur coup et de leur récupération, l'instant joué est celui que donne
+        // le calage de `attaque` (`InstantDansLEtat` sans geste), comme avant que les coups aient leur geste.
+        [Test]
+        public void SurLeHerosLivreLesQuatreCoupsJouentLAttaqueCommeAvant()
+        {
+            const int CADENCE = 60;
+            float dt = 1f / CADENCE;
+            using (var banc = new BancDuHeros(false))
+            {
+                Assert.That(banc.Animation.GestesJouables, Is.Empty, "le héros livré joue des gestes facultatifs : ce test dit ce qu'il joue sans eux");
+                var releves = new List<ReleveDuGeste>();
+                foreach (var c in COUPS_MENES.Where(x => x.DeLAttaque))
+                {
+                    banc.Recommencer();
+                    MenerAuCoup(c, dt, () => banc.Automate, ImageDuBanc(banc));
+                    int images = 0;
+                    for (; images < IMAGES_MAX && banc.Automate.Etat != EtatDuHeros.Libre; images++)
+                    {
+                        var a = banc.Automate;
+                        releves.Add(new ReleveDuGeste { nom = c.nom + ", " + a.Etat + " à " + a.TempsDansLEtat + " s", attendu = AnimationDuHeros.ATTAQUE, joue = banc.Animation.Geste });
+                        double avant = AnimationDuHeros.InstantDansLEtat(a.Etat, a.TempsDansLEtat, a.AttaqueEnCours, banc.reglages, banc.corps.Calage, banc.corps.Durees(), banc.modeles.vitesseMaximaleDeLElan);
+                        Assert.That(banc.Animation.Instant, Is.EqualTo(avant).Within(ARRONDI_S), c.nom + " (" + a.Etat + ") ne joue pas l'instant du calage de « attaque »");
+                        banc.Image(dt);
+                    }
+                    Assert.That(banc.Automate.Etat, Is.EqualTo(EtatDuHeros.Libre), c.nom + " ne finit pas");
+                }
+                var fautes = FautesDuGeste(releves);
+                Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            }
+        }
+
         // ---- L'élan sous son plafond ----
 
         // Ce qu'on relève à chaque pas d'un élan : l'instant de l'animation avant et après un pas de `pas` secondes de jeu.

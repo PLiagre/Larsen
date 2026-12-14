@@ -18,6 +18,9 @@ namespace Larsen.Tests
     //   - le repos vers la course et la course vers le repos ;
     //   - chaque état vers la chute ;
     //   - et, une fois chacune, la fin naturelle de chaque geste qui rend le héros libre.
+    // Sur le corps d'essai, qui porte les trois gestes facultatifs (`attaque-2`, `attaque-3`, `coup-de-dash`) : le passage
+    // vers chacun, et depuis chacun le dash et la parade, au milieu de l'élan puis du coup. Le geste d'arrivée d'un coup est
+    // celui que son rang demande (`CalageDesGestes.GesteDuCoup`).
     // On lit la pose de l'image d'avant le passage, puis de chaque image jusqu'après la fin du plus long fondu. Le plus grand
     // tour d'un os en une image tient sous `margeDuFondu` fois la référence, le plus grand écart entre deux images voisines
     // des deux animations (`SautDePose.MesurerLePassage`). Avec des fondus de 0 seconde, des passages sont refusés, chacun
@@ -29,6 +32,12 @@ namespace Larsen.Tests
         sealed class Passage
         {
             public string nom;
+            // Joué sur le corps d'essai et ses gestes facultatifs ; sinon sur le corps livré.
+            public bool essai;
+            // Le passage part de l'élan ou du coup du coup de rang `rangDuCoup` de la suite, ou du coup de dash (`duDash`).
+            public bool dansLeCoup;
+            public int rangDuCoup;
+            public bool duDash;
             public EtatDuHeros depuis;
             // Le héros libre court avant le passage ; sinon il est au repos.
             public bool court;
@@ -44,15 +53,29 @@ namespace Larsen.Tests
             { EtatDuHeros.Recuperation, EtatDuHeros.RecuperationDeLaSpeciale, EtatDuHeros.RecuperationDeLUltime, EtatDuHeros.Dash, EtatDuHeros.RecuperationDeLaParade };
 
         static Dictionary<string, float> references;
+        static Dictionary<string, float> referencesDEssai;
+        static CorpsDuHeros corpsDEssai;
 
-        // La référence de chaque geste : le plus grand écart entre deux images voisines de son animation, lue à la cadence
-        // de la mesure.
+        // La référence de chaque geste du corps livré et du corps d'essai : le plus grand écart entre deux images voisines de
+        // son animation, lue à la cadence de la mesure.
         [OneTimeSetUp]
         public void LireLesReferences()
         {
-            var corps = BancDuHeros.CorpsLivre();
             var modeles = BancDuHeros.ModelesLivres();
-            references = new Dictionary<string, float>();
+            references = References(BancDuHeros.CorpsLivre(), modeles);
+            corpsDEssai = BancDuHeros.CorpsDEssai();
+            referencesDEssai = References(corpsDEssai, modeles);
+        }
+
+        [OneTimeTearDown]
+        public void Liberer()
+        {
+            if (corpsDEssai != null) Object.DestroyImmediate(corpsDEssai);
+        }
+
+        static Dictionary<string, float> References(CorpsDuHeros corps, ReglagesDesModeles modeles)
+        {
+            var refs = new Dictionary<string, float>();
             var instance = Object.Instantiate(corps.corps);
             try
             {
@@ -61,14 +84,15 @@ namespace Larsen.Tests
                 {
                     bool boucle = CalageDesGestes.GESTES_EN_BOUCLE.Contains(paire.Key);
                     var poses = ControleDesModeles.PosesDe(animateur, paire.Value, boucle, modeles.imagesParSecondeDeLaMesure);
-                    references[paire.Key] = SautDePose.PlusGrandEcartVoisin(poses);
-                    TestContext.Out.WriteLine("référence de « " + paire.Key + " » : " + references[paire.Key].ToString("0.##", CultureInfo.InvariantCulture) + "°");
+                    refs[paire.Key] = SautDePose.PlusGrandEcartVoisin(poses);
+                    TestContext.Out.WriteLine(corps.nom + ", référence de « " + paire.Key + " » : " + refs[paire.Key].ToString("0.##", CultureInfo.InvariantCulture) + "°");
                 }
             }
             finally
             {
                 Object.DestroyImmediate(instance);
             }
+            return refs;
         }
 
         // L'action qui mène de Libre à `etat` ; nulle pour Libre.
@@ -161,12 +185,13 @@ namespace Larsen.Tests
             return passages;
         }
 
-        // Le geste que le passage doit atteindre.
-        static string Arrivee(Passage p)
+        // Le geste que le passage doit atteindre : celui que l'automate `a` joue après la pression, sur un corps qui joue les
+        // gestes facultatifs `jouables` (`CalageDesGestes.GesteDuCoup` pour un coup de l'attaque).
+        static string Arrivee(Passage p, Heros a, IEnumerable<string> jouables)
         {
             switch (p.sorte)
             {
-                case Sorte.Action: return AnimationDuHeros.GesteDeLEtat(CinqActionsTests.PremierEtat(p.action));
+                case Sorte.Action: return AnimationDuHeros.GesteJoue(CinqActionsTests.PremierEtat(p.action), a.AttaqueEnCours, jouables);
                 case Sorte.Chute: return AnimationDuHeros.CHUTE;
                 case Sorte.VersLaCourse: return AnimationDuHeros.COURSE;
                 default: return AnimationDuHeros.REPOS;
@@ -175,12 +200,13 @@ namespace Larsen.Tests
 
         // Joue le passage `p` sur le banc : mène le héros jusqu'à son instant, puis lit la pose de cette image et de chaque
         // image du passage. Rend la mesure du passage sous la marge des réglages du banc.
-        static SautDePose.Mesure Jouer(BancDuHeros banc, Passage p)
+        static SautDePose.Mesure Jouer(BancDuHeros banc, Passage p, IReadOnlyDictionary<string, float> refs)
         {
             float image = 1f / banc.modeles.imagesParSecondeDeLaMesure;
             banc.Recommencer();
             if (p.court) banc.Stick = Vector2.right;
-            if (p.rang > 0) MenerAuCoupDeLaSuite(banc, p, image);
+            if (p.dansLeCoup) MenerDansLeCoup(banc, p, image);
+            else if (p.rang > 0) MenerAuCoupDeLaSuite(banc, p, image);
             else
             {
                 var (avant, _) = Phase(p.depuis, p.court, banc.reglages, banc.corps.Durees());
@@ -205,8 +231,8 @@ namespace Larsen.Tests
                 Assert.That(banc.Image(image, pression), Is.True, p.nom + " : " + pression + " est refusée");
                 poses.Add(banc.Pose());
             }
-            Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
-            float reference = Mathf.Max(references[parti], references[banc.Animation.Geste]);
+            Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p, banc.Automate, banc.Animation.GestesJouables)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
+            float reference = Mathf.Max(refs[parti], refs[banc.Animation.Geste]);
             return SautDePose.MesurerLePassage(poses, reference, banc.modeles.margeDuFondu);
         }
 
@@ -241,6 +267,73 @@ namespace Larsen.Tests
             }
         }
 
+        // Mène le héros jusqu'à l'état `p.depuis` (l'élan ou le coup) du coup de rang `p.rangDuCoup` de la suite, chaque coup
+        // pressé dans la récupération du précédent, ou du coup de dash, pressé pendant le dash ; puis, à pas d'un millième de
+        // seconde, jusqu'à `p.temps` secondes dans cet état. Le geste de départ est le geste facultatif de ce coup.
+        static void MenerDansLeCoup(BancDuHeros banc, Passage p, float image)
+        {
+            if (p.duDash)
+            {
+                Assert.That(banc.Image(image, ActionDuHeros.Dash), Is.True, p.nom + " : le dash ne part pas");
+                Assert.That(banc.Image(image, ActionDuHeros.Attaque), Is.True, p.nom + " : le coup de dash ne part pas");
+            }
+            else
+            {
+                Assert.That(banc.Image(image, ActionDuHeros.Attaque), Is.True, p.nom + " : le premier coup ne part pas");
+                for (int rang = 1; rang <= p.rangDuCoup; rang++)
+                {
+                    for (int i = 0; i < 100000 && banc.Automate.Etat != EtatDuHeros.Recuperation; i++) banc.Image(image);
+                    Assert.That(banc.Image(image, ActionDuHeros.Attaque), Is.True, p.nom + " : le coup " + (rang + 1) + " est refusé dans la récupération du précédent");
+                }
+            }
+            const float PAS = 0.001f;
+            for (int i = 0; i < 100000 && !(banc.Automate.Etat == p.depuis && banc.Automate.TempsDansLEtat >= p.temps - 1e-6f); i++) banc.Image(PAS);
+            var a = banc.Automate.AttaqueEnCours;
+            Assert.That(a.duDash == p.duDash && (p.duDash || a.rang == p.rangDuCoup), Is.True, p.nom + " : le héros n'est pas dans le coup voulu");
+            Assert.That(banc.Animation.Geste, Is.EqualTo(CalageDesGestes.GesteDuCoup(p.rangDuCoup, p.duDash, CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS)),
+                p.nom + " : le corps ne joue pas le geste facultatif de ce coup, le passage ne le prouve pas");
+        }
+
+        // Les passages des gestes facultatifs, joués sur le corps d'essai : vers chacun (le coup 1 vers le coup 2, le coup 2
+        // vers le coup 3, le dash vers le coup de dash, pressés au milieu de l'état d'où ils partent) ; et depuis chacun, le
+        // dash et la parade pressés au milieu de l'élan puis au milieu du coup.
+        static List<Passage> PassagesDesGestesFacultatifs(ReglagesDuHeros r)
+        {
+            var passages = new List<Passage>
+            {
+                new Passage { nom = "essai : le coup 1 en récupération au milieu, par Attaque : le coup 2", essai = true, depuis = EtatDuHeros.Recuperation, temps = AttaqueDuHeros.DeLaSuite(r, 0).recuperation / 2, sorte = Sorte.Action, action = ActionDuHeros.Attaque },
+                new Passage { nom = "essai : le coup 2 en récupération au milieu, par Attaque : le coup 3", essai = true, depuis = EtatDuHeros.Recuperation, temps = AttaqueDuHeros.DeLaSuite(r, 1).recuperation / 2, sorte = Sorte.Action, action = ActionDuHeros.Attaque, rang = 1 },
+                new Passage { nom = "essai : le dash au milieu, par Attaque : le coup de dash", essai = true, depuis = EtatDuHeros.Dash, temps = r.dureeDuDash / 2, sorte = Sorte.Action, action = ActionDuHeros.Attaque },
+            };
+            foreach (var (nom, rang, duDash) in new[] { ("le coup 2", 1, false), ("le coup 3", 2, false), ("le coup de dash", 0, true) })
+            {
+                var coup = duDash ? AttaqueDuHeros.DuDash(r) : AttaqueDuHeros.DeLaSuite(r, rang);
+                foreach (var (etat, duree) in new[] { (EtatDuHeros.Elan, coup.elan), (EtatDuHeros.Coup, coup.coup) })
+                    foreach (var action in new[] { ActionDuHeros.Dash, ActionDuHeros.Parade })
+                        passages.Add(new Passage
+                        {
+                            nom = "essai : " + nom + ", " + etat + " au milieu, par " + action, essai = true, dansLeCoup = true, rangDuCoup = rang, duDash = duDash,
+                            depuis = etat, temps = duree / 2, sorte = Sorte.Action, action = action,
+                        });
+            }
+            return passages;
+        }
+
+        static List<(string nom, SautDePose.Mesure mesure)> JouerLesGestesFacultatifs(ReglagesDesModeles modeles)
+        {
+            var releves = new List<(string nom, SautDePose.Mesure mesure)>();
+            using (var banc = new BancDuHeros(true, null, modeles, corpsDEssai))
+            {
+                foreach (var p in PassagesDesGestesFacultatifs(banc.reglages))
+                    releves.Add((p.nom, Jouer(banc, p, referencesDEssai)));
+            }
+            foreach (var r in releves.OrderByDescending(r => r.mesure.reference > 0 ? r.mesure.saut / r.mesure.reference : 0))
+                TestContext.Out.WriteLine(r.nom + " : saut " + r.mesure.saut.ToString("0.##", CultureInfo.InvariantCulture) + "°, référence "
+                    + r.mesure.reference.ToString("0.##", CultureInfo.InvariantCulture) + "°, rapport "
+                    + (r.mesure.saut / r.mesure.reference).ToString("0.###", CultureInfo.InvariantCulture));
+            return releves;
+        }
+
         // Chaque passage refusé, une faute par passage, commençant par son nom ; une liste vide est une faute : elle ne
         // prouverait rien.
         static List<string> Fautes(IList<(string nom, SautDePose.Mesure mesure)> releves)
@@ -255,7 +348,7 @@ namespace Larsen.Tests
             using (var banc = new BancDuHeros(true, null, modeles))
             {
                 foreach (var p in Passages(banc.reglages, banc.modeles, banc.corps.Durees()))
-                    releves.Add((p.nom, Jouer(banc, p)));
+                    releves.Add((p.nom, Jouer(banc, p, references)));
             }
             foreach (var r in releves.OrderByDescending(r => r.mesure.reference > 0 ? r.mesure.saut / r.mesure.reference : 0).Take(8))
                 TestContext.Out.WriteLine(r.nom + " : saut " + r.mesure.saut.ToString("0.##", CultureInfo.InvariantCulture) + "°, référence "
@@ -307,6 +400,58 @@ namespace Larsen.Tests
                 var fautes = Fautes(releves);
                 TestContext.Out.WriteLine(fautes.Count + " passages secs refusés sur " + releves.Count);
                 Assert.That(fautes, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
+                var noms = releves.Select(r => r.nom).ToList();
+                Assert.That(fautes.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", fautes));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sec);
+            }
+        }
+
+        // Les passages des gestes facultatifs : vers chacun des trois, et depuis chacun, le dash et la parade au milieu de
+        // l'élan et du coup ; chacun nommé une fois.
+        [Test]
+        public void LaListeDesPassagesDesGestesFacultatifsLesCouvreTous()
+        {
+            using (var banc = new BancDuHeros(false))
+            {
+                var passages = PassagesDesGestesFacultatifs(banc.reglages);
+                Assert.That(passages.All(p => p.essai), Is.True);
+                Assert.That(passages.Count(p => !p.dansLeCoup), Is.EqualTo(3), "les passages vers les trois gestes ne sont pas tous joués");
+                Assert.That(passages.Count(p => p.dansLeCoup), Is.EqualTo(3 * 2 * 2), "le dash et la parade ne partent pas de l'élan et du coup de chacun des trois gestes");
+                Assert.That(passages.Select(p => p.nom).Distinct().Count(), Is.EqualTo(passages.Count), "deux passages portent le même nom");
+            }
+        }
+
+        // Sur le corps d'essai, chaque passage vers un geste facultatif et depuis lui tient sous la marge du fondu livrée.
+        [Test]
+        public void ChaquePassageDesGestesFacultatifsTientSousLaMargeDuFondu()
+        {
+            var fautes = Fautes(JouerLesGestesFacultatifs(BancDuHeros.ModelesLivres()));
+            Assert.That(fautes, Is.Empty, "des passages des gestes facultatifs sautent avec les fondus livrés :\n" + string.Join("\n", fautes));
+        }
+
+        // Avec des fondus de 0 seconde, des passages des gestes facultatifs sont refusés, chacun nommé. Les animations du
+        // corps d'essai sont si vives (une image de son coup lourd tourne un os de plus de 170°) que la marge livrée, réglée
+        // sur les poses presque immobiles de Brandr, ne sépare pas une coupe sèche d'une image de l'animation : la marge
+        // jugée est celle du pire passage fondu du corps d'essai, avec les fondus livrés.
+        [Test]
+        public void UnPassageSecDesGestesFacultatifsEstVu()
+        {
+            var fondus = JouerLesGestesFacultatifs(BancDuHeros.ModelesLivres());
+            float pire = fondus.Max(r => r.mesure.reference > 0 ? r.mesure.saut / r.mesure.reference : 0);
+            Assert.That(pire, Is.GreaterThan(0), "aucun passage fondu mesuré : la marge ne se lit pas");
+            var sec = Object.Instantiate(BancDuHeros.ModelesLivres());
+            try
+            {
+                sec.margeDuFondu = pire * 1.01f;
+                sec.fonduVersUnGeste = 0;
+                sec.fonduVersLeRepos = 0;
+                var releves = JouerLesGestesFacultatifs(sec);
+                var fautes = Fautes(releves);
+                TestContext.Out.WriteLine(fautes.Count + " passages secs refusés sur " + releves.Count);
+                Assert.That(fautes, Is.Not.Empty, "aucun passage sec des gestes facultatifs n'est refusé : la marge du fondu ne les sépare pas d'une coupure sèche");
                 var noms = releves.Select(r => r.nom).ToList();
                 Assert.That(fautes.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", fautes));
             }

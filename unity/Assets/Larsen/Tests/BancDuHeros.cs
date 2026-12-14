@@ -28,14 +28,15 @@ namespace Larsen.Tests
         // Les secondes de jeu menées depuis le départ.
         public double Temps { get; private set; }
 
-        // Les réglages du héros livrés (copiés) sauf `reglagesDuHeros`, ceux des modèles livrés sauf `reglagesDesModeles` ;
-        // avec `avecLeCorps`, le corps livré posé dans la scène et son lecteur.
-        public BancDuHeros(bool avecLeCorps, ReglagesDuHeros reglagesDuHeros = null, ReglagesDesModeles reglagesDesModeles = null)
+        // Les réglages du héros livrés (copiés) sauf `reglagesDuHeros`, ceux des modèles livrés sauf `reglagesDesModeles`, le
+        // corps livré sauf `corpsDuBanc` (que l'appelant détruit) ; avec `avecLeCorps`, le corps posé dans la scène et son
+        // lecteur.
+        public BancDuHeros(bool avecLeCorps, ReglagesDuHeros reglagesDuHeros = null, ReglagesDesModeles reglagesDesModeles = null, CorpsDuHeros corpsDuBanc = null)
         {
             reglagesAMoi = reglagesDuHeros == null;
             reglages = reglagesDuHeros != null ? reglagesDuHeros : HerosTests.ReglageLivre();
             modeles = reglagesDesModeles != null ? reglagesDesModeles : ModelesLivres();
-            corps = CorpsLivre();
+            corps = corpsDuBanc != null ? corpsDuBanc : CorpsLivre();
             if (avecLeCorps)
             {
                 Assert.That(corps.corps, Is.Not.Null, "le corps du héros n'a pas de modèle");
@@ -59,6 +60,18 @@ namespace Larsen.Tests
             var corps = AssetDatabase.LoadAssetAtPath<CorpsDuHeros>(CorpsDuHerosAuBuild.CHEMIN);
             Assert.That(corps, Is.Not.Null, CorpsDuHerosAuBuild.CHEMIN + " ne se charge pas");
             Assert.That(corps.Fautes(), Is.Empty, string.Join("\n", corps.Fautes()));
+            return corps;
+        }
+
+        // Le corps que donne le dossier du corps d'essai (`heros-essai`), ses neuf gestes et ses trois gestes facultatifs,
+        // sans faute ; non enregistré, l'appelant le détruit.
+        public static CorpsDuHeros CorpsDEssai()
+        {
+            var ecartes = new System.Collections.Generic.List<string>();
+            var corps = CorpsDuHerosAuBuild.CorpsDuDossier(ModelesTests.NOM_D_ESSAI, ecartes);
+            Assert.That(ecartes, Is.Empty, string.Join("\n", ecartes));
+            Assert.That(corps.Fautes(), Is.Empty, string.Join("\n", corps.Fautes()));
+            Assert.That(corps.GestesJouables(), Is.EquivalentTo(CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS), "le corps d'essai ne joue pas ses trois gestes facultatifs");
             return corps;
         }
 

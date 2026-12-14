@@ -1,4 +1,5 @@
-"""Le corps d'essai du héros et ses neuf gestes, fabriqués par Blender sans rien dessiner à la main.
+"""Le corps d'essai du héros, ses neuf gestes et ses trois gestes facultatifs, fabriqués par Blender sans rien dessiner à
+la main.
 
     blender -b --factory-startup --python recette.py [-- <dossier de sortie>]
 
@@ -7,7 +8,8 @@ pesé à un seul os, et une lame (pommeau, fusée, garde, lame d'environ 0,9 m) 
 matières : « HerosEssai », d'un bleu d'acier sombre, et « Lame », d'un acier clair ; aucune n'est verte, la couleur du
 danger. Il écrit, à côté de lui (ou dans le dossier donné) :
   - `heros-essai.fbx` : le corps et son squelette, sans animation ;
-  - `heros-essai@<geste>.fbx` : le squelette seul et un geste cuit, à 60 images par seconde, pour chacun des neuf gestes ;
+  - `heros-essai@<geste>.fbx` : le squelette seul et un geste cuit, à 60 images par seconde, pour chacun des neuf gestes
+    et des trois facultatifs (le revers du deuxième coup, le coup lourd du troisième, la fente du coup de dash) ;
   - `calage.txt` : une ligne par geste, s'il boucle, les mètres d'un cycle de course, les instants d'un coup ou d'une garde ;
   - `provenance.txt` : l'outil, la formule et la date.
 Chaque geste se joue sur place : le bassin ne bouge que sur la verticale. Sa durée est celle de `GESTES`, arrondie à
@@ -52,6 +54,11 @@ GESTES = [
     ("parade", 0.65, False, None, ("garde", 0.06, 0.40)),
     ("coup-recu", 0.20, False, None, None),
     ("chute", 0.40, False, None, None),
+    # Les gestes facultatifs : le deuxième et le troisième coup de la suite, et le coup de dash, chacun à la durée et à la
+    # fenêtre de son coup (élan, coup, récupération).
+    ("attaque-2", 0.34, False, None, ("coup", 0.06, 0.14)),
+    ("attaque-3", 0.52, False, None, ("coup", 0.12, 0.22)),
+    ("coup-de-dash", 0.32, False, None, ("coup", 0.04, 0.12)),
 ]
 
 # Les os : nom, parent, tête, queue, en mètres, le personnage debout face à -Y, sa gauche en +X. Ceux du témoin.
@@ -493,6 +500,64 @@ def cles_attaque(duree, debut, fin):
             (fin, passe, "lin"), (fin + 0.09, suivi, "doux"), (duree, GARDE, "doux")]
 
 
+def cles_revers(duree, debut, fin):
+    """Le revers, de gauche à droite : la main droite passe devant lui et s'arme à sa gauche pendant l'élan ; au début du
+    coup, la lame est déjà devant lui, à sa gauche, puis elle balaie vers sa droite, et il revient en garde."""
+    arme = pose(GARDE, dz=-0.07, bassin=(6.0, 0.0, 22.0), torse=(6.0, 0.0, 32.0), tete=(0.0, 0.0, -42.0),
+                md=(0.22, -0.28, 1.38), lame=(0.88, -0.42, 0.3), cd=(-0.5, 0.2, -0.8), mg=(0.3, 0.15, 1.05),
+                pg=(0.16, 0.17, 0.09), pd=(-0.17, -0.2, 0.09), pieds=(0.0, 0.0, 22.0))
+    # Au début du coup, la lame pointe à une quarantaine de degrés à gauche du regard : dans la part de disque du coup.
+    entame = pose(arme, dz=-0.075, bassin=(7.0, 0.0, 12.0), torse=(7.0, 0.0, 18.0), tete=(0.0, 0.0, -25.0),
+                  md=(0.25, -0.38, 1.34), lame=(0.14, -0.99, 0.05), cd=(-0.6, 0.0, -0.8), pieds=(0.0, 0.0, 16.0))
+    milieu = pose(entame, dz=-0.08, bassin=(8.0, 0.0, 0.0), torse=(8.0, 0.0, 0.0), tete=(0.0, 0.0, 0.0),
+                  md=(0.02, -0.5, 1.3), lame=(-0.29, -0.96, -0.05), cd=(-0.6, 0.2, -0.75), mg=(0.32, 0.2, 1.08),
+                  pieds=(0.0, 0.0, 8.0))
+    passe = pose(milieu, dz=-0.09, bassin=(10.0, 0.0, -22.0), torse=(8.0, 0.0, -36.0), tete=(0.0, 0.0, 45.0),
+                 md=(-0.38, -0.3, 1.25), lame=(-0.9, -0.22, -0.1), cd=(-0.3, 0.4, -0.85), mg=(0.3, 0.1, 1.12))
+    suivi = pose(passe, bassin=(9.0, 0.0, -18.0), torse=(8.0, 0.0, -30.0), tete=(0.0, 0.0, 38.0),
+                 md=(-0.36, -0.26, 1.2), lame=(-0.85, -0.1, -0.25))
+    return [(0.0, GARDE, "doux"), (debut * 0.6, arme, "doux"), (debut, entame, "lin"), ((debut + fin) / 2, milieu, "lin"),
+            (fin, passe, "lin"), (fin + 0.08, suivi, "doux"), (duree, GARDE, "doux")]
+
+
+def cles_coup_lourd(duree, debut, fin):
+    """Le coup lourd, d'une main : pendant l'élan, la lame se lève derrière sa tête, le bras gauche tendu devant lui ; au
+    début du coup, elle a basculé devant lui, encore haute et inclinée vers l'avant ; il l'abat jusqu'à ses genoux à la
+    fin du coup, plié sur sa jambe avant, puis revient en garde."""
+    leve = pose(GARDE, dz=0.0, bassin=(-6.0, 0.0, -10.0), torse=(-14.0, 0.0, -15.0), tete=(-8.0, 0.0, 10.0),
+                md=(-0.15, 0.1, 1.85), lame=(-0.1, 0.7, 0.7), cd=(-0.9, 0.1, 0.4), mg=(0.42, -0.2, 1.3),
+                cg=(0.8, 0.3, -0.5), pg=(0.15, -0.22, 0.09), pd=(-0.15, 0.18, 0.09), pieds=(0.0, 0.0, -10.0))
+    # Au début du coup, la lame a basculé devant lui, inclinée vers l'avant : elle se lit au sol, dans la part de disque.
+    bascule = pose(leve, dz=-0.03, bassin=(2.0, 0.0, -6.0), torse=(0.0, 0.0, -6.0), tete=(-5.0, 0.0, 4.0),
+                   md=(-0.18, -0.25, 1.8), lame=(-0.15, -0.75, 0.64), cd=(-0.9, 0.3, 0.0))
+    abat = pose(bascule, dz=-0.12, bassin=(12.0, 0.0, -3.0), torse=(14.0, 0.0, -3.0), tete=(-8.0, 0.0, 2.0),
+                md=(-0.15, -0.5, 1.45), lame=(-0.1, -0.98, 0.15), cd=(-0.8, 0.4, -0.3), mg=(0.45, 0.0, 1.15))
+    frappe = pose(abat, dz=-0.26, bassin=(18.0, 0.0, 0.0), torse=(12.0, 0.0, 0.0), tete=(-12.0, 0.0, 0.0),
+                  md=(-0.14, -0.48, 1.05), lame=(-0.05, -0.97, 0.1), cd=(-0.6, 0.5, -0.4), mg=(0.45, 0.1, 1.0),
+                  pg=(0.17, -0.38, 0.09), pd=(-0.17, 0.32, 0.09), pieds=(0.0, 0.0, 0.0))
+    tenue = pose(frappe, dz=-0.24, bassin=(16.0, 0.0, 0.0), md=(-0.14, -0.45, 1.08), lame=(-0.05, -0.97, 0.14))
+    return [(0.0, GARDE, "doux"), (debut * 0.7, leve, "doux"), (debut, bascule, "lin"), ((debut + fin) / 2, abat, "lin"),
+            (fin, frappe, "lin"), (fin + 0.12, tenue, "doux"), (duree, GARDE, "doux")]
+
+
+def cles_fente(duree, debut, fin):
+    """La fente du coup de dash : il sort du dash ramassé, bas, la lame tenue près de la hanche droite ; au début du coup,
+    la lame pointe déjà droit devant lui ; il se fend sur sa jambe avant, le bras tendu, la lame droit devant, puis se
+    redresse en garde."""
+    ramasse = pose(GARDE, dz=-0.26, bassin=(30.0, 0.0, -6.0), torse=(10.0, 0.0, -10.0), tete=(-30.0, 0.0, 8.0),
+                   md=(-0.3, 0.05, 1.08), lame=(-0.25, -0.8, 0.25), cd=(-0.4, 0.7, -0.6), mg=(0.3, 0.15, 1.05),
+                   pg=(0.15, -0.3, 0.09), pd=(-0.14, 0.4, 0.2), pieds=(0.0, 0.0, -6.0))
+    # Au début du coup, la lame pointe droit devant lui, un peu à droite du regard : dans la part de disque du coup.
+    entame = pose(ramasse, dz=-0.27, bassin=(24.0, 0.0, -4.0), torse=(4.0, 0.0, -6.0), tete=(-24.0, 0.0, 5.0),
+                  md=(-0.24, -0.25, 1.2), lame=(-0.12, -0.88, 0.45), cd=(-0.5, 0.6, -0.6))
+    fendu = pose(entame, dz=-0.34, bassin=(24.0, 0.0, 0.0), torse=(6.0, 0.0, 0.0), tete=(-26.0, 0.0, 0.0),
+                 md=(-0.14, -0.6, 1.4), lame=(-0.02, -0.86, 0.5), cd=(-0.6, 0.4, -0.6), mg=(0.35, 0.3, 1.1),
+                 pg=(0.15, -0.55, 0.09), pd=(-0.15, 0.5, 0.15))
+    tenu = pose(fendu, dz=-0.32, md=(-0.15, -0.55, 1.38), lame=(-0.04, -0.87, 0.47))
+    return [(0.0, ramasse, "doux"), (debut, entame, "lin"), (fin, fendu, "lin"), (fin + 0.08, tenu, "doux"),
+            (duree, GARDE, "doux")]
+
+
 def cles_speciale(duree, debut, fin):
     """Le tour : il s'arme loin à droite, accroupi, pendant l'élan ; au début du coup, la lame tendue est déjà devant lui,
     à sa droite, et il tourne d'un tour entier sur lui-même, le bras et la lame tendus, pendant le coup ; il se pose et
@@ -617,6 +682,12 @@ def pose_du_geste(nom):
         cles = cles_coup_recu(duree)
     elif nom == "chute":
         cles = cles_chute(duree)
+    elif nom == "attaque-2":
+        cles = cles_revers(duree, repere_[1], repere_[2])
+    elif nom == "attaque-3":
+        cles = cles_coup_lourd(duree, repere_[1], repere_[2])
+    elif nom == "coup-de-dash":
+        cles = cles_fente(duree, repere_[1], repere_[2])
     else:
         raise ValueError("geste inconnu : " + nom)
     return lambda t: par_cles(cles, t)

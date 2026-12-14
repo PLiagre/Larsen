@@ -86,6 +86,10 @@ namespace Larsen
         public const string CLE_PILIER = "decor:pilier-ampli";
         // Les clés du décor que le jeu lit : celles que l'habilleur pose, et celles du décor des salles (`FormesDuDecor`).
         public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER, FormesDuDecor.CLE_TERTRE, FormesDuDecor.CLE_FEU, FormesDuDecor.CLE_MURET };
+        // La lame que le héros tient comme une pièce à part : posée dans sa main droite quand son corps ne tient rien (`ArmeTenue`).
+        public const string CLE_LAME_DU_HEROS = "arme:lame-de-brandr";
+        // Les pièces que le jeu pose sur un corps, lues hors du décor.
+        public static readonly string[] CLES_DES_PIECES = { CLE_LAME_DU_HEROS };
         public const string PHRASE_SANS_EMPLOI = "STUDIO : clé sans emploi ";
         public const string PHRASE_BANQUE_VIDE = "STUDIO : banque de sons vide, le coup reste muet : ";
         public const string SANS_REPLI = ", sans repli";
@@ -199,8 +203,8 @@ namespace Larsen
 
         // Les clés du catalogue que rien ne lit, telles que le Studio les range (`ennemi:<type>`, `sfx:<clé>`, `objet:<nom>`,
         // `arme:<nom>`, `decor:<nom>`). Une clé est lue quand c'est un type de `typesDEnnemis`, un son que l'habilleur joue
-        // (`SONS_JOUES`), un objet ou une arme de `nomsDesObjets`, ou l'une des clés du décor ; la casse ne compte pas. Une
-        // fonction pure.
+        // (`SONS_JOUES`), un objet ou une arme de `nomsDesObjets`, ou l'une des clés du décor ou des pièces ; la casse ne
+        // compte pas. Une fonction pure.
         public static List<string> ClesSansEmploi(CatalogueDesAssetsStudio catalogue, IEnumerable<string> nomsDesObjets, IEnumerable<string> typesDEnnemis)
         {
             var sansEmploi = new List<string>();
@@ -209,6 +213,7 @@ namespace Larsen
             var types = new HashSet<string>(typesDEnnemis ?? new string[0], comparer);
             var sons = new HashSet<string>(SONS_JOUES, comparer);
             var lues = new HashSet<string>(CLES_DU_DECOR, comparer);
+            lues.UnionWith(CLES_DES_PIECES);
             foreach (string nom in nomsDesObjets ?? new string[0])
             {
                 lues.Add(PREFIXE_OBJET + nom);

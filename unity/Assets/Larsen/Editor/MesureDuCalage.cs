@@ -24,6 +24,13 @@ namespace Larsen
     //     d'un seul instant (l'annonce d'un ennemi) : l'image du pic.
     //   - La garde, levée puis relâchée : la première et la dernière image où la main la plus haute dépasse `partDeLaGarde`
     //     de sa course au-dessus du bassin.
+    //   - Un geste facultatif du héros (`attaque-2`, `attaque-3`, `coup-de-dash`) se mesure sur la lame tenue : son coup
+    //     commence à la première image de la fenêtre autour du pic où la lame (du poignet à la pointe) entre dans la part
+    //     de disque du coup qu'il joue, et finit avec la fenêtre ; son élan part de la pose la plus armée (la lame la plus
+    //     loin du regard), la plus tardive à égalité, parmi celles d'où l'élan joue l'animation sous
+    //     `vitesseMaximaleDeLElan` fois sa vitesse.
+    //   - Un calage déjà là n'est jamais réécrit : il reçoit seulement, en fin de fichier, la ligne mesurée de chaque geste
+    //     facultatif présent qui n'en a pas.
     // Un repère tient toujours dans son animation, et une fin vient au moins une image après son début. Les mesures sont des
     // fonctions pures de suites de valeurs lues à cadence fixe ; seules `MesurerLeDossier` et `EcrireLeCalage` lisent et
     // écrivent des fichiers.
@@ -123,12 +130,13 @@ namespace Larsen
             return chemin.magnitude + glisse * duree;
         }
 
-        // Ce que la lecture d'une animation donne à la mesure : à chaque image, la place du bassin, des pieds, des mains et de
-        // la pointe de l'arme (la main droite sans arme).
+        // Ce que la lecture d'une animation donne à la mesure : le regard du corps, et à chaque image, la place du bassin, des
+        // pieds, des mains et de la pointe de l'arme (la main droite sans arme).
         public sealed class Lecture
         {
             public float duree;
             public int ips;
+            public Vector3 avant = Vector3.forward;
             public List<Vector3> bassin = new List<Vector3>();
             public List<Vector3> piedGauche = new List<Vector3>();
             public List<Vector3> piedDroit = new List<Vector3>();
@@ -137,7 +145,63 @@ namespace Larsen
             public List<Vector3> pointe = new List<Vector3>();
         }
 
+        // L'écart de temps que la mesure de l'élan garde sous son plafond : l'arrondi des repères écrits au millième.
+        const float MARGE_DE_L_ELAN_S = 1e-3f;
+
         static float Secondes(int image, Lecture lecture) => Mathf.Min(lecture.duree, image / (float)lecture.ips);
+
+        // À chaque image, l'angle au sol de la lame (du poignet à la pointe) avec le regard, en degrés ; NaN quand elle ne se
+        // lit pas au sol (dressée, ou sans arme).
+        public static List<float> AnglesDeLaLame(Lecture lecture)
+        {
+            var angles = new List<float>();
+            for (int i = 0; i < lecture.pointe.Count && i < lecture.mainDroite.Count; i++)
+                angles.Add(ControleDesModeles.AngleAuSol(lecture.pointe[i] - lecture.mainDroite[i], lecture.avant));
+            return angles;
+        }
+
+        // Le calage d'un geste facultatif du héros d'après sa lecture : il ne boucle pas ; son coup commence à la première
+        // image de la fenêtre autour du pic de vitesse de la pointe où la lame entre dans la part de disque de
+        // `demiAngle` degrés (le début de la fenêtre si elle n'y entre pas), et finit avec la fenêtre, au moins une image
+        // après ; son élan, de `elan` secondes de jeu, part de la pose la plus armée (la lame la plus loin du regard), la
+        // plus tardive à égalité, parmi les images d'où il joue l'animation jusqu'au début du coup à `vitesseMaximale` fois
+        // sa vitesse au plus.
+        public static CalageDesGestes.CalageDUnGeste MesurerUnGesteFacultatif(string geste, Lecture lecture, ReglagesDeLaMesure reglages, float demiAngle,
+            float elan, float vitesseMaximale)
+        {
+            var calage = new CalageDesGestes.CalageDUnGeste { geste = geste, boucle = false, repere = CalageDesGestes.COUP };
+            var vitesses = Vitesses(lecture.pointe, lecture.ips);
+            var (debut, fin) = FenetreAutourDuPic(vitesses, reglages.partDuPicDuCoup);
+            var angles = AnglesDeLaLame(lecture);
+            int entree = debut;
+            for (int i = Math.Max(0, debut); debut >= 0 && i <= fin && i < angles.Count; i++)
+                if (angles[i] <= demiAngle)
+                {
+                    entree = i;
+                    break;
+                }
+            Borner(calage, entree, Math.Max(fin, entree), lecture);
+
+            // L'élan : au plus tôt, de là où il jouerait l'animation à sa vitesse maximale, la marge gardée sous le plafond.
+            double auPlusTot = Math.Max(0, calage.debut - vitesseMaximale * Math.Max(0, elan) + MARGE_DE_L_ELAN_S);
+            int dernier = Mathf.RoundToInt(calage.debut * lecture.ips);
+            int meilleure = -1;
+            for (int k = (int)Math.Ceiling(auPlusTot * lecture.ips - 1e-6); k < dernier && k < angles.Count; k++)
+            {
+                float a = float.IsNaN(angles[k]) ? -1 : angles[k];
+                float b = meilleure < 0 || float.IsNaN(angles[meilleure]) ? -1 : angles[meilleure];
+                if (meilleure < 0 || a >= b) meilleure = k;
+            }
+            double depuis = meilleure >= 0 ? meilleure / (double)lecture.ips : auPlusTot;
+            // Écrit au millième supérieur, le départ ne recule jamais au-delà de ce que le plafond permet.
+            depuis = Math.Ceiling(depuis * 1000 - 1e-6) / 1000;
+            if (depuis < calage.debut - 1e-4)
+            {
+                calage.depart = true;
+                calage.depuis = (float)depuis;
+            }
+            return calage;
+        }
 
         // Le calage d'un geste du jeu `jeu` d'après sa lecture ; une fin vient au moins une image après son début, et tout
         // repère tient dans l'animation.
@@ -191,7 +255,22 @@ namespace Larsen
 
         static string Nombre(float x) => x.ToString("0.###", CultureInfo.InvariantCulture).Replace('.', ',');
 
-        // Le texte du calage des gestes `gestes` du jeu `jeu`, dans l'ordre du jeu, comme `CalageDesGestes` le lit.
+        // La ligne du calage du geste `g`, comme `CalageDesGestes` la lit.
+        public static string Ligne(CalageDesGestes.CalageDUnGeste g) => Ligne(g.geste, g);
+
+        // La ligne du calage `g` sous le nom de geste `nom`.
+        static string Ligne(string nom, CalageDesGestes.CalageDUnGeste g)
+        {
+            var parties = new List<string> { g.boucle ? "boucle" : "une fois" };
+            if (g.cycle > 0) parties.Add("cycle " + Nombre(g.cycle) + " m");
+            if (g.repere != null)
+                parties.Add(g.instant ? g.repere + " " + Nombre(g.debut) : g.repere + " " + Nombre(g.debut) + " " + Nombre(g.fin));
+            if (g.depart) parties.Add(CalageDesGestes.DEPUIS + " " + Nombre(g.depuis));
+            return nom + " : " + string.Join(" ; ", parties);
+        }
+
+        // Le texte du calage des gestes `gestes` du jeu `jeu`, dans l'ordre du jeu puis de ses gestes facultatifs, comme
+        // `CalageDesGestes` le lit.
         public static string Texte(CalageDesGestes.JeuDeGestes jeu, IDictionary<string, CalageDesGestes.CalageDUnGeste> gestes)
         {
             var lignes = new List<string>
@@ -202,16 +281,8 @@ namespace Larsen
                 "# un coup par son début et sa fin peut dire d'où part son élan, « depuis <instant> ».",
                 MARQUE,
             };
-            foreach (var nom in jeu.gestes)
-            {
-                if (!gestes.TryGetValue(nom, out var g)) continue;
-                var parties = new List<string> { g.boucle ? "boucle" : "une fois" };
-                if (g.cycle > 0) parties.Add("cycle " + Nombre(g.cycle) + " m");
-                if (g.repere != null)
-                    parties.Add(g.instant ? g.repere + " " + Nombre(g.debut) : g.repere + " " + Nombre(g.debut) + " " + Nombre(g.fin));
-                if (g.depart) parties.Add(CalageDesGestes.DEPUIS + " " + Nombre(g.depuis));
-                lignes.Add(nom + " : " + string.Join(" ; ", parties));
-            }
+            foreach (var nom in jeu.gestes.Concat(jeu.facultatifs))
+                if (gestes.TryGetValue(nom, out var g)) lignes.Add(Ligne(nom, g));
             return string.Join("\n", lignes) + "\n";
         }
 
@@ -236,7 +307,7 @@ namespace Larsen
             var mainGauche = animateur.GetBoneTransform(HumanBodyBones.LeftHand);
             var mainDroite = animateur.GetBoneTransform(HumanBodyBones.RightHand);
             bool arme = ControleDesModeles.PointeDeLArme(corps, mainDroite, out var pointe);
-            var lecture = new Lecture { duree = clip.length, ips = ips };
+            var lecture = new Lecture { duree = clip.length, ips = ips, avant = corps.transform.forward };
             using (var lecteur = new LecteurDuModele(animateur, clip, boucle))
             {
                 int images = Mathf.Max(1, Mathf.RoundToInt(clip.length * ips));
@@ -258,22 +329,48 @@ namespace Larsen
 
         // Le calage mesuré du dossier `dossier` (« Assets/Larsen/Modeles/<nom> ») ; nul, la raison dans `faute`, si le dossier
         // ne porte pas tous les gestes d'un héros ou d'un ennemi, ou si son corps, ses animations ou les réglages manquent.
+        // Un héros y mesure aussi chaque geste facultatif présent.
         public static string MesurerLeDossier(string dossier, out string faute)
+        {
+            var gestes = MesurerLesGestes(dossier, null, out var jeu, out faute);
+            return gestes != null ? Texte(jeu, gestes) : null;
+        }
+
+        // Le nom de chaque geste facultatif du héros dont le fichier est dans le dossier nommé `nom`, parmi `fichiers`.
+        static List<string> FacultatifsPresents(string nom, IEnumerable<string> fichiers)
+        {
+            var presents = new HashSet<string>(fichiers, StringComparer.OrdinalIgnoreCase);
+            return CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS.Where(g => presents.Contains(nom + "@" + g + ".fbx")).ToList();
+        }
+
+        // Le calage mesuré des gestes `aMesurer` du dossier `dossier` (nul : chaque geste de son jeu, et pour un héros chaque
+        // geste facultatif présent) ; `jeu` est le jeu que le dossier porte. Nul, la raison dans `faute`, si le dossier ne
+        // porte pas tous les gestes d'un héros ou d'un ennemi, ou si son corps, ses animations ou les réglages manquent.
+        static Dictionary<string, CalageDesGestes.CalageDUnGeste> MesurerLesGestes(string dossier, IList<string> aMesurer, out CalageDesGestes.JeuDeGestes jeu, out string faute)
         {
             faute = null;
             string nom = Path.GetFileName(dossier.TrimEnd('/'));
             var fichiers = Directory.Exists(dossier) ? Directory.GetFiles(dossier, "*.fbx").Select(Path.GetFileName).ToList() : new List<string>();
-            var jeu = JeuPorte(nom, fichiers);
+            jeu = JeuPorte(nom, fichiers);
             if (jeu == null)
             {
                 faute = "le dossier ne porte ni les gestes d'un héros ni ceux d'un ennemi : aucun calage à mesurer";
                 return null;
             }
+            var facultatifs = jeu == CalageDesGestes.HEROS ? FacultatifsPresents(nom, fichiers) : new List<string>();
+            var liste = aMesurer ?? jeu.gestes.Concat(facultatifs).ToList();
             var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDeLaMesure>(CHEMIN_DES_REGLAGES);
             var modeles = ControleDesModeles.Reglages();
             if (reglages == null || reglages.Fautes().Count > 0 || modeles == null || modeles.imagesParSecondeDeLaMesure <= 0)
             {
                 faute = "les réglages de la mesure (" + CHEMIN_DES_REGLAGES + ") ou des modèles manquent ou sont faux";
+                return null;
+            }
+            var heros = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS);
+            var porte = jeu;
+            if (heros == null && liste.Any(g => porte.EstFacultatif(g)))
+            {
+                faute = "les réglages du héros (" + ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS + ") manquent : le coup des gestes facultatifs ne se lit pas";
                 return null;
             }
             var modele = AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
@@ -290,7 +387,7 @@ namespace Larsen
                 // du coup se lit sur elle.
                 if (jeu == CalageDesGestes.HEROS) ArmeTenue.Tenir(corps, ControleDesModeles.ArmeAPoser(modele), modeles);
                 var gestes = new Dictionary<string, CalageDesGestes.CalageDUnGeste>();
-                foreach (var geste in jeu.gestes)
+                foreach (var geste in liste)
                 {
                     var clip = ControleDesModeles.AnimationDe(dossier + "/" + nom + "@" + geste + ".fbx");
                     if (clip == null)
@@ -299,9 +396,19 @@ namespace Larsen
                         return null;
                     }
                     var lecture = Lire(corps, clip, jeu.Boucle(geste), modeles.imagesParSecondeDeLaMesure);
-                    gestes[geste] = MesurerUnGeste(geste, lecture, jeu, reglages);
+                    if (jeu.EstFacultatif(geste))
+                    {
+                        var coup = CalageDesGestes.CoupDuGeste(heros, geste);
+                        if (coup == null)
+                        {
+                            faute = "la suite des réglages du héros n'a pas le coup que joue « " + geste + " »";
+                            return null;
+                        }
+                        gestes[geste] = MesurerUnGesteFacultatif(geste, lecture, reglages, coup.Value.demiAngle, coup.Value.elan, modeles.vitesseMaximaleDeLElan);
+                    }
+                    else gestes[geste] = MesurerUnGeste(geste, lecture, jeu, reglages);
                 }
-                return Texte(jeu, gestes);
+                return gestes;
             }
             catch (InvalidOperationException e)
             {
@@ -314,17 +421,40 @@ namespace Larsen
             }
         }
 
-        // Écrit le calage mesuré du dossier s'il n'en a pas, et l'importe ; un calage déjà là n'est jamais réécrit. Rend ce
-        // qui a été fait, en une phrase.
+        // Écrit le calage mesuré du dossier s'il n'en a pas, et l'importe. Un calage déjà là n'est jamais réécrit : il reçoit
+        // seulement, en fin de fichier, la ligne mesurée de chaque geste facultatif présent qui n'en a pas ; rejoué, rien ne
+        // s'écrit. Rend ce qui a été fait, en une phrase.
         public static string EcrireLeCalage(string dossier)
         {
             string chemin = dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
-            if (File.Exists(chemin)) return "calage déjà là, gardé";
+            if (File.Exists(chemin)) return CompleterLeCalage(dossier, chemin);
             string texte = MesurerLeDossier(dossier, out string faute);
             if (texte == null) return "aucun calage mesuré : " + faute;
             File.WriteAllText(chemin, texte, new System.Text.UTF8Encoding(false));
             AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
             return "calage mesuré et écrit (" + CalageDesGestes.FICHIER_DE_CALAGE + ")";
+        }
+
+        // Ajoute au calage déjà là `chemin` la ligne mesurée de chaque geste facultatif présent qui n'en a pas, sans toucher à
+        // une ligne déjà là.
+        static string CompleterLeCalage(string dossier, string chemin)
+        {
+            const string GARDE = "calage déjà là, gardé";
+            string nom = Path.GetFileName(dossier.TrimEnd('/'));
+            var fichiers = Directory.Exists(dossier) ? Directory.GetFiles(dossier, "*.fbx").Select(Path.GetFileName).ToList() : new List<string>();
+            if (JeuPorte(nom, fichiers) != CalageDesGestes.HEROS) return GARDE;
+            string texte = File.ReadAllText(chemin);
+            var calage = CalageDesGestes.LireLeCalage(texte);
+            var manquants = FacultatifsPresents(nom, fichiers).Where(g => !calage.gestes.ContainsKey(g)).ToList();
+            if (manquants.Count == 0) return GARDE;
+            var mesures = MesurerLesGestes(dossier, manquants, out _, out string faute);
+            if (mesures == null) return GARDE + " ; aucune ligne mesurée pour " + string.Join(", ", manquants) + " : " + faute;
+            var ajout = new System.Text.StringBuilder();
+            if (texte.Length > 0 && !texte.EndsWith("\n")) ajout.Append('\n');
+            foreach (var geste in manquants) ajout.Append(Ligne(mesures[geste])).Append('\n');
+            File.AppendAllText(chemin, ajout.ToString(), new System.Text.UTF8Encoding(false));
+            AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
+            return GARDE + " ; mesuré et ajouté : " + string.Join(", ", manquants);
         }
 
         // La commande : `-executeMethod Larsen.MesureDuCalage.Mesurer -larsenModele <nom>` écrit le calage mesuré du dossier
