@@ -42,6 +42,8 @@ MonoBehaviour:
     angleDArriveeDeLaLame: 150
     rayonDeDepartDeLaLame: 1.4
     rayonDArriveeDeLaLame: 1.4
+    echelleDuChiffre: 1
+    chiffreDore: 0
   - elan: 0.06
     coup: 0.08
     recuperation: 0.2
@@ -67,6 +69,8 @@ MonoBehaviour:
     angleDArriveeDeLaLame: 30
     rayonDeDepartDeLaLame: 1.4
     rayonDArriveeDeLaLame: 1.4
+    echelleDuChiffre: 1
+    chiffreDore: 0
   - elan: 0.12
     coup: 0.1
     recuperation: 0.3
@@ -92,6 +96,8 @@ MonoBehaviour:
     angleDArriveeDeLaLame: 175
     rayonDeDepartDeLaLame: 1.6
     rayonDArriveeDeLaLame: 1.6
+    echelleDuChiffre: 1.5
+    chiffreDore: 1
   delaiDeLaSuite: 0.35
   coupDeDash:
     elan: 0.04
@@ -119,6 +125,8 @@ MonoBehaviour:
     angleDArriveeDeLaLame: 90
     rayonDeDepartDeLaLame: 0.4
     rayonDArriveeDeLaLame: 1.7
+    echelleDuChiffre: 1.25
+    chiffreDore: 1
   fenetreDuCoupDeDash: 0.15
   avanceeMaximale: 1.5
   fenetreDeLAppuiGarde: 0.2
@@ -241,6 +249,27 @@ MonoBehaviour:
   matiereDesTraces: {fileID: 2100000, guid: 4f8d1896de2c448b994c4794ff231bd8, type: 2}
   tailleDuTexteDuMannequin: 20
   hauteurDuTexteDuMannequin: 2
+  hauteurDuChiffre: 0.4
+  monteeDuChiffre: 0.8
+  monteeMaximaleDuChiffre: 1.5
+  dureeDuChiffre: 0.6
+  dureeMaximaleDuChiffre: 1
+  tailleDuChiffre: 22
+  tailleMaximaleDuChiffre: 36
+  echelleMaximaleDuChiffre: 2
+  echelleDuChiffreDeLaSpeciale: 1
+  chiffreDeLaSpecialeDore: 0
+  echelleDuChiffreDeLUltime: 1.5
+  chiffreDeLUltimeDore: 1
+  chiffresMaximaux: 24
+  deplacementMaximalDuChiffre: 80
+  decalageDeCoteDuChiffre: 28
+  epaisseurDuContourDuChiffre: 2
+  valeurDUnPointDeVie: 10
+  couleurDuChiffre: {r: 1, g: 0.94, b: 0.82, a: 1}
+  couleurDuChiffreDore: {r: 1, g: 0.8, b: 0.3, a: 1}
+  couleurDuChiffreRecu: {r: 1, g: 0.55, b: 0.5, a: 1}
+  couleurDuContourDuChiffre: {r: 0.04, g: 0.05, b: 0.08, a: 0.85}
   tailleDUneMarque: 28
   ecartEntreLesMarques: 10
   margeDeLaJauge: 24
@@ -262,8 +291,6 @@ MonoBehaviour:
   largeurDuPanneau: 380
   rembourrageDuPanneau: 10
   tailleDuTexteDuPanneau: 14
-  hauteurDUneRangeeDuPanneau: 18
-  espaceEntreLesLignesDuPanneau: 6
   rangeesDeLaPhraseDeLaZone: 2
   rangeesDeLaPhraseHorsDuTemps: 2
   rangeesDeLaPhraseDeLaVie: 2
@@ -271,6 +298,22 @@ MonoBehaviour:
   rangeesDeLaPhraseDeLUltime: 2
   couleurDuFondDuPanneau: {r: 0.09, g: 0.12, b: 0.18, a: 1}
   couleurDuTexteDuPanneau: {r: 0.82, g: 0.9, b: 1, a: 1}
+  tailleDUneIcone: 36
+  tailleDUneIconeRepliee: 36
+  rembourrageDuPanneauReplie: 4
+  ecartEntreLesIcones: 4
+  espaceEntreLesRangeesDIcones: 4
+  hauteurMaximaleDuPanneau: 312
+  hauteurMaximaleDuPanneauReplie: 44
+  dureeDeLAllumage: 0.35
+  dureeMaximaleDeLAllumage: 0.6
+  couleurDesPictogrammes: {r: 0.62, g: 0.82, b: 1, a: 1}
+  couleurDeLAllumage: {r: 1, g: 0.8, b: 0.3, a: 1}
+  couleurDesBoutons: {r: 0.24, g: 0.31, b: 0.43, a: 1}
+  couleurDuBoutonAllume: {r: 0.85, g: 0.93, b: 1, a: 1}
+  couleurDesSignes: {r: 0.93, g: 0.97, b: 1, a: 1}
+  resolutionDesIcones: 64
+  dessinsDesIcones: {fileID: 4900000, guid: 8b6004bf20504425b34bdb11460e42bb, type: 3}
   margeDuBandeau: 16
   largeurDuBandeau: 560
   rembourrageDuBandeau: 10

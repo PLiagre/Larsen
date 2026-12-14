@@ -112,12 +112,12 @@ namespace Larsen.Tests
             return fautes;
         }
 
-        // Le rectangle du panneau des commandes entier, tiré des lignes des liaisons livrées et des réglages du héros.
+        // Le rectangle du panneau des commandes entier, tiré des rangées des liaisons livrées et des réglages du héros.
         Rect PanneauEntier()
         {
             using (var heros = new EntreesDuHeros())
             using (var pause = new EntreesDuTemps())
-                return PanneauDesCommandes.Rectangle(reglagesDuHeros, LegendesDesCommandes.Lignes(heros, pause, temps, touche => touche));
+                return PanneauDesCommandes.Rectangle(reglagesDuHeros, LegendesDesCommandes.Rangees(heros, pause, AttaqueDuHeros.CoupsDeLaSuite(reglagesDuHeros), FamilleDAppareil.Lettres, touche => touche));
         }
 
         // Les rectangles qui se montrent à tous les états : la Vie, l'Ultime, le bandeau, la rangée du combo, les cases et
@@ -899,6 +899,7 @@ namespace Larsen.Tests
             panneau.run = run;
             panneau.boss = boss;
             panneau.NomDeLaTouche = touche => touche.ToUpperInvariant();
+            panneau.FamilleImposee = FamilleDAppareil.Lettres;
             panneau.Fabriquer();
 
             carte = Poser(new GameObject("Carte d'essai")).AddComponent<CarteDuButin>();
@@ -1003,6 +1004,17 @@ namespace Larsen.Tests
         static IEnumerable<Text> DeLaToile(Canvas toile) =>
             toile != null ? toile.GetComponentsInChildren<Text>(false).Where(t => t.isActiveAndEnabled && !string.IsNullOrEmpty(t.text)) : Enumerable.Empty<Text>();
 
+        // Les signes posés sur les boutons du panneau entier : les lettres et les noms des touches.
+        IEnumerable<Text> SignesDuPanneau()
+        {
+            var signes = panneau.Icones.Where(i => i.signe != null).Select(i => i.signe).ToList();
+            Assert.That(signes, Is.Not.Empty, "le panneau entier ne porte aucun signe : sa taille ne serait pas éprouvée");
+            return signes;
+        }
+
+        // Le signe du bouton de la pause, sur la rangée repliée.
+        Text SigneDuRappel() => panneau.IconesDuRappel.Select(i => i.signe).Single(s => s != null);
+
         // Ramasse les textes de l'état, vérifie que ceux de `attendus` y sont, et que le plus petit tient la taille minimale.
         void Verifier(string etat, params Text[] attendus)
         {
@@ -1028,7 +1040,7 @@ namespace Larsen.Tests
             Rafraichir();
             Assert.That(panneau.Visible, Is.True, "le panneau n'est pas entier avant le départ : l'état n'est pas le départ");
             Assert.That(bandeau.Visible, Is.True, "le bandeau ne dit rien au départ");
-            Verifier("le départ", new[] { vie.MotVie, ultime.Mot, compteur.TexteFixe, bourse.Texte, bandeau.Texte }.Concat(panneau.Textes).ToArray());
+            Verifier("le départ", new[] { vie.MotVie, ultime.Mot, compteur.TexteFixe, bourse.Texte, bandeau.Texte }.Concat(SignesDuPanneau()).ToArray());
             // Rouge d'abord : le panneau entier porte un texte de la taille des réglages du héros, que l'échantillon contient.
             Assert.That(TextesActifs().Select(t => TrancheEn1280x800Tests.TailleVue(t, H).taille).Min(), Is.LessThanOrEqualTo(reglages.tailleDuTexteDuPanneau),
                 "le texte du panneau n'est pas dans l'échantillon : la plus petite taille n'est pas éprouvée");
@@ -1047,7 +1059,7 @@ namespace Larsen.Tests
             Assert.That(panneau.Visible, Is.False, "le panneau entier se voit en combat");
             Assert.That(combo.Valeur, Is.GreaterThan(0), "le combo n'a pas monté : les mots du délai ne se montrent pas");
             Verifier("le combat", vie.MotVie, ultime.Mot, compteur.Affichage, compteur.Mot, compteur.MotRetombe, compteur.MotTemps, compteur.TexteFixe,
-                bourse.Texte, bandeau.Texte, panneau.Rappel);
+                bourse.Texte, bandeau.Texte, SigneDuRappel());
         }
 
         [Test]
@@ -1063,7 +1075,7 @@ namespace Larsen.Tests
             Rafraichir();
             Assert.That(carte.Visible, Is.True, "la carte ne se montre pas devant l'objet du seuil");
             Assert.That(mots.Mots, Is.Not.Empty, "aucun mot de porte ne se montre : l'état n'est pas le seuil");
-            Verifier("le seuil", new[] { carte.Affichage, panneau.Rappel, bandeau.Texte, vie.MotVie }.Concat(DeLaToile(mots.Toile)).ToArray());
+            Verifier("le seuil", new[] { carte.Affichage, SigneDuRappel(), bandeau.Texte, vie.MotVie }.Concat(DeLaToile(mots.Toile)).ToArray());
         }
 
         [Test]
@@ -1077,7 +1089,7 @@ namespace Larsen.Tests
             Image(atteint + PAS);
             Rafraichir();
             Assert.That(carte.DevantLEtal, Is.True, "la carte ne se montre pas devant un objet de l'étal : l'état n'est pas la halte");
-            Verifier("la halte", carte.Affichage, panneau.Rappel, bandeau.Texte, vie.MotVie, bourse.Texte);
+            Verifier("la halte", carte.Affichage, SigneDuRappel(), bandeau.Texte, vie.MotVie, bourse.Texte);
             Assert.That(bandeau.Phrase, Does.Contain(BandeauDeLArene.PHRASE_DE_LA_HALTE).IgnoreCase, "le bandeau ne dit pas la halte");
         }
 
@@ -1090,14 +1102,14 @@ namespace Larsen.Tests
             Image(atteint + PAS);
             Rafraichir();
             Assert.That(mots.Mots, Is.EqualTo(new[] { MotsDesPortes.MOT_DU_BOSS }), "la porte du boss ne dit pas « boss » : l'état n'est pas la halte du boss");
-            Verifier("la halte du boss", new[] { panneau.Rappel, bandeau.Texte, vie.MotVie }.Concat(DeLaToile(mots.Toile)).ToArray());
+            Verifier("la halte du boss", new[] { SigneDuRappel(), bandeau.Texte, vie.MotVie }.Concat(DeLaToile(mots.Toile)).ToArray());
 
             Franchir(0);
             Assert.That(boss.Engage, Is.True, "la porte du boss n'engage pas le boss");
             Image(atteint + PAS);
             Rafraichir();
             Assert.That(bandeau.Phrase, Does.Contain(BandeauDeLArene.PHRASE_DU_BOSS).IgnoreCase, "le bandeau ne dit pas le boss");
-            Verifier("le combat du boss", panneau.Rappel, bandeau.Texte, vie.MotVie, ultime.Mot, bourse.Texte);
+            Verifier("le combat du boss", SigneDuRappel(), bandeau.Texte, vie.MotVie, ultime.Mot, bourse.Texte);
         }
 
         [Test]
@@ -1139,14 +1151,16 @@ namespace Larsen.Tests
             Assert.That(pause.Ouvert, Is.True, "la pause ne s'ouvre pas");
             Assert.That(pause.PageOuverte, Is.False);
             Verifier("la pause", pause.Titre, pause.PhraseDuCombat, pause.Emplacements, pause.NomDeLaLigne(LigneDeLEcran.Tolerance), pause.PhraseDeLaLigne(LigneDeLEcran.Tolerance),
-                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.BattementAuSol), pause.NomDeLaLigne(LigneDeLEcran.Repertoire),
+                pause.NomDeLaLigne(LigneDeLEcran.RetardDuSon), pause.NomDeLaLigne(LigneDeLEcran.BattementAuSol), pause.NomDeLaLigne(LigneDeLEcran.ChiffresDesDegats), pause.NomDeLaLigne(LigneDeLEcran.Repertoire),
                 pause.NomDeLaLigne(LigneDeLEcran.Quitter), pause.Aide);
 
             pause.OuvrirLaPage();
             Rafraichir();
             Assert.That(pause.PageOuverte, Is.True, "la page des commandes ne s'ouvre pas");
             Assert.That(pause.TextesDeLaPage, Is.Not.Empty, "la page n'a aucun texte : la preuve ne prouve rien");
-            Verifier("la page des commandes", new[] { pause.TitreDeLaPage, pause.RetourDeLaPage }.Concat(pause.TextesDeLaPage).ToArray());
+            var signesDeLaPage = pause.IconesDeLaPage.Where(i => i.signe != null).Select(i => i.signe).ToArray();
+            Assert.That(signesDeLaPage, Is.Not.Empty, "la page n'a aucun signe de bouton : sa taille ne serait pas éprouvée");
+            Verifier("la page des commandes", new[] { pause.TitreDeLaPage, pause.RetourDeLaPage }.Concat(pause.TextesDeLaPage).Concat(signesDeLaPage).ToArray());
 
             // La page du répertoire, aux noms des objets connus : ceux des objets inconnus sont vides, donc non comptés.
             pause.FermerLaPage();

@@ -123,7 +123,7 @@ namespace Larsen.Tests
             Assert.That(pause.Ouvert, Is.True);
             Assert.That(pause.Ligne, Is.EqualTo(LigneDeLEcran.Repertoire));
             Assert.That(pause.TitreDuRepertoire.text, Is.EqualTo(TITRE));
-            Assert.That(pause.NomDeLaLigne(LigneDeLEcran.Repertoire).text, Does.Contain(TITRE), "la sixième ligne ne se nomme pas « " + TITRE + " »");
+            Assert.That(pause.NomDeLaLigne(LigneDeLEcran.Repertoire).text, Does.Contain(TITRE), "la septième ligne ne se nomme pas « " + TITRE + " »");
 
             var attendus = ObjetsRangesParEmplacement();
             Assert.That(attendus, Has.Count.EqualTo(EMPLACEMENTS * OBJETS_PAR_EMPLACEMENT), "le butin livré n'a plus quinze objets : le test ne prouve rien");

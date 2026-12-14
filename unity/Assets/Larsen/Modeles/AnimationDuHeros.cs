@@ -10,8 +10,9 @@ namespace Larsen
     // le compte des coups reçus ; elle rend les places à poser (un geste, l'instant de son animation, son poids) et la
     // couche du coup reçu. Elle ne lit ni les images ni l'horloge du système : le même état donne les mêmes places, quelle
     // que soit la cadence.
-    //   - Le calage. L'élan de l'attaque, de la spéciale et de l'ultime joue l'animation de son début au début du coup, en
-    //     la durée de l'élan ; le coup, du début à la fin du coup, en la durée du coup ; la récupération, le reste, en sa
+    //   - Le calage. L'élan de l'attaque, de la spéciale et de l'ultime joue l'animation de son départ (le « depuis » du
+    //     calage, ou son début) au début du coup, en la durée de l'élan, jamais à plus de `vitesseMaximaleDeLElan` fois sa
+    //     vitesse : un élan trop court part plus tard dans l'animation ; le coup, du début à la fin du coup, en la durée du coup ; la récupération, le reste, en sa
     //     durée. Les durées de l'attaque sont celles de l'attaque figée à sa pression : un genre joue `attaque` à ses
     //     durées. Le dash joue son animation en `dureeDuDash`. La parade lève sa garde au rythme de l'animation, bornée par
     //     la durée de la parade, joue la portion de garde jusqu'à la fin du blocage, puis la relâche en la durée de sa
@@ -216,13 +217,15 @@ namespace Larsen
                     float cycle = calage.gestes.TryGetValue(COURSE, out var c) ? c.cycle : 0;
                     return cycle > 0 ? EnBoucle(distanceDeLaCourse / cycle * Duree(COURSE), Duree(COURSE)) : 0;
                 case CHUTE: return Math.Min(depuisLaChute, Duree(CHUTE));
-                default: return InstantDansLEtat(automate.Etat, automate.TempsDansLEtat, automate.AttaqueEnCours, heros, calage, durees);
+                default: return InstantDansLEtat(automate.Etat, automate.TempsDansLEtat, automate.AttaqueEnCours, heros, calage, durees, modeles.vitesseMaximaleDeLElan);
             }
         }
 
         // L'instant de l'animation que joue l'état `etat` après `temps` secondes de jeu dedans, d'après le calage ; 0 pour
-        // Libre. `attaque` est l'attaque figée à sa pression.
-        public static double InstantDansLEtat(EtatDuHeros etat, float temps, AttaqueDuHeros attaque, ReglagesDuHeros r, CalageDesGestes.Calage calage, IReadOnlyDictionary<string, float> durees)
+        // Libre. `attaque` est l'attaque figée à sa pression. L'élan joue de son départ (`DepartDeLElan`) jusqu'au début du
+        // coup, jamais à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation.
+        public static double InstantDansLEtat(EtatDuHeros etat, float temps, AttaqueDuHeros attaque, ReglagesDuHeros r, CalageDesGestes.Calage calage,
+            IReadOnlyDictionary<string, float> durees, float vitesseMaximaleDeLElan)
         {
             string g = GesteDeLEtat(etat);
             if (g == null) return 0;
@@ -230,15 +233,16 @@ namespace Larsen
             calage.gestes.TryGetValue(g, out var cale);
             double debut = cale != null && cale.repere != null ? cale.debut : 0;
             double fin = cale != null && cale.repere != null ? cale.fin : duree;
+            double depuis = cale != null && cale.repere != null ? cale.DepartDeLElan : 0;
             switch (etat)
             {
-                case EtatDuHeros.Elan: return Part(temps, attaque.elan) * debut;
+                case EtatDuHeros.Elan: return JouerLElan(temps, attaque.elan, depuis, debut, vitesseMaximaleDeLElan);
                 case EtatDuHeros.Coup: return debut + Part(temps, attaque.coup) * (fin - debut);
                 case EtatDuHeros.Recuperation: return fin + Part(temps, attaque.recuperation) * (duree - fin);
-                case EtatDuHeros.ElanDeLaSpeciale: return Part(temps, r.dureeDeLElanDeLaSpeciale) * debut;
+                case EtatDuHeros.ElanDeLaSpeciale: return JouerLElan(temps, r.dureeDeLElanDeLaSpeciale, depuis, debut, vitesseMaximaleDeLElan);
                 case EtatDuHeros.CoupDeLaSpeciale: return debut + Part(temps, r.dureeDuCoupDeLaSpeciale) * (fin - debut);
                 case EtatDuHeros.RecuperationDeLaSpeciale: return fin + Part(temps, r.dureeDeLaRecuperationDeLaSpeciale) * (duree - fin);
-                case EtatDuHeros.ElanDeLUltime: return Part(temps, r.dureeDeLElanDeLUltime) * debut;
+                case EtatDuHeros.ElanDeLUltime: return JouerLElan(temps, r.dureeDeLElanDeLUltime, depuis, debut, vitesseMaximaleDeLElan);
                 case EtatDuHeros.CoupDeLUltime: return debut + Part(temps, r.dureeDuCoupDeLUltime) * (fin - debut);
                 case EtatDuHeros.RecuperationDeLUltime: return fin + Part(temps, r.dureeDeLaRecuperationDeLUltime) * (duree - fin);
                 case EtatDuHeros.Dash: return Part(temps, r.dureeDuDash) * duree;
@@ -252,6 +256,22 @@ namespace Larsen
                 case EtatDuHeros.RecuperationDeLaParade: return fin + Part(temps, r.dureeDeLaRecuperationDeLaParade) * (duree - fin);
                 default: return 0;
             }
+        }
+
+        // L'instant où commence l'élan de `elan` secondes de jeu qui finit au début du coup `debut` : son départ `depuis`, ou
+        // plus tard si l'élan devait aller à plus de `vitesseMaximale` fois la vitesse de l'animation ; entre 0 et `debut`.
+        public static double DepartJoue(double elan, double depuis, double debut, double vitesseMaximale)
+        {
+            double depart = Math.Max(0, depuis);
+            if (vitesseMaximale > 0) depart = Math.Max(depart, debut - vitesseMaximale * Math.Max(0, elan));
+            return Math.Min(depart, debut);
+        }
+
+        // L'instant de l'animation après `temps` secondes d'un élan de `elan` secondes, de son départ joué au début du coup.
+        static double JouerLElan(double temps, double elan, double depuis, double debut, double vitesseMaximale)
+        {
+            double depart = DepartJoue(elan, depuis, debut, vitesseMaximale);
+            return depart + Part(temps, elan) * (debut - depart);
         }
 
         // La part écoulée de `duree` après `temps` secondes, de 0 à 1 ; 1 pour une durée nulle.

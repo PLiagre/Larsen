@@ -25,7 +25,7 @@ namespace Larsen.Captures
     //     sur la photo, le héros à sa place de départ, la caméra du jeu.
     //   - « c-combat » : le héros entre dans le cercle, la run part, la première salle est en combat, et l'horloge est menée
     //     jusqu'à ce qu'un ennemi de la salle, posé face au héros, soit à mi-annonce de son coup : son corps entier est cadré
-    //     de trois quarts, sans que le coup frappe, et le panneau des commandes n'est plus que son rappel replié.
+    //     de trois quarts, sans que le coup frappe, et le panneau des commandes n'est plus que sa rangée repliée d'icônes.
     //   - « d-seuil » : la salle est nettoyée, l'objet attend sur le seuil, au moins rare, et le héros se tient à côté de lui,
     //     à portée : la carte du butin se montre, dit l'objet et ce qu'il remplace (rien), sans cacher la forme ; le bandeau dit
     //     « Salle 1 sur 12 · nettoyée ».
@@ -207,7 +207,7 @@ namespace Larsen.Captures
             if (ennemi.Zone == null || !ennemi.Zone.Visible) throw new InvalidOperationException("la zone du coup de l'ennemi « " + reglages.type + " » ne se voit pas");
             ScenarioCorps.VerifierQueLeCorpsSeVoit(camera, "l'ennemi « " + reglages.type + " »", ScenarioCorps.EnveloppeDeLEnnemi(gestes));
             if (s.salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("la salle ne combat plus : " + s.salle.Etat);
-            if (panneau.Visible || !panneau.RappelVisible) throw new InvalidOperationException("le panneau des commandes n'est pas replié sur son rappel pendant le combat");
+            if (panneau.Visible || !panneau.RappelVisible) throw new InvalidOperationException("le panneau des commandes n'est pas replié en sa rangée d'icônes pendant le combat");
         }
 
         [ScenarioDeCapture("tranche", "d-seuil")]

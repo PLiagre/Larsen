@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -18,7 +19,12 @@ namespace Larsen
     //     veilleuse de la halte (`VEILLEUSE`) : son seul geste, `repos`, qui boucle, sans cycle ni repère ; son jeu est
     //     exclusif : son dossier ne porte aucun autre geste.
     //     Aucun autre geste n'a de repère ; un repère tient dans son animation, et une fin vient après son début.
-    // Lire et juger sont des fonctions pures d'un texte et des durées des animations : aucune ne lit de fichier.
+    //   - Un coup dit par son début et sa fin peut dire d'où part son élan, « depuis <instant> » : l'élan joue l'animation
+    //     de cet instant jusqu'au début du coup, au lieu de son début. Il tombe entre 0 et le début du coup ; aucun autre
+    //     geste n'en a. `FautesDeLElan` juge l'élan que ce départ demande aux durées des réglages du héros : il n'est
+    //     jamais joué à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation.
+    // Lire et juger sont des fonctions pures d'un texte, des durées des animations et des réglages : aucune ne lit de
+    // fichier.
     public static class CalageDesGestes
     {
         public const string FICHIER_DE_CALAGE = "calage.txt";
@@ -40,12 +46,16 @@ namespace Larsen
         public static readonly string[] GESTES_DE_LA_VEILLEUSE = { REPOS };
         public const string COUP = "coup";
         public const string GARDE = "garde";
+        public const string DEPUIS = "depuis";
         // L'écart toléré entre un repère et le bout de son animation, en secondes.
         const float TOLERANCE_DU_REPERE_S = 1e-3f;
+        // La part tolérée au-dessus de la vitesse maximale de l'élan : l'arrondi des flottants, pas un réglage.
+        const float TOLERANCE_DE_LA_VITESSE = 1e-4f;
         static readonly Regex LIGNE = new Regex(@"^\s*([^:#]+?)\s*:\s*(.*?)\s*$");
         static readonly Regex PARTIE_CYCLE = new Regex(@"^cycle\s+(\S+)\s*m$");
         static readonly Regex PARTIE_REPERE = new Regex(@"^(coup|garde)\s+(\S+)\s+(\S+)$");
         static readonly Regex PARTIE_INSTANT = new Regex(@"^(coup)\s+(\S+)$");
+        static readonly Regex PARTIE_DEPUIS = new Regex(@"^depuis\s+(\S+)$");
 
         // Ce qu'un calage doit dire des gestes d'un personnage : lesquels, ceux qui bouclent, celui qui a ses mètres par
         // cycle, ceux dont le coup a un début et une fin, celui qui a une garde, ceux dont le coup est un seul instant.
@@ -111,6 +121,12 @@ namespace Larsen
             public float fin = -1;
             // Le repère est un seul instant (`debut`), sans fin.
             public bool instant;
+            // L'instant d'où part l'élan, quand le calage le dit (`depart`) ; sinon l'élan part du début de l'animation.
+            public bool depart;
+            public float depuis = -1;
+
+            // L'instant d'où l'élan part : `depuis` s'il est dit, 0 sinon.
+            public float DepartDeLElan => depart ? depuis : 0;
         }
 
         // Un calage lu : ses gestes, et les fautes de forme de son texte.
@@ -149,6 +165,7 @@ namespace Larsen
                     var cycle = PARTIE_CYCLE.Match(partie);
                     var repere = PARTIE_REPERE.Match(partie);
                     var instant = PARTIE_INSTANT.Match(partie);
+                    var depuis = PARTIE_DEPUIS.Match(partie);
                     if (cycle.Success && Nombre(cycle.Groups[1].Value, out float metres))
                         geste.cycle = metres;
                     else if (repere.Success && geste.repere == null && Nombre(repere.Groups[2].Value, out float debut) && Nombre(repere.Groups[3].Value, out float fin))
@@ -162,6 +179,11 @@ namespace Larsen
                         geste.repere = instant.Groups[1].Value;
                         geste.debut = a;
                         geste.instant = true;
+                    }
+                    else if (depuis.Success && !geste.depart && Nombre(depuis.Groups[1].Value, out float d))
+                    {
+                        geste.depart = true;
+                        geste.depuis = d;
                     }
                     else
                         calage.fautes.Add("le calage de « " + geste.geste + " » a une partie illisible : « " + partie + " »");
@@ -198,6 +220,8 @@ namespace Larsen
                     fautes.Add("« " + nom + " » " + (doitBoucler ? "doit boucler" : "ne boucle pas") + ", le calage dit « " + (geste.boucle ? "boucle" : "une fois") + " »");
                 if (nom == jeu.aCycle && !(geste.cycle > 0))
                     fautes.Add("le calage ne dit pas les mètres que « " + nom + " » parcourt en un cycle");
+                if (geste.depart && !jeu.aCoup.Contains(nom))
+                    fautes.Add("« " + nom + " » n'a pas d'élan à caler, le calage lui donne « " + DEPUIS + " »");
                 bool aInstant = jeu.aInstant.Contains(nom);
                 string attendu = jeu.aCoup.Contains(nom) || aInstant ? COUP : nom == jeu.aGarde ? GARDE : null;
                 if (geste.repere != attendu)
@@ -229,8 +253,68 @@ namespace Larsen
                     fautes.Add(quoiEntier + " : la fin ne vient pas après le début");
                 if (borne && (geste.debut < -TOLERANCE_DU_REPERE_S || geste.fin > duree + TOLERANCE_DU_REPERE_S))
                     fautes.Add(quoiEntier + " sort de son animation (0 à " + Secondes(duree) + ")");
+                if (geste.depart && attendu == COUP && !(geste.depuis >= -TOLERANCE_DU_REPERE_S && geste.depuis < geste.debut))
+                    fautes.Add("l'élan de « " + nom + " » part de " + Secondes(geste.depuis) + " : il faut entre 0 et le début de son coup (" + Secondes(geste.debut) + ")");
             }
             return fautes;
         }
+
+        // Un élan que le jeu joue : le geste qui le joue, le coup qu'il arme (nommé dans les fautes) et sa durée en secondes
+        // de jeu.
+        public struct Elan
+        {
+            public string geste;
+            public string coup;
+            public float duree;
+        }
+
+        // Les élans que jouent les gestes à coup d'un héros réglé par `r` : `attaque` arme chaque coup de la suite et le coup
+        // de dash, `speciale` la spéciale, `ultime` l'ultime.
+        public static List<Elan> ElansDuHeros(ReglagesDuHeros r)
+        {
+            var elans = new List<Elan>();
+            if (r == null) return elans;
+            for (int i = 0; i < AttaqueDuHeros.CoupsDeLaSuite(r); i++)
+                elans.Add(new Elan { geste = "attaque", coup = "le coup " + (i + 1) + " de la suite", duree = AttaqueDuHeros.DeLaSuite(r, i).elan });
+            elans.Add(new Elan { geste = "attaque", coup = "le coup de dash", duree = AttaqueDuHeros.DuDash(r).elan });
+            elans.Add(new Elan { geste = "speciale", coup = "la spéciale", duree = r.dureeDeLElanDeLaSpeciale });
+            elans.Add(new Elan { geste = "ultime", coup = "l'ultime", duree = r.dureeDeLElanDeLUltime });
+            return elans;
+        }
+
+        // La vitesse à laquelle l'élan de `duree` secondes de jeu joue l'animation de `depart` jusqu'à `debut`, en fois sa
+        // vitesse ; l'infini pour un élan nul qui a de l'animation à jouer.
+        public static float VitesseDeLElan(float depart, float debut, float duree)
+        {
+            float aJouer = Math.Max(0, debut - depart);
+            if (duree > 0) return aJouer / duree;
+            return aJouer > 0 ? float.PositiveInfinity : 0;
+        }
+
+        // Ce que l'élan de chaque coup d'un héros a de faux, avec le calage `calage` et les durées de `r` : joué de son départ
+        // (`depuis`, ou le début de l'animation) jusqu'au début du coup, il ne va jamais à plus de `vitesseMaximale` fois la
+        // vitesse de l'animation. Une faute par coup trop rapide, qui nomme le geste et le coup. Un calage absent, des
+        // réglages absents ou un calage qui ne dit le coup d'aucun geste sont des fautes : rien n'y serait jugé.
+        public static List<string> FautesDeLElan(Calage calage, ReglagesDuHeros r, float vitesseMaximale)
+        {
+            if (calage == null) return new List<string> { "aucun calage : l'élan des coups ne se juge pas" };
+            if (r == null) return new List<string> { "aucun réglage du héros : l'élan des coups ne se juge pas" };
+            var fautes = new List<string>();
+            int juges = 0;
+            foreach (var elan in ElansDuHeros(r))
+            {
+                if (!calage.gestes.TryGetValue(elan.geste, out var cale) || cale.repere != COUP || cale.instant) continue;
+                juges++;
+                float vitesse = VitesseDeLElan(cale.DepartDeLElan, cale.debut, elan.duree);
+                if (vitesse > vitesseMaximale * (1 + TOLERANCE_DE_LA_VITESSE))
+                    fautes.Add("« " + elan.geste + " », " + elan.coup + " : l'élan joue l'animation de " + Secondes(cale.DepartDeLElan) + " à " + Secondes(cale.debut)
+                        + " en " + Secondes(elan.duree) + ", à " + Fois(vitesse) + " sa vitesse, au-delà de " + Fois(vitesseMaximale)
+                        + " : un « " + DEPUIS + " » plus tard le ramène sous le plafond");
+            }
+            if (juges == 0) fautes.Add("le calage ne dit le coup d'aucun geste : l'élan des coups ne se juge pas");
+            return fautes;
+        }
+
+        static string Fois(float x) => float.IsInfinity(x) ? "une infinité de fois" : x.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + " fois";
     }
 }

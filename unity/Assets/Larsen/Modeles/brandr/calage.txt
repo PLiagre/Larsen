@@ -1,0 +1,15 @@
+# Le calage des gestes : une ligne « geste : valeur » par geste ; « # » ouvre un commentaire.
+# « boucle » ou « une fois » ; puis, séparés par « ; », « cycle <m> m » (les mètres parcourus en un cycle),
+# « coup <début> <fin> », « coup <instant> » ou « garde <levée> <relâchée> », en secondes de l'animation.
+# Mesuré sur les animations du dossier (MesureDuCalage) : leurs fichiers ne disent pas leurs repères.
+repos : boucle
+course : boucle ; cycle 3,559 m
+# Le début du coup de l'attaque et de la spéciale est l'instant où la lame tenue entre dans la part de disque du coup,
+# dans la fenêtre mesurée sur la main ; chaque « depuis » part d'une pose d'armé, l'élan sous sa vitesse maximale.
+attaque : une fois ; coup 0,6 0,667 ; depuis 0,51
+speciale : une fois ; coup 1,183 1,3 ; depuis 0,967
+ultime : une fois ; coup 0,733 1,083 ; depuis 0,4
+dash : une fois
+parade : une fois ; garde 0,35 0,683
+coup-recu : une fois
+chute : une fois

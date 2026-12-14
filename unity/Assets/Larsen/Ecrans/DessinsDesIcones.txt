@@ -1,0 +1,149 @@
+# Les dessins des icônes du panneau des commandes : les boutons de la manette, la touche du clavier, la souris, les
+# formes d'une manette PlayStation et les pictogrammes des coups. `DessinDesIcones` les lit et les trace en textures.
+#
+# Chaque dessin commence par « dessin <nom> » ; chaque ligne qui suit pose une forme, en coordonnées de 0 à 1 dans le
+# carré de l'icône (x vers la droite, y vers le haut), dans l'ordre où elles se peignent. Une forme précédée de « - »
+# creuse ce qui est peint avant elle. Une étiquette « @nom » en fin de ligne nomme la forme : l'étiquette allumée prend
+# la couleur du bouton pressé, et le signe (une lettre, une forme, le nom d'une touche) se pose sur l'étiquette allumée,
+# ou sur « @signe ».
+#   disque x y rayon
+#   anneau x y rayon épaisseur
+#   trait x1 y1 x2 y2 épaisseur
+#   pave x y largeur hauteur arrondi        x, y : le coin bas gauche
+#   forme x1 y1 x2 y2 x3 y3 …               un polygone, ses sommets dans l'ordre
+
+# ---------------------------------------------------------------- les boutons
+
+# Les quatre boutons de la face, en losange.
+dessin losange
+disque 0.5 0.8 0.18 @nord
+disque 0.8 0.5 0.18 @est
+disque 0.5 0.2 0.18 @sud
+disque 0.2 0.5 0.18 @ouest
+
+# Un bouton de tranche, au-dessus du corps de la manette.
+dessin tranche
+pave 0.2 0.08 0.6 0.3 0.12
+pave 0.06 0.48 0.88 0.36 0.16 @presse
+
+# Une gâchette.
+dessin gachette
+forme 0.22 0.12 0.78 0.12 0.78 0.62 0.62 0.9 0.38 0.9 0.22 0.62 @presse
+
+# Un stick : sa couronne et son chapeau.
+dessin stick
+anneau 0.5 0.5 0.4 0.08
+disque 0.5 0.5 0.26 @presse
+
+# Start, Select : un bouton allongé.
+dessin menu
+pave 0.08 0.28 0.84 0.44 0.2 @presse
+
+# Une touche du clavier ; son nom se pose sur sa face.
+dessin touche
+pave 0.06 0.06 0.88 0.88 0.16 @signe
+
+# La souris : son corps et ses trois boutons.
+dessin souris
+pave 0.2 0.04 0.6 0.66 0.26
+pave 0.2 0.56 0.285 0.4 0.2 @gauche
+pave 0.515 0.56 0.285 0.4 0.2 @droite
+pave 0.465 0.66 0.07 0.2 0.035 @milieu
+
+# ---------------------------------------------------------------- les formes d'une manette PlayStation
+
+dessin forme-triangle
+forme 0.5 0.88 0.1 0.18 0.9 0.18
+- forme 0.5 0.62 0.32 0.32 0.68 0.32
+
+dessin forme-rond
+anneau 0.5 0.5 0.3 0.13
+
+dessin forme-carre
+pave 0.16 0.16 0.68 0.68 0.04
+- pave 0.32 0.32 0.36 0.36 0.02
+
+dessin forme-croix
+trait 0.2 0.2 0.8 0.8 0.14
+trait 0.2 0.8 0.8 0.2 0.14
+
+# ---------------------------------------------------------------- les pictogrammes
+
+# Ce qu'un bouton donne : une pointe, entre les boutons et les coups.
+dessin puis
+forme 0.32 0.24 0.74 0.5 0.32 0.76
+
+# Le premier coup de la suite : une entaille de droite à gauche.
+dessin coup-1
+forme 0.2 0.76 0.3 0.82 0.8 0.3 0.7 0.22
+disque 0.75 0.26 0.07
+
+# Le deuxième : l'entaille du retour, de gauche à droite.
+dessin coup-2
+forme 0.8 0.76 0.7 0.82 0.2 0.3 0.3 0.22
+disque 0.25 0.26 0.07
+
+# Le troisième, plus lourd : une large entaille qui traverse l'icône, et son éclat au bout.
+dessin coup-3
+forme 0.04 0.84 0.16 0.96 0.96 0.16 0.84 0.04
+trait 0.82 0.5 0.96 0.5 0.08
+trait 0.5 0.18 0.5 0.04 0.08
+trait 0.66 0.3 0.78 0.36 0.06
+trait 0.3 0.66 0.36 0.78 0.06
+
+# Le coup de dash : la course, puis l'entaille.
+dessin coup-de-dash
+trait 0.04 0.66 0.34 0.66 0.07
+trait 0.1 0.5 0.34 0.5 0.07
+trait 0.04 0.34 0.34 0.34 0.07
+forme 0.48 0.86 0.58 0.92 0.94 0.2 0.84 0.12
+
+# La parade : un bouclier qui tient.
+dessin parade
+forme 0.5 0.94 0.88 0.8 0.82 0.4 0.5 0.06 0.18 0.4 0.12 0.8
+- forme 0.5 0.8 0.74 0.71 0.69 0.44 0.5 0.22 0.31 0.44 0.26 0.71
+trait 0.5 0.7 0.5 0.32 0.09
+
+# La spéciale : un large arc devant le héros.
+dessin speciale
+forme 0.5 0.2 0.04 0.6 0.16 0.8 0.5 0.92 0.84 0.8 0.96 0.6
+- forme 0.5 0.38 0.2 0.6 0.3 0.7 0.5 0.76 0.7 0.7 0.8 0.6
+disque 0.5 0.18 0.08
+
+# L'ultime : une onde tout autour, et ses rayons.
+dessin ultime
+anneau 0.5 0.5 0.2 0.08
+disque 0.5 0.5 0.08
+trait 0.8 0.5 0.96 0.5 0.07
+trait 0.712 0.712 0.825 0.825 0.07
+trait 0.5 0.8 0.5 0.96 0.07
+trait 0.288 0.712 0.175 0.825 0.07
+trait 0.2 0.5 0.04 0.5 0.07
+trait 0.288 0.288 0.175 0.175 0.07
+trait 0.5 0.2 0.5 0.04 0.07
+trait 0.712 0.288 0.825 0.175 0.07
+
+# Marcher : quatre directions.
+dessin marcher
+trait 0.5 0.2 0.5 0.8 0.08
+trait 0.2 0.5 0.8 0.5 0.08
+forme 0.5 0.96 0.36 0.76 0.64 0.76
+forme 0.5 0.04 0.64 0.24 0.36 0.24
+forme 0.04 0.5 0.24 0.36 0.24 0.64
+forme 0.96 0.5 0.76 0.64 0.76 0.36
+
+# Dasher : un double chevron.
+dessin dasher
+forme 0.08 0.84 0.28 0.84 0.58 0.5 0.28 0.16 0.08 0.16 0.38 0.5
+forme 0.42 0.84 0.62 0.84 0.92 0.5 0.62 0.16 0.42 0.16 0.72 0.5
+
+# Équiper : prendre ce qui est au sol.
+dessin equiper
+pave 0.12 0.06 0.76 0.36 0.06
+trait 0.5 0.3 0.5 0.7 0.1
+forme 0.5 0.96 0.26 0.66 0.74 0.66
+
+# La pause : deux barres.
+dessin pause
+pave 0.22 0.14 0.2 0.72 0.05
+pave 0.58 0.14 0.2 0.72 0.05

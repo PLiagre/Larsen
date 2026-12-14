@@ -1,0 +1,24 @@
+{
+  "triangles": 3600,
+  "sommets": 1782,
+  "maillages": 1,
+  "dimensions_m": [
+    1.0432,
+    1.0451,
+    0.3
+  ],
+  "pivot_z_min_m": 0.0,
+  "uv_present": true,
+  "materiaux": [
+    {
+      "nom": "Material_0",
+      "couleur_rgb": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    }
+  ],
+  "os": 0,
+  "animations": []
+}

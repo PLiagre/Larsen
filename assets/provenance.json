@@ -17,6 +17,28 @@
       "prompt": "Talisman rare de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine), hauteur 0,60 m, emprise ~0,55 × 0,55 × 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y, aux formes franches et stylisées, compact et plus sobre que le talisman légendaire, immédiatement lisible au sol ou sur l'étal en vue de trois quarts. Socle-présentoir octogonal à gradins en fer forgé bleu-anthracite, boulonné de huit têtes hexagonales en acier froid, renforcé de quatre contreforts diagonaux et rehaussé d'une couronne supérieure en acier patiné, surmonté d'un berceau forgé incliné à 38° présentant le médaillon vers la caméra. Épais médaillon hexagonal chanfreiné en fer forgé sombre, serti d'une lunette intérieure en acier froid, d'une couronne de six runes géométriques nordiques inventées en relief et de cinq crampons d'angle en acier froid, coiffé d'une chape à axe d'acier givré clair et d'un anneau de suspension forgé facetté que traverse une courte lanière sombre repliée en arc sur le socle à embouts d'acier. Au cœur de la chambre hexagonale creusée : un cristal runique facetté bleu glacier rare (RGB 0,30 / 0,62 / 1,00) à émission froide maîtrisée, serti par deux griffes d'acier givré clair, entouré d'une couronne de dix rayons forgés en acier froid et accompagné aux trois angles de trois pierres triangulaires bleu glacier serties dans des logements d'acier givré clair. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen ; palette froide de champ de tertres (fer forgé bleu-anthracite, acier froid patiné, acier givré clair, cuir sombre ardoise et cristal bleu glacier rare, toutes teintes entre 200° et 230°), strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif."
     },
     {
+      "id": "archer-de-tertre",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@repos.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@marche.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@projection.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@chute.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Very tall, gaunt, lanky undead Nordic archer, slim narrow silhouette, full body standing upright facing forward in a neutral A-pose, arms held wide away from torso, empty open hands, legs straight and clearly separated. Pointed dark wool hood framing a pale frosted corpse face. Fitted long split slate-blue wool tunic under a supple strapped charcoal leather chest guard with dull iron buckles, reinforced archery bracer on left forearm, back quiver of weathered wood and leather filled with grey-white fletched arrows, frosted leggings and tall boots. No bow, no weapon, no cape."
+    },
+    {
       "id": "arme-hache-du-grand-ampli",
       "categorie": "3d",
       "fichiers": [
@@ -60,6 +82,30 @@
       "ia_generative": false,
       "date": "2026-12-06",
       "prompt": "Masse de guerre nordique commune de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine ; hauteur 0,75 m, pivot au sol centré sur Z = 0, face avant orientée -Y) aux formes franches, courtes et trapues immédiatement lisibles en vue de trois quarts. Arme de mêlée rustique et brutale assemblée de fers de récupération forgés (lames brisées, fers et clous reforgés) : tête octogonale lourde bâtie autour d'un noyau et d'une calotte sommitale de fer forgé martelé, blindée de plaques de fer forgé biseautées et rivetées complétées de rustines de fer oxydé, hérissée au centre des faces, en couronne haute et au sommet de pointes forgées pyramidales et de gros clous forgés à tête carrée martelée, le tout cerclé de deux lourdes frettes de fer forgé rivetées à agrafes de recouvrement et maintenu par quatre attelles forgées. Manche court octogonal en bois charbonné renforcé de frettes de fer rivetées, gainé de lanières de cuir anthracite enroulées en biais jusqu'à un lourd pommeau octogonal forgé, présenté redressé sur une petite base d'appui octogonale stable en fer forgé posée à plat sur Z = 0. Palette froide de champ de tertres (fer forgé froid patiné, fer noirci, patine d'oxyde très sombre et désaturée, bois charbonné, cuir anthracite froid et arêtes en acier gris-bleu givré cohérentes avec la rareté commune), sans aucune émission lumineuse et strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen."
+    },
+    {
+      "id": "brandr",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/brandr/brandr.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@repos.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@course.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@attaque.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@speciale.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@ultime.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@dash.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@parade.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@chute.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Nordic warrior in T-pose, arms stretched horizontally to the sides, clenched right fist gripping a huge broadsword, wide thick blade pointing straight up vertically, perpendicular to his arm, fully visible from the front, far from head and body, one solid piece with his fist; open empty left hand. Bareheaded broad-shouldered warrior, short beard, wearing a blue tunic, chunky leather vest with steel plates, thick snow-white fur shoulder mantle, belt with bold gold buckle, bracers and boots. Clenched right fist holds the bold golden crossguard and pommel, wide blade straight up."
     },
     {
       "id": "brandr-essai",
@@ -191,6 +237,21 @@
       "prompt": "Modèle 3D procédural Blender 5.2 LTS (0 €, sans IA générative) de l'ennemi tireur de Larsen : vigie cyber-nordique élancée et longiligne (hauteur 2,60 m, emprise au sol étroite ~0,68 m de large pour rayonDuCorps = 0,30 m) immédiatement lisible à longue portée (9 m) en vue isométrique trois quarts. Torse-fût étroit et haut en acier ardoise sombre et fer bleu-nuit dans l'esprit d'Ennemi.mat, jambes blindées et basques segmentées, collerette haute, épaulières à écailles et manteau court de tôles rivetées en rouille terne très désaturée façon Repere.mat (saturation < 0,30, strictement hors de la famille du danger), ampli-émetteur de guerre dorsal à tubes cryogéniques froids et antennes en diapason, tête sphérique façon casque-optique scandinave à cimier et lentille froide cyan-glacier, et long canon électro-runique droit pointé vers l'avant (~1,55 m) à rails d'acier clair, quatre bobines condensatrices froides cyan-glacier et bouche en diapason. Identité 100 % originale, sans aucune teinte rouge ou orangé vif."
     },
     {
+      "id": "feu-funeraire-tertre",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre/feu-funeraire-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre/feu-funeraire-tertre.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Low wide circular dark-fantasy Nordic funerary stone fire hearth, broad flat ring silhouette over three times wider than tall. Thick ring of heavy angular rough-hewn basalt and chiseled stone blocks seated on a flat frosted stone collar dusted with snow. Strapped around the outside with chunky blackened forged-iron bands, heavy riveted clasps and iron brackets. Recessed circular basin packed with a low compact bed of chunky charred wood logs and hot red-orange ember coals level with the stone rim. No flames, no smoke, no legs, no pedestal. Solid flat grounded circular base."
+    },
+    {
       "id": "heros-guerrier",
       "categorie": "3d",
       "fichiers": [
@@ -219,6 +280,21 @@
       "ia_generative": true,
       "date": "2026-12-12",
       "prompt": "Compact upright dark-fantasy Nordic wooden training post dummy, inanimate static prop on a narrow vertical column silhouette. Heavy flat octagonal frosted stone and forged iron base holding a thick weathered timber post banded with iron hoops. Chunky cylindrical padded torso of dark leather and taut hide strapped with coarse rope and dented iron plates. Very short stubby timber crossbar bearing a small iron-rimmed round wooden shield tucked tight on one side. Empty battered hornless geometric Nordic steel helmet dusted with frost atop the post. Front-facing, solid, grounded."
+    },
+    {
+      "id": "muret-tertre",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/muret-tertre/muret-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/muret-tertre/muret-tertre.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Low wide horizontal dark-fantasy Nordic funerary dry-stone wall section, long low rectangular silhouette seen front-on, length over three times its height and four times its thickness. Heavy angular rough-hewn basalt and slate blocks dry-stacked in two to three sturdy courses with bold chiseled planes and deep joints. Straight vertical flat-cut left and right ends aligning flush end-to-end. Gently uneven low crest with no spikes or posts, equally solid front and back. Compact snowdrifts and frost along top and foot. Bare frozen stone, no moss, solid, flat grounded base."
     },
     {
       "id": "objet-broigne-a-fusibles",
@@ -311,26 +387,63 @@
       "prompt": "Tall slender upright dark-fantasy Nordic funerary standing stone monolith on a narrow vertical column silhouette, height over three times its width. Anchored in a tight narrow base of compact angular cairn stones and packed snow. Faceted fractured basalt and cold granite shaft with bold chiseled planes and rough chipped edges, rising to a split jagged peak capped with thick snow. Bound tightly by two heavy riveted dark forged-iron bands circling the stone. Front face deeply carved with a few bold original geometric recessed runes. Front-facing, solid, flat grounded base."
     },
     {
-      "id": "pillard",
+      "id": "porte-bouclier",
       "categorie": "animation",
       "fichiers": [
-        "unity/Assets/Larsen/Modeles/pillard/pillard.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@repos.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@marche.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@annonce.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@coup-recu.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@projection.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@chute.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@etourdi.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/provenance.txt"
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@repos.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@marche.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@projection.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@chute.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/provenance.txt"
       ],
       "outil": "meshy",
       "forfait": "pro",
       "licence": "commercial-meshy-pro",
       "usage_commercial_ok": true,
       "ia_generative": true,
-      "date": "2026-12-13",
-      "prompt": "Short sword bound to a gaunt undead Nordic warrior: a short broad notched iron sword lashed tightly to his right fist and forearm with leather cords, the thick wide blade extending 60 cm beyond his knuckles, pointing down and forward, clear of the leg; left hand empty, no shield. Full-body standing emaciated warrior, narrow shoulders, wiry limbs, sunken dead face under a dented hornless iron helm, frosted shoulder fur, battered iron chest plates, dark leather straps, ragged wool tunic ending at mid-thigh, worn leather boots."
+      "date": "2026-12-14",
+      "prompt": "Stocky undead Norse shield-bearer, full body, standing upright facing forward in a T-pose, arms spread wide, legs apart. His closed left fist holds up a large round wooden shield with riveted iron rim and iron boss, shield face turned forward beside his left forearm. His closed right fist grips a short heavy bearded war axe, axe head pointing up, well away from his torso and leg. Very broad shoulders, iron pauldrons, fur collar, dark iron cuirass, hornless nasal helmet, pale corpse face, short tunic, heavy iron-shod boots. No cape."
+    },
+    {
+      "id": "porte-tertre",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/porte-tertre/porte-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/porte-tertre/porte-tertre.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Long low dark-fantasy Nordic funerary stone wall section with a gate in its middle third, rectangular silhouette seen front-on, length three times its height and six times its thickness. One continuous snow-capped stone crest and lintel spans end to end, no arch. Each outer third is a wide straight wall of rough-hewn basalt and slate blocks, as long as the gate, with flat vertical ends. Middle third holds closed double doors of vertical timber planks on a low threshold, braced with forged-iron strap hinges, bolts and central locking bar. Equally solid front and back, flat grounded base."
+    },
+    {
+      "id": "roi-de-tertre",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@repos.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@marche.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@projection.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@chute.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Towering massive undead Nordic barrow king, broad imposing silhouette, full body standing upright facing forward in a neutral A-pose, arms held wide away from torso, empty open hands, legs straight and clearly separated. Broken iron funerary crown welded atop a hornless Nordic war helm framing a gaunt pale frosted corpse face. Layered angular forged-iron pauldrons, thick frosted fur shoulder collar, riveted iron plate cuirass strapped with charcoal leather, armored forearms, short split slate-blue tabard above the knees, heavy iron-shod boots. No weapon, no shield, no cape."
     },
     {
       "id": "sfx-coup-recu",
@@ -569,6 +682,21 @@
       "ia_generative": false,
       "date": "2026-12-11",
       "prompt": "Banque de 4 variations de SFX de déclenchement de l'ultime circulaire de Brandr (« lame » et « tison », rayon 6 m) dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, épique et sincère, sans futur ni aucune machine), remplaçant l'ancien asset sfx-ultime sur le slot sfx:ultime. Timbre puissant, grave, organique et contenu — strictement sans claquement d'ampli à lampes, sans basse darksynth et sans aucune onde dent de scie (saw) ni carrée (square) — assemblant cinq couches purement organiques : grande frappe tendue de tambour de guerre nordique à l'appui (sinusoïde 135 -> 54 Hz, attaque 1,5 ms, déclin 170 ms, gain 0,76), souffle profond de cor de guerre en corne et bois à la quinte ancré sur la note de l'ultime (sinusoïde 110 -> 68 Hz, attaque souple 15 ms, déclin 435 ms, gain 0,66 ; triangle 165 -> 102 Hz, attaque souple 16 ms, déclin 375 ms, gain 0,42), bouffée ardente de braise et d'air déplacé qui balaye la neige autour du héros (bruit filtré passe-bas à 1 500 Hz, attaque 20 ms, déclin 330 ms, gain 0,62) et bref crépitement d'embrasement à l'amorce (bruit filtré passe-bas à 3 800 Hz, attaque 1,5 ms, déclin 35 ms, gain 0,42). Durée nette de 0,59 s alignée sur le geste complet de l'ultime (0,20 s élan + 0,12 s coup + 0,30 s récupération = 0,62 s, et dureeDuSonDeLUltime = 0,60 s dans ReglagesDuHeros.asset), sans traîne excessive si l'action est coupée par un dash ou une parade. WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur), normalisé à -1,5 dBFS (crête <= -0,5 dBFS) avec fondu cosinus anti-clic 5 ms aux bornes. Joué à volume 1,0 et hauteur 1,0 par HabilleurStudio, indépendant de la musique et lisible au-dessus du folk nordique et du metal, tout en laissant place 0,20 s plus tard au claquement de sfx:impact (hauteur 0,70) ainsi qu'aux bandes d'annonces ennemies (49 Hz onde du boss, 82 Hz lourd, 220 Hz contact, 880 Hz tireur, 1 175 Hz salve du boss) et au signal de geste juste (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen."
+    },
+    {
+      "id": "tertre-funeraire",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire/tertre-funeraire.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire/tertre-funeraire.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Low wide circular dark-fantasy Nordic funerary burial mound, broad low closed dome silhouette three times wider than tall. Rounded faceted mound of packed snowdrifts and frozen earth, ringed at its base by an irregular circle of heavy angular rough-hewn basalt and slate kerb stones with bold chiseled planes. Two or three heavy tilted half-buried stone tomb slabs emerging slightly on the flanks below the low crest, with a few small blackened forged-iron clasps. No tall stones, no spikes, no grass, no moss. Solid flat grounded circular base."
     }
   ]
 }

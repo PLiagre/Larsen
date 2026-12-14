@@ -7,7 +7,8 @@ namespace Larsen
 {
     // Le corps que le héros du build porte : ce que le dossier de Modeles/ que nomme `ReglagesDesModeles.heros` donne au
     // jeu. Son nom, son corps (`<nom>.fbx`, à squelette humanoïde), une animation par geste d'un héros
-    // (`<nom>@<geste>.fbx`) et son calage (`calage.txt`).
+    // (`<nom>@<geste>.fbx`), son calage (`calage.txt`) et, si le corps ne tient rien dans sa main droite, l'arme qu'il tient
+    // comme une pièce à part (`ArmeTenue`).
     //   - L'asset ne s'écrit pas à la main : l'éditeur le remplit depuis le dossier nommé (`CorpsDuHerosAuBuild`), avant
     //     chaque build et après chaque import qui touche ce dossier ou les réglages. Changer `heros` change donc le corps
     //     du build, sans code.
@@ -32,6 +33,8 @@ namespace Larsen
         public List<Geste> gestes = new List<Geste>();
         [Tooltip("le calage des gestes, calage.txt")]
         public TextAsset calage;
+        [Tooltip("l'arme que le corps tient comme une pièce à part, posée sur l'os de sa main droite ; vide si le corps tient la sienne")]
+        public GameObject arme;
 
         // L'animation du geste `geste` ; nulle s'il n'en a pas.
         public AnimationClip Animation(string geste)

@@ -7,7 +7,9 @@ namespace Larsen
 {
     // Les réglages du chemin des modèles : la marge du saut de pose d'une boucle, la cadence à laquelle une animation
     // est lue pour la mesurer, le nom du dossier de Modeles/ que le héros porte, les fondus du héros sur son squelette
-    // avec la marge de leur saut de pose, les fondus des ennemis sur le leur, le dossier de Modeles/ que nomme chaque
+    // avec la marge de leur saut de pose, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
+    // part (sa longueur, son plafond, sa prise et son angle sur l'os de la main droite), les fondus des ennemis sur le leur
+    // avec la marge de leur saut de pose, le dossier de Modeles/ que nomme chaque
     // type d'ennemi du catalogue (un type absent de la liste n'en exige pas), et celui que la veilleuse de la halte porte.
     // Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesModeles.asset`.
     [CreateAssetMenu(menuName = "Larsen/Réglages des modèles", fileName = "ReglagesDesModeles")]
@@ -39,6 +41,18 @@ namespace Larsen
         public float fonduDUnEnnemiVersUnGeste;
         [Tooltip("secondes de jeu : le fondu d'un ennemi vers ses boucles, le repos, la marche ou l'étourdi, et la descente de son coup reçu, au-dessus de 0")]
         public float fonduDUnEnnemiVersUneBoucle;
+        [Tooltip("fois : pendant un fondu d'un ennemi, aucun os ne tourne en une image de plus que cette marge fois le plus grand écart entre deux images voisines des deux animations, au moins 1")]
+        public float margeDuFonduDUnEnnemi;
+        [Tooltip("fois : l'élan d'un coup du héros ne joue jamais son animation à plus de cette vitesse ; un élan plus court part plus tard dans l'animation, au moins 1")]
+        public float vitesseMaximaleDeLElan;
+        [Tooltip("mètres : de la main à la pointe, la longueur de l'arme que le héros tient comme une pièce à part, au-dessus de 0 et au plus longueurMaximaleDeLArme")]
+        public float longueurDeLArme;
+        [Tooltip("mètres : le plafond de longueurDeLArme, au-dessus de 0 ; jamais plus que la portée du premier coup de la suite")]
+        public float longueurMaximaleDeLArme;
+        [Tooltip("mètres : la place de la poignée de l'arme tenue dans le repère de l'os de la main droite")]
+        public Vector3 priseDeLArme;
+        [Tooltip("degrés : la rotation de l'arme tenue dans le repère de l'os de la main droite (angles d'Euler), sa lame suivant son axe avant")]
+        public Vector3 angleDeLArme;
         [Tooltip("pour chaque type d'ennemi qui a un corps à squelette, le dossier de Modeles/ qui le porte ; un type absent n'en exige pas")]
         public List<DossierDUnType> ennemis = new List<DossierDUnType>();
         [Tooltip("le nom du dossier de Modeles/ que la veilleuse de la halte porte : ce dossier doit porter son repos, et lui seul, et son calage")]
@@ -63,6 +77,13 @@ namespace Larsen
             if (!(margeDuFondu >= 1)) fautes.Add("margeDuFondu : " + margeDuFondu + ", il faut au moins 1");
             if (!(fonduDUnEnnemiVersUnGeste > 0)) fautes.Add("fonduDUnEnnemiVersUnGeste : " + fonduDUnEnnemiVersUnGeste + " s, il faut plus de 0");
             if (!(fonduDUnEnnemiVersUneBoucle > 0)) fautes.Add("fonduDUnEnnemiVersUneBoucle : " + fonduDUnEnnemiVersUneBoucle + " s, il faut plus de 0");
+            if (!(margeDuFonduDUnEnnemi >= 1)) fautes.Add("margeDuFonduDUnEnnemi : " + margeDuFonduDUnEnnemi + ", il faut au moins 1");
+            if (!(vitesseMaximaleDeLElan >= 1)) fautes.Add("vitesseMaximaleDeLElan : " + vitesseMaximaleDeLElan + ", il faut au moins 1");
+            if (!(longueurMaximaleDeLArme > 0)) fautes.Add("longueurMaximaleDeLArme : " + longueurMaximaleDeLArme + " m, il faut plus de 0");
+            if (!(longueurDeLArme > 0)) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, il faut plus de 0");
+            else if (longueurDeLArme > longueurMaximaleDeLArme) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, au-delà de longueurMaximaleDeLArme (" + longueurMaximaleDeLArme + " m)");
+            if (!EstFini(priseDeLArme)) fautes.Add("priseDeLArme : " + priseDeLArme + ", il faut une place finie");
+            if (!EstFini(angleDeLArme)) fautes.Add("angleDeLArme : " + angleDeLArme + ", il faut des angles finis");
             var types = new HashSet<string>();
             foreach (var e in ennemis ?? new List<DossierDUnType>())
             {
@@ -74,5 +95,7 @@ namespace Larsen
             else if (veilleuse == heros || EstLeDossierDUnEnnemi(veilleuse)) fautes.Add("veilleuse : « " + veilleuse + " » est déjà le dossier du héros ou d'un ennemi");
             return fautes;
         }
+
+        static bool EstFini(Vector3 v) => !float.IsNaN(v.x + v.y + v.z) && !float.IsInfinity(v.x + v.y + v.z);
     }
 }

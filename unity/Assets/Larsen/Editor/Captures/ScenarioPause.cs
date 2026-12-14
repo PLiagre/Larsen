@@ -8,7 +8,7 @@ namespace Larsen.Captures
     // le héros, le combo à trois gardé et dit dans sa phrase avec les temps qui restent avant qu'il commence à retomber ;
     // la ligne « Battement au sol » passée sur « affiché » ; la mesure du retard du son en cours, ses touches nommées
     // et le témoin au repos ; la mesure refusée, ses chiffres et la voie à la main ; la page « Commandes et règles »
-    // ouverte à la place des lignes, ses cinq phrases de règles ; la confirmation de « Quitter le jeu » ; puis le retard
+    // ouverte à la place des lignes, le panneau des commandes en icônes et ses cinq phrases de règles ; la confirmation de « Quitter le jeu » ; puis le retard
     // réglé à la main, choisi par le pointeur et seul désigné, sa phrase disant dans quel sens le régler. Les sept se jouent
     // dans l'ordre de leur nom : « annonce » fabrique l'ennemi, monte le combo, pose l'horloge audio figée et des
     // préférences sans fichier, ouvre la pause et vérifie que la zone a disparu ; « calibrage » laisse une mesure en cours
@@ -205,8 +205,8 @@ namespace Larsen.Captures
             if (ecran.BattementDuTemoin > TOLERANCE) throw new InvalidOperationException("le témoin bat entre deux temps : " + ecran.BattementDuTemoin);
         }
 
-        // « Commandes et règles » validée : la page prend la place du panneau des lignes, avec une ligne par commande et une
-        // phrase par règle ; elle reste ouverte pour sa photo.
+        // « Commandes et règles » validée : la page prend la place du panneau des lignes, avec les icônes du panneau des
+        // commandes et une phrase par règle ; elle reste ouverte pour sa photo.
         [ScenarioDeCapture("pause", "page-des-commandes")]
         static IEnumerator PageDesCommandes(Camera camera)
         {
@@ -223,8 +223,12 @@ namespace Larsen.Captures
             if (ecran.Page == null || !ecran.Page.gameObject.activeInHierarchy) throw new InvalidOperationException("la page des commandes n'est pas active");
             if (ecran.Panneau.gameObject.activeSelf) throw new InvalidOperationException("le panneau des lignes reste allumé sous la page");
             int textes = ecran.TextesDeLaPage.Count;
-            if (textes == 0 || textes != ecran.LignesDeLaPage.Count + ecran.PhrasesDeLaPage.Count)
-                throw new InvalidOperationException("la page a " + textes + " textes pour " + ecran.LignesDeLaPage.Count + " lignes et " + ecran.PhrasesDeLaPage.Count + " phrases");
+            if (textes == 0 || textes != ecran.PhrasesDeLaPage.Count)
+                throw new InvalidOperationException("la page a " + textes + " textes pour " + ecran.PhrasesDeLaPage.Count + " phrases");
+            int attendues = 0;
+            foreach (var rangee in ecran.RangeesDeLaPage) attendues += rangee.boutons.Count + 1 + rangee.coups.Count;
+            if (attendues == 0 || ecran.IconesDeLaPage.Count != attendues)
+                throw new InvalidOperationException("la page a " + ecran.IconesDeLaPage.Count + " icônes pour " + ecran.RangeesDeLaPage.Count + " rangées de " + attendues + " icônes");
             if (ecran.PhrasesDeLaPage.Count != PHRASES_DE_LA_PAGE)
                 throw new InvalidOperationException("la page a " + ecran.PhrasesDeLaPage.Count + " phrases de règles au lieu de " + PHRASES_DE_LA_PAGE);
             foreach (var phrase in ecran.PhrasesDeLaPage)
@@ -232,13 +236,10 @@ namespace Larsen.Captures
                     throw new InvalidOperationException("une phrase de la page parle de l'anneau : " + phrase.texte);
             if (ecran.TitreDeLaPage.text != EcranDuTemps.TITRE_DE_LA_PAGE)
                 throw new InvalidOperationException("le titre de la page est « " + ecran.TitreDeLaPage.text + " »");
-            bool frapper = false;
-            for (int i = 0; i < ecran.LignesDeLaPage.Count; i++)
-            {
-                string ligne = ecran.TextesDeLaPage[i].text;
-                if (ligne.StartsWith("frapper", StringComparison.Ordinal) && ligne.Contains("sur le temps")) frapper = true;
-            }
-            if (!frapper) throw new InvalidOperationException("aucune ligne de la page ne dit « frapper … sur le temps »");
+            bool signe = false;
+            foreach (var icone in ecran.IconesDeLaPage)
+                if (icone.signe != null || icone.forme != null) signe = true;
+            if (!signe) throw new InvalidOperationException("aucun bouton de la page ne porte son signe");
         }
 
         // « Quitter le jeu » validé une fois : la ligne demande de valider encore, et le jeu ne se ferme pas. L'action de

@@ -1,0 +1,15 @@
+{
+  "id": "tertre-funeraire",
+  "categorie": "3d",
+  "slot": "decor:tertre",
+  "classe": "decor",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 1.0,
+  "budget_triangles": 4000,
+  "resolution_texture": "2k",
+  "effet_joueur": false,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire",
+  "prompt": "Low wide circular dark-fantasy Nordic funerary burial mound, broad low closed dome silhouette three times wider than tall. Rounded faceted mound of packed snowdrifts and frozen earth, ringed at its base by an irregular circle of heavy angular rough-hewn basalt and slate kerb stones with bold chiseled planes. Two or three heavy tilted half-buried stone tomb slabs emerging slightly on the flanks below the low crest, with a few small blackened forged-iron clasps. No tall stones, no spikes, no grass, no moss. Solid flat grounded circular base.",
+  "consigne_texture": "Cold northern matte colors only: bluish-white snow shaded polar blue-grey, frozen charcoal earth, anthracite basalt and blue-grey slate stones, blackened iron clasps, dark ink lines in crevices and cracks. No green, no moss, no lichen, no teal, no red, no orange, no ember, no gold, no glow."
+}

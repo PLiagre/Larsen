@@ -11,7 +11,7 @@ namespace Larsen.Captures
     //   - « a-ecran » : la run partie, sa première salle lancée, sa première vague entrée, le combo monté ; le héros reçoit
     //     son dernier coup. L'écran de mort dit la salle où il tombe, ce qui l'a porté et le meilleur combo, son bouton
     //     de relance de la run déjà choisi, allumé une fois le délai passé. Le bandeau se tait, et le panneau des commandes
-    //     n'a que son rappel de la pause.
+    //     ne laisse que sa rangée repliée d'icônes.
     //   - « b-relancee » : un seul geste, et la run est relancée sur place : le héros à sa place de départ, la vie pleine,
     //     plus aucun ennemi, le cercle de départ revenu, le bandeau qui dit « Salle 1 sur 12 », le panneau des commandes
     //     entier de nouveau.
@@ -115,7 +115,7 @@ namespace Larsen.Captures
             bandeau.Actualiser();
             if (bandeau.Visible) throw new InvalidOperationException("le bandeau parle sous l'écran de mort : « " + bandeau.Phrase + " »");
             if (panneau.Visible) throw new InvalidOperationException("le panneau des commandes reste entier sous l'écran de mort");
-            if (!panneau.RappelVisible) throw new InvalidOperationException("la run partie, le rappel de la pause ne reste pas sous l'écran de mort");
+            if (!panneau.RappelVisible) throw new InvalidOperationException("la run partie, la rangée repliée du panneau ne reste pas sous l'écran de mort");
             if (relance.Relances != 0) throw new InvalidOperationException("la salle s'est relancée pendant la pose");
         }
 

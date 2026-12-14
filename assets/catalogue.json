@@ -15,6 +15,26 @@
       "outil": "blender"
     },
     {
+      "id": "archer-de-tertre",
+      "categorie": "animation",
+      "slot": "modele:archer-de-tertre",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@repos.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@marche.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@projection.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@chute.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/provenance.txt"
+      ],
+      "recette": "assets/recettes/archer-de-tertre",
+      "outil": "meshy"
+    },
+    {
       "id": "arme-hache-du-grand-ampli",
       "categorie": "3d",
       "slot": "arme:hache-du-grand-ampli",
@@ -52,6 +72,28 @@
       ],
       "recette": "assets/recettes/arme-masse-de-ferraille",
       "outil": "blender"
+    },
+    {
+      "id": "brandr",
+      "categorie": "animation",
+      "slot": "modele:brandr",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/brandr/brandr.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@repos.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@course.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@attaque.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@speciale.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@ultime.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@dash.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@parade.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/brandr@chute.fbx",
+        "unity/Assets/Larsen/Modeles/brandr/provenance.txt"
+      ],
+      "recette": "assets/recettes/brandr",
+      "outil": "meshy"
     },
     {
       "id": "brandr-essai",
@@ -167,6 +209,19 @@
       "outil": "blender"
     },
     {
+      "id": "feu-funeraire-tertre",
+      "categorie": "3d",
+      "slot": "decor:feu-funeraire",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre/feu-funeraire-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre/feu-funeraire-tertre.blend"
+      ],
+      "recette": "assets/recettes/feu-funeraire-tertre",
+      "outil": "meshy"
+    },
+    {
       "id": "heros-guerrier",
       "categorie": "3d",
       "slot": "heros",
@@ -190,6 +245,19 @@
         "unity/Assets/Larsen/Assets/3d/decor/mannequin-tertre/mannequin-tertre.blend"
       ],
       "recette": "assets/recettes/mannequin-tertre",
+      "outil": "meshy"
+    },
+    {
+      "id": "muret-tertre",
+      "categorie": "3d",
+      "slot": "decor:muret",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/muret-tertre/muret-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/muret-tertre/muret-tertre.blend"
+      ],
+      "recette": "assets/recettes/muret-tertre",
       "outil": "meshy"
     },
     {
@@ -271,23 +339,56 @@
       "outil": "meshy"
     },
     {
-      "id": "pillard",
+      "id": "porte-bouclier",
       "categorie": "animation",
-      "slot": "modele:pillard",
+      "slot": "modele:porte-bouclier",
       "integre": true,
       "statut": "integre-en-attente-cto",
       "fichiers": [
-        "unity/Assets/Larsen/Modeles/pillard/pillard.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@repos.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@marche.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@annonce.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@coup-recu.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@projection.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@chute.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/pillard@etourdi.fbx",
-        "unity/Assets/Larsen/Modeles/pillard/provenance.txt"
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@repos.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@marche.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@projection.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@chute.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/porte-bouclier@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/porte-bouclier/provenance.txt"
       ],
-      "recette": "assets/recettes/pillard",
+      "recette": "assets/recettes/porte-bouclier",
+      "outil": "meshy"
+    },
+    {
+      "id": "porte-tertre",
+      "categorie": "3d",
+      "slot": "decor:porte-arene",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/porte-tertre/porte-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/porte-tertre/porte-tertre.blend"
+      ],
+      "recette": "assets/recettes/porte-tertre",
+      "outil": "meshy"
+    },
+    {
+      "id": "roi-de-tertre",
+      "categorie": "animation",
+      "slot": "modele:roi-de-tertre",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@repos.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@marche.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@projection.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@chute.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/roi-de-tertre@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/roi-de-tertre/provenance.txt"
+      ],
+      "recette": "assets/recettes/roi-de-tertre",
       "outil": "meshy"
     },
     {
@@ -499,6 +600,19 @@
       ],
       "recette": "assets/recettes/sfx-ultime-braise",
       "outil": "synthese"
+    },
+    {
+      "id": "tertre-funeraire",
+      "categorie": "3d",
+      "slot": "decor:tertre",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire/tertre-funeraire.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/tertre-funeraire/tertre-funeraire.blend"
+      ],
+      "recette": "assets/recettes/tertre-funeraire",
+      "outil": "meshy"
     }
   ]
 }
