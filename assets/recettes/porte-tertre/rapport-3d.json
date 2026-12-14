@@ -1,10 +1,10 @@
 {
   "triangles": 3600,
-  "sommets": 1792,
+  "sommets": 1798,
   "maillages": 1,
   "dimensions_m": [
-    1.5905,
-    0.3685,
+    2.889,
+    0.4362,
     1.0
   ],
   "pivot_z_min_m": 0.0,
