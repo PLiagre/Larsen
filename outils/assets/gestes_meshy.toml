@@ -1,7 +1,13 @@
 # Les clips de la bibliothèque d'animations de Meshy qui tiennent chaque geste
-# d'un personnage du jeu : `[heros]` pour les neuf gestes du héros, `[ennemi]`
-# pour les sept d'un ennemi (`CalageDesGestes.GESTES_DU_HEROS` et
+# d'un personnage du jeu : `[heros]` pour les neuf gestes du héros, puis ses
+# trois gestes facultatifs, `[ennemi]` pour les sept d'un ennemi
+# (`CalageDesGestes.GESTES_DU_HEROS`, `GESTES_FACULTATIFS_DU_HEROS` et
 # `GESTES_D_UN_ENNEMI`, dans `unity/Assets/Larsen/Modeles/CalageDesGestes.cs`).
+#
+# Les gestes facultatifs du héros sont le deuxième et le troisième coup de sa
+# suite et son coup de dash : un clip à une main, l'épée dans la main droite.
+# Un corps qui ne les a pas joue `attaque` pour ces coups ; ils se demandent
+# à part, après les neuf, sans refaire payer ceux qui sont déjà faits.
 #
 # Chaque identifiant vient de `meshy animations library list --format json`
 # (gratuit) ; `cle` est le nom du clip chez Meshy, gardé pour relire la table et
@@ -48,6 +54,21 @@ cle = "Hit_Reaction"
 [heros.chute]
 action_id = 187
 cle = "Knock_Down"
+
+[heros.attaque-2]
+action_id = 97
+cle = "Left_Slash"
+note = "le revers, de gauche à droite, vient après un premier balayage de droite à gauche : le début du coup du calage doit être pris sur le second ; l'aperçu tient un bouclier, la main gauche reste levée devant le torse"
+
+[heros.attaque-3]
+action_id = 237
+cle = "Charged_Axe_Chop"
+note = "un coup de hache d'une main, levée haut puis abattue ; il commence par une longue charge accroupi, que le « depuis » du calage saute"
+
+[heros.coup-de-dash]
+action_id = 240
+cle = "Thrust_Slash"
+note = "la bibliothèque n'a pas de fente à l'épée sur place : l'estoc se fend d'un pas, que le corps garde dans sa pose, puis balaie de côté ; l'aperçu est sans arme"
 
 [ennemi.repos]
 action_id = 89
