@@ -1076,8 +1076,13 @@ réglée (`sansArret`, éclat `Aucun`), pas un oubli. Aucun arrêt ne dépasse
 tournent à `frequenceDuTremblement`. L'éclat est blanc, d'opacité 0,35
 (`Rendu/Eclat.mat`, sous `opaciteMaximaleDesEffets`). Le son part à l'image du
 coup, de la banque du Studio de sa ligne, à son volume et à sa hauteur (1, la
-hauteur enregistrée). Le volume de la ligne multiplie le niveau des coups, et
-chaque son de coup passe au-dessus de la musique (« Le mixage »).
+hauteur enregistrée). Tant que cette banque n'a aucun clip, la ligne joue son
+repli, à son volume et à la hauteur du repli ; une ligne « sans repli » dont la
+banque est vide reste muette, et le journal le dit une fois. Le troisième coup
+et la spéciale claquent de `impact_lourd`, le coup de dash de `coup_de_dash` ;
+tant que le Studio ne les a pas livrées, ils jouent le claquement d'aujourd'hui,
+`impact`, à leur hauteur d'avant. Le volume de la ligne multiplie le niveau des
+coups, et chaque son de coup passe au-dessus de la musique (« Le mixage »).
 
 Chaque ligne dit aussi sa force (`force`), que le coup porte jusqu'à l'ennemi
 qu'il touche, avec son sens : au sol, du héros vers l'ennemi, à l'image du
@@ -1097,15 +1102,41 @@ coup sans part n'est pas réglée.
 
 | coup | arrêt sur image | secousse | éclat | son | force | part du recul |
 |---|---|---|---|---|---|---|
-| le premier coup de la suite (`suiteDeLAttaque[0].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1 | coup | 1 |
-| le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1,08 | coup | 1,2 |
-| le troisième coup (`suiteDeLAttaque[2].impact`) | 0,08 s | 0,16 m en 0,18 s | 0,9 m, 0,14 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort | sans objet |
-| le coup de dash (`coupDeDash.impact`) | 0,06 s | 0,1 m en 0,14 s | 0,7 m, 0,12 s, sur la cible | `impact`, volume 0,9, hauteur 0,95 | coup | 1,6 |
-| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact`, volume 1, hauteur 0,85 | coup fort | sans objet |
-| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7 | coup fort | sans objet |
-| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1 | aucune | sans objet |
-| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2 | aucune : l'étourdissement | sans objet |
-| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1 | aucune | sans objet |
+| le premier coup de la suite (`suiteDeLAttaque[0].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1, sans repli | coup | 1 |
+| le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,05 s | 0,08 m en 0,12 s | 0,6 m, 0,12 s, sur la cible | `impact`, volume 0,8, hauteur 1,08, sans repli | coup | 1,2 |
+| le troisième coup (`suiteDeLAttaque[2].impact`) | 0,08 s | 0,16 m en 0,18 s | 0,9 m, 0,14 s, sur la cible | `impact_lourd`, volume 1, hauteur 1, repli `impact` à 0,85 | coup fort | sans objet |
+| le coup de dash (`coupDeDash.impact`) | 0,06 s | 0,1 m en 0,14 s | 0,7 m, 0,12 s, sur la cible | `coup_de_dash`, volume 0,9, hauteur 1, repli `impact` à 0,95 | coup | 1,6 |
+| la spéciale (`impactDeLaSpeciale`) | 0,09 s | 0,18 m en 0,2 s | 0,9 m, 0,16 s, sur la cible | `impact_lourd`, volume 1, hauteur 0,95, repli `impact` à 0,85 | coup fort | sans objet |
+| l'ultime (`impactDeLUltime`) | 0,12 s | 0,3 m en 0,3 s | 1,2 m, 0,2 s, sur la cible | `impact`, volume 1, hauteur 0,7, sans repli | coup fort | sans objet |
+| le coup bloqué (`impactDuCoupBloque`) | 0,03 s | 0,05 m en 0,1 s | 0,4 m, 0,1 s, sur le héros | `parade`, volume 0,8, hauteur 1, sans repli | aucune | sans objet |
+| le coup renvoyé (`impactDuCoupRenvoye`) | 0,1 s | 0,2 m en 0,2 s | 0,9 m, 0,16 s, sur l'ennemi | `parade`, volume 1, hauteur 1,2, sans repli | aucune : l'étourdissement | sans objet |
+| le coup reçu (`impactDuCoupRecu`) | aucun | 0,25 m en 0,25 s | aucun : l'éclair blanc | `coup_recu`, volume 1, hauteur 1, sans repli | aucune | sans objet |
+
+**Les sons des coups.** Chaque coup de la suite, le coup de dash et la spéciale
+font partir le sifflement de leur lame à l'image où le coup part, qu'il touche
+ou non : l'appui gardé à l'image où il part, l'appui perdu jamais. L'ultime n'en
+a pas : il garde sa seule banque. Un coup qui touche fait donc entendre son
+sifflement, puis son claquement. Le temps ne change aucun de ces sons : un coup
+hors du temps sonne comme un coup sur le temps, et le geste juste garde son
+seul son (« Le jugement du temps »). Chaque ligne de son dit sa banque, son
+volume, sa hauteur et son repli, dans `ReglagesDuHeros.asset` ; elle joue comme
+une ligne d'impact, sa banque ou son repli. Aucune ne part au-delà de
+`volumeMaximalDUnSon` (1), ni hors de `hauteurMinimaleDUnSon` (0,5) et
+`hauteurMaximaleDUnSon` (2), repli compris : une valeur au-delà est ramenée au
+plafond. `sifflementsDEmpruntMuets` (« non ») rend muet un sifflement dont la
+banque est vide, au lieu de son repli. Une ligne non réglée reste muette, et le
+héros le dit au journal à son démarrage. Le son de l'ennemi touché et celui de
+l'ennemi qui tombe sont dits à « Les ennemis ».
+
+| son | volume | hauteur | banque | repli |
+|---|---|---|---|---|
+| le sifflement du premier coup de la suite (`suiteDeLAttaque[0].sifflement`) | 0,45 | 1 | `lame` | `dash` à 1,5 |
+| le sifflement du deuxième coup (`suiteDeLAttaque[1].sifflement`) | 0,45 | 1,08 | `lame` | `dash` à 1,6 |
+| le sifflement du troisième coup (`suiteDeLAttaque[2].sifflement`) | 0,6 | 0,85 | `lame` | `dash` à 1,2 |
+| le sifflement du coup de dash (`coupDeDash.sifflement`) | 0,5 | 1,15 | `lame` | `dash` à 1,7 |
+| le sifflement de la spéciale (`sifflementDeLaSpeciale`) | 0,6 | 0,8 | `lame` | `dash` à 1,1 |
+| l'ennemi touché (`sonDeLEnnemiTouche`) | 0,6 | 1 | `ennemi_touche` | sans repli |
+| l'ennemi qui tombe (`sonDeLEnnemiTombe`) | 0,9 | 1 | `ennemi_tombe` | `impact` à 0,6 |
 
 **Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
 figé, cinq minutes (une sensation ne se prouve pas par une commande) :

@@ -47,7 +47,7 @@ namespace Larsen
         public List<EntreeModeleEnnemi> modelesEnnemis = new List<EntreeModeleEnnemi>();
 
         [Header("Sons (SFX 48 kHz)")]
-        [Tooltip("variations audio par clé logique (slots : sfx:impact, sfx:parade, sfx:dash, sfx:geste_juste, sfx:ultime, sfx:coup_recu, sfx:ui_clic)")]
+        [Tooltip("variations audio par clé logique (slots : sfx:impact, sfx:parade, sfx:dash, sfx:geste_juste, sfx:ultime, sfx:coup_recu, sfx:ui_clic, sfx:lame, sfx:impact_lourd, sfx:coup_de_dash, sfx:ennemi_touche, sfx:ennemi_tombe)")]
         public List<EntreeSonStudio> sons = new List<EntreeSonStudio>();
 
         [Header("Objets, armes et décors")]

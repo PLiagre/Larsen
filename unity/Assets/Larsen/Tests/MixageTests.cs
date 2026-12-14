@@ -107,9 +107,13 @@ namespace Larsen.Tests
             var mixage = MixageLivre();
             TestContext.WriteLine(releve.Texte());
             var juges = releve.Sons.Where(s => s.Juge).ToList();
-            foreach (var banque in HabilleurStudio.BANQUES_DES_COUPS)
+            // Chaque banque des coups livrée est mesurée ; une banque que le Studio n'a pas encore livrée n'a rien à mesurer.
+            var livrees = HabilleurStudio.BANQUES_DES_COUPS.Where(b => CatalogueLivre().ClipsSon(b).Any(c => c != null)).ToList();
+            Assert.That(livrees, Is.Not.Empty, "aucune banque des coups n'est livrée : le contrôle ne prouve rien");
+            foreach (var banque in livrees)
                 Assert.That(juges.Count(s => s.Banque == banque), Is.GreaterThan(0), "aucun son de la banque " + banque + " n'est mesuré : le contrôle ne prouve rien");
-            int attendus = Mixage.Usages(HerosLivre()).Sum(u => CatalogueLivre().ClipsSon(u.Banque).Count(c => c != null));
+            // Chaque usage se mesure sur la banque qui joue vraiment : la sienne, ou son repli.
+            int attendus = Mixage.Usages(HerosLivre()).Sum(u => HabilleurStudio.SonQuiJoue(CatalogueLivre(), u.Ligne, out string joue, out _) ? CatalogueLivre().ClipsSon(joue).Count(c => c != null) : 0);
             Assert.That(juges, Has.Count.EqualTo(attendus), "chaque variation de chaque usage n'est pas mesurée une fois");
             var sous = juges.Where(s => !(s.Marge >= mixage.margeDesCoupsSurLaMusique)).Select(s => s.Banque + " (" + s.Usage + ", " + s.Clip + ") : " + s.Marge.ToString("F2") + " dB").ToList();
             Assert.That(sous, Is.Empty, "des sons de coups ne dépassent pas la musique de " + mixage.margeDesCoupsSurLaMusique + " dB :\n" + string.Join("\n", sous));
@@ -141,7 +145,9 @@ namespace Larsen.Tests
             {
                 var ligne = (ImpactDUnCoup)champ.GetValue(heros);
                 Assert.That(ligne.banque, Is.Not.Empty, champ.Name + " ne nomme aucune banque");
-                Assert.That(catalogue.ClipsSon(ligne.banque).Count(c => c != null), Is.GreaterThan(0), champ.Name + " nomme la banque " + ligne.banque + ", sans clip au catalogue livré");
+                // Une banque que le Studio n'a pas encore livrée joue son repli : la ligne sonne quand même.
+                Assert.That(HabilleurStudio.SonQuiJoue(catalogue, ligne.Son, out string joue, out _), Is.True, champ.Name + " nomme la banque " + ligne.banque + ", sans clip au catalogue livré ni repli qui en ait");
+                Assert.That(catalogue.ClipsSon(joue).Count(c => c != null), Is.GreaterThan(0), champ.Name + " joue " + joue + ", sans clip");
             }
             Assert.That(Mixage.Usages(heros).Count(u => u.Nom != Mixage.GESTE_PRESSE), Is.EqualTo(lignes.Count), "le relevé ne mesure pas chaque ligne d'impact");
         }

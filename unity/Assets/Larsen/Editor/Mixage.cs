@@ -20,7 +20,8 @@ namespace Larsen
     //   - Sa crête est celle de cette somme ; le niveau de la musique est la valeur efficace de sa mesure la plus forte.
     //   - Chaque son de coup se mesure une fois par usage : chaque ligne d'impact des réglages du héros, à son volume, et
     //     chaque geste pressé qui fait partir sa banque (`HabilleurStudio.SONS_DES_GESTES`), à pleine échelle ; chaque
-    //     variation de la banque, lue dans son clip importé. Son niveau est la valeur efficace de ses `dureeDuNiveau`
+    //     variation de la banque qui joue vraiment (`HabilleurStudio.SonQuiJoue` : la sienne, ou son repli tant qu'elle n'a
+    //     aucun clip), lue dans son clip importé. Son niveau est la valeur efficace de ses `dureeDuNiveau`
     //     premières secondes, portée par son volume et le niveau des coups ; sa marge, ce niveau moins celui de la musique.
     //     La hauteur d'une ligne n'y entre pas.
     //   - Les notes d'annonce des ennemis, de synthèse, sont imprimées « non jugées » : aucun son ne les remplace encore.
@@ -53,12 +54,13 @@ namespace Larsen
 
         static readonly CultureInfo CHIFFRES = CultureInfo.InvariantCulture;
 
-        // Un usage d'une banque de coups : ce qui la fait partir, et à quel volume.
+        // Un usage d'une banque de coups : ce qui la fait partir, à quel volume, et la ligne de son entière, repli compris.
         public struct Usage
         {
             public string Banque;
             public string Nom;
             public float Volume;
+            public LigneDeSon Ligne;
         }
 
         // Le morceau mesuré : ses pistes entrelacées, toutes de même longueur, et la carte que le jeu lui fait suivre.
@@ -168,10 +170,10 @@ namespace Larsen
             {
                 if (champ.FieldType != typeof(ImpactDUnCoup)) continue;
                 var ligne = (ImpactDUnCoup)champ.GetValue(heros);
-                usages.Add(new Usage { Banque = ligne.banque, Nom = champ.Name, Volume = ligne.volume });
+                usages.Add(new Usage { Banque = ligne.banque, Nom = champ.Name, Volume = ligne.volume, Ligne = ligne.Son });
             }
             foreach (var banque in HabilleurStudio.SONS_DES_GESTES)
-                usages.Add(new Usage { Banque = banque, Nom = GESTE_PRESSE, Volume = 1 });
+                usages.Add(new Usage { Banque = banque, Nom = GESTE_PRESSE, Volume = 1, Ligne = new LigneDeSon { banque = banque, volume = 1, hauteur = 1 } });
             return usages;
         }
 
@@ -272,7 +274,13 @@ namespace Larsen
 
             foreach (var usage in Usages(heros))
             {
-                var clips = catalogue.ClipsSon(usage.Banque);
+                // La banque qui joue vraiment : celle de la ligne, ou son repli tant qu'elle n'a aucun clip.
+                if (!HabilleurStudio.SonQuiJoue(catalogue, usage.Ligne, out string joue, out _))
+                {
+                    releve.Fautes.Add("la banque " + usage.Banque + " (" + usage.Nom + ") n'a aucun clip au catalogue" + (usage.Ligne.ARepli ? ", ni son repli " + usage.Ligne.repli : ""));
+                    continue;
+                }
+                var clips = catalogue.ClipsSon(joue);
                 int mesures = 0;
                 foreach (var clip in clips)
                 {
@@ -281,14 +289,14 @@ namespace Larsen
                     var donnees = Echantillons(clip);
                     if (donnees == null)
                     {
-                        releve.Fautes.Add("le clip " + clip.name + " de la banque " + usage.Banque + " ne se lit pas : il doit être décompressé au chargement");
+                        releve.Fautes.Add("le clip " + clip.name + " de la banque " + joue + " ne se lit pas : il doit être décompressé au chargement");
                         continue;
                     }
                     double efficace = NiveauxDuSon.Efficace(donnees, clip.channels, clip.frequency, mixage.dureeDuNiveau);
                     double gain = usage.Volume * mixage.niveauDesCoups;
                     var son = new SonMesure
                     {
-                        Banque = usage.Banque,
+                        Banque = joue,
                         Usage = usage.Nom,
                         Clip = clip.name,
                         ClipMesure = clip,

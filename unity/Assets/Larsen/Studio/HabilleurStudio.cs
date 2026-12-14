@@ -27,16 +27,20 @@ namespace Larsen
     //     sonner `sfx:ui_clic` s'il est au catalogue, à l'image où le compteur de l'écran monte ; sans lui, l'interface
     //     reste muette. Les écrans ne changent pas.
     //   - Le son des coups : chaque impact que le héros rend (`ControleDuHeros.UnImpactEstRendu` : l'attaque, la spéciale et
-    //     l'ultime qui touchent, le coup bloqué, renvoyé ou reçu) fait partir une variation de la banque de sa ligne, une
-    //     fois, à l'image du coup, au volume et à la hauteur de la ligne. Une banque vide ou absente laisse le coup muet, et
-    //     se dit une fois au journal (`PHRASE_BANQUE_VIDE`), en simple message. Le dash, la parade et l'ultime pressés, et
-    //     le geste sur le temps, sonnent à leur pression, à pleine échelle.
+    //     l'ultime qui touchent, le coup bloqué, renvoyé ou reçu) fait partir une variation du son de sa ligne, une fois, à
+    //     l'image du coup ; chaque coup de l'attaque et la spéciale qui partent (`ControleDuHeros.UnCoupPart`) font partir
+    //     le sifflement de leur lame, à l'image où ils partent, qu'ils touchent ou non. Le son d'une ligne est sa banque à sa
+    //     hauteur, ou, tant qu'elle n'a aucun clip, son repli à la hauteur du repli (`SonQuiJoue`), au volume de la ligne,
+    //     sous les plafonds des réglages du héros (`ReglagesDuHeros.SonBorne`) ; un sifflement ne joue pas son repli quand
+    //     les sifflements d'emprunt sont muets. Une ligne dont ni la banque ni le repli n'ont de clip reste muette, et se dit
+    //     une fois au journal (`PhraseDuSonMuet`), en simple message. Le dash, la parade et l'ultime pressés, et le geste
+    //     sur le temps, sonnent à leur pression, à pleine échelle. Le temps ne change le son d'aucun coup.
     //   - Chaque son part d'une source libre de la réserve de sa famille, ajoutée au besoin : régler la hauteur d'un son ne
     //     change pas celle d'un son déjà en cours. Les sons des coups (les impacts, le dash, la parade, l'ultime, le geste
     //     sur le temps) partent de la réserve des coups, sur l'enfant `NOM_SONS_DES_COUPS` ; le clic part de celle de
     //     l'interface, sur l'enfant `NOM_SONS_DE_L_INTERFACE`. Chaque source y est rangée dans sa famille
     //     (`SourceDuMixage`) et en prend le niveau, que le volume d'un son multiplie. Chaque son parti est retenu
-    //     (`SonsPartis`) : sa banque, sa famille, son volume, sa hauteur.
+    //     (`SonsPartis`) : la banque qui a joué, celle de sa ligne, sa famille, son volume, sa hauteur.
     public sealed class HabilleurStudio : MonoBehaviour
     {
         public const string SON_IMPACT = "impact";
@@ -46,14 +50,26 @@ namespace Larsen
         public const string SON_ULTIME = "ultime";
         public const string SON_COUP_RECU = "coup_recu";
         public const string SON_DE_L_INTERFACE = "ui_clic";
+        public const string SON_LAME = "lame";
+        public const string SON_IMPACT_LOURD = "impact_lourd";
+        public const string SON_COUP_DE_DASH = "coup_de_dash";
+        public const string SON_ENNEMI_TOUCHE = "ennemi_touche";
+        public const string SON_ENNEMI_TOMBE = "ennemi_tombe";
         // Les clés de son que l'habilleur joue.
         public static readonly string[] SONS_JOUES =
-            { SON_IMPACT, SON_PARADE, SON_DASH, SON_GESTE_JUSTE, SON_ULTIME, SON_COUP_RECU, SON_DE_L_INTERFACE };
+        {
+            SON_IMPACT, SON_PARADE, SON_DASH, SON_GESTE_JUSTE, SON_ULTIME, SON_COUP_RECU, SON_DE_L_INTERFACE,
+            SON_LAME, SON_IMPACT_LOURD, SON_COUP_DE_DASH, SON_ENNEMI_TOUCHE, SON_ENNEMI_TOMBE,
+        };
         // Les sons des coups qui partent à la pression d'un geste, à pleine échelle (`SurGesteDuHeros`) : le dash, la
         // parade, l'ultime, et le geste sur le temps.
         public static readonly string[] SONS_DES_GESTES = { SON_DASH, SON_PARADE, SON_ULTIME, SON_GESTE_JUSTE };
         // Les banques des coups : celles des lignes d'impact et des gestes pressés.
-        public static readonly string[] BANQUES_DES_COUPS = { SON_IMPACT, SON_PARADE, SON_DASH, SON_COUP_RECU, SON_ULTIME, SON_GESTE_JUSTE };
+        public static readonly string[] BANQUES_DES_COUPS =
+        {
+            SON_IMPACT, SON_PARADE, SON_DASH, SON_COUP_RECU, SON_ULTIME, SON_GESTE_JUSTE,
+            SON_LAME, SON_IMPACT_LOURD, SON_COUP_DE_DASH, SON_ENNEMI_TOUCHE, SON_ENNEMI_TOMBE,
+        };
         public const string NOM_MODELE = "ModeleStudio";
         public const string NOM_SOCLE = "Socle de l'objet";
         public const string PREFIXE_OBJET = "objet:";
@@ -66,15 +82,19 @@ namespace Larsen
         public static readonly string[] CLES_DU_DECOR = { CLE_PORTE, CLE_ETAL, CLE_MANNEQUIN, CLE_PILIER, FormesDuDecor.CLE_TERTRE, FormesDuDecor.CLE_FEU, FormesDuDecor.CLE_MURET };
         public const string PHRASE_SANS_EMPLOI = "STUDIO : clé sans emploi ";
         public const string PHRASE_BANQUE_VIDE = "STUDIO : banque de sons vide, le coup reste muet : ";
+        public const string SANS_REPLI = ", sans repli";
+        public const string REPLI_VIDE = ", repli vide : ";
 
         // Les objets enfants qui portent la réserve de chaque famille.
         public const string NOM_SONS_DES_COUPS = "Sons des coups";
         public const string NOM_SONS_DE_L_INTERFACE = "Sons de l'interface";
 
-        // Un son parti : sa banque, sa famille, son volume, sa hauteur.
+        // Un son parti : la banque qui a joué, celle que sa ligne nomme (la même, sauf quand le repli a joué), sa famille, son
+        // volume, sa hauteur.
         public struct SonParti
         {
             public string cle;
+            public string banqueDeLaLigne;
             public FamilleDuSon famille;
             public float volume;
             public float hauteur;
@@ -109,7 +129,7 @@ namespace Larsen
         // La réserve des sources des sons de chaque famille, et ce qui est parti par elles.
         readonly Dictionary<FamilleDuSon, List<AudioSource>> reserves = new Dictionary<FamilleDuSon, List<AudioSource>>();
         readonly List<SonParti> sonsPartis = new List<SonParti>();
-        // Les banques vides déjà dites au journal.
+        // Les lignes muettes déjà dites au journal, par leur phrase.
         readonly HashSet<string> banquesDitesVides = new HashSet<string>();
 
         public IReadOnlyList<SonParti> SonsPartis => sonsPartis;
@@ -612,6 +632,7 @@ namespace Larsen
             herosSuivi = heros;
             herosSuivi.UnGesteEstJuge += SurGesteDuHeros;
             herosSuivi.UnImpactEstRendu += SurImpact;
+            herosSuivi.UnCoupPart += SurCoupQuiPart;
         }
 
         void DetacherHeros()
@@ -619,6 +640,7 @@ namespace Larsen
             if (herosSuivi == null) return;
             herosSuivi.UnGesteEstJuge -= SurGesteDuHeros;
             herosSuivi.UnImpactEstRendu -= SurImpact;
+            herosSuivi.UnCoupPart -= SurCoupQuiPart;
             herosSuivi = null;
         }
 
@@ -658,33 +680,82 @@ namespace Larsen
             if (geste.SurLeTemps) JouerSon(SON_GESTE_JUSTE, FamilleDuSon.Coups);
         }
 
-        // Un coup vient de rendre son impact : la banque de sa ligne part dans les coups, à son volume et à sa hauteur.
-        void SurImpact(CoupRendu coup, ImpactDUnCoup ligne) => JouerSon(ligne.banque, FamilleDuSon.Coups, ligne.volume, ligne.hauteur, true);
+        // Un coup vient de rendre son impact : le son de sa ligne (sa banque, ou son repli) part dans les coups, à son volume et
+        // à sa hauteur, sous leurs plafonds.
+        void SurImpact(CoupRendu coup, ImpactDUnCoup ligne) => Jouer(Borne(ligne.Son), FamilleDuSon.Coups, true);
+
+        // Un coup de l'attaque ou la spéciale vient de partir : son sifflement part dans les coups, sous ses plafonds, sans
+        // repli quand les sifflements d'emprunt sont muets.
+        void SurCoupQuiPart(ActionDuHeros action, LigneDeSon sifflement)
+        {
+            var reglages = herosSuivi != null ? herosSuivi.reglages : null;
+            Jouer(Borne(reglages != null ? reglages.SifflementQuiJoue(sifflement) : sifflement), FamilleDuSon.Coups, true);
+        }
+
+        // `ligne` sous les plafonds des réglages du héros suivi ; telle quelle sans eux.
+        LigneDeSon Borne(LigneDeSon ligne)
+        {
+            var reglages = herosSuivi != null ? herosSuivi.reglages : null;
+            return reglages != null ? reglages.SonBorne(ligne) : ligne;
+        }
 
         // Le nombre de fois où la banque `cle` a fait partir un son ; 0 si jamais.
         public int Joues(string cle) => cle != null && sonsJoues.TryGetValue(cle, out int n) ? n : 0;
 
-        void JouerSon(string cle, FamilleDuSon famille) => JouerSon(cle, famille, 1, 1, false);
-
-        // Fait partir la variation suivante de la banque `cle`, au volume et à la hauteur donnés, par une source libre de la
-        // réserve de `famille`. Une banque vide ou absente ne joue rien ; avec `direLeVide`, elle se dit une fois au journal.
-        void JouerSon(string cle, FamilleDuSon famille, float volume, float hauteur, bool direLeVide)
+        // Ce que `ligne` fait partir avec `catalogue` : sa banque à sa hauteur si elle a un clip ; sinon son repli à la hauteur
+        // du repli s'il en a un ; sinon rien (faux). Une fonction pure : le relevé du mixage juge le même son.
+        public static bool SonQuiJoue(CatalogueDesAssetsStudio catalogue, LigneDeSon ligne, out string banque, out float hauteur)
         {
-            if (catalogue == null || string.IsNullOrEmpty(cle)) return;
-            var clips = catalogue.ClipsSon(cle);
-            indexVariations.TryGetValue(cle, out int curseur);
-            var clip = clips != null && clips.Length > 0 ? ChoisirClip(clips, ref curseur) : null;
-            if (clip == null)
+            banque = null;
+            hauteur = 0;
+            if (catalogue == null) return false;
+            if (AUnClip(catalogue, ligne.banque))
             {
-                if (direLeVide && banquesDitesVides.Add(cle)) Debug.Log(PHRASE_BANQUE_VIDE + cle);
+                banque = ligne.banque;
+                hauteur = ligne.hauteur;
+                return true;
+            }
+            if (!ligne.ARepli || !AUnClip(catalogue, ligne.repli)) return false;
+            banque = ligne.repli;
+            hauteur = ligne.hauteurDuRepli;
+            return true;
+        }
+
+        // Vrai si la banque `cle` de `catalogue` a au moins un clip.
+        static bool AUnClip(CatalogueDesAssetsStudio catalogue, string cle)
+        {
+            if (string.IsNullOrEmpty(cle)) return false;
+            foreach (var clip in catalogue.ClipsSon(cle))
+                if (clip != null) return true;
+            return false;
+        }
+
+        // Ce que le journal dit d'une ligne muette : sa banque, et son repli vide ou son absence.
+        public static string PhraseDuSonMuet(LigneDeSon ligne) =>
+            PHRASE_BANQUE_VIDE + ligne.banque + (ligne.ARepli ? REPLI_VIDE + ligne.repli : SANS_REPLI);
+
+        void JouerSon(string cle, FamilleDuSon famille) => Jouer(new LigneDeSon { banque = cle, volume = 1, hauteur = 1 }, famille, false);
+
+        // Fait partir la variation suivante de la banque que `ligne` fait jouer (`SonQuiJoue`), au volume de la ligne et à la
+        // hauteur de la banque qui joue, par une source libre de la réserve de `famille`. Une ligne non réglée, ou dont ni la
+        // banque ni le repli n'ont de clip, ne joue rien ; avec `direLeVide`, elle se dit une fois au journal.
+        void Jouer(LigneDeSon ligne, FamilleDuSon famille, bool direLeVide)
+        {
+            if (catalogue == null || !ligne.EstReglee) return;
+            if (!SonQuiJoue(catalogue, ligne, out string cle, out float hauteur))
+            {
+                string phrase = PhraseDuSonMuet(ligne);
+                if (direLeVide && banquesDitesVides.Add(phrase)) Debug.Log(phrase);
                 return;
             }
+            indexVariations.TryGetValue(cle, out int curseur);
+            var clip = ChoisirClip(catalogue.ClipsSon(cle), ref curseur);
             indexVariations[cle] = curseur;
             var source = SourceLibre(famille);
             source.pitch = hauteur;
             sonsJoues[cle] = Joues(cle) + 1;
-            sonsPartis.Add(new SonParti { cle = cle, famille = famille, volume = volume, hauteur = hauteur });
-            source.PlayOneShot(clip, volume);
+            sonsPartis.Add(new SonParti { cle = cle, banqueDeLaLigne = ligne.banque, famille = famille, volume = ligne.volume, hauteur = hauteur });
+            source.PlayOneShot(clip, ligne.volume);
         }
 
         // Une source de la réserve de `famille` qui ne joue rien ; une de plus, rangée dans la famille sur l'enfant qui

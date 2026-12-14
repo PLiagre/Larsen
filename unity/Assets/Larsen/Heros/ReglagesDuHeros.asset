@@ -102,11 +102,11 @@ MonoBehaviour:
       eclat: 0
       tailleDeLEclat: 0.9
       dureeDeLEclat: 0.14
-      banque: impact
+      banque: impact_lourd
       volume: 1
-      hauteur: 0.85
-      repli: 
-      hauteurDuRepli: 0
+      hauteur: 1
+      repli: impact
+      hauteurDuRepli: 0.85
       force: 3
       partDuRecul: 0
     sifflement:
@@ -139,11 +139,11 @@ MonoBehaviour:
       eclat: 0
       tailleDeLEclat: 0.7
       dureeDeLEclat: 0.12
-      banque: impact
+      banque: coup_de_dash
       volume: 0.9
-      hauteur: 0.95
-      repli: 
-      hauteurDuRepli: 0
+      hauteur: 1
+      repli: impact
+      hauteurDuRepli: 0.95
       force: 2
       partDuRecul: 1.6
     sifflement:
@@ -207,11 +207,11 @@ MonoBehaviour:
     eclat: 0
     tailleDeLEclat: 0.9
     dureeDeLEclat: 0.16
-    banque: impact
+    banque: impact_lourd
     volume: 1
-    hauteur: 0.85
-    repli: 
-    hauteurDuRepli: 0
+    hauteur: 0.95
+    repli: impact
+    hauteurDuRepli: 0.85
     force: 3
     partDuRecul: 0
   impactDeLUltime:
