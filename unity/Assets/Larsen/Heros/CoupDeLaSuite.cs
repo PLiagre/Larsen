@@ -5,7 +5,7 @@ namespace Larsen
 {
     // Un coup de la suite de l'attaque, ou le coup de dash, tel que les réglages du héros le déclarent : ses trois durées,
     // sa portée, son demi-angle, ses dégâts, son avancée et sa ligne d'impact, qui porte sa force (un coup repousse, un
-    // coup fort projette) ; les éclats qu'il fait partir de chaque cible, et sa traînée de lame : la pointe va d'un angle
+    // coup fort projette) ; le sifflement de sa lame ; les éclats qu'il fait partir de chaque cible, et sa traînée de lame : la pointe va d'un angle
     // et d'un rayon de départ à un angle et un rayon d'arrivée, pendant la fenêtre du coup ; le style du chiffre de ses
     // dégâts, son échelle et son or, que `ReglagesDuHeros.FautesDesChiffres` déclare s'il manque. Un chiffre à 0 veut dire
     // « non réglé ».
@@ -28,6 +28,8 @@ namespace Larsen
         public float avancee;
         [Tooltip("la ligne d'impact du coup qui touche : son arrêt, sa secousse, son éclat, son son, sa force et sa part du recul")]
         public ImpactDUnCoup impact;
+        [Tooltip("le sifflement de la lame : il part à l'image où le coup part, qu'il touche ou non ; son réglage se lit par `ReglagesDuHeros.FautesDesSons`, il ne bloque pas le coup")]
+        public LigneDeSon sifflement;
         [Tooltip("éclats qui partent de chaque cible touchée, dans le sens du coup ; le coup entier ne dépasse jamais le maximum d'éclats par coup")]
         public int eclatsParCible;
         [Tooltip("degrés, de 0 (à droite du héros) à 180 (à sa gauche), 90 devant lui : d'où la pointe de la traînée de lame part au début du coup")]

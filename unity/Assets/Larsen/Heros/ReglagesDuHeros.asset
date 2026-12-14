@@ -35,8 +35,16 @@ MonoBehaviour:
       banque: impact
       volume: 0.8
       hauteur: 1
+      repli: 
+      hauteurDuRepli: 0
       force: 2
       partDuRecul: 1
+    sifflement:
+      banque: lame
+      volume: 0.33
+      hauteur: 1
+      repli: dash
+      hauteurDuRepli: 1.5
     eclatsParCible: 6
     angleDeDepartDeLaLame: 30
     angleDArriveeDeLaLame: 150
@@ -62,8 +70,16 @@ MonoBehaviour:
       banque: impact
       volume: 0.8
       hauteur: 1.08
+      repli: 
+      hauteurDuRepli: 0
       force: 2
       partDuRecul: 1.2
+    sifflement:
+      banque: lame
+      volume: 0.33
+      hauteur: 1.08
+      repli: dash
+      hauteurDuRepli: 1.6
     eclatsParCible: 6
     angleDeDepartDeLaLame: 150
     angleDArriveeDeLaLame: 30
@@ -86,11 +102,19 @@ MonoBehaviour:
       eclat: 0
       tailleDeLEclat: 0.9
       dureeDeLEclat: 0.14
-      banque: impact
+      banque: impact_lourd
       volume: 1
-      hauteur: 0.85
+      hauteur: 1
+      repli: impact
+      hauteurDuRepli: 0.85
       force: 3
       partDuRecul: 0
+    sifflement:
+      banque: lame
+      volume: 0.42
+      hauteur: 0.85
+      repli: dash
+      hauteurDuRepli: 1.2
     eclatsParCible: 12
     angleDeDepartDeLaLame: 5
     angleDArriveeDeLaLame: 175
@@ -115,11 +139,19 @@ MonoBehaviour:
       eclat: 0
       tailleDeLEclat: 0.7
       dureeDeLEclat: 0.12
-      banque: impact
+      banque: coup_de_dash
       volume: 0.9
-      hauteur: 0.95
+      hauteur: 1
+      repli: impact
+      hauteurDuRepli: 0.95
       force: 2
       partDuRecul: 1.6
+    sifflement:
+      banque: lame
+      volume: 0.37
+      hauteur: 1.15
+      repli: dash
+      hauteurDuRepli: 1.7
     eclatsParCible: 8
     angleDeDepartDeLaLame: 90
     angleDArriveeDeLaLame: 90
@@ -175,9 +207,11 @@ MonoBehaviour:
     eclat: 0
     tailleDeLEclat: 0.9
     dureeDeLEclat: 0.16
-    banque: impact
+    banque: impact_lourd
     volume: 1
-    hauteur: 0.85
+    hauteur: 0.95
+    repli: impact
+    hauteurDuRepli: 0.85
     force: 3
     partDuRecul: 0
   impactDeLUltime:
@@ -191,6 +225,8 @@ MonoBehaviour:
     banque: impact
     volume: 1
     hauteur: 0.7
+    repli: 
+    hauteurDuRepli: 0
     force: 3
     partDuRecul: 0
   impactDuCoupBloque:
@@ -204,6 +240,8 @@ MonoBehaviour:
     banque: parade
     volume: 0.8
     hauteur: 1
+    repli: 
+    hauteurDuRepli: 0
     force: 1
     partDuRecul: 0
   impactDuCoupRenvoye:
@@ -217,6 +255,8 @@ MonoBehaviour:
     banque: parade
     volume: 1
     hauteur: 1.2
+    repli: 
+    hauteurDuRepli: 0
     force: 1
     partDuRecul: 0
   impactDuCoupRecu:
@@ -230,9 +270,33 @@ MonoBehaviour:
     banque: coup_recu
     volume: 1
     hauteur: 1
+    repli: 
+    hauteurDuRepli: 0
     force: 1
     partDuRecul: 0
   dureeDeLEclairDuMannequin: 0.15
+  sifflementDeLaSpeciale:
+    banque: lame
+    volume: 0.42
+    hauteur: 0.8
+    repli: dash
+    hauteurDuRepli: 1.1
+  sonDeLEnnemiTouche:
+    banque: ennemi_touche
+    volume: 0.6
+    hauteur: 1
+    repli:
+    hauteurDuRepli: 0
+  sonDeLEnnemiTombe:
+    banque: ennemi_tombe
+    volume: 0.9
+    hauteur: 1
+    repli: impact
+    hauteurDuRepli: 0.6
+  sifflementsDEmpruntMuets: 0
+  volumeMaximalDUnSon: 1
+  hauteurMinimaleDUnSon: 0.5
+  hauteurMaximaleDUnSon: 2
   dureeDeLaTraineeDeLame: 0.12
   hauteurDeLaLame: 1
   largeurDeLaTraineeDeLame: 0.35

@@ -23,8 +23,9 @@ namespace Larsen.Tests
     //     cadence, arrêt sur image compris.
     //   - Le tableau « Les impacts » de docs/REGLES.md dit, case par case, ce que l'asset dit : chaque champ d'impact de
     //     tête, chaque coup de la suite et le coup de dash y ont leur ligne.
-    //   - Les sons : la banque de la ligne part une fois par impact, à l'image du coup, à son volume et à sa hauteur ;
-    //     une banque absente laisse le coup muet et se dit une fois au journal.
+    //   - Les sons : le son de la ligne part une fois par impact, à l'image du coup, à son volume : sa banque à sa hauteur,
+    //     ou, tant qu'elle n'a aucun clip, son repli à la hauteur du repli ; une ligne sans repli dont la banque est absente
+    //     laisse le coup muet et se dit une fois au journal.
     // Tous les chiffres viennent des réglages livrés ; seul un cas change une ligne dans une copie des réglages.
     public class ImpactsTests
     {
@@ -732,11 +733,12 @@ namespace Larsen.Tests
                     ligne.eclat = place == "la cible" ? PlaceDeLEclat.SurLaCible : place == "le héros" ? PlaceDeLEclat.SurLeHeros : PlaceDeLEclat.SurLEnnemi;
                 }
 
-                var son = Regex.Match(cases[4], "^`([^`]+)`, volume " + NOMBRE + ", hauteur " + NOMBRE + "$");
-                if (!son.Success) throw new FormatException("`" + nom + "` : le son « " + cases[4] + " » n'est pas « `banque`, volume N, hauteur N »");
+                var son = Regex.Match(cases[4], "^`([^`]+)`, volume " + NOMBRE + ", hauteur " + NOMBRE + ", (.+)$");
+                if (!son.Success) throw new FormatException("`" + nom + "` : le son « " + cases[4] + " » n'est pas « `banque`, volume N, hauteur N, repli »");
                 ligne.banque = son.Groups[1].Value;
                 ligne.volume = ReglesDuHerosTests.Nombre(son.Groups[2].Value);
                 ligne.hauteur = ReglesDuHerosTests.Nombre(son.Groups[3].Value);
+                (ligne.repli, ligne.hauteurDuRepli) = LireLeRepli(son.Groups[4].Value, "`" + nom + "`");
 
                 if (cases[5] == "coup") ligne.force = ForceDuCoup.Coup;
                 else if (cases[5] == "coup fort") ligne.force = ForceDuCoup.CoupFort;
@@ -754,6 +756,16 @@ namespace Larsen.Tests
                 tableau.Add(nom, ligne);
             }
             return tableau;
+        }
+
+        // Le repli qu'une case dit : « sans repli » (aucun, hauteur 0), ou « repli `banque` à N » ; « `banque` à N » seul dans
+        // une colonne du repli. Une case illisible est une erreur de format, qui nomme `qui`.
+        internal static (string repli, float hauteur) LireLeRepli(string texte, string qui)
+        {
+            if (texte == "sans repli") return (null, 0);
+            var repli = Regex.Match(texte, "^(?:repli )?`([^`]+)` à " + NOMBRE + "$");
+            if (!repli.Success) throw new FormatException(qui + " : le repli « " + texte + " » n'est ni « sans repli » ni « repli `banque` à N »");
+            return (repli.Groups[1].Value, ReglesDuHerosTests.Nombre(repli.Groups[2].Value));
         }
 
         static bool Egal(float a, float b) => Mathf.Abs(a - b) <= 1e-4f;
@@ -812,6 +824,8 @@ namespace Larsen.Tests
                 if (dit.banque != asset.banque) fautes.Add(nom + " : la banque du tableau est « " + dit.banque + " », celle de l'asset « " + asset.banque + " »");
                 if (!Egal(dit.volume, asset.volume)) fautes.Add(nom + " : le volume du tableau est " + dit.volume + ", celui de l'asset " + asset.volume);
                 if (!Egal(dit.hauteur, asset.hauteur)) fautes.Add(nom + " : la hauteur du tableau est " + dit.hauteur + ", celle de l'asset " + asset.hauteur);
+                if ((dit.repli ?? "") != (asset.repli ?? "")) fautes.Add(nom + " : le repli du tableau est « " + dit.repli + " », celui de l'asset « " + asset.repli + " »");
+                else if (asset.Son.ARepli && !Egal(dit.hauteurDuRepli, asset.hauteurDuRepli)) fautes.Add(nom + " : la hauteur du repli du tableau est " + dit.hauteurDuRepli + ", celle de l'asset " + asset.hauteurDuRepli);
                 if (dit.force != asset.force) fautes.Add(nom + " : la force du tableau est " + dit.force + ", celle de l'asset " + asset.force);
                 if (!Egal(dit.partDuRecul, asset.partDuRecul)) fautes.Add(nom + " : la part du recul du tableau est " + dit.partDuRecul + ", celle de l'asset " + asset.partDuRecul);
             }
@@ -870,6 +884,27 @@ namespace Larsen.Tests
             var fautes = FautesDuTableauDesImpacts(lu, asset);
             Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
             Assert.That(fautes[0], Does.Contain("impactDuCoupRenvoye"), "la faute ne nomme pas la ligne");
+        }
+
+        // Rouge d'abord : un repli changé, ou sa hauteur, dans le tableau lu, est vu et nommé.
+        [Test]
+        public void UnRepliFauxDansLeTableauEstVu()
+        {
+            var asset = AssetLivre();
+            Assert.That(asset.impactDeLaSpeciale.Son.ARepli, Is.True, "la spéciale livrée n'a pas de repli : le contrôle ne prouve rien");
+            var lu = TableauDesImpacts(SectionDuHeros());
+            var ligne = lu["impactDeLaSpeciale"];
+            ligne.repli = HabilleurStudio.SON_DASH;
+            lu["impactDeLaSpeciale"] = ligne;
+            Assert.That(FautesDuTableauDesImpacts(lu, asset), Has.Some.Matches<string>(f => f.Contains("impactDeLaSpeciale") && f.Contains("repli")), "un repli faux n'est pas vu");
+
+            lu = TableauDesImpacts(SectionDuHeros());
+            ligne = lu["impactDeLaSpeciale"];
+            ligne.hauteurDuRepli += 0.1f;
+            lu["impactDeLaSpeciale"] = ligne;
+            var fautes = FautesDuTableauDesImpacts(lu, asset);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.Contain("hauteur du repli"), "une hauteur de repli fausse n'est pas vue");
         }
 
         [Test]
@@ -946,8 +981,8 @@ namespace Larsen.Tests
             string section = SectionDuHeros();
             Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(section), r), Is.Empty, "le tableau livré a des fautes : le contrôle ne prouve rien");
 
-            // Le troisième coup de la suite a la même hauteur et la même force que la spéciale : seule sa ligne est changée.
-            string faux = DansLaLigne(section, "`impactDeLaSpeciale`", "hauteur 0,85 | coup fort |", "hauteur 0,85 | coup |");
+            // Le troisième coup de la suite a le même repli et la même force que la spéciale : seule sa ligne est changée.
+            string faux = DansLaLigne(section, "`impactDeLaSpeciale`", "à 0,85 | coup fort |", "à 0,85 | coup |");
             Assert.That(faux, Is.Not.EqualTo(section), "la case de la force de la spéciale n'est pas dans le tableau : le contrôle ne prouve rien");
             var fautes = FautesDuTableauDesImpacts(TableauDesImpacts(faux), r);
             Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
@@ -967,7 +1002,9 @@ namespace Larsen.Tests
 
             r.suiteDeLAttaque[0].impact.force = ForceDuCoup.NonReglee;
             Assert.That(r.suiteDeLAttaque[0].impact.EstReglee, Is.False, "une ligne sans force réglée est réglée");
-            Assert.That(() => TableauDesImpacts(section.Replace("hauteur 0,85 | coup fort |", "hauteur 0,85 | fort |")), Throws.TypeOf<FormatException>(), "une force illisible n'est pas une erreur de format");
+            string illisible = section.Replace("à 0,85 | coup fort |", "à 0,85 | fort |");
+            Assert.That(illisible, Is.Not.EqualTo(section), "la case de la force du troisième coup et de la spéciale n'est pas dans le tableau : le contrôle ne prouve rien");
+            Assert.That(() => TableauDesImpacts(illisible), Throws.TypeOf<FormatException>(), "une force illisible n'est pas une erreur de format");
         }
 
         // Les deux premiers coups de la suite et le coup de dash repoussent de leur part du recul, chacune plus grande que la
@@ -1181,9 +1218,9 @@ namespace Larsen.Tests
 
         // ------------------------------- (f) les sons
 
-        // Un catalogue d'essai qui a `impact` (deux variations) et `parade`, mais pas `coup_recu`, et un habilleur qui suit le
-        // héros.
-        void PoserLHabilleur()
+        // Un catalogue d'essai qui a `impact` (deux variations) et `parade`, mais pas `coup_recu`, plus une variation sous
+        // chaque clé de `enPlus`, et un habilleur qui suit le héros.
+        void PoserLHabilleur(params string[] enPlus)
         {
             var catalogue = ScriptableObject.CreateInstance<CatalogueDesAssetsStudio>();
             aDetruire.Add(catalogue);
@@ -1195,6 +1232,12 @@ namespace Larsen.Tests
             aDetruire.Add(parade);
             Assert.That(catalogue.Assigner("sfx:impact", new Object[] { impact1, impact2 }, out string erreur), Is.True, erreur);
             Assert.That(catalogue.Assigner("sfx:parade", new Object[] { parade }, out erreur), Is.True, erreur);
+            foreach (string cle in enPlus)
+            {
+                var clip = AudioClip.Create(cle + "_1", 1024, 1, FREQUENCE, false);
+                aDetruire.Add(clip);
+                Assert.That(catalogue.Assigner("sfx:" + cle, new Object[] { clip }, out erreur), Is.True, erreur);
+            }
             Assert.That(catalogue.ClipsSon(HabilleurStudio.SON_COUP_RECU), Is.Empty, "le catalogue d'essai a coup_recu : le test ne prouve rien");
 
             var hote = new GameObject("Habilleur d'essai");
@@ -1212,19 +1255,80 @@ namespace Larsen.Tests
             PoserLeHerosEtUnMannequin();
             PoserLHabilleur();
             var ligne = Ligne(r, coup);
-            Assert.That(ligne.banque, Is.EqualTo(HabilleurStudio.SON_IMPACT), "la ligne de " + coup + " n'a pas la banque impact : le test ne prouve rien");
+            // Le catalogue d'essai n'a que `impact` pour les coups portés : la ligne joue sa banque si c'est elle, son repli
+            // sinon, à la hauteur de ce qui joue.
+            bool sienne = ligne.banque == HabilleurStudio.SON_IMPACT;
+            Assert.That(sienne || ligne.repli == HabilleurStudio.SON_IMPACT, Is.True, "la ligne de " + coup + " ne joue impact ni par sa banque ni par son repli : le test ne prouve rien");
+            float hauteur = sienne ? ligne.hauteur : ligne.hauteurDuRepli;
 
             Lancer(coup);
             JusquALaTouche(() => Assert.That(habilleur.Joues(HabilleurStudio.SON_IMPACT), Is.EqualTo(0), "le son de " + coup + " part avant le coup"));
             Assert.That(habilleur.Joues(HabilleurStudio.SON_IMPACT), Is.EqualTo(1), "le son de " + coup + " ne part pas à l'image du coup");
-            Assert.That(habilleur.SonsPartis, Has.Count.EqualTo(1));
-            var parti = habilleur.SonsPartis[habilleur.SonsPartis.Count - 1];
+            var claquements = habilleur.SonsPartis.Where(s => s.banqueDeLaLigne == ligne.banque).ToList();
+            Assert.That(claquements, Has.Count.EqualTo(1), "le claquement de " + coup + " ne part pas une fois");
+            var parti = claquements[0];
             Assert.That(parti.cle, Is.EqualTo(HabilleurStudio.SON_IMPACT));
             Assert.That(parti.volume, Is.EqualTo(ligne.volume), "le volume de " + coup + " n'est pas celui de sa ligne");
-            Assert.That(parti.hauteur, Is.EqualTo(ligne.hauteur), "la hauteur de " + coup + " n'est pas celle de sa ligne");
+            Assert.That(parti.hauteur, Is.EqualTo(hauteur), "la hauteur de " + coup + " n'est pas celle de ce qui joue");
 
             FinirLeGeste();
             Assert.That(habilleur.Joues(HabilleurStudio.SON_IMPACT), Is.EqualTo(1), "le coup de " + coup + " fait repartir son son");
+        }
+
+        // Le claquement de chaque coup de la suite, du coup de dash et de la spéciale, quand le catalogue a `impact_lourd` et
+        // `coup_de_dash` : le troisième coup et la spéciale claquent de `impact_lourd`, le coup de dash de `coup_de_dash`, à
+        // la hauteur de leur ligne. Sans elles, ils jouent leur repli, `impact`, à la hauteur du repli : le son d'avant. Les
+        // deux premiers coups claquent de `impact`, comme avant.
+        [Test]
+        public void ChaqueCoupClaqueDeSaBanqueQuandElleEstLivreeSinonDeSonRepli([Values] bool livrees)
+        {
+            var mannequin = PoserLeHerosEtUnMannequin();
+            if (livrees) PoserLHabilleur(HabilleurStudio.SON_IMPACT_LOURD, HabilleurStudio.SON_COUP_DE_DASH);
+            else PoserLHabilleur();
+            Assert.That(r.suiteDeLAttaque[2].impact.banque, Is.EqualTo(HabilleurStudio.SON_IMPACT_LOURD), "le troisième coup ne nomme pas impact_lourd");
+            Assert.That(r.impactDeLaSpeciale.banque, Is.EqualTo(HabilleurStudio.SON_IMPACT_LOURD), "la spéciale ne nomme pas impact_lourd");
+            Assert.That(r.coupDeDash.impact.banque, Is.EqualTo(HabilleurStudio.SON_COUP_DE_DASH), "le coup de dash ne nomme pas coup_de_dash");
+
+            var lignes = new List<ImpactDUnCoup>();
+            for (int rang = 0; rang < r.suiteDeLAttaque.Length; rang++)
+            {
+                Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True, "le coup " + (rang + 1) + " est refusé");
+                for (int i = 0; i < 1000 && impacts.Count == rang; i++) controle.Avancer(PAS);
+                Assert.That(impacts, Has.Count.EqualTo(rang + 1), "le coup " + (rang + 1) + " ne rend pas son impact");
+                lignes.Add(r.suiteDeLAttaque[rang].impact);
+                for (int i = 0; i < 1000 && controle.Automate.Etat != EtatDuHeros.Recuperation; i++) controle.Avancer(PAS);
+            }
+            FinirLeGeste();
+            controle.Avancer(r.delaiDeLaSuite + r.fenetreDuCoupDeDash);
+            Assert.That(controle.Commander(ActionDuHeros.Dash), Is.True);
+            Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.up), Is.True);
+            Assert.That(controle.Automate.AttaqueEnCours.duDash, Is.True, "l'attaque qui coupe le dash n'est pas le coup de dash");
+            int avant = impacts.Count;
+            for (int i = 0; i < 1000 && impacts.Count == avant; i++) controle.Avancer(PAS);
+            Assert.That(impacts, Has.Count.EqualTo(avant + 1), "le coup de dash ne rend pas son impact");
+            lignes.Add(r.coupDeDash.impact);
+            FinirLeGeste();
+            controle.Placer(mannequin.transform.position - Vector3.forward * (r.porteeDeLaSpeciale * 0.5f));
+            Physics.SyncTransforms();
+            Assert.That(controle.Commander(ActionDuHeros.Speciale, Vector2.up), Is.True, "la spéciale est refusée");
+            avant = impacts.Count;
+            for (int i = 0; i < 1000 && impacts.Count == avant; i++) controle.Avancer(PAS);
+            Assert.That(impacts, Has.Count.EqualTo(avant + 1), "la spéciale ne rend pas son impact");
+            lignes.Add(r.impactDeLaSpeciale);
+
+            // Les sons partis par les lignes d'impact, dans l'ordre : un claquement par coup.
+            var claquements = habilleur.SonsPartis.Where(s => s.banqueDeLaLigne != HabilleurStudio.SON_LAME).ToList();
+            Assert.That(claquements, Has.Count.EqualTo(lignes.Count), "chaque coup ne fait pas partir un claquement : " + string.Join(", ", claquements.Select(s => s.cle)));
+            for (int i = 0; i < lignes.Count; i++)
+            {
+                var ligne = lignes[i];
+                bool sienne = ligne.banque == HabilleurStudio.SON_IMPACT || livrees;
+                string qui = "le claquement " + (i + 1) + " (" + ligne.banque + ")";
+                Assert.That(claquements[i].banqueDeLaLigne, Is.EqualTo(ligne.banque), qui + " ne vient pas de sa ligne");
+                Assert.That(claquements[i].cle, Is.EqualTo(sienne ? ligne.banque : ligne.repli), qui + " ne joue pas " + (sienne ? "sa banque" : "son repli"));
+                Assert.That(claquements[i].hauteur, Is.EqualTo(sienne ? ligne.hauteur : ligne.hauteurDuRepli), qui + " n'est pas à la hauteur de ce qui joue");
+                Assert.That(claquements[i].volume, Is.EqualTo(ligne.volume), qui + " n'est pas au volume de sa ligne");
+            }
         }
 
         [TestCase(CoupRendu.Bloque, IssueDuCoup.Bloque)]
@@ -1298,7 +1402,8 @@ namespace Larsen.Tests
             PoserLHabilleur();
             Assert.That(r.impactDuCoupRecu.banque, Is.EqualTo(HabilleurStudio.SON_COUP_RECU));
 
-            LogAssert.Expect(LogType.Log, HabilleurStudio.PHRASE_BANQUE_VIDE + HabilleurStudio.SON_COUP_RECU);
+            Assert.That(r.impactDuCoupRecu.Son.ARepli, Is.False, "le coup reçu a un repli : le test ne prouve rien");
+            LogAssert.Expect(LogType.Log, HabilleurStudio.PHRASE_BANQUE_VIDE + HabilleurStudio.SON_COUP_RECU + HabilleurStudio.SANS_REPLI);
             controle.Recevoir(1);
             controle.Recevoir(1);
             LogAssert.NoUnexpectedReceived();

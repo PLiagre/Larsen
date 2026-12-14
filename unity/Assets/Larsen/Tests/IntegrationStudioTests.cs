@@ -268,6 +268,36 @@ namespace Larsen.Tests
             }
         }
 
+        // Rouge d'abord : les cinq sons du combat (le sifflement de la lame, l'impact lourd, le coup de dash, l'ennemi touché et
+        // l'ennemi qui tombe) que l'habilleur joue ne sont pas sans emploi, et le contrôle sait échouer : une sixième clé que
+        // rien ne lit est la seule rendue.
+        [Test]
+        public void LesCinqSonsDuCombatNeSontPasSansEmploi()
+        {
+            var catalogue = ScriptableObject.CreateInstance<CatalogueDesAssetsStudio>();
+            var clip = AudioClip.Create("clip d'essai", 512, 1, 48000, false);
+            try
+            {
+                var noms = NomsDesObjetsDuJeu();
+                var types = HabilleurStudio.TypesDEnnemis(TroisEnnemisTests.CatalogueLivre());
+                var cinq = new[] { HabilleurStudio.SON_LAME, HabilleurStudio.SON_IMPACT_LOURD, HabilleurStudio.SON_COUP_DE_DASH, HabilleurStudio.SON_ENNEMI_TOUCHE, HabilleurStudio.SON_ENNEMI_TOMBE };
+                foreach (string cle in cinq) catalogue.sons.Add(new EntreeSonStudio { cle = cle, clips = new[] { clip } });
+                Assert.That(catalogue.sons, Has.Count.EqualTo(5), "le catalogue d'essai n'a pas les cinq sons : le contrôle ne prouve rien");
+
+                var sansEmploi = HabilleurStudio.ClesSansEmploi(catalogue, noms, types);
+                Assert.That(sansEmploi, Is.Empty, "des sons du combat n'ont aucun emploi : " + string.Join(", ", sansEmploi));
+
+                catalogue.sons.Add(new EntreeSonStudio { cle = "inventee", clips = new[] { clip } });
+                sansEmploi = HabilleurStudio.ClesSansEmploi(catalogue, noms, types);
+                Assert.That(sansEmploi, Is.EqualTo(new[] { "sfx:inventee" }), "le contrôle ne rend pas la seule clé inventée");
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalogue);
+                Object.DestroyImmediate(clip);
+            }
+        }
+
         // La lame du héros est une clé que le jeu lit : une faute de frappe dans sa clé reste sans emploi, la clé exacte (celle que
         // le contrôle des modèles cherche aussi) ne l'est pas.
         [Test]

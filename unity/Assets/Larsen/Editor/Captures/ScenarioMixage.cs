@@ -4,16 +4,17 @@ using System.Collections.Generic;
 using System.Linq;
 using Larsen.Coeur;
 using UnityEngine;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
     // Le mixage au milieu du combat (groupe « mixage » : `-larsenScenario mixage`), avec la caméra de jeu : la première salle
     // est en combat, sa première vague est entrée et ses ennemis sont autour du héros, l'intensité est au maximum et le
-    // morceau joue ses quatre couches. Les deux se jouent dans l'ordre de leur nom, « b-ultime » suivant « a-pleines-couches »
-    // sur la même scène, la même horloge audio figée et la même caméra. Le temps du jeu est arrêté ; le scénario mène le héros
-    // d'un pas fixe, et aucun ennemi ne frappe : l'horloge audio, que lisent les vagues et les ennemis, ne passe jamais le temps
-    // où le scénario la pose.
+    // morceau joue ses quatre couches. Les trois se jouent dans l'ordre de leur nom, « b-coup-dans-le-vide-puis-porte » puis
+    // « c-ultime » suivant « a-pleines-couches » sur la même scène, la même horloge audio figée et la même caméra. Le temps du
+    // jeu est arrêté ; le scénario mène le héros d'un pas fixe, et aucun ennemi ne frappe : l'horloge audio, que lisent les
+    // vagues et les ennemis, ne passe jamais le temps où le scénario la pose.
     //   - « a-pleines-couches » : le héros frappe un ennemi, hors du temps, au milieu de la vague. Le scénario échoue si le
     //     plan des couches ne veut pas toutes les couches du morceau, si le coup du héros ne touche aucun ennemi ou ne fait
     //     partir aucun son de la famille des coups depuis l'habilleur du Studio, s'il n'y a pas d'habilleur, si aucune
@@ -21,7 +22,14 @@ namespace Larsen.Captures
     //     si une source de la scène, l'habilleur et ses enfants compris, joue sans famille ou à un autre volume que le niveau
     //     de sa famille (`Mixage.SourcesHorsDuMixage`) : le message liste ces fautes. Le nombre de sources par famille est écrit
     //     au journal.
-    //   - « b-ultime » : l'ultime chargé à plein part pile sur un temps au milieu des ennemis, et le héros avance jusqu'au coup
+    //   - « b-coup-dans-le-vide-puis-porte » : hors du temps, le héros frappe d'abord là où aucun ennemi n'est à portée, puis,
+    //     au milieu des ennemis, le premier coup de la suite qui touche. Le scénario échoue si le coup dans le vide ne fait
+    //     pas partir exactement un son, de la famille des coups, celui du sifflement de sa lame, ou s'il touche quelque chose
+    //     ou fait partir un autre son en finissant ; si le coup porté ne fait pas partir exactement un sifflement et un
+    //     claquement, sans autre son que celui de l'ennemi touché ou abattu ; ou si une source de la scène joue hors du
+    //     mixage. Les sons partis de chaque coup s'écrivent sur la photo, sur une toile posée par-dessus l'écran, et au
+    //     journal.
+    //   - « c-ultime » : l'ultime chargé à plein part pile sur un temps au milieu des ennemis, et le héros avance jusqu'au coup
     //     de l'ultime, l'onde entière autour de lui. Le scénario échoue si la pression ne fait pas partir exactement les sons
     //     qu'un geste ne joue qu'une fois : sur le temps, un son de la banque `ultime` et un de `geste_juste`, rien d'autre ;
     //     hors du temps, le seul son de la banque `ultime` ; si le héros porte une source audio (un second son partirait de
@@ -54,6 +62,29 @@ namespace Larsen.Captures
         const int PAS_MAXIMAL = 2000;
         // Le bord de l'image que le héros et les ennemis ne passent pas, en part de l'image.
         const float MARGE_DE_L_IMAGE = 0.02f;
+        // Le pas de la grille où la recherche promène le héros sur le sol pour trouver une place sans cible à portée, et ce que
+        // le coup dans le vide laisse en plus de sa portée et du rayon d'une cible : l'élan du héros ne l'en approche pas.
+        const float PAS_DE_LA_RECHERCHE_M = 0.5f;
+        const float MARGE_DU_VIDE_M = 1.5f;
+        // L'écriteau des sons partis : la taille de référence de la photo, sa place en bas de l'image, son corps.
+        const float LARGEUR_DE_REFERENCE = 1600f;
+        const float HAUTEUR_DE_REFERENCE = 900f;
+        const float MARGE_DE_L_ECRITEAU_PX = 24f;
+        const float HAUTEUR_DE_L_ECRITEAU_PX = 100f;
+        const float MARGE_DU_TEXTE_PX = 14f;
+        const int TAILLE_DU_TEXTE = 26;
+        const float OPACITE_DU_FOND = 0.82f;
+        // La part gauche du bas de l'image que tient le panneau des commandes : l'écriteau commence à sa droite.
+        const float PART_DU_PANNEAU_DES_COMMANDES = 0.27f;
+        // Les débuts des deux lignes de l'écriteau, et ce qu'elles disent quand aucun son n'est parti.
+        const string DEBUT_DU_COUP_DANS_LE_VIDE = "coup dans le vide :";
+        const string DEBUT_DU_COUP_PORTE = "coup porté :";
+        const string AUCUN_SON = "aucun son";
+        const string SEPARATEUR_DES_SONS = ", ";
+        const string FLECHE_DU_REPLI = " → joue ";
+
+        static readonly Color FOND = new Color(0.04f, 0.06f, 0.09f, OPACITE_DU_FOND);
+        static readonly Color COULEUR_DU_TEXTE = new Color(0.92f, 0.94f, 0.96f, 1f);
 
         // Une horloge audio arrêtée là où le scénario la pose : la salle, les ennemis et le jugement du temps ne dépendent pas
         // de la cadence de la capture.
@@ -63,12 +94,15 @@ namespace Larsen.Captures
             public int Frequence => FREQUENCE;
         }
 
-        // Ce que « a-pleines-couches » pose et que « b-ultime » reprend : l'horloge figée, l'écart de la caméra au héros, la
-        // hauteur du héros et le temps où la première vague est entrée.
+        // Ce que « a-pleines-couches » pose et que les suivants reprennent : l'horloge figée, l'écart de la caméra au héros, la
+        // hauteur du héros et le temps où la première vague est entrée, puis, une fois posé, celui où elle est sortie de la
+        // neige.
         static SourceAudioFigee source;
         static Vector3 ecartDeJeu;
         static float hauteurDuHeros;
         static long tempsDeLaPremiere;
+        // La toile de l'écriteau que « b-coup-dans-le-vide-puis-porte » pose et que « c-ultime » ôte avant sa photo.
+        static GameObject toile;
 
         [ScenarioDeCapture("mixage", "a-pleines-couches")]
         static IEnumerator PleinesCouches(Camera camera)
@@ -114,6 +148,15 @@ namespace Larsen.Captures
                 yield return null;
             if (salle.VaguesParties < 1 || salle.EnnemisVivants == 0)
                 throw new InvalidOperationException("la première vague n'est pas entrée sur son temps : " + salle.VaguesParties + " vague(s), " + salle.EnnemisVivants + " ennemi(s)");
+
+            // Les ennemis de la vague sortent de la neige, et le coup du héros ne les touche qu'une fois sortis : l'horloge se
+            // pose sur le premier temps où chacun l'est, et c'est de ce temps que partent les coups des scénarios du groupe.
+            tempsDeLaPremiere += TempsDeLaSortie(salle);
+            source.TempsDsp = horloge.Depart + tempsDeLaPremiere * duree;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            var enSortie = salle.Ennemis.Where(e => e.SortDuSol).Select(e => e.reglages.type).ToList();
+            if (enSortie.Count > 0) throw new InvalidOperationException("des ennemis de la première vague sortent encore de la neige : " + string.Join(", ", enSortie));
 
             // L'intensité monte par le chemin du jeu : chaque cible touchée est signalée au combo, jusqu'au maximum.
             int maximum = combo.Intensite.Regles.Maximum;
@@ -161,10 +204,105 @@ namespace Larsen.Captures
             VerifierLeMixage("après le coup du héros");
         }
 
-        [ScenarioDeCapture("mixage", "b-ultime")]
+        [ScenarioDeCapture("mixage", "b-coup-dans-le-vide-puis-porte")]
+        static IEnumerator CoupDansLeVidePuisPorte(Camera camera)
+        {
+            if (source == null) throw new InvalidOperationException("« a-pleines-couches » n'a pas posé l'horloge audio figée : « b-coup-dans-le-vide-puis-porte » se joue après lui");
+            var controle = Retrouver<ControleDuHeros>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var habilleur = RetrouverLHabilleur();
+            if (salle.Etat != EtatDeLaSalle.Combat) throw new InvalidOperationException("la salle n'est pas restée en combat : " + salle.Etat);
+            double duree = 60.0 / horloge.reglages.tempo;
+            float portee = AttaqueDuHeros.DeLaSuite(controle.reglages, 0).portee;
+
+            // Le coup d'avant se finit ; l'horloge audio se pose au milieu d'un temps, pour que les deux coups soient hors du
+            // temps : aucun geste juste ne part. Le héros se détourne des ennemis, à une place où aucune cible n'est à portée.
+            FinirLeGeste(controle);
+            source.TempsDsp = horloge.Depart + (tempsDeLaPremiere + DEMI_TEMPS) * duree;
+            var (placeDuVide, viseeDuVide) = ChercherLaPlaceDuVide(controle, portee);
+            controle.Placer(placeDuVide);
+            Physics.SyncTransforms();
+            camera.transform.position = controle.transform.position + ecartDeJeu;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            // Le coup dans le vide : un seul son part, le sifflement de sa lame ; le coup se finit sans rien toucher ni faire
+            // partir d'autre son.
+            int partisAvant = habilleur.SonsPartis.Count;
+            int coupsAvant = controle.CoupsPortes;
+            if (!controle.Commander(ActionDuHeros.Attaque, viseeDuVide)) throw new InvalidOperationException("l'attaque du héros ne part pas, là où rien n'est à portée");
+            string sifflement = controle.Automate.AttaqueEnCours.sifflement.banque;
+            var dansLeVide = SonsPartisDepuis(habilleur, partisAvant);
+            if (dansLeVide.Count != 1 || dansLeVide[0].famille != FamilleDuSon.Coups || dansLeVide[0].banqueDeLaLigne != sifflement)
+                throw new InvalidOperationException("le coup dans le vide ne fait pas partir exactement le sifflement de sa lame (banque « " + sifflement + " ») dans la famille des coups : " + Lister(dansLeVide));
+            FinirLeGeste(controle);
+            if (controle.CoupsPortes != coupsAvant) throw new InvalidOperationException("le coup dans le vide touche quelque chose : " + (controle.CoupsPortes - coupsAvant) + " coup(s) porté(s)");
+            dansLeVide = SonsPartisDepuis(habilleur, partisAvant);
+            if (dansLeVide.Count != 1)
+                throw new InvalidOperationException("le coup dans le vide fait partir d'autres sons en finissant : " + Lister(dansLeVide));
+            string phraseDuVide = Phrase(DEBUT_DU_COUP_DANS_LE_VIDE, dansLeVide);
+            Debug.Log("CAPTURE : " + phraseDuVide);
+
+            // Le héros revient au milieu des ennemis, et la suite se ferme : le coup qui suit est le premier de la suite.
+            controle.Placer(PLACE_DU_COMBAT + Vector3.up * hauteurDuHeros);
+            camera.transform.position = controle.transform.position + ecartDeJeu;
+            var (ennemis, vise) = Encercler(camera, controle, salle, PART_DE_LA_PORTEE * portee);
+            var ennemiVise = ennemis[0];
+            for (float ecoule = 0; ecoule <= controle.reglages.delaiDeLaSuite; ecoule += PAS_DE_FIN_S)
+                controle.Avancer(PAS_DE_FIN_S);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            VerifierQueTousSeVoient(camera, controle, ennemis);
+
+            // Le coup porté : le héros frappe l'ennemi visé et avance jusqu'à l'impact ; un sifflement et un claquement partent,
+            // et rien d'autre que le son de l'ennemi touché ou abattu.
+            partisAvant = habilleur.SonsPartis.Count;
+            int ennemisTouches = 0;
+            Action<Cible> toucher = cible =>
+            {
+                if (cible is ControleDeLEnnemi) ennemisTouches++;
+            };
+            controle.UneCibleEstTouchee += toucher;
+            bool part = controle.Commander(ActionDuHeros.Attaque, vise);
+            string sifflementPorte = part ? controle.Automate.AttaqueEnCours.sifflement.banque : null;
+            string claquement = part ? controle.LigneDe(CoupRendu.Attaque).banque : null;
+            if (part)
+            {
+                for (int pas = 0; pas < PAS_MAXIMAL && ennemisTouches == 0; pas++)
+                    controle.Avancer(PAS_S);
+            }
+            controle.UneCibleEstTouchee -= toucher;
+            if (!part) throw new InvalidOperationException("l'attaque du héros ne part pas, au milieu des ennemis");
+            if (ennemisTouches == 0) throw new InvalidOperationException("le coup du héros ne touche aucun ennemi en " + PAS_MAXIMAL + " pas");
+            var porte = SonsPartisDepuis(habilleur, partisAvant);
+            int sifflements = porte.Count(s => s.banqueDeLaLigne == sifflementPorte);
+            int claquements = porte.Count(s => s.banqueDeLaLigne == claquement && s.banqueDeLaLigne != sifflementPorte);
+            int autres = porte.Count(s => s.banqueDeLaLigne != sifflementPorte && s.banqueDeLaLigne != claquement
+                && s.banqueDeLaLigne != HabilleurStudio.SON_ENNEMI_TOUCHE && s.banqueDeLaLigne != HabilleurStudio.SON_ENNEMI_TOMBE);
+            if (sifflements != 1 || claquements != 1 || autres != 0)
+                throw new InvalidOperationException("le coup porté fait partir " + sifflements + " sifflement(s) (banque « " + sifflementPorte + " ») et "
+                    + claquements + " claquement(s) (banque « " + claquement + " ») au lieu d'un de chaque, et " + autres + " autre(s) son(s) : " + Lister(porte));
+            string phraseDuCoup = Phrase(DEBUT_DU_COUP_PORTE, porte);
+            Debug.Log("CAPTURE : " + phraseDuCoup);
+
+            // L'écriteau dit les sons partis ; la caméra se tient sur le héros et l'ennemi frappé.
+            PoserLEcriteau(phraseDuVide, phraseDuCoup);
+            var milieu = ennemiVise != null ? (controle.transform.position + ennemiVise.transform.position) / 2f : controle.transform.position;
+            camera.transform.position = milieu + ecartDeJeu;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            VerifierQueTousSeVoient(camera, controle, ennemiVise != null ? new[] { ennemiVise } : new ControleDeLEnnemi[0]);
+            VerifierLeMixage("après le coup dans le vide puis porté");
+        }
+
+        [ScenarioDeCapture("mixage", "c-ultime")]
         static IEnumerator Ultime(Camera camera)
         {
-            if (source == null) throw new InvalidOperationException("« a-pleines-couches » n'a pas posé l'horloge audio figée : « b-ultime » se joue après lui");
+            // L'écriteau du scénario d'avant n'est pas sur la photo de l'ultime.
+            if (toile != null) Object.DestroyImmediate(toile);
+            toile = null;
+            if (source == null) throw new InvalidOperationException("« a-pleines-couches » n'a pas posé l'horloge audio figée : « c-ultime » se joue après lui");
             var controle = Retrouver<ControleDuHeros>();
             var salle = Retrouver<ControleDeLaSalle>();
             var horloge = Retrouver<HorlogeDuMorceau>();
@@ -232,6 +370,125 @@ namespace Larsen.Captures
             VerifierLeMixage("après l'ultime");
         }
 
+        // Les sons que l'habilleur a fait partir depuis que sa liste comptait `depuis` sons.
+        static List<HabilleurStudio.SonParti> SonsPartisDepuis(HabilleurStudio habilleur, int depuis)
+        {
+            var partis = new List<HabilleurStudio.SonParti>();
+            for (int i = depuis; i < habilleur.SonsPartis.Count; i++) partis.Add(habilleur.SonsPartis[i]);
+            return partis;
+        }
+
+        // Un son parti, tel qu'il s'écrit : la banque de sa ligne, et, quand son repli a joué, la banque qui a joué.
+        static string Dire(HabilleurStudio.SonParti son) =>
+            son.cle == son.banqueDeLaLigne ? son.banqueDeLaLigne : son.banqueDeLaLigne + FLECHE_DU_REPLI + son.cle;
+
+        // Une ligne de l'écriteau : son début, puis chaque son parti ; « aucun son » quand rien n'est parti.
+        static string Phrase(string debut, IEnumerable<HabilleurStudio.SonParti> sons)
+        {
+            var dits = sons.Select(Dire).ToList();
+            return debut + " " + (dits.Count > 0 ? string.Join(SEPARATEUR_DES_SONS, dits) : AUCUN_SON);
+        }
+
+        // Les sons partis pour un message d'échec : la banque qui a joué, celle de la ligne et la famille de chacun.
+        static string Lister(IEnumerable<HabilleurStudio.SonParti> sons)
+        {
+            var dits = sons.Select(s => "« " + s.cle + " » (ligne « " + s.banqueDeLaLigne + " », famille " + s.famille + ")").ToList();
+            return dits.Count > 0 ? string.Join(", ", dits) : AUCUN_SON;
+        }
+
+        // La place du sol la plus proche de celle du combat d'où un coup du héros ne touche aucune cible : chaque cible
+        // touchable est plus loin que la portée du coup, le rayon de la cible et `MARGE_DU_VIDE_M`. Rend cette place, à la
+        // hauteur du héros, et une visée dans le plan du sol, à l'opposé de la cible la plus proche.
+        static (Vector3 place, Vector2 visee) ChercherLaPlaceDuVide(ControleDuHeros controle, float portee)
+        {
+            var objetDuSol = GameObject.Find("Sol");
+            var renduDuSol = objetDuSol != null ? objetDuSol.GetComponent<Renderer>() : null;
+            if (renduDuSol == null) throw new InvalidOperationException("la scène n'a pas de sol avec un rendu : son étendue n'est pas connue");
+            var sol = renduDuSol.bounds;
+            float rayonDuHeros = controle.Corps.radius;
+            var cibles = Cible.Toutes
+                .Where(c => c != null && c.isActiveAndEnabled && c.Touchable)
+                .Select(c => (position: c.transform.position, limite: portee + c.Rayon + MARGE_DU_VIDE_M))
+                .ToList();
+            if (cibles.Count == 0) throw new InvalidOperationException("aucune cible touchable dans la scène : le coup dans le vide ne prouverait rien");
+
+            Vector3? meilleure = null;
+            Vector2 visee = Vector2.right;
+            float ecartAuCombat = float.MaxValue;
+            for (float x = sol.min.x + rayonDuHeros; x <= sol.max.x - rayonDuHeros; x += PAS_DE_LA_RECHERCHE_M)
+            {
+                for (float z = sol.min.z + rayonDuHeros; z <= sol.max.z - rayonDuHeros; z += PAS_DE_LA_RECHERCHE_M)
+                {
+                    var place = new Vector3(x, hauteurDuHeros, z);
+                    float ecart = Vector2.Distance(new Vector2(x, z), new Vector2(PLACE_DU_COMBAT.x, PLACE_DU_COMBAT.z));
+                    if (!(ecart < ecartAuCombat)) continue;
+                    bool libre = true;
+                    float plusPres = float.MaxValue;
+                    var versLePlusProche = Vector2.zero;
+                    foreach (var (position, limite) in cibles)
+                    {
+                        var depuis = new Vector2(x - position.x, z - position.z);
+                        if (depuis.magnitude <= limite)
+                        {
+                            libre = false;
+                            break;
+                        }
+                        if (depuis.magnitude < plusPres)
+                        {
+                            plusPres = depuis.magnitude;
+                            versLePlusProche = depuis;
+                        }
+                    }
+                    if (!libre) continue;
+                    ecartAuCombat = ecart;
+                    meilleure = place;
+                    visee = versLePlusProche.normalized;
+                }
+            }
+            if (!meilleure.HasValue)
+                throw new InvalidOperationException("aucune place du sol (" + sol.min + " à " + sol.max + ") n'est à plus de la portée du coup, du rayon d'une cible et de " + MARGE_DU_VIDE_M + " m de chacune des " + cibles.Count + " cibles touchables");
+            return (meilleure.Value, visee);
+        }
+
+        // L'écriteau des sons partis : une toile posée par-dessus l'écran, une bande sombre en bas de l'image qui porte les deux
+        // lignes. Celle qui reste d'un écriteau précédent est ôtée.
+        static void PoserLEcriteau(string premiereLigne, string secondeLigne)
+        {
+            if (toile != null) Object.DestroyImmediate(toile);
+            toile = new GameObject("Toile des sons partis", typeof(Canvas), typeof(CanvasScaler));
+            toile.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var echelle = toile.GetComponent<CanvasScaler>();
+            echelle.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            echelle.referenceResolution = new Vector2(LARGEUR_DE_REFERENCE, HAUTEUR_DE_REFERENCE);
+            echelle.matchWidthOrHeight = 0.5f;
+
+            var fond = new GameObject("Bande des sons partis", typeof(Image));
+            fond.transform.SetParent(toile.transform, false);
+            var image = fond.GetComponent<Image>();
+            image.color = FOND;
+            image.raycastTarget = false;
+            var r = image.rectTransform;
+            r.anchorMin = new Vector2(PART_DU_PANNEAU_DES_COMMANDES, 0f);
+            r.anchorMax = new Vector2(1f, 0f);
+            r.offsetMin = new Vector2(MARGE_DE_L_ECRITEAU_PX, MARGE_DE_L_ECRITEAU_PX);
+            r.offsetMax = new Vector2(-MARGE_DE_L_ECRITEAU_PX, MARGE_DE_L_ECRITEAU_PX + HAUTEUR_DE_L_ECRITEAU_PX);
+
+            var t = new GameObject("Texte", typeof(Text)).GetComponent<Text>();
+            t.transform.SetParent(fond.transform, false);
+            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            t.fontSize = TAILLE_DU_TEXTE;
+            t.alignment = TextAnchor.MiddleLeft;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.color = COULEUR_DU_TEXTE;
+            t.text = premiereLigne + "\n" + secondeLigne;
+            t.raycastTarget = false;
+            t.rectTransform.anchorMin = Vector2.zero;
+            t.rectTransform.anchorMax = Vector2.one;
+            t.rectTransform.offsetMin = new Vector2(MARGE_DU_TEXTE_PX, 0f);
+            t.rectTransform.offsetMax = new Vector2(-MARGE_DU_TEXTE_PX, 0f);
+        }
+
         // Le plan des couches veut toutes les couches du morceau, et le morceau en a autant que de pistes.
         static void VerifierQueToutesLesCouchesSontVoulues(HorlogeDuMorceau horloge)
         {
@@ -271,6 +528,17 @@ namespace Larsen.Captures
             foreach (var famille in new[] { FamilleDuSon.Musique, FamilleDuSon.Coups })
                 if (nombre[(int)famille] == 0)
                     throw new InvalidOperationException("aucune source de la famille " + famille + " dans la scène " + quand + " : le contrôle du mixage ne prouverait rien");
+        }
+
+        // Les temps entiers que dure la sortie de la neige la plus longue des ennemis en vie de la salle, marque comprise ;
+        // 0 si aucun n'en sort.
+        static long TempsDeLaSortie(ControleDeLaSalle salle)
+        {
+            long plusLongue = 0;
+            foreach (var ennemi in salle.Ennemis)
+                if (ennemi != null && ennemi.reglages != null)
+                    plusLongue = Math.Max(plusLongue, ennemi.reglages.tempsDeLaMarque + ennemi.reglages.tempsDeLaSortie);
+            return plusLongue;
         }
 
         // Pose les ennemis en vie de la salle autour du héros, répartis sur un tour complet à partir de la droite de l'écran :

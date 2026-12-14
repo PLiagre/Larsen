@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -316,7 +317,9 @@ namespace Larsen.Tests
 
             PoserLHorloge(DemiTempsMs);
             Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.left), Is.True, "l'attaque hors du temps est refusée");
-            Assert.That(habilleur.SonsPartis, Is.Empty, "une attaque hors du temps fait partir un son");
+            // Le coup qui part fait partir le sifflement de sa lame, et lui seul : le temps n'y ajoute rien.
+            Assert.That(habilleur.SonsPartis, Has.Count.EqualTo(1), "une attaque hors du temps ne fait pas partir son seul sifflement");
+            Assert.That(habilleur.SonsPartis[0].banqueDeLaLigne, Is.EqualTo(controle.reglages.suiteDeLAttaque[0].sifflement.banque), "le son d'une attaque hors du temps n'est pas son sifflement");
             Assert.That(anneau.Allume, Is.False, "une attaque hors du temps allume l'anneau");
 
             for (int i = 0; i < IMAGES_MAX_ENTRE_DEUX_GESTES && controle.Automate.Etat != EtatDuHeros.Libre; i++)
@@ -326,8 +329,11 @@ namespace Larsen.Tests
             Assert.That(controle.Commander(ActionDuHeros.Attaque, Vector2.left), Is.True, "l'attaque sur le temps est refusée");
 
             Assert.That(anneau.Allume, Is.True, "l'attaque sur le temps n'allume pas l'anneau");
-            Assert.That(habilleur.SonsPartis, Has.Count.EqualTo(1), "un geste juste fait partir plus d'un son, ou aucun");
-            Assert.That(habilleur.SonsPartis[0].cle, Is.EqualTo(HabilleurStudio.SON_GESTE_JUSTE));
+            // Sur le temps, le coup garde son sifflement, et le geste juste ajoute son seul son.
+            var partis = habilleur.SonsPartis.Skip(1).ToList();
+            Assert.That(partis, Has.Count.EqualTo(2), "un geste juste ne fait pas partir son sifflement et un seul son du temps : " + string.Join(", ", partis.Select(s => s.cle)));
+            Assert.That(partis.Count(s => s.cle == HabilleurStudio.SON_GESTE_JUSTE), Is.EqualTo(1), "le geste juste ne fait pas partir un seul geste_juste");
+            Assert.That(partis.Count(s => s.banqueDeLaLigne == controle.Automate.AttaqueEnCours.sifflement.banque), Is.EqualTo(1), "le coup sur le temps ne garde pas son seul sifflement");
             Assert.That(habilleur.Joues(HabilleurStudio.SON_GESTE_JUSTE), Is.EqualTo(1));
         }
 
