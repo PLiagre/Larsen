@@ -1,0 +1,46 @@
+{
+  "id": "sfx-lame-sifflement",
+  "categorie": "son",
+  "slot": "sfx:lame",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.16,
+  "prompt": "Banque de 4 variations de SFX de sifflement de lame de Brandr dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, sans futur ni machines) pour le slot sfx:lame, remplaçant le repli sfx:dash sur les cinq lignes d'attaque de ReglagesDuHeros.asset (suiteDeLAttaque[0..2].sifflement, coupDeDash.sifflement, sifflementDeLaSpeciale). Sifflement sec, froid et tranchant d'une large lame d'acier forgé fendant l'air gelé : souffle d'air concentré et tendu qui accélère vite dans l'arc du coup puis coupe net, relevé d'un léger sifflement aérodynamique de fil d'acier froid et d'une infime assise corporelle du bras qui lance la lame. Timbre purement organique, mat et incisif, strictement sans aucune onde dent de scie (saw) ni carrée (square), sans sonorité de synthétiseur ni de sabre laser : souffle principal d'air gelé déplacé par la masse de la lame (bruit filtré passe-bas à 3 100 Hz, attaque 20 ms, déclin 88 ms, gain 0,86), cisaillement vif du fil tranchant au pic de vitesse (bruit filtré passe-bas à 6 200 Hz, attaque 14 ms, déclin court 44 ms, gain 0,32), léger sifflement aérodynamique de fil d'acier froid enfoui sous le souffle (sinusoïde 2 440 -> 1 760 Hz, attaque 16 ms, déclin 48 ms, gain mesuré 0,085) et infime assise corporelle du bras et du poids d'acier (triangle 380 -> 165 Hz, attaque 14 ms, déclin 68 ms, gain 0,14). Durée nette de 0,16 s pour s'insérer proprement pendant l'élan et le coup dans l'enchaînement 1-2-3 sans jamais baver sur le coup suivant, WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur via audio_pipeline.py), normalisé à -1,5 dBFS (crête <= -0,5 dBFS) avec fondu cosinus anti-clic de 5 ms aux extrémités. Conçu pour rester naturel et non fatigant aux transpositions et volumes du moteur (hauteurs 0,80 à 1,15 ; volumes 0,33 à 0,42), se distinguer immédiatement de sfx:dash (plus rasant, plus grave et marqué dès 3 ms par la neige et la cape), préparer le claquement de sfx:impact sans le couvrir, passer au-dessus d'une musique folk nordique et metal sans en dépendre, et préserver la lisibilité des annonces ennemies (49 Hz boss, 82 Hz lourd, 220 Hz pillard, 880 Hz tireur, 1 175 Hz salve) comme du geste juste (1 320 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen.",
+  "recette_audio": {
+    "duree_s": 0.16,
+    "graine": 335,
+    "couches": [
+      {
+        "forme": "noise",
+        "filtre_hz": 3100.0,
+        "gain": 0.86,
+        "attaque_ms": 20.0,
+        "declin_ms": 88.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 6200.0,
+        "gain": 0.32,
+        "attaque_ms": 14.0,
+        "declin_ms": 44.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 2440.0,
+        "freq_fin": 1760.0,
+        "gain": 0.085,
+        "attaque_ms": 16.0,
+        "declin_ms": 48.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 380.0,
+        "freq_fin": 165.0,
+        "gain": 0.14,
+        "attaque_ms": 14.0,
+        "declin_ms": 68.0
+      }
+    ]
+  }
+}
