@@ -245,6 +245,21 @@
       "prompt": "Compact upright dark-fantasy Nordic wooden training post dummy, inanimate static prop on a narrow vertical column silhouette. Heavy flat octagonal frosted stone and forged iron base holding a thick weathered timber post banded with iron hoops. Chunky cylindrical padded torso of dark leather and taut hide strapped with coarse rope and dented iron plates. Very short stubby timber crossbar bearing a small iron-rimmed round wooden shield tucked tight on one side. Empty battered hornless geometric Nordic steel helmet dusted with frost atop the post. Front-facing, solid, grounded."
     },
     {
+      "id": "muret-tertre",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/muret-tertre/muret-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/muret-tertre/muret-tertre.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Low wide horizontal dark-fantasy Nordic funerary dry-stone wall section, long low rectangular silhouette seen front-on, length over three times its height and four times its thickness. Heavy angular rough-hewn basalt and slate blocks dry-stacked in two to three sturdy courses with bold chiseled planes and deep joints. Straight vertical flat-cut left and right ends aligning flush end-to-end. Gently uneven low crest with no spikes or posts, equally solid front and back. Compact snowdrifts and frost along top and foot. Bare frozen stone, no moss, solid, flat grounded base."
+    },
+    {
       "id": "objet-broigne-a-fusibles",
       "categorie": "3d",
       "fichiers": [
