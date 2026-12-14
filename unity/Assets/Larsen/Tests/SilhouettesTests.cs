@@ -471,7 +471,7 @@ namespace Larsen.Tests
             var reglages = ControleDesModeles.Reglages();
             Assert.That(reglages, Is.Not.Null, "les réglages des modèles manquent");
             var danger = CouleurDuDangerTests.CouleurDuDanger();
-            var duHeros = MatieresDe(ModelesTests.CORPS_DU_HEROS);
+            var duHeros = MatieresDe(ModelesTests.CORPS_D_ESSAI);
             Assert.That(duHeros.Select(m => m.name), Is.EquivalentTo(new[] { "HerosEssai", "Lame" }));
             foreach (string type in TROIS_TYPES)
             {
@@ -487,7 +487,7 @@ namespace Larsen.Tests
         {
             var danger = CouleurDuDangerTests.CouleurDuDanger();
             Assert.That(CouleurDuDangerTests.DansLaFamilleDuDanger(danger, danger), Is.True);
-            var duHeros = MatieresDe(ModelesTests.CORPS_DU_HEROS);
+            var duHeros = MatieresDe(ModelesTests.CORPS_D_ESSAI);
             var os = MatieresDe(CorpsDuDossier(ControleDesModeles.Reglages().DossierDuType("contact"))).First();
 
             var duDanger = Object.Instantiate(os);

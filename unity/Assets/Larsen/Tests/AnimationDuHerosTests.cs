@@ -9,14 +9,18 @@ namespace Larsen.Tests
 {
     // L'automate mène, l'animation suit : l'état du héros et le temps passé dedans, en secondes de jeu, donnent l'instant
     // de l'animation (`AnimationDuHeros`), que le lecteur pose sur le corps livré (`LecteurDuSquelette`).
-    //   - À la première image du coup de l'attaque, de la spéciale et de l'ultime, à 30, 60 et 144 images par seconde,
-    //     l'animation est au début du coup de son calage, à une image près ; un relevé en retard d'une image est vu, un
-    //     relevé vide échoue.
+    //   - À la première image de chacun des trois coups de la suite, du coup de dash, de la spéciale et de l'ultime, à 30,
+    //     60 et 144 images par seconde, l'animation est au début du coup de son calage, à une image près ; un relevé en
+    //     retard d'une image est vu, un relevé vide échoue.
+    //   - L'élan de chacun de ces six coups, mené à pas d'un millième de seconde, ne joue jamais l'animation à plus de
+    //     `vitesseMaximaleDeLElan` fois sa vitesse, avec les réglages livrés comme avec des élans de 0,01 s ; un élan trop
+    //     vif et un relevé vide échouent.
     //   - Une durée doublée sur une copie des réglages du héros double la durée jouée de l'animation ; les fenêtres de coup
     //     de l'automate restent celles des réglages, et l'animation ne les change pas.
-    //   - À la première image du coup de l'attaque et de la spéciale, à 30, 60 et 144 images par seconde, sur le héros monté
-    //     comme dans l'arène, la lame (du poignet à la pointe de l'arme) pointe dans la part de disque que le coup touche ;
-    //     l'ultime touche tout autour, la règle y est sans objet ; une lame derrière est vue, un relevé vide échoue.
+    //   - À la première image de chacun des trois coups de la suite, du coup de dash et de la spéciale, à 30, 60 et 144
+    //     images par seconde, sur le héros monté comme dans l'arène, la lame (du poignet à la pointe de l'arme) pointe dans
+    //     la part de disque que le coup touche ; l'ultime touche tout autour, la règle y est sans objet ; une lame derrière
+    //     est vue, un relevé vide échoue.
     //   - Le même état donne la même pose à 30, 60 et 144 images par seconde ; un relevé vide échoue.
     //   - Sur des héros montés comme dans l'arène, à 30, 60 et 144 images par seconde, pour chaque action que le tableau des
     //     cinq actions permet depuis chaque état, et pour le dash et la parade au milieu de l'élan puis du coup des trois
@@ -77,32 +81,105 @@ namespace Larsen.Tests
             return fautes;
         }
 
-        static IEnumerable<TestCaseData> ChaqueCoupChaqueCadence()
+        // Un coup que l'automate mène jusqu'à sa première image de coup : son nom, le nom de son cas de test, le geste que
+        // l'animation y joue, l'action qui le lance, l'état de son coup, son rang dans la suite et s'il est le coup de dash.
+        sealed class CoupMene
         {
-            foreach (var c in COUPS)
-                foreach (int cadence in CADENCES)
-                    yield return new TestCaseData(c.geste, cadence).SetName("Repere_" + c.geste + "_a_" + cadence + "ips");
+            public readonly string nom, cas, geste;
+            public readonly ActionDuHeros action;
+            public readonly EtatDuHeros coup;
+            public readonly int rang;
+            public readonly bool duDash;
+
+            public CoupMene(string nom, string cas, string geste, ActionDuHeros action, EtatDuHeros coup, int rang = 0, bool duDash = false)
+            {
+                this.nom = nom;
+                this.cas = cas;
+                this.geste = geste;
+                this.action = action;
+                this.coup = coup;
+                this.rang = rang;
+                this.duDash = duDash;
+            }
+
+            // Vrai pour un coup que le geste d'attaque joue : un coup de la suite ou le coup de dash.
+            public bool DeLAttaque => geste == AnimationDuHeros.ATTAQUE;
         }
 
-        [TestCaseSource(nameof(ChaqueCoupChaqueCadence))]
-        public void ALaPremiereImageDuCoupLAnimationEstAuRepereDeSonCalage(string geste, int cadence)
+        // Les six coups : les trois de la suite, le coup de dash, la spéciale et l'ultime.
+        static readonly CoupMene[] COUPS_MENES =
         {
-            var c = COUPS.Single(x => x.geste == geste);
+            new CoupMene("le coup 1", "coup1", AnimationDuHeros.ATTAQUE, ActionDuHeros.Attaque, EtatDuHeros.Coup, 0),
+            new CoupMene("le coup 2", "coup2", AnimationDuHeros.ATTAQUE, ActionDuHeros.Attaque, EtatDuHeros.Coup, 1),
+            new CoupMene("le coup 3", "coup3", AnimationDuHeros.ATTAQUE, ActionDuHeros.Attaque, EtatDuHeros.Coup, 2),
+            new CoupMene("le coup de dash", "coupDeDash", AnimationDuHeros.ATTAQUE, ActionDuHeros.Attaque, EtatDuHeros.Coup, 0, true),
+            new CoupMene("la spéciale", "speciale", AnimationDuHeros.SPECIALE, ActionDuHeros.Speciale, EtatDuHeros.CoupDeLaSpeciale),
+            new CoupMene("l'ultime", "ultime", AnimationDuHeros.ULTIME, ActionDuHeros.Ultime, EtatDuHeros.CoupDeLUltime),
+        };
+
+        static CoupMene CoupDuCas(string cas) => COUPS_MENES.Single(x => x.cas == cas);
+
+        // Vrai si l'automate `a` est à son état de coup `c` : le coup de rang voulu de la suite, ou le coup de dash, pour le
+        // geste d'attaque.
+        static bool EstAuCoup(CoupMene c, Heros a) =>
+            a.Etat == c.coup && (!c.DeLAttaque || (a.AttaqueEnCours.duDash == c.duDash && (c.duDash || a.AttaqueEnCours.rang == c.rang)));
+
+        // Mène l'automate, par `image(dt, pression)` (une image de `dt` secondes avec la pression s'il y en a une, qui doit
+        // partir), jusqu'à la première image où il est à son coup `c`.
+        //   - Un coup de la suite : l'attaque pressée, puis pressée de nouveau à chaque image où l'automate est en
+        //     récupération d'un coup de rang inférieur.
+        //   - Le coup de dash : le dash pressé, puis l'attaque pressée à l'image suivante, pendant le dash.
+        //   - La spéciale et l'ultime : leur action pressée.
+        // Un enchaînement qui n'arrive pas fait échouer le test : il ne prouverait rien.
+        static void MenerAuCoup(CoupMene c, float dt, Func<Heros> automate, Action<float, ActionDuHeros?> image)
+        {
+            if (c.duDash)
+            {
+                image(dt, ActionDuHeros.Dash);
+                image(dt, ActionDuHeros.Attaque);
+            }
+            else image(dt, c.action);
+            for (int i = 0; i < IMAGES_MAX && !EstAuCoup(c, automate()); i++)
+            {
+                var a = automate();
+                bool enchaine = c.DeLAttaque && !c.duDash && a.Etat == EtatDuHeros.Recuperation && !a.AttaqueEnCours.duDash && a.AttaqueEnCours.rang < c.rang;
+                image(dt, enchaine ? ActionDuHeros.Attaque : (ActionDuHeros?)null);
+            }
+            Assert.That(EstAuCoup(c, automate()), Is.True, c.nom + " n'arrive pas : le test ne prouve rien (état " + automate().Etat + ")");
+        }
+
+        // Une image du banc, avec sa pression qui doit partir.
+        static Action<float, ActionDuHeros?> ImageDuBanc(BancDuHeros banc) =>
+            (dt, pression) => Assert.That(banc.Image(dt, pression), Is.True, pression + " ne part pas");
+
+        // La durée du coup de `c` que l'automate `a` mène, avec les réglages `r`.
+        static float DureeDuCoupMene(CoupMene c, Heros a, ReglagesDuHeros r) => c.DeLAttaque ? a.AttaqueEnCours.coup : DureeDuCoup(r, c.geste);
+
+        static IEnumerable<TestCaseData> ChaqueCoupChaqueCadence()
+        {
+            foreach (var c in COUPS_MENES)
+                foreach (int cadence in CADENCES)
+                    yield return new TestCaseData(c.cas, cadence).SetName("Repere_" + c.cas + "_a_" + cadence + "ips");
+        }
+
+        // À la première image de chacun des trois coups de la suite, du coup de dash, de la spéciale et de l'ultime, à
+        // chaque cadence, l'animation est au début du coup de son calage, à une image de coup près.
+        [TestCaseSource(nameof(ChaqueCoupChaqueCadence))]
+        public void ALaPremiereImageDuCoupLAnimationEstAuRepereDeSonCalage(string cas, int cadence)
+        {
+            var c = CoupDuCas(cas);
             float dt = 1f / cadence;
             using (var banc = new BancDuHeros(false))
             {
-                var cale = banc.corps.Calage.gestes[geste];
-                Assert.That(banc.Image(dt, c.action), Is.True, c.action + " ne part pas");
-                int i = 0;
-                while (banc.Automate.Etat != c.coup && i++ < IMAGES_MAX) banc.Image(dt);
-                Assert.That(banc.Automate.Etat, Is.EqualTo(c.coup), "le coup n'arrive pas : le test ne prouve rien");
-                Assert.That(banc.Animation.Geste, Is.EqualTo(geste));
+                var cale = banc.corps.Calage.gestes[c.geste];
+                MenerAuCoup(c, dt, () => banc.Automate, ImageDuBanc(banc));
+                Assert.That(banc.Animation.Geste, Is.EqualTo(c.geste));
                 var releve = new ReleveDuCoup
                 {
-                    nom = geste + " à " + cadence + " images par seconde",
+                    nom = c.nom + " à " + cadence + " images par seconde",
                     instant = banc.Animation.Instant,
                     repere = cale.debut,
-                    uneImage = dt * (cale.fin - cale.debut) / DureeDuCoup(banc.reglages, geste),
+                    uneImage = dt * (cale.fin - cale.debut) / DureeDuCoupMene(c, banc.Automate, banc.reglages),
                 };
                 var fautes = FautesDuRepere(new[] { releve });
                 Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
@@ -131,6 +208,156 @@ namespace Larsen.Tests
         {
             Assert.That(FautesDuRepere(new List<ReleveDuCoup>()), Has.Count.EqualTo(1));
             Assert.That(FautesDuRepere(null), Has.Count.EqualTo(1));
+        }
+
+        // ---- L'élan sous son plafond ----
+
+        // Ce qu'on relève à chaque pas d'un élan : l'instant de l'animation avant et après un pas de `pas` secondes de jeu.
+        public struct ReleveDeLElan
+        {
+            public string nom;
+            public double avant;
+            public double apres;
+            public double pas;
+        }
+
+        // Chaque relevé où l'élan joue l'animation à plus de `vitesseMaximale` fois sa vitesse ; un relevé vide est une
+        // faute, et un pas qui ne dure pas aussi.
+        public static List<string> FautesDeLaVitesseDeLElan(IList<ReleveDeLElan> releves, double vitesseMaximale)
+        {
+            if (releves == null || releves.Count == 0) return new List<string> { "aucun relevé : la vitesse de l'élan ne se prouve pas" };
+            var fautes = new List<string>();
+            foreach (var r in releves)
+            {
+                if (!(r.pas > 0))
+                {
+                    fautes.Add(r.nom + " : un pas de " + r.pas + " s ne mesure aucune vitesse");
+                    continue;
+                }
+                double vitesse = (r.apres - r.avant) / r.pas;
+                if (vitesse > vitesseMaximale * (1 + 1e-3))
+                    fautes.Add(r.nom + " : l'élan joue l'animation de " + r.avant + " s à " + r.apres + " s en " + r.pas + " s, à " + vitesse + " fois sa vitesse, au-delà de " + vitesseMaximale + " fois");
+            }
+            return fautes;
+        }
+
+        static bool EstUnElan(EtatDuHeros etat) => etat == EtatDuHeros.Elan || etat == EtatDuHeros.ElanDeLaSpeciale || etat == EtatDuHeros.ElanDeLUltime;
+
+        // Le nom de l'élan que mène l'automate `a`, dans un état d'élan.
+        static string NomDeLElan(Heros a)
+        {
+            switch (a.Etat)
+            {
+                case EtatDuHeros.ElanDeLaSpeciale: return "l'élan de la spéciale";
+                case EtatDuHeros.ElanDeLUltime: return "l'élan de l'ultime";
+                default: return a.AttaqueEnCours.duDash ? "l'élan du coup de dash" : "l'élan du coup " + (a.AttaqueEnCours.rang + 1);
+            }
+        }
+
+        // Mène le coup `c` du banc, à `pas` secondes par image, et relève chaque pas où l'automate reste dans le même état
+        // d'élan, du même coup : le saut de l'image qui entre dans l'élan n'est pas un élan joué. Rend aussi le relevé de la
+        // première image du coup, contre le début du coup du calage.
+        static (List<ReleveDeLElan> elans, ReleveDuCoup coup) ReleverLElan(CoupMene c, BancDuHeros banc, float pas)
+        {
+            var elans = new List<ReleveDeLElan>();
+            var cale = banc.corps.Calage.gestes[c.geste];
+            MenerAuCoup(c, pas, () => banc.Automate, (dt, pression) =>
+            {
+                var a = banc.Automate;
+                var etat = a.Etat;
+                int numero = a.NumeroDAttaque;
+                string nom = EstUnElan(etat) ? NomDeLElan(a) : null;
+                double avant = banc.Animation.Instant;
+                Assert.That(banc.Image(dt, pression), Is.True, pression + " ne part pas");
+                if (nom != null && a.Etat == etat && a.NumeroDAttaque == numero)
+                    elans.Add(new ReleveDeLElan { nom = nom, avant = avant, apres = banc.Animation.Instant, pas = dt });
+            });
+            var coup = new ReleveDuCoup
+            {
+                nom = c.nom + " à pas de " + pas + " s",
+                instant = banc.Animation.Instant,
+                repere = cale.debut,
+                uneImage = pas * (cale.fin - cale.debut) / DureeDuCoupMene(c, banc.Automate, banc.reglages),
+            };
+            return (elans, coup);
+        }
+
+        // Les relevés de l'élan de chacun des six coups menés à pas de `pas` avec les réglages `reglages` (nuls : les livrés,
+        // que le banc détruit), et les fautes de leur première image de coup.
+        static List<ReleveDeLElan> ReleverLesElans(ReglagesDuHeros reglages, float pas, List<string> fautesDuRepere)
+        {
+            var releves = new List<ReleveDeLElan>();
+            foreach (var c in COUPS_MENES)
+                using (var banc = new BancDuHeros(false, reglages))
+                {
+                    var (elans, coup) = ReleverLElan(c, banc, pas);
+                    releves.AddRange(elans);
+                    fautesDuRepere.AddRange(FautesDuRepere(new[] { coup }));
+                }
+            return releves;
+        }
+
+        static readonly string[] ELANS_RELEVES =
+        {
+            "l'élan du coup 1", "l'élan du coup 2", "l'élan du coup 3", "l'élan du coup de dash", "l'élan de la spéciale", "l'élan de l'ultime",
+        };
+
+        // Chaque pas de l'élan de chacun des six coups, mené à pas d'un millième de seconde, joue l'animation à au plus
+        // `vitesseMaximaleDeLElan` fois sa vitesse. Avec des élans de 0,01 s, que le plafond ralentit sans changer le coup,
+        // la vitesse tient encore, et l'animation est au début du coup à la première image du coup.
+        [Test]
+        public void LElanNEstJamaisJouePlusViteQueSonPlafond()
+        {
+            const float PAS = 1f / 1000;
+            float plafond = BancDuHeros.ModelesLivres().vitesseMaximaleDeLElan;
+            Assert.That(plafond, Is.GreaterThan(0f));
+
+            var repere = new List<string>();
+            var livres = ReleverLesElans(null, PAS, repere);
+            Assert.That(livres.Select(r => r.nom).Distinct(), Is.EquivalentTo(ELANS_RELEVES), "un élan n'est pas relevé : le test ne prouve rien");
+            var fautes = FautesDeLaVitesseDeLElan(livres, plafond);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            Assert.That(repere, Is.Empty, string.Join("\n", repere));
+            Assert.That(FautesDeLaVitesseDeLElan(livres, 0.001), Is.Not.Empty, "les élans livrés ne jouent aucune animation : le test ne prouve rien");
+
+            var court = HerosTests.ReglageLivre();
+            try
+            {
+                for (int i = 0; i < court.suiteDeLAttaque.Length; i++) court.suiteDeLAttaque[i].elan = 0.01f;
+                court.coupDeDash.elan = 0.01f;
+                court.dureeDeLElanDeLaSpeciale = 0.01f;
+                court.dureeDeLElanDeLUltime = 0.01f;
+                // Sans le plafond, chacun de ces élans irait bien au-delà : c'est lui qui les ralentit.
+                using (var banc = new BancDuHeros(false))
+                    foreach (var geste in new[] { AnimationDuHeros.ATTAQUE, AnimationDuHeros.SPECIALE, AnimationDuHeros.ULTIME })
+                    {
+                        var cale = banc.corps.Calage.gestes[geste];
+                        Assert.That(CalageDesGestes.VitesseDeLElan(cale.DepartDeLElan, cale.debut, 0.01f), Is.GreaterThan(plafond), geste + " : un élan de 0,01 s ne dépasse pas le plafond, l'essai ne prouve rien");
+                    }
+                var repereCourt = new List<string>();
+                var courts = ReleverLesElans(court, PAS, repereCourt);
+                Assert.That(courts.Select(r => r.nom).Distinct(), Is.EquivalentTo(ELANS_RELEVES), "un élan court n'est pas relevé : le test ne prouve rien");
+                var fautesCourtes = FautesDeLaVitesseDeLElan(courts, plafond);
+                Assert.That(fautesCourtes, Is.Empty, string.Join("\n", fautesCourtes));
+                Assert.That(repereCourt, Is.Empty, string.Join("\n", repereCourt));
+            }
+            finally
+            {
+                Object.DestroyImmediate(court);
+            }
+        }
+
+        [Test]
+        public void UnElanTropVifOuUnReleveVideEchoue()
+        {
+            Assert.That(FautesDeLaVitesseDeLElan(new List<ReleveDeLElan>(), 2.5), Has.Count.EqualTo(1));
+            Assert.That(FautesDeLaVitesseDeLElan(null, 2.5), Has.Count.EqualTo(1));
+            Assert.That(FautesDeLaVitesseDeLElan(new[] { new ReleveDeLElan { nom = "au bord", avant = 0.1, apres = 0.1 + 2.5 * 0.001, pas = 0.001 } }, 2.5), Is.Empty);
+            var vif = new ReleveDeLElan { nom = "l'élan du coup 1", avant = 0.1, apres = 0.1 + 3 * 2.5 * 0.001, pas = 0.001 };
+            var fautes = FautesDeLaVitesseDeLElan(new[] { vif }, 2.5);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("l'élan du coup 1 :"));
+            Assert.That(FautesDeLaVitesseDeLElan(new[] { new ReleveDeLElan { nom = "à l'arrêt", avant = 0.1, apres = 0.1, pas = 0 } }, 2.5), Has.Count.EqualTo(1), "un pas nul passe");
         }
 
         // ---- Une durée doublée ----
@@ -691,36 +918,40 @@ namespace Larsen.Tests
             : geste == AnimationDuHeros.SPECIALE ? r.demiAngleDeLaSpeciale
             : (float?)null;
 
+        // Les coups qui touchent une part de disque : tous sauf l'ultime, qui touche tout autour.
         static IEnumerable<TestCaseData> ChaqueCoupEnPartDeDisqueChaqueCadence()
         {
-            foreach (var c in COUPS.Where(x => x.geste != AnimationDuHeros.ULTIME))
+            foreach (var c in COUPS_MENES.Where(x => x.geste != AnimationDuHeros.ULTIME))
                 foreach (int cadence in CADENCES)
-                    yield return new TestCaseData(c.geste, cadence).SetName("Lame_" + c.geste + "_a_" + cadence + "ips");
+                    yield return new TestCaseData(c.cas, cadence).SetName("Lame_" + c.cas + "_a_" + cadence + "ips");
         }
 
-        // Sur un héros monté comme dans l'arène, avec le corps livré, à la première image du coup : la pointe de l'arme
-        // que tient la main droite, vue du poignet, tient dans la part de disque que le coup touche.
+        // Sur un héros monté comme dans l'arène, avec le corps livré, à la première image de chacun des trois coups de la
+        // suite, du coup de dash et de la spéciale : la pointe de l'arme que tient la main droite, vue du poignet, tient
+        // dans la part de disque que le coup touche.
         [TestCaseSource(nameof(ChaqueCoupEnPartDeDisqueChaqueCadence))]
-        public void ALaPremiereImageDuCoupLaLamePointeDansLaPartDeDisqueDuCoup(string geste, int cadence)
+        public void ALaPremiereImageDuCoupLaLamePointeDansLaPartDeDisqueDuCoup(string cas, int cadence)
         {
-            var c = COUPS.Single(x => x.geste == geste);
+            var c = CoupDuCas(cas);
             float dt = 1f / cadence;
             var heros = MonterUnHerosASquelette(AILLEURS, enScene, aLiberer);
-            float? demiAngle = DemiAngleDuCoup(heros.reglages, geste);
-            Assert.That(demiAngle, Is.GreaterThan(0f), geste + " n'a pas de part de disque dans les réglages : le test ne prouve rien");
             var main = heros.Gestes.Animateur.GetBoneTransform(HumanBodyBones.RightHand);
             Assert.That(main, Is.Not.Null, "le corps n'a pas de main droite");
             Assert.That(ControleDesModeles.PointeDeLArme(heros.Gestes.CorpsPose, main, out var pointe), Is.True, "le corps ne tient aucune arme dans sa main droite");
 
-            Assert.That(heros.Commander(c.action, Vector2.up), Is.True, c.action + " ne part pas");
-            for (int i = 0; i < IMAGES_MAX && heros.Automate.Etat != c.coup; i++) ImageEnScene(heros, dt);
-            Assert.That(heros.Automate.Etat, Is.EqualTo(c.coup), "le coup n'arrive pas : le test ne prouve rien");
-            Assert.That(heros.Gestes.Animation.Geste, Is.EqualTo(geste));
+            MenerAuCoup(c, dt, () => heros.Automate, (pas, pression) =>
+            {
+                if (pression.HasValue) Assert.That(heros.Commander(pression.Value, Vector2.up), Is.True, pression + " ne part pas");
+                ImageEnScene(heros, pas);
+            });
+            Assert.That(heros.Gestes.Animation.Geste, Is.EqualTo(c.geste));
 
+            float? demiAngle = c.DeLAttaque ? heros.Automate.AttaqueEnCours.demiAngle : DemiAngleDuCoup(heros.reglages, c.geste);
+            Assert.That(demiAngle, Is.GreaterThan(0f), c.nom + " n'a pas de part de disque dans les réglages : le test ne prouve rien");
             var regard = heros.Automate.Regard;
             var releve = new ReleveDeLaLame
             {
-                nom = geste + " à " + cadence + " images par seconde",
+                nom = c.nom + " à " + cadence + " images par seconde",
                 angle = ControleDesModeles.AngleAuSol(main.TransformPoint(pointe) - main.position, new Vector3(regard.x, 0, regard.y)),
                 demiAngle = demiAngle.Value,
             };

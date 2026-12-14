@@ -3302,19 +3302,20 @@ place en changeant `heros`, sans code.
 
 Le calage livré, que ce tableau garde égal à `calage.txt`. Pour la parade,
 « début » et « fin » sont l'instant où la garde est levée et celui où elle se
-relâche.
+relâche ; « depuis » est l'instant d'où part l'élan du coup, « — » quand le calage
+ne dit pas de départ (l'élan part alors de 0).
 
-| geste | nom | boucle | cycle | début | fin |
-|---|---|---|---|---|---|
-| repos | `repos` | oui | — | — | — |
-| course | `course` | oui | 3,5 m | — | — |
-| attaque | `attaque` | non | — | 0,08 s | 0,18 s |
-| spéciale | `speciale` | non | — | 0,25 s | 0,37 s |
-| ultime | `ultime` | non | — | 0,2 s | 0,32 s |
-| dash | `dash` | non | — | — | — |
-| parade | `parade` | non | — | 0,06 s | 0,4 s |
-| coup reçu | `coup-recu` | non | — | — | — |
-| chute | `chute` | non | — | — | — |
+| geste | nom | boucle | cycle | début | fin | depuis |
+|---|---|---|---|---|---|---|
+| repos | `repos` | oui | — | — | — | — |
+| course | `course` | oui | 3,5 m | — | — | — |
+| attaque | `attaque` | non | — | 0,08 s | 0,18 s | — |
+| spéciale | `speciale` | non | — | 0,25 s | 0,37 s | — |
+| ultime | `ultime` | non | — | 0,2 s | 0,32 s | — |
+| dash | `dash` | non | — | — | — | — |
+| parade | `parade` | non | — | 0,06 s | 0,4 s | — |
+| coup reçu | `coup-recu` | non | — | — | — | — |
+| chute | `chute` | non | — | — | — | — |
 
 ### Les gestes d'un ennemi
 
