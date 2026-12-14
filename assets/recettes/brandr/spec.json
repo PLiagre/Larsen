@@ -1,0 +1,29 @@
+{
+  "id": "brandr",
+  "categorie": "animation",
+  "classe": "heros",
+  "slot": "modele:brandr",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 1.85,
+  "budget_triangles": 12000,
+  "resolution_texture": "2k",
+  "pose": "t-pose",
+  "effet_joueur": true,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Modeles/brandr",
+  "execution_pc": true,
+  "prompt": "Nordic warrior in T-pose, arms stretched horizontally to the sides, clenched right fist gripping a huge broadsword, wide thick blade pointing straight up vertically, perpendicular to his arm, fully visible from the front, far from head and body, one solid piece with his fist; open empty left hand. Bareheaded broad-shouldered warrior, short beard, wearing a blue tunic, chunky leather vest with steel plates, thick snow-white fur shoulder mantle, belt with bold gold buckle, bracers and boots. Clenched right fist holds the bold golden crossguard and pommel, wide blade straight up.",
+  "consigne_texture": "Bold flat matte cel-painted blocks, dark ink outlines, no fine detail: bright pure snow-white shoulder fur, medium Nordic blue tunic, cool grey-brown leather and boots, bright frosted steel sword blade and plates, bright yellow-gold crossguard, pommel, belt buckle. No red, orange, or green.",
+  "actions_meshy": {
+    "repos": 89,
+    "course": 658,
+    "attaque": 219,
+    "speciale": 242,
+    "ultime": 238,
+    "dash": 158,
+    "parade": 147,
+    "coup-recu": 178,
+    "chute": 187
+  },
+  "note": "Décision du CTO au déblocage de #260 : le livrable est le corps seul et ses neuf gestes. Meshy ne rend pas d'arme tenue en a-pose ni en t-pose (quatre générations, mains vides). La lame est un objet à part, attaché à l'os de la main droite par la chaîne principale : son absence dans ce maillage n'est pas un constat bloquant. Le prompt reste inchangé pour reprendre la génération déjà payée."
+}
