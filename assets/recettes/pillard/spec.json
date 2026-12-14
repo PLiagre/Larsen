@@ -22,5 +22,6 @@
     "projection": 608,
     "chute": 8,
     "etourdi": 650
-  }
+  },
+  "note": "Décision du CTO au déblocage de #262 : le livrable est le corps seul et ses sept gestes. Meshy ne rend pas d'arme tenue en a-pose ni en t-pose (trois générations, mains vides). La lame courte est un objet à part, attaché à l'os de la main droite par la chaîne principale : son absence dans ce maillage n'est pas un constat bloquant. Le prompt reste inchangé pour reprendre la génération déjà payée. Pour etourdi (clip 650, Mummy_Stagger_inplace), un pas chancelant en boucle tient lieu d'étourdissement."
 }
