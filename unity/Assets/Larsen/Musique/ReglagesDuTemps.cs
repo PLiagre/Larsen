@@ -131,6 +131,8 @@ namespace Larsen
         public float ecartEntreLesColonnes;
         [Tooltip("points de la toile : la taille des commandes et des règles de la page")]
         public int tailleDuTexteDeLaPage;
+        [Tooltip("points de la toile : la taille du signe d'un bouton posé sur la page « Commandes et règles » ; assez grande pour que, à la plus petite hauteur d'écran admise, il garde la taille minimale du texte")]
+        public int tailleDuSigneDeLaPage;
         [Tooltip("unités de la toile : la hauteur d'une rangée de texte de la page")]
         public float hauteurDUneRangeeDeLaPage;
         [Tooltip("unités de la toile : entre deux textes d'une colonne de la page")]

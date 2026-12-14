@@ -19,7 +19,7 @@ namespace Larsen.Tests
     // bornes sous le plafond de sa donnée ; un chiffre poussé au-delà de sa borne y reste ; le fichier écrit puis relu rend
     // les mêmes chiffres, ne porte que ceux qui diffèrent du livré, et ce qu'il porte d'illisible est dit et ignoré. Une
     // liste vide, un champ inconnu et un plafond dépassé sont vus. La liste livrée, elle, se charge sans faute, nomme chacun
-    // de ses 56 champs dans l'ordre de l'écran, sur l'un des trois réglages livrés (le héros, le pillard, la salle), ne
+    // de ses 59 champs dans l'ordre de l'écran, sur l'un des trois réglages livrés (le héros, le pillard, la salle), ne
     // montre ni dégâts ni vie, et son tableau de docs/REGLES.md dit ce que l'asset dit.
     public class BancDeReglageTests
     {
@@ -31,8 +31,11 @@ namespace Larsen.Tests
         // Le chiffre entier de la salle que le banc ne montre pas : un champ entier n'est pas un chiffre du banc.
         const string CHAMP_ENTIER_DE_LA_SALLE = "tempsDApparitionDeLaRecompense";
         // Les lignes que la liste livrée porte après les quarante-six du héros et du pillard : le recul des coups, la perte
-        // d'élan, la traînée et les éclats, le ralenti et la caméra.
+        // d'élan, la traînée et les éclats, le ralenti et la caméra, puis la durée, la montée et la taille des chiffres des
+        // dégâts.
         const int LIGNES_DU_COUP_ET_DE_LA_SALLE = 10;
+        const int LIGNES_DES_CHIFFRES = 3;
+        const int LIGNES_APRES_LE_HEROS_ET_LE_PILLARD = LIGNES_DU_COUP_ET_DE_LA_SALLE + LIGNES_DES_CHIFFRES;
         // Les bornes des lignes d'essai, en part du chiffre livré.
         const float PART_DU_MINIMUM = 0.5f;
         const float PART_DU_MAXIMUM = 2f;
@@ -350,6 +353,9 @@ namespace Larsen.Tests
             "ReglagesDeLaSalle.facteurDuRalenti",
             "ReglagesDeLaSalle.dureeDuRalenti",
             "ReglagesDeLaSalle.approcheDeLaCamera",
+            "ReglagesDuHeros.dureeDuChiffre",
+            "ReglagesDuHeros.monteeDuChiffre",
+            "ReglagesDuHeros.tailleDuChiffre",
         };
 
         // Les trois données que la liste livrée peut montrer.
@@ -395,15 +401,16 @@ namespace Larsen.Tests
             return Enumerable.Range(0, chiffres.Nombre).Select(chiffres.Cle).ToArray();
         }
 
-        // Les dix lignes du coup et de la salle sont des chiffres décimaux réglés, que le banc résout, et chacune tient sous le
-        // plafond de sa donnée quand elle en a un ; le chiffre entier de la salle n'est pas dans la liste, et le banc le refuse.
+        // Les dix lignes du coup et de la salle et les trois des chiffres des dégâts sont des chiffres décimaux réglés, que le
+        // banc résout, et chacune tient sous le plafond de sa donnée quand elle en a un ; le chiffre entier de la salle n'est
+        // pas dans la liste, et le banc le refuse.
         [Test]
-        public void LesDixLignesDuCoupEtDeLaSalleSontDecimalesReglesEtSousLeurPlafond()
+        public void LesLignesDuCoupDeLaSalleEtDesChiffresSontDecimalesReglesEtSousLeurPlafond()
         {
             var livree = BancLivre();
             var chiffres = new ChiffresDuBanc(livree);
             Assert.That(chiffres.Nombre, Is.EqualTo(CLES_ATTENDUES.Length), "la liste n'a pas ses " + CLES_ATTENDUES.Length + " lignes");
-            int premiere = CLES_ATTENDUES.Length - LIGNES_DU_COUP_ET_DE_LA_SALLE;
+            int premiere = CLES_ATTENDUES.Length - LIGNES_APRES_LE_HEROS_ET_LE_PILLARD;
             for (int i = premiere; i < chiffres.Nombre; i++)
             {
                 var ligne = chiffres.Ligne(i);
@@ -436,7 +443,7 @@ namespace Larsen.Tests
         {
             var livrees = Cles(BancLivre());
             Assert.That(livrees, Is.EqualTo(CLES_ATTENDUES));
-            for (int k = CLES_ATTENDUES.Length - LIGNES_DU_COUP_ET_DE_LA_SALLE; k < CLES_ATTENDUES.Length; k++)
+            for (int k = CLES_ATTENDUES.Length - LIGNES_APRES_LE_HEROS_ET_LE_PILLARD; k < CLES_ATTENDUES.Length; k++)
             {
                 Assert.That(livrees, Does.Contain(CLES_ATTENDUES[k]), "la liste livrée n'a pas " + CLES_ATTENDUES[k]);
                 var sans = Object.Instantiate(BancLivre());

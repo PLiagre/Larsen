@@ -1139,13 +1139,13 @@ squelette »).
 
 **Le mannequin** encaisse sans riposter. Au-dessus de lui est écrit son nom
 (« Mannequin : frappez-le pour essayer vos gestes ») avant le premier coup et
-après la relance. Au premier coup, ce nom devient le nombre de coups reçus, ce
-qu'a valu le dernier et si ce coup était sur le temps (« 1 coup · dernier : 15,
-hors du temps », puis le deuxième coup de la suite, « 2 coups · dernier : 22, sur
-le temps ») ; quand aucun morceau ne juge le coup, la trace n'en dit rien de plus
-(« 1 coup · dernier : 15 »). La
-relance remet les compteurs à zéro et réécrit le nom. Le texte est fabriqué au
-démarrage du jeu, jamais dans la scène en édition.
+après la relance. Au premier coup, le nom se tait : ce que vaut chaque coup
+s'écrit en chiffre au-dessus de lui, comme sur toute cible (« Les chiffres des
+dégâts » : « 15 », « 15 », puis « 30 » doré) ; plus aucune trace du dernier coup
+ne s'écrit. Il retient le nombre de coups reçus, ce qu'a valu le dernier et s'il
+était sur le temps. La relance remet les compteurs à zéro et réécrit le nom. Le
+texte est fabriqué au démarrage du jeu, jamais dans la scène en édition ; sans
+réglages posés sur le mannequin, aucun nom ne s'écrit.
 
 **Face à un boss, le mannequin se retire.** À l'image où un boss est engagé, par
 son cercle ou par la porte de la run, à la fonderie comme aux Orgues, le mannequin
@@ -1156,7 +1156,7 @@ retrait reste éteint. En salle, il reste où il est.
 
 Le texte se pose au plus près de son point (à `hauteurDuTexteDuMannequin` au-dessus
 du mannequin), dans l'écran et hors des rectangles de l'interface qui se montrent :
-le panneau des commandes entier quand il est affiché, son seul rappel de la pause
+le panneau des commandes entier quand il est affiché, sa seule rangée repliée
 quand il est replié (pendant le combat de la salle), les deux jauges, la rangée du
 combo, les cases de l'équipement quand la scène en a, la carte du butin quand elle se
 montre (`CarteDuButin.Rectangle`) et le bandeau, chacun calculé par la
@@ -1164,11 +1164,11 @@ fonction de son écran, jamais d'un chiffre recopié. Le panneau replié ne reti
 plus rien : en combat, le texte reste près de son point, au-dessus du mannequin,
 même là où le panneau entier se trouvait, au lieu d'être chassé sur la ligne
 « Vie ». Il peut toucher un rectangle, jamais le couper, et il ne sort pas de
-l'écran ; le nom entier comme la trace la plus longue se lisent donc en entier,
-où que le héros se place. La trace et la jauge de l'ultime lisent le même
-jugement, celui de la pression du coup : une trace « sur le temps » (à 22 points
-au premier coup, avec les réglages livrés) charge l'ultime d'un cran, une trace
-« hors du temps » (15 points) ne le charge pas.
+l'écran ; le nom se lit donc en entier, où que le héros se place. Le coup que le
+mannequin retient et la jauge de l'ultime lisent le même jugement, celui de la
+pression du coup : un coup « sur le temps » (22 points au premier coup, avec les
+réglages livrés, et son chiffre « 22 ») charge l'ultime d'un cran, un coup « hors
+du temps » (15 points) ne le charge pas.
 
 ### Les réglages du héros
 
@@ -1193,6 +1193,8 @@ un test garde ce tableau égal à l'asset.
 | angle d'arrivée de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].angleDArriveeDeLaLame` | 150 °, depuis la droite du héros |
 | rayon de départ de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].rayonDeDepartDeLaLame` | 1,4 m du héros |
 | rayon d'arrivée de la traînée de lame du premier coup de la suite | `suiteDeLAttaque[0].rayonDArriveeDeLaLame` | 1,4 m du héros |
+| échelle du chiffre du premier coup de la suite | `suiteDeLAttaque[0].echelleDuChiffre` | 1 fois la taille d'un chiffre |
+| chiffre du premier coup de la suite doré | `suiteDeLAttaque[0].chiffreDore` | non : blanc chaud |
 | durée de l'élan du deuxième coup de la suite | `suiteDeLAttaque[1].elan` | 0,06 s |
 | fenêtre où touche le deuxième coup de la suite | `suiteDeLAttaque[1].coup` | 0,08 s |
 | durée de la récupération du deuxième coup de la suite | `suiteDeLAttaque[1].recuperation` | 0,2 s |
@@ -1205,6 +1207,8 @@ un test garde ce tableau égal à l'asset.
 | angle d'arrivée de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].angleDArriveeDeLaLame` | 30 °, depuis la droite du héros |
 | rayon de départ de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].rayonDeDepartDeLaLame` | 1,4 m du héros |
 | rayon d'arrivée de la traînée de lame du deuxième coup de la suite | `suiteDeLAttaque[1].rayonDArriveeDeLaLame` | 1,4 m du héros |
+| échelle du chiffre du deuxième coup de la suite | `suiteDeLAttaque[1].echelleDuChiffre` | 1 fois la taille d'un chiffre |
+| chiffre du deuxième coup de la suite doré | `suiteDeLAttaque[1].chiffreDore` | non : blanc chaud |
 | durée de l'élan du troisième coup de la suite | `suiteDeLAttaque[2].elan` | 0,12 s |
 | fenêtre où touche le troisième coup de la suite | `suiteDeLAttaque[2].coup` | 0,1 s |
 | durée de la récupération du troisième coup de la suite | `suiteDeLAttaque[2].recuperation` | 0,3 s |
@@ -1217,6 +1221,8 @@ un test garde ce tableau égal à l'asset.
 | angle d'arrivée de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].angleDArriveeDeLaLame` | 175 °, depuis la droite du héros |
 | rayon de départ de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].rayonDeDepartDeLaLame` | 1,6 m du héros |
 | rayon d'arrivée de la traînée de lame du troisième coup de la suite | `suiteDeLAttaque[2].rayonDArriveeDeLaLame` | 1,6 m du héros |
+| échelle du chiffre du troisième coup de la suite | `suiteDeLAttaque[2].echelleDuChiffre` | 1,5 fois la taille d'un chiffre |
+| chiffre du troisième coup de la suite doré | `suiteDeLAttaque[2].chiffreDore` | oui |
 | délai de la suite | `delaiDeLaSuite` | 0,35 s après la récupération d'un coup, pour lancer le suivant |
 | durée de l'élan du coup de dash | `coupDeDash.elan` | 0,04 s |
 | fenêtre où touche le coup de dash | `coupDeDash.coup` | 0,08 s |
@@ -1230,6 +1236,8 @@ un test garde ce tableau égal à l'asset.
 | angle d'arrivée de la traînée de lame du coup de dash | `coupDeDash.angleDArriveeDeLaLame` | 90 °, depuis la droite du héros |
 | rayon de départ de la traînée de lame du coup de dash | `coupDeDash.rayonDeDepartDeLaLame` | 0,4 m du héros |
 | rayon d'arrivée de la traînée de lame du coup de dash | `coupDeDash.rayonDArriveeDeLaLame` | 1,7 m du héros |
+| échelle du chiffre du coup de dash | `coupDeDash.echelleDuChiffre` | 1,25 fois la taille d'un chiffre |
+| chiffre du coup de dash doré | `coupDeDash.chiffreDore` | oui |
 | fenêtre du coup de dash | `fenetreDuCoupDeDash` | 0,15 s après la fin du dash |
 | avancée maximale d'un coup | `avanceeMaximale` | 1,5 m, plafond de l'avancée de chaque coup |
 | fenêtre de l'appui gardé | `fenetreDeLAppuiGarde` | 0,2 s réelles |
@@ -1283,6 +1291,23 @@ un test garde ce tableau égal à l'asset.
 | opacité maximale des traces | `opaciteMaximaleDesTraces` | 0,4, plafond de la traînée de lame et des éclats |
 | taille du texte du mannequin | `tailleDuTexteDuMannequin` | 20 points |
 | hauteur du texte du mannequin | `hauteurDuTexteDuMannequin` | 2 m au-dessus de son milieu |
+| départ d'un chiffre des dégâts | `hauteurDuChiffre` | 0,4 m au-dessus de la tête de la cible, ou du héros |
+| montée d'un chiffre | `monteeDuChiffre` | 0,8 m pendant sa durée |
+| montée maximale d'un chiffre | `monteeMaximaleDuChiffre` | 1,5 m, plafond de la montée |
+| durée d'un chiffre | `dureeDuChiffre` | 0,6 s de jeu ; il s'efface sur la seconde moitié |
+| durée maximale d'un chiffre | `dureeMaximaleDuChiffre` | 1 s, plafond de la durée |
+| taille d'un chiffre | `tailleDuChiffre` | 22 points, à l'échelle 1 |
+| taille maximale d'un chiffre | `tailleMaximaleDuChiffre` | 36 points, plafond de la taille |
+| échelle maximale d'un chiffre | `echelleMaximaleDuChiffre` | 2, plafond de l'échelle de chaque coup |
+| échelle du chiffre de la spéciale | `echelleDuChiffreDeLaSpeciale` | 1 fois la taille d'un chiffre |
+| chiffre de la spéciale doré | `chiffreDeLaSpecialeDore` | non : blanc chaud |
+| échelle du chiffre de l'ultime | `echelleDuChiffreDeLUltime` | 1,5 fois la taille d'un chiffre |
+| chiffre de l'ultime doré | `chiffreDeLUltimeDore` | oui |
+| chiffres à l'écran au plus | `chiffresMaximaux` | 24 ; au-delà, le plus ancien laisse sa place |
+| déplacement maximal d'un chiffre | `deplacementMaximalDuChiffre` | 80 pixels vers la place libre la plus proche ; au-delà, il ne s'écrit pas |
+| décalage de côté | `decalageDeCoteDuChiffre` | 28 pixels entre deux chiffres de suite sur la même cible |
+| épaisseur du contour d'un chiffre | `epaisseurDuContourDuChiffre` | 2 pixels |
+| valeur d'un point de vie à l'écran | `valeurDUnPointDeVie` | 10 : un point de vie perdu s'écrit « −10 » |
 | côté d'une marque de vie | `tailleDUneMarque` | 28 pixels de la toile |
 | écart entre deux marques | `ecartEntreLesMarques` | 10 pixels |
 | marge de la jauge | `margeDeLaJauge` | 24 pixels du coin haut gauche |
@@ -1296,21 +1321,36 @@ un test garde ce tableau égal à l'asset.
 | écart entre la jauge de vie et celle de l'ultime | `ecartDeLaJaugeDeLUltime` | 12 pixels |
 | marge du panneau des commandes | `margeDuPanneau` | 16 pixels du coin bas gauche |
 | largeur du panneau des commandes | `largeurDuPanneau` | 380 pixels |
-| rembourrage du panneau | `rembourrageDuPanneau` | 10 pixels |
-| taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
-| hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
-| espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
+| rembourrage du panneau entier | `rembourrageDuPanneau` | 10 pixels |
+| taille d'un signe sur un bouton | `tailleDuTexteDuPanneau` | 14 points |
 | rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
+| côté d'une icône du panneau | `tailleDUneIcone` | 36 pixels, la hauteur d'une ligne d'icônes |
+| côté d'une icône du panneau replié | `tailleDUneIconeRepliee` | 36 pixels |
+| rembourrage du panneau replié | `rembourrageDuPanneauReplie` | 4 pixels autour de ses icônes |
+| écart entre deux icônes | `ecartEntreLesIcones` | 4 pixels |
+| espace entre deux rangées d'icônes | `espaceEntreLesRangeesDIcones` | 4 pixels |
+| hauteur maximale du panneau entier | `hauteurMaximaleDuPanneau` | 312 pixels |
+| hauteur maximale du panneau replié | `hauteurMaximaleDuPanneauReplie` | 44 pixels |
+| durée de l'allumage d'une icône | `dureeDeLAllumage` | 0,35 s de jeu |
+| durée maximale de l'allumage | `dureeMaximaleDeLAllumage` | 0,6 s, plafond de l'allumage |
+| résolution des icônes | `resolutionDesIcones` | 64 pixels de côté par texture |
 | marge du bandeau | `margeDuBandeau` | 16 pixels du coin haut droit |
 | largeur du bandeau | `largeurDuBandeau` | 560 pixels |
 | rembourrage du bandeau | `rembourrageDuBandeau` | 10 pixels |
 | taille du texte du bandeau | `tailleDuTexteDuBandeau` | 18 points |
 | hauteur d'une rangée du bandeau | `hauteurDUneRangeeDuBandeau` | 23 pixels |
 | rangées du bandeau | `rangeesDuBandeau` | 3 rangées |
+
+Les couleurs des chiffres des dégâts ne sont jamais celle du danger :
+`couleurDuChiffre`, un blanc chaud (1 ; 0,94 ; 0,82) ; `couleurDuChiffreDore`, l'or
+du héros (1 ; 0,8 ; 0,3) ; `couleurDuChiffreRecu`, un rouge clair (1 ; 0,55 ; 0,5) ;
+et `couleurDuContourDuChiffre`, un bleu presque noir qui les détache du sol. Un coup
+dont le chiffre n'a pas d'échelle est déclaré (`ReglagesDuHeros.FautesDesChiffres`) :
+son style ne se devine pas, et le coup reste jouable.
 
 ## Le jugement du temps
 
@@ -1479,26 +1519,32 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   (`ReglagesDuButin`, une par emplacement) : la hauteur du panneau ne dépend pas
   de ce que le héros porte. Il se refait à chaque ouverture. Sans équipement
   relié à la pause, il n'y a ni texte ni rangées.
-- **Sept lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
+- **Huit lignes** : Reprendre (choisie à l'ouverture, sauf au premier lancement,
   qui s'ouvre sur Retard du son : « Le premier lancement », plus bas), Tolérance du geste,
-  Retard du son, Battement au sol, Commandes et règles, Répertoire, Quitter le jeu.
+  Retard du son, Battement au sol, Chiffres des dégâts, Commandes et règles, Répertoire,
+  Quitter le jeu.
   Monter et descendre font le tour.
 - **La page « Commandes et règles ».** Valider sa ligne (ou cliquer dessus)
-  ouvre sa page à la place du panneau des lignes : à gauche, chaque ligne du
-  panneau des commandes (« Les légendes de l'arène »), tirée des liaisons
-  réelles, avec ce que le temps donne au geste ; à droite, les cinq phrases de
+  ouvre sa page à la place du panneau des lignes : à gauche, le panneau des
+  commandes entier en icônes (« Les légendes de l'arène » : les mêmes rangées,
+  tirées des liaisons réelles, avec les boutons du dernier appareil que le joueur
+  a utilisé), sans aucune ligne en texte ; à droite, les cinq phrases de
   règles (la zone, le hors-temps, la Vie, le combo, l'ultime), que le panneau ne
   porte plus ; aucune ne parle de l'anneau, que le joueur découvre en jouant ; en
-  bas, comment revenir, tiré des liaisons. Les lignes
-  sont les mêmes textes qu'au panneau ; la page est refaite à chaque ouverture :
-  une liaison changée s'y lit, et la phrase du combo ne parle ni du morceau ni
-  d'aucune couche ; sans les réglages des couches, dont elle tire ses chiffres, la
-  page n'a que quatre phrases. Valider,
+  bas, comment revenir, tiré des liaisons. Les icônes sont posées comme au
+  panneau, leurs signes à la taille `tailleDuSigneDeLaPage` des réglages du temps
+  (assez grande pour que le signe garde la taille minimale du texte sur le Steam
+  Deck) ; la page est refaite à chaque ouverture :
+  une liaison changée, un autre appareil s'y lisent, et la phrase du combo ne parle
+  ni du morceau ni d'aucune couche ; sans les réglages des couches, dont elle tire
+  ses chiffres, la page n'a que quatre phrases. Valider,
   cliquer, Échap, Start ou le bouton est referment la page sur sa ligne, la
   pause restée ouverte ; la page ouverte, rien d'autre ne compte. Fermer la
-  pause referme la page. Chaque texte se réserve ses rangées
-  (`hauteurDUneRangeeDeLaPage`, celles que les réglages du héros lui réservent) : la hauteur
-  de la page se calcule des réglages, et ses textes y tiennent de 1280 × 720 à
+  pause referme la page. Chaque phrase se réserve ses rangées
+  (`hauteurDUneRangeeDeLaPage`, celles que les réglages du héros lui réservent), la
+  colonne des icônes la hauteur des icônes du panneau sans son rembourrage : la
+  hauteur de la page se calcule des réglages et de la plus haute des deux colonnes,
+  et ses phrases comme ses icônes y tiennent, dans leur colonne, de 1280 × 720 à
   1920 × 1080 et sur le Steam Deck (1280 × 800).
 - **La page « Répertoire ».** Valider sa ligne (ou cliquer dessus) ouvre sa page
   à la place du panneau des lignes, opaque et centrée comme la page des
@@ -1573,6 +1619,15 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   ligne, comme ailleurs. Il est caché au départ. Chaque changement s'enregistre
   dans `temps.json` ; l'anneau le lit à l'image suivante. Un fichier sans cette
   clé (écrit avant elle) se lit, compte comme lu et vaut « caché ».
+- **Les chiffres des dégâts.** La ligne vient juste sous « Battement au sol ». Elle
+  se nomme « Chiffres des dégâts : affichés » ou « Chiffres des dégâts : cachés »,
+  sans phrase dessous, et se comporte comme le battement : elle a ses ◄ ► (gauche
+  cache les chiffres, droite les affiche), la flèche du bout atteint prend
+  `couleurDeLaFlecheEteinte`, valider ou un clic sur la ligne la bascule, la
+  molette ne la change pas. Elle est affichée au départ. Chaque changement
+  s'enregistre dans `temps.json` sous la clé `chiffresCaches` (« Les chiffres des
+  dégâts »). Cachés, aucun chiffre n'est fabriqué ni écrit, et ceux qui vivent
+  s'effacent.
 - **Le témoin du temps** montre le temps à l'image : un disque sur la ligne du
   retard, qui bat comme le battement affiché de l'anneau (`amplitudeDuBattement`,
   `dureeDuBattement`),
@@ -1618,10 +1673,12 @@ cachent tant qu'elle est ouverte : elle ne les coupe pas en plein mot.
   échoue. La toile suit la hauteur de l'écran (une unité vaut un pixel à 1080
   de haut) : le panneau et son texte tiennent en entier de 1280 × 720 à
   1920 × 1080.
-- Les choix s'enregistrent dans `temps.json` (la tolérance, le retard du son et
-  le battement au sol), sous le dossier de données du joueur
-  (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs de
-  départ ; une valeur hors des bornes y est ramenée.
+- Les choix s'enregistrent dans `temps.json` (la tolérance, le retard du son, le
+  battement au sol et les chiffres des dégâts), sous le dossier de données du
+  joueur (`Application.persistentDataPath`). Un fichier abîmé rend les valeurs de
+  départ ; une valeur hors des bornes y est ramenée. Les chiffres des dégâts sont
+  affichés au départ et s'enregistrent sous la clé `chiffresCaches` : un fichier
+  sans elle, écrit avant, se lit et les garde affichés.
 
 ### Le premier lancement
 
@@ -1695,7 +1752,7 @@ revoir manette en main.
 | taille des millisecondes | `tailleDesMillisecondes` | 24 points |
 | taille de la ligne des touches | `tailleDeLAide` | 24 points |
 | largeur du panneau | `largeurDuPanneau` | 1200 unités de la toile |
-| marge du panneau | `margeDuPanneau` | 48 unités |
+| marge du panneau | `margeDuPanneau` | 34 unités |
 | écart entre deux lignes | `ecartEntreLesLignes` | 4 unités |
 | largeur d'une flèche ◄ ► | `largeurDesFleches` | 64 unités |
 | hauteur d'une rangée de phrase | `hauteurDUneRangeeDePhrase` | 30 unités |
@@ -1707,6 +1764,7 @@ revoir manette en main.
 | marge de la page | `margeDeLaPage` | 40 unités |
 | écart entre les deux colonnes de la page | `ecartEntreLesColonnes` | 48 unités |
 | taille du texte de la page | `tailleDuTexteDeLaPage` | 22 points |
+| taille du signe d'un bouton sur la page | `tailleDuSigneDeLaPage` | 17 points : à 800 de haut (le Steam Deck), 12,6 pixels, au-dessus de la taille minimale du texte |
 | hauteur d'une rangée de la page | `hauteurDUneRangeeDeLaPage` | 30 unités |
 | écart entre deux textes d'une colonne | `ecartEntreLesTextesDeLaPage` | 10 unités |
 | hauteur du titre de la page | `hauteurDuTitreDeLaPage` | 72 unités |
@@ -1715,7 +1773,9 @@ revoir manette en main.
 | hauteur de référence de la toile | `hauteurDeReference` | 1080 pixels : une unité vaut un pixel à cette hauteur |
 
 **À revoir à la démo** : l'écart entre deux lignes est passé de 18 à 10, puis à 4 unités
-pour que la pause à sept lignes tienne dans la toile de 1080 unités, équipement relié ;
+pour que la pause tienne dans la toile de 1080 unités, équipement relié ; la marge du panneau est passée
+de 48 à 34 unités pour que la pause à huit lignes, « Chiffres des dégâts » comprise, y tienne avec la
+rangée des quatre contraintes ;
 il resserre aussi les lignes de l'écran de mort et de l'écran de fin. Les rangées des
 phrases ne peuvent pas servir de levier : la phrase du retard remplit ses cinq rangées au
 repos. « Battement au sol » est placée juste sous « Retard du son », avec les autres
@@ -1746,13 +1806,11 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `HerosTests` couvre les phases de la parade, et `VieDuHerosTests` les
     points de vie, le coup reçu et la chute ; `HalteTests` (« La run ») prouve
     que l'entrée dans la halte rend tous les points de vie ;
-  - `MannequinTests` : le mannequin porte son nom avant le premier coup ; un
-    vrai coup hors du temps puis un sur le temps lui font écrire le nombre de
-    coups, les dégâts du dernier et « hors du temps » puis « sur le temps »,
-    d'après le coup de la suite parti (« 1 coup · dernier : 15, hors du temps »
-    puis, le deuxième coup, « 2 coups · dernier : 22, sur le temps » avec les
-    réglages livrés) ; sans
-    morceau, la trace ne dit ni l'un ni l'autre ; la relance remet les compteurs
+  - `MannequinTests` : le mannequin porte son nom avant le premier coup, qui le
+    tait ; un vrai coup hors du temps puis un sur le temps sont retenus avec leurs
+    dégâts et « hors du temps » puis « sur le temps », d'après le coup de la suite
+    parti, et leur chiffre dit « 15 » puis « 22 » avec les réglages livrés ; sans
+    morceau, le coup n'est ni l'un ni l'autre ; la relance remet les compteurs
     à zéro et le nom ; sa toile est sous la pause, sans entrée, sans parent, et
     jamais fabriquée dans la scène en édition ; le héros marche pour de vrai de sa
     place de départ jusqu'au cercle, puis le long du bord sud jusqu'aux murs
@@ -1790,9 +1848,10 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   - `EntreesDuTempsTests` : les liaisons, Entrée qui valide comme Espace, une
     poussée du stick = une pression, le seuil de la donnée, la molette, la
     description qui suit une liaison changée ;
-  - `EcranDuTempsTests` : les sept lignes (« Battement au sol » entre « Retard du
-    son » et « Commandes et règles », « Répertoire » juste avant « Quitter le
-    jeu » et juste après « Commandes et règles », le tour dans les deux sens),
+  - `EcranDuTempsTests` : les huit lignes (« Battement au sol » entre « Retard du
+    son » et « Chiffres des dégâts », celle-ci juste avant « Commandes et règles »,
+    « Répertoire » juste avant « Quitter le jeu » et juste après « Commandes et
+    règles », le tour dans les deux sens),
     la tolérance dans ses bornes, la
     molette et ◄ ►, le clic, le calibrage, quitter et sa confirmation, les
     phrases, la ligne des touches, le panneau opaque qui couvre le texte aux
@@ -1807,7 +1866,11 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     la pause ni changer de ligne, un clic sur ► ou ◄ le règle et choisit la
     ligne, un clic sur la ligne le bascule, la molette ne le change pas (elle
     change la tolérance et en choisit la ligne), et gauche et droite hors d'une
-    ligne de réglage ne le changent pas ; le pointeur qui
+    ligne de réglage ne le changent pas ; la ligne des chiffres des dégâts, sur le
+    même modèle : « affichés » au départ et dit dans son nom, sans phrase, gauche
+    les cache et droite les affiche et chaque état est relu du fichier, valider
+    les bascule sans fermer la pause, un clic sur ◄, ► ou la ligne les règle, la
+    flèche du bout est éteinte, la molette ne les change pas ; le pointeur qui
     bouge sur une ligne la choisit, valider agit sur elle seule, un pointeur
     immobile ne choisit rien, une mesure en cours survit au pointeur qui passe
     sur une autre ligne, une seule ligne désignée ; la phrase du combat
@@ -1821,10 +1884,15 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
     l'équipement relié, le panneau tient à l'écran et la page aussi, aux quatre
     tailles, au pire des noms ; combat suspendu 60 s d'horloge audio, le délai dit à
     l'ouverture est le nombre de marques allumées à la reprise ; la page « Commandes et règles », qui
-    s'ouvre et se referme, porte à gauche les lignes du panneau (les mêmes textes) et
+    s'ouvre et se referme, porte à gauche les rangées du panneau en icônes (les mêmes que
+    les légendes : une icône par bouton, une pointe, une icône par coup ; les boutons de
+    la famille de l'appareil, lettres, formes ou clavier) et
     à droite exactement les cinq phrases de règles, dans l'ordre et avec leurs rangées
     (une phrase retirée de la liste est vue ; sans couches, quatre phrases ; une liaison
-    changée change la ligne), la phrase du combo, qui ne nomme aucune couche et reste la
+    changée change l'icône ; aucune ligne en texte : tout ce qu'elle écrit de plus est le
+    signe d'un bouton, d'un mot ; elle prend la hauteur de la plus haute de ses deux
+    colonnes ; une icône qui sort de sa colonne, une page trop basse pour ses icônes sont
+    vues), la phrase du combo, qui ne nomme aucune couche et reste la
     même à chaque ouverture, sans objet, avec un rare porté ou l'équipement vidé, sans que
     la page bouge d'un pixel, une rangée de trop vue comme
     un blanc (la preuve se fait sur la phrase de la vie), et dont les textes
@@ -1911,8 +1979,8 @@ dotnet test coeur/Larsen.Coeur.sln --filter MorceauDeSynthese
   combat avec son délai (« Combo : 3, qui commence à retomber dans 2 temps. ») ;
   la mesure en cours, ses touches nommées et
   le témoin au repos, l'horloge pourtant sur un temps ; la mesure refusée, ses chiffres et la voie à
-  la main ; la page « Commandes et règles » à la place des lignes (une ligne par
-  commande, les cinq phrases de règles, le titre, le retour) ; la confirmation de
+  la main ; la page « Commandes et règles » à la place des lignes (le panneau des
+  commandes en icônes, les cinq phrases de règles, le titre, le retour) ; la confirmation de
   quitter ; le retard réglé à la main, le témoin retardé d'autant, une ligne
   survolée, et la phrase du retard qui dit dans quel sens le régler ; la ligne
   « Battement au sol » passée sur « affiché ».
@@ -1995,14 +2063,14 @@ Les tests EditMode `Larsen.Tests`, joués par le passage du PC :
   de manette de l'attaque remplacé par une touche, une action hors de tout
   geste, une liste vide.
 - `TrancheEn1280x800Tests` : en 1280 × 800, l'interface du départ (le panneau
-  des commandes entier), celle du combat (son rappel replié), celle du seuil (les
+  des commandes entier), celle du combat (sa rangée repliée), celle du seuil (les
   mots des deux portes, la carte de l'objet), celle de la halte (l'étal et sa
   carte) et celle du boss (la barre, le mot de sa porte) : aucun rectangle n'en
   coupe un autre ni ne sort de l'écran, chacun tiré de la fonction de son écran ;
   la mort et la fin tiennent dans l'écran, lignes comprises, et aussi avec la
   rangée des objets gardés au pire (trois objets aux noms les plus longs, chacun
   sur sa ligne, le répertoire et la ligne des touches du choix), et la pause
-  aussi, panneau (ses sept lignes) et page des commandes, avec et sans l'équipement
+  aussi, panneau (ses huit lignes) et page des commandes, avec et sans l'équipement
   (la page du répertoire a sa preuve dans `PageDuRepertoireTests`). Une carte posée sur la Vie,
   une liste vide, une rangée sur un panneau trop étroit, un cadre hors du choix
   et un nom trop long sont vus.
@@ -3923,26 +3991,40 @@ corps à squelette que la run peut en mettre à l'écran :
   ses fondus jouent pendant le relevé. Il reste où il est, sans stick ; le
   cercle de départ de la salle se retire pour qu'aucun ennemi n'entre.
 - **Le décor est posé.** Avant la chauffe, le poseur de la scène reçoit la salle
-  du décor la plus chargée (le plus de places, puis le plus de feux, puis la
-  première de la donnée ; aujourd'hui le boss) et la pose tout de suite, ses
-  feux et leurs lumières compris (« Le décor des salles »). La mesure échoue sans
-  poseur, sans décor ou sans feu posé, ou si ce décor n'est plus posé à la fin.
+  du décor la plus chargée (celle qui a un enclos d'abord, puis le plus de
+  places, puis le plus de feux, puis la première de la donnée ; aujourd'hui la
+  première salle, `serie-1-salle-1`) et la pose tout de suite, ses feux et leurs
+  lumières, ses murets et le sol de son enclos compris (« Le décor des salles »).
+  La mesure échoue sans poseur, sans décor ou sans feu posé, sans muret pour une
+  salle à enclos, ou si ce décor n'est plus posé à la fin. Le relevé dit les
+  décors, les feux et les murets posés.
 - **La neige tombe.** Avant la chauffe, la scène porte une seule neige
   (`NeigeQuiTombe`), appliquée (elle l'est au réveil de la scène en jeu), dont
   les flocons sont vivants. Sans neige, avec deux, sans flocons ou sans flocon
   vivant, la mesure ne commence pas (2). À la fin du relevé, la neige est
   toujours là et ses flocons sont encore vivants, sinon la mesure échoue : ses
   particules comptent dans ce que la caméra rend.
+- **Les chiffres des dégâts s'écrivent.** Avant la chauffe, les préférences que le
+  morceau de la scène a lues affichent les chiffres des dégâts, en mémoire et sans
+  rien enregistrer, quoi que le joueur ait choisi (« Les chiffres des dégâts ») ; la
+  fenêtre et le retard du jugement restent les siens, et les gestes du héros sont
+  jugés comme avant que les chiffres existent. Les
+  coups du héros sur les ennemis en écrivent ; le relevé compte ceux que le héros
+  a écrits (la différence de `ChiffresALEcran.Poses` entre le début et la fin du
+  relevé) et le plus de chiffres montrés ensemble à une image. La mesure échoue
+  si le héros n'a écrit aucun chiffre : leurs textes ne comptaient pas dans ce que
+  la caméra rend.
 - **Le jugement.** Après 2 s de chauffe, la durée de chaque image est relevée
   pendant 10 s. Au moins `partDesImagesTenues` des images doivent durer au plus
   1 / `imagesParSecondeAuMoins` seconde. Un échantillon vide échoue, comme une
   horloge audio qui n'a pas avancé de la moitié de la mesure (les corps
   n'étaient pas animés), un ennemi ou le héros hors du champ, un ennemi ou le
   héros sans squelette, un héros touché, un héros ou des ennemis qui n'ont pas
-  joué au moins deux gestes différents (le repos ne compte pas), ou une salle
-  qui se lance.
+  joué au moins deux gestes différents (le repos ne compte pas), un héros qui
+  n'a écrit aucun chiffre des dégâts, ou une salle qui se lance.
 - **Le relevé** dit le nombre de corps, le décor posé (ses décors, ses feux et
-  le nom de sa salle), la neige (ses flocons vivants au début et à la fin), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
+  le nom de sa salle), la neige (ses flocons vivants au début et à la fin), les
+  chiffres des dégâts (écrits, montrés ensemble au plus), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
   les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
@@ -3985,8 +4067,9 @@ moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
     son squelette » égaux à l'asset, une case changée dans l'un ou l'autre vue ;
     un fondu nul, une marge du fondu sous 1 dits ;
   - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, le
-    jugement des durées d'images, et celui des gestes du héros (aucun geste, ou
-    un seul, ne prouve rien) ;
+    jugement des durées d'images, celui des gestes du héros (aucun geste, ou
+    un seul, ne prouve rien) et celui des chiffres des dégâts (aucun chiffre
+    écrit ne prouve rien) ;
   - pour le héros sur son squelette, ses preuves sont dans « Le héros sur son
     squelette ».
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la
@@ -4450,7 +4533,7 @@ attaque, ni un temps, ni une phase.
   froide. Le mot « boss » se tient au-dessus, comme un mot de porte (« Les mots
   des portes ») : même fond, mêmes tailles, placé hors de l'interface. Il évite
   aussi le panneau des commandes entier tant que celui-ci se montre, comme le nom
-  du mannequin, et plus seulement son rappel ; sans place, il se cache. Le cercle
+  du mannequin, et plus seulement sa rangée repliée ; sans place, il se cache. Le cercle
   et son mot se voient tant que la run n'est pas partie (sans run lue, tant que la
   salle attend), que le héros est debout et qu'aucun combat n'est engagé.
 - **L'entrée.** Le héros qui entre dans le cercle, à plat, engage le combat avec le
@@ -4547,7 +4630,7 @@ attaque, ni un temps, ni une phase.
     le déclare aux repères au bord et aux mots pendant le combat ;
   - le boss hors de l'écran a son repère au bord.
 - **Les écrans pendant le combat.** Le bandeau dit « Boss » seul, et le panneau
-  des commandes ne laisse que son rappel, comme pendant une run (« Les légendes
+  des commandes se replie en sa rangée, comme pendant une run (« Les légendes
   de l'arène »). Le héros tombé, l'écran de mort dit « Au boss » à la place de la
   salle (« La mort et la relance »).
 - **La chute.** La dernière part vidée, le boss tombe :
@@ -4676,7 +4759,7 @@ l'échantillon près, le combo, la salle, la run du jeu, le boss livré.
   - le héros promené sur tout le sol de l'arène de départ, la caméra posée comme
     celle de la scène, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
     1920 × 1080, 1280 × 800) : le mot « boss » ne coupe jamais le panneau des
-    commandes entier ; la liste d'avant, qui ne portait que le rappel, l'y pose à
+    commandes entier ; la liste d'avant, qui ne portait que la rangée repliée, l'y pose à
     chaque taille ;
   - l'écran de fin s'ouvre en « Boss vaincu » et passe par la relance.
 - `MannequinFaceAuBossTests`, dans la scène de la run (sur le fichier de run
@@ -6178,7 +6261,9 @@ premières salles, les yeux sur le combat.
 L'arène est une nuit de neige : un sol de neige bleue, des murets de pierre sombre,
 une lumière froide, et la braise des feux funéraires pour seule chaleur. Au-delà
 des murets, un champ de neige continue la salle jusqu'à se perdre dans une brume
-froide (« Le lointain »). La lumière et la lueur des feux battent
+froide (« Le lointain »). La première salle est un enclos funéraire : des murets
+de pierres sèches sur ses bords, et un sol de neige tassée et de dalles gelées,
+plus sombre que le champ (« Le décor des salles »). La lumière et la lueur des feux battent
 doucement avec le morceau, plus fort sur le premier temps de la mesure : on peut
 suivre le temps sans le son, par la lumière (« tout signal du temps existe aussi
 sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
@@ -6250,6 +6335,13 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 - **Le sol** (`Rendu/Sol.mat`, neige bleue de nuit (0,42 ; 0,48 ; 0,6), Lit
   opaque) vaut sa couleur fois l'éclairage ambiant plus la lumière (couleur ×
   intensité × cosinus de son angle au sol, lu sur la lumière de la scène).
+- **Le sol de l'enclos** de la première salle (`Rendu/SolDeLEnclos.mat`, Lit
+  opaque, sa couleur de base blanche, sa texture `Rendu/DallesGelees.png` : des
+  dalles d'ardoise (0,22 ; 0,26 ; 0,34) en aplats sur une neige tassée
+  (0,345 ; 0,39 ; 0,5), sans vert) se juge de la même façon, à ses deux texels
+  extrêmes, et le plus faible des deux compte : le plus clair, la neige tassée,
+  est le pire cas d'une zone plus claire que le sol, comme celle du danger ; le
+  plus sombre, la dalle, serait celui d'une zone plus sombre.
 - **La zone** (`Rendu/Danger.mat`, le vert spectral, Unlit transparente) vaut sa
   couleur posée à son alpha sur ce sol : la lumière ne change pas la zone, elle
   change le sol. Le reflet spéculaire est négligé.
@@ -6257,7 +6349,8 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   luminance relative d'environ 0,13 au plus, au sommet de chaque ambiance. Une neige
   blanche serait refusée.
 - Aujourd'hui, le rapport va de 4,86 (la salle, au sommet) à 6,86 (le boss au pont,
-  au creux).
+  au creux) sur la neige du champ, et de 5,87 (la salle, au sommet) à 7,68 (le boss
+  au pont, au creux) sur le sol de l'enclos, plus sombre.
 - **Au boss, le refrain et le final ne sont pas plus clairs que le couplet** : le
   refrain, (0,22 ; 0,55 ; 0,8), est un bleu de glace et non plus un cyan, que la neige
   éclairée faisait virer à la famille du danger ; le final, (0,56 ; 0,58 ; 0,66), est
@@ -6265,7 +6358,8 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   s'en détachait plus sur l'image (« Les corps se détachent du sol »).
 - **Près de chaque feu, au sommet du battement, le contraste tient encore**
   `contrasteMinimalDuDanger` : au point du sol jouable le plus proche de chaque feu
-  de chaque salle, le sol reçoit en plus la lumière de tous les feux de la salle,
+  de chaque salle (le sol de son enclos pour la première salle), le sol reçoit en
+  plus la lumière de tous les feux de la salle,
   de la lueur de son ambiance montée du plafond du battement (au boss, à chaque
   teinte de section). La lumière d'un feu se compte comme le pipeline la rend :
   intensité ÷ d², fois la fenêtre de sa portée (1 − (d² ÷ r²)²)², fois le cosinus
@@ -6279,7 +6373,7 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
 #### La mesure sur l'image
 
 La lisibilité se mesure aussi sur l'image que le joueur voit, décor par décor : les
-douze salles de la run, le départ, la halte et le boss, chacun au sommet du
+douze salles de la run (la première est aussi le départ), la halte et le boss, chacun au sommet du
 battement, neige et feux compris.
 
 - **Ce qui est posé** : le décor de la salle, le héros sur son squelette, et un
@@ -6288,7 +6382,14 @@ battement, neige et feux compris.
   autour du héros, sur le sol et dans l'image (`CiblesDuLieu`).
 - **La prise de vue** (`LisibiliteDuLieu.Photographier`) rend la photo telle que le
   joueur la voit (en 1600 × 900, sRGB), puis la scène en masques : un aplat sans
-  lumière par chose (le sol, le décor, chaque cible), et les cibles seules. La neige,
+  lumière par chose (le sol, le décor, le champ de neige, chaque cible), et les
+  cibles seules. Les bords ne sont ni le sol ni le décor : ils cachent comme ils
+  cachent. Les murets d'un enclos sont du décor au centre : aucun pixel de muret
+  ne recouvre une cible. Aux coins, où le héros se tient sur le bord et où une
+  zone peut déborder dessus, ils sont ce que le bord était ; leur géométrie se
+  juge à part : du côté de la caméra, un muret ne sort pas de la boîte du corps
+  du bord qu'il habille, et ne cache donc aucun point du sol jouable que ce bord
+  ne cachait déjà (« Le décor des salles »). La neige,
   les traînées et les particules sont éteintes le temps des masques ; tout est rendu
   tel quel après. Les toiles d'interface ne sont pas dans l'image mesurée.
 - **Le contraste** d'une cible est la luminance moyenne de son intérieur (ses pixels à
@@ -6303,7 +6404,12 @@ battement, neige et feux compris.
   - aucun pixel de décor ne recouvre la silhouette d'une cible, le héros posé au centre
     et aux quatre coins du sol ;
   - aucun pixel de la photo, à plus de 3 pixels d'une zone, n'est de la famille du
-    danger (la neige, les feux, le décor, la lumière sur la neige).
+    danger (la neige, les feux, le décor, la lumière sur la neige) ;
+  - dans une salle qui a un enclos, au centre : l'écart de clarté du sol sur le
+    champ, la luminance moyenne des pixels du sol contre celle des pixels du champ
+    de neige, chacun à plus de 3 pixels de ce qui n'est pas lui, au rapport de
+    contraste, vaut au moins `contrasteDuSol` (« Le décor des salles »). Sans
+    pixel du sol ou du champ, l'écart n'est pas mesuré, et c'est une faute.
 - **Où se juge quoi** : au centre du sol, tout. Aux quatre coins, où la caméra voit peu
   de sol et où le héros se tient sur le muret, un type d'ennemi à la fois, sa zone
   pouvant couvrir le héros et déborder d'un mètre sur les bords : le recouvrement et la
@@ -6334,7 +6440,8 @@ battement, neige et feux compris.
 ### Le lointain
 
 - **Le champ de neige** (« Champ de neige », une racine de la scène, ni le sol ni
-  un bord) porte la matière du sol, sans collisionneur ni ombre portée, 5 cm sous
+  un bord) porte la matière du sol, `Rendu/Sol.mat`, même quand le sol de la salle
+  prend celle de son enclos, sans collisionneur ni ombre portée, 5 cm sous
   le sol : un plan de 260 m de côté qui couvre tout ce que la caméra peut voir
   avant la fin de la brume, où que soit le héros sur le sol.
 - **La brume** est linéaire, de la couleur (0,09 ; 0,12 ; 0,2), de 42 m à 90 m de
@@ -6495,10 +6602,17 @@ lieux en scène »).
     scène pose l'ambiance reliée au jeu, déjà au repos de la salle ;
   - `CouleurDuDangerTests` : les couleurs des trois ambiances et des teintes
     entrent dans le parcours de l'écran, au repos et au sommet, et aucune n'est dans
-    la famille du danger ;
+    la famille du danger ; la matière du sol de l'enclos, chaque couleur de sa
+    texture fois sa couleur de base, et `Lieu/Muret.mat` non plus, et une matière
+    d'enclos forgée verte est vue par sa couleur de base et par ses texels ;
   - `ContrasteDuDangerTests` : le contraste de chaque ambiance et de chaque teinte,
-    au creux et au sommet ; une ambiance forgée trop proche du danger est refusée,
-    et une neige forgée blanche aussi ;
+    au creux et au sommet, sur la neige du champ et sur le sol de l'enclos (à ses
+    deux texels extrêmes, lus dans le fichier de sa texture, le plus faible
+    comptant : le plus clair avec la zone livrée, le plus sombre avec une zone
+    forgée noire) ; près des feux de la
+    première salle, sur le sol de son enclos ; une ambiance forgée trop proche du
+    danger est refusée, une neige forgée blanche aussi, et un sol d'enclos forgé
+    blanc (son texel le plus clair porté au blanc, puis sans texture) aussi ;
   - `LointainDeLAreneTests` : le champ de neige, sans collisionneur, sous le sol,
     couvre ce que la caméra voit avant la fin de la brume ; la brume, linéaire,
     commence après la plus grande profondeur de l'arène ; le fond de la caméra est
@@ -6524,10 +6638,15 @@ lieux en scène »).
     zone et d'un corps forgés est celui qu'on calcule à la main, une zone sans pixel
     n'a pas de contraste (-1) et sa faute la nomme, un corps terne, un décor sur une
     silhouette et un pixel vert hors des zones sont vus, un échantillon vide ou sans
-    un décor attendu échoue. Sur la première scène, chaque décor de la donnée tient la
+    un décor attendu échoue ; l'écart de clarté d'un sol forgé sur un champ forgé est
+    celui qu'on calcule à la main, et jugé, un écart sous son minimum, un sol de la
+    clarté du champ et une image sans champ sont vus. Sur la première scène, chaque décor de la donnée tient la
     règle, au centre et aux quatre coins ; rouge d'abord, un tertre forgé haut devant
     le héros, un feu forgé vert et une neige forgée opaque sont vus, chacun par sa
-    faute ;
+    faute ; la première salle, au centre, tient `contrasteDuSol` sur le champ, et
+    son sol forgé dans la matière du champ est vu ; ses murets y sont du décor, et
+    un muret sud forgé à 6 m devant le héros, à 2,5 m du bord, le recouvre sur
+    l'image, quand les murets livrés ne le recouvrent pas ;
   - `AmbianceDeLAreneTests` : figée, l'ambiance est au repos du lieu et de la teinte
     imposés, au battement imposé borné à 0 et au plafond ; libérée, elle suit le jeu ;
   - `ReglagesDeLAmbianceTests` : `contrasteMinimalDesCorps` à 1, à 0 ou sans nombre est
@@ -6540,7 +6659,11 @@ lieux en scène »).
   type à mi-annonce avec sa zone, au premier temps d'une mesure, le fondu fini. Chacune
   mesure sa vue (« La mesure sur l'image ») et échoue sur la moindre faute ; elle
   échoue aussi si le décor ou l'ambiance n'est pas celle du lieu, ou si le battement
-  n'est pas au sommet. Chacune écrit sa ligne dans `lieu--lisibilite.txt`, dans le
+  n'est pas au sommet. `a-serie-1-salle-1` échoue aussi si ses murets ne sont pas
+  posés, si un bord reste allumé, si son sol n'a pas la matière de l'enclos, ou si
+  l'écart de clarté de son sol sur le champ est sous `contrasteDuSol` ; une autre
+  photo, si des murets y sont posés. La ligne de chaque photo dit l'écart de clarté
+  du sol sur le champ. Chacune écrit sa ligne dans `lieu--lisibilite.txt`, dans le
   dossier des captures : le décor, la zone et le corps au plus faible contraste, leur
   luminance et celle de leur sol, les pixels comptés. C'est la planche que le
   propriétaire lit avec les photos.
@@ -6572,22 +6695,182 @@ les zones vertes sans chercher. Au boss, voir la teinte changer quand le refrain
 que le battement reste doux et que les zones du danger se voient toujours le mieux.
 Ces sensations ne se prouvent pas par une commande.
 
+## Les chiffres des dégâts
+
+Ce que font les coups se lit d'un coup d'œil : chaque coup que le héros porte
+écrit un instant ses dégâts à côté de la cible touchée, chaque coup qu'il reçoit
+écrit ce qu'il lui coûte à côté de lui. Les chiffres montrent ce que le combat
+fait déjà : ils ne changent ni un dégât, ni une vie, ni un geste. Leur code est
+`ChiffresDesDegats` (le composant et sa toile) et `ChiffresALEcran` (le modèle,
+sans scène).
+
+**Un coup porté.** À l'image où une cible encaisse un coup du héros (un pillard,
+le mannequin, le boss : toute cible), un chiffre s'écrit, égal aux dégâts qu'elle
+reçoit, bonus du temps et du butin compris, arrondi à l'entier comme
+`Mathf.RoundToInt` (22,5 s'écrit « 22 »). Un coup qui touche plusieurs cibles en
+écrit un sur chacune. Sa taille et sa teinte viennent de la donnée du coup
+(`echelleDuChiffre` et `chiffreDore` de chaque coup de la suite et du coup de dash,
+`echelleDuChiffreDeLaSpeciale`, `chiffreDeLaSpecialeDore`,
+`echelleDuChiffreDeLUltime`, `chiffreDeLUltimeDore`), chacune sous son plafond :
+
+| coup | taille | teinte |
+|---|---|---|
+| premier et deuxième coups de la suite, spéciale | 22 points | blanc chaud |
+| troisième coup de la suite, ultime | 1,5 fois : 33 points | or |
+| coup de dash | 1,25 fois : 28 points | or |
+
+Avec les réglages livrés, la suite sur le mannequin hors du temps écrit « 15 »,
+« 15 », « 30 » ; le coup de dash « 20 » ; sur le temps, « 22 », « 22 », « 45 » et
+« 30 ». Un coup dont la donnée n'a pas d'échelle de chiffre est déclaré au
+démarrage (`ReglagesDuHeros.FautesDesChiffres`, « HÉROS : … » au journal) et
+n'écrit rien : son style ne se devine pas. Le coup reste jouable. Le coup
+qu'une parade renvoie blesse l'ennemi sans être un coup du héros : il n'écrit
+rien (à revoir à la démo).
+
+**Un coup reçu.** À l'image où le héros perd de la vie, « −N » s'écrit à côté de
+lui, en rouge clair, N étant les points de vie vraiment perdus fois
+`valeurDUnPointDeVie` (10) : un coup de pillard écrit « −10 », un coup de lourd
+« −20 », et le dernier coup n'écrit que ce qu'il restait (« −10 » pour un coup de
+lourd sur le dernier carré). La règle reste en points entiers : cinq points de
+vie, 1 ou 2 par coup, et le héros encaisse autant de coups qu'avant (cinq coups
+de pillard, trois de lourd). Un coup paré (bloqué ou renvoyé) ou traversé d'un
+dash n'écrit rien.
+
+**Le mouvement.** Un chiffre part de `hauteurDuChiffre` (0,4 m) au-dessus de la
+tête de ce qui est touché, le haut de son corps, et reste à ce point du monde
+même si la cible recule. Il monte de `monteeDuChiffre` (0,8 m) en
+`dureeDuChiffre` (0,6 s, plafond `dureeMaximaleDuChiffre`, 1 s), en ligne droite,
+en secondes de jeu : le ralenti de fin de salle le ralentit. Il est plein la
+première moitié de sa durée, s'efface en ligne droite sur
+la seconde, puis disparaît. Deux chiffres vivants de suite sur la même cible
+s'écartent de côté, sans hasard : le premier au milieu, puis
+`decalageDeCoteDuChiffre` (28 pixels) à droite, autant à gauche, deux pas à
+droite… ; le premier passé, le suivant repart du milieu. Au plus
+`chiffresMaximaux` (24) chiffres vivent ensemble : au-delà, le plus ancien cède
+sa place. Chacun a un contour sombre de `epaisseurDuContourDuChiffre` (2 pixels).
+
+**La lisibilité.** Aucune teinte de chiffre n'est de la famille du danger
+(« Les règles qui ne se négocient pas »). À chaque image, le rectangle d'un
+chiffre ne coupe ni la zone à l'écran d'une attaque qui n'est pas tombée (le
+contour de chaque zone visible d'un ennemi ou du boss, projeté sur l'écran), ni
+un rectangle de l'interface (les jauges, la rangée du combo, les cases, la
+bourse, le bandeau, la rangée repliée du panneau, la barre du boss, chacun de la
+fonction de son écran ; le panneau des commandes entier quand il se montre ; la
+carte du butin quand elle se montre). Sinon il va à la place libre la plus
+proche, à `deplacementMaximalDuChiffre` (80 pixels) au plus ; s'il n'y en a pas,
+il ne s'écrit pas à cette image, et vit sans se voir. Un chiffre loin hors de
+l'écran ne s'écrit pas non plus.
+
+**La toile.** Elle est fabriquée au premier chiffre, par script, dans la scène du
+héros, jamais posée dans la scène ; elle passe sous la pause et ne reçoit aucune
+entrée. Le héros relevé efface ses chiffres.
+
+**Le réglage de la pause.** « Chiffres des dégâts » (affichés au départ, « Le
+jugement du temps ») : ◄ les cache, ► les affiche, valider les bascule, et le choix
+s'enregistre dans `temps.json` sous `chiffresCaches`. Cachés, aucun chiffre n'est
+fabriqué, et ceux qui vivent s'effacent à l'image suivante.
+
+Les chiffres vivent dans `ReglagesDuHeros.asset`, sous l'en-tête « Les chiffres
+des dégâts » (leur tableau est celui des réglages du héros, avec leurs plafonds),
+et le banc de réglage en montre trois : la durée, la montée, la taille.
+
+### Ses preuves
+
+- Des tests EditMode (`Larsen.Tests`), `ChiffresDesDegatsTests` :
+  - un vrai héros frappe un pillard puis le mannequin, sur le temps et hors du
+    temps : chaque coup de la suite, le coup de dash, la spéciale et l'ultime
+    écrivent les dégâts que les données leur donnent, à leur taille et dans leur
+    teinte, sur la cible touchée ; « 15 », « 15 », « 30 » doré et « 20 » doré sur
+    le mannequin ; un relevé vide, un chiffre ou une teinte faux, un jugement
+    manqué sont vus ;
+  - un coup reçu écrit les points perdus fois 10, lus dans les dégâts du pillard
+    et du lourd, en rouge clair, au-dessus du héros ; le héros tombe en cinq coups
+    de pillard et trois de lourd ; le vrai coup d'un pillard reçu écrit « −10 »,
+    paré sur le temps, paré hors du temps ou traversé, il n'écrit rien ;
+  - la première salle jouée en entier avec ses dix pillards, aux quatre tailles
+    d'écran : à chaque image, aucun chiffre écrit ne coupe une zone en attente,
+    projetée de son disque, ni un rectangle de l'interface ; jamais plus de 24 ; la
+    preuve échoue si aucun chiffre ne s'écrit près d'une zone, si aucun coup reçu
+    ne s'écrit, ou si aucun chiffre, à sa place voulue, n'aurait coupé une zone ou
+    l'interface ; un chiffre forgé sur une zone ou sur l'interface est vu ;
+  - à 30, 60 et 144 images par seconde, un chiffre vit avant sa durée et a
+    disparu après ; il monte en ligne droite et s'efface sur la seconde moitié ;
+    le décalage de côté et le plus ancien qui cède sa place ; la place voulue, la
+    plus proche à 80 pixels au plus, ou aucune ;
+  - cachés dans les préférences, aucun chiffre n'est fabriqué, et ceux qui vivent
+    s'effacent ; la toile, fabriquée au premier chiffre, sous la pause, sans
+    entrée ; un chiffre libre s'écrit au point projeté au-dessus de la tête ;
+  - cachés par la ligne « Chiffres des dégâts » de la pause elle-même (et non en
+    écrivant la préférence), ni le coup porté sur le mannequin ni le coup reçu ne
+    fabriquent de chiffre ; la même ligne remise sur « affichés », le même coup en
+    fabrique (la preuve sait échouer).
+- `MannequinTests` : le nom avant le premier coup, tu au premier coup, rien
+  au-delà ; ce que le mannequin retient de chaque coup et la charge de l'ultime
+  lisent le même jugement ; son chiffre dit les dégâts reçus.
+- La capture `-larsenScenario mannequin` (« b-chiffre-hors-du-temps ») : le nom
+  tu, le chiffre « 15 » au-dessus du mannequin, hors de l'interface.
+- La capture `-larsenScenario chiffres`, regardée à l'œil, quatre photos, le temps
+  du jeu arrêté (un chiffre y reste plein) :
+  - « a-trois-coups-sur-le-mannequin » : la caméra approchée, le héros qui a porté
+    les trois coups de la suite hors du temps, le nom du mannequin tu, et les trois
+    chiffres vivants ensemble au-dessus de lui, chacun un peu plus monté que le
+    suivant : « 15 », « 15 », puis « 30 » plus gros et doré, hors du panneau des
+    commandes et du reste de l'interface ;
+  - « b-coup-recu-sur-le-heros » : le coup d'un pillard reçu, « −10 » en rouge clair
+    près du héros, hors de l'interface, la jauge de vie avec un carré éteint ;
+  - « c-pillards-et-leurs-zones » : la première salle lancée, quatre pillards autour
+    du héros (la salle en compte dix en trois vagues, jamais plus de quatre
+    ensemble), deux zones du danger visibles au sol ; un chiffre sur chaque pillard
+    qui lui trouve une place, dont un « 30 » doré, et « −10 » au-dessus du héros :
+    aucun ne coupe une zone ni l'interface ;
+  - « d-pause-sur-les-chiffres » : la pause ouverte sur sa ligne « Chiffres des
+    dégâts : affichés », choisie, sur des préférences neuves.
+  Chaque scénario échoue s'il ne voit pas ce qu'il montre : un chiffre manquant, au
+  mauvais texte, à la mauvaise taille ou teinte, hors de la photo, sur une zone qui
+  se voit ou sur un rectangle de l'interface ; un chiffre qui ne trouve aucune place ;
+  une cible hors de la photo ; moins de deux zones visibles ou de deux chiffres
+  montrés ; aucun chiffre doré montré ; une pause qui n'est pas sur la ligne des
+  chiffres, ou qui ne les dit pas affichés.
+
+### Ce que le propriétaire essaie manette en main
+
+Il nettoie la salle et dit si les chiffres se lisent d'un coup d'œil sans gêner la
+lecture des attaques, si le troisième coup et le coup de dash se reconnaissent à
+leur chiffre, et si « −10 » se voit sans masquer Brandr. Il cache les chiffres dans
+la pause et reprend : plus un chiffre.
+
 ## Les légendes de l'arène
 
 L'arène dit au joueur ce qu'il peut faire et ce qu'il regarde, sans qu'il ait rien
 à deviner. Elle affiche ce que le jeu fait déjà : rien de ce qu'un geste fait ne
 change, aucune liaison non plus.
 
-**Ce que le panneau affiche.** Un panneau sombre et plein, toujours là, dans le coin
-bas gauche de l'écran. Il ne porte que les commandes : une ligne par action, avec
-le bouton de la manette et la touche du clavier ou de la souris côte à côte :
-marcher, frapper, dasher, parer, la spéciale, l'ultime, équiper (l'objet du seuil,
-« Le butin »), puis la pause en dernier. Ses lignes se tirent des liaisons ; ses
-règles, non : elles se disent à la pause.
+**Ce que le panneau affiche.** Un panneau sombre et plein, dans le coin bas gauche
+de l'écran, en icônes et sans aucune phrase : une rangée par enchaînement de l'arme
+portée, ses boutons, une pointe, puis le coup qu'ils donnent.
 
-**Ce que dit la pause.** Les cinq phrases de règles sont à droite de la page
-« Commandes et règles » de la pause (« Le jugement du temps »), refaites à chaque
-ouverture :
+- La suite : autant d'appuis d'attaque que la suite de l'arme a de coups (trois
+  aujourd'hui ; une arme qui n'enchaîne pas en montre un), puis les trois coups, le
+  dernier plus gros ;
+- le dash puis l'attaque, puis le coup de dash ;
+- la parade ; la spéciale ; l'ultime ;
+- puis marcher, dasher, équiper (l'objet du seuil, « Le butin ») et la pause, qui ne
+  donnent pas de coup, deux par ligne.
+
+Les boutons sont dessinés par le jeu : le losange des quatre boutons, celui qu'on
+presse allumé avec son signe (une lettre sur une manette Xbox ou un Steam Deck, une
+forme sur une manette PlayStation), un bouton de tranche, une gâchette, un stick,
+Start ; au clavier, une touche et son nom, la souris et son bouton allumé. Ce sont
+ceux du dernier appareil qui a donné une entrée (« L'appareil du joueur », plus
+bas). Les pictogrammes des coups sont dessinés par le jeu aussi, originaux, en
+teinte froide. Ce que le temps donne à chaque geste a quitté le panneau : les règles
+se disent à la pause.
+
+**Ce que dit la pause.** La page « Commandes et règles » de la pause (« Le jugement du
+temps ») montre à gauche le panneau entier en icônes, les mêmes rangées que celui de
+l'arène, avec les boutons de l'appareil du joueur, refaites à chaque ouverture : une
+liaison changée s'y voit, et aucune ligne en texte ne les double. Les cinq phrases de
+règles sont à droite, refaites de même :
 
 - la zone qui se remplit sous l'ennemi annonce son coup, qui tombe quand elle est
   pleine ;
@@ -6611,31 +6894,37 @@ ouverture :
   pleine (`chargeMaximaleDeLUltime`), il peut partir, et elle se vide. Ses chiffres
   se lisent dans les réglages du héros.
 
-**Où il s'arrête.** Sans ses phrases, le panneau fait 312 pixels de haut depuis le
-bas de l'écran avec les réglages livrés (16 de marge, 20 de rembourrage, 13 rangées
-de 18 pour ses huit lignes, 7 espaces de 6) ; avec ses cinq phrases, il en ferait 558.
-Son rectangle ne coupe ni les cases de l'équipement, ni la rangée du combo, ni les
-jauges de la Vie et de l'Ultime, aux quatre tailles d'écran (1280 × 720, 1600 × 900,
-1920 × 1080 et 1280 × 800). Sur un écran de 720 de haut, il s'arrête sous les trois
-cases, qui se voient avant le cercle.
+**Où il s'arrête.** Entier, le panneau fait 296 pixels de haut depuis la marge
+avec les réglages livrés (20 de rembourrage, sept lignes d'icônes de 36, six espaces
+de 4), sous sa hauteur maximale de 312 ; replié, 44 (une icône de 36 et 4 de
+rembourrage en haut et en bas), sa hauteur maximale. Les deux font 380 pixels de
+large, et leurs icônes tiennent dedans dans chaque famille de boutons. Son
+rectangle ne coupe ni les cases de l'équipement, ni la rangée du combo, ni les
+jauges de la Vie et de l'Ultime, aux quatre tailles d'écran (1280 × 720,
+1600 × 900, 1920 × 1080 et 1280 × 800). Sur un écran de 720 de haut, il s'arrête
+sous les trois cases, qui se voient avant le cercle.
 
 Le panneau se cache tant qu'un écran a pris la main (la pause ouverte) : tout est
 alors caché. **Il ne se montre entier qu'avant le départ de la run** (« La run en
-scène ») : dès que le héros entre dans le cercle de la première salle, il laisse
-l'écran au jeu et ne garde qu'une seule ligne, le rappel « Pause, commandes et
-règles : Start | Échap » : la manette et le clavier de la ligne de la pause, tirés
-des liaisons (une liaison changée change le rappel). Le rappel reste, salle
-nettoyée et halte comprises, jusqu'à la relance après une mort : la run n'est
-plus partie, le panneau revient entier et le rappel se cache. La run finie,
-l'écran de fin a la parole : tout est caché. Le rappel est posé sur un petit fond
-plein au coin bas gauche, avec les réglages du panneau (la marge, la largeur,
-une rangée de hauteur, la taille et les couleurs du texte), sans aucun réglage
-nouveau, et il reste hors du disque de sol comme le panneau. Un panneau sans run
-reliée (une scène d'essai qui joue une salle seule) garde la règle de la salle :
-il se replie sur son rappel pendant le combat et revient entier salle nettoyée.
-**Le combat du boss compte comme une run partie** : le panneau se replie sur son
-rappel dès l'entrée dans le cercle du boss, et revient entier à la relance. Le
-boss tombé, l'écran « Boss vaincu » a la parole : tout est caché.
+scène ») : dès que le héros entre dans le cercle de la première salle, il se replie
+en une seule rangée d'icônes, sur son petit fond plein au coin bas gauche : les coups
+de la suite, le coup de dash, la parade, la spéciale, l'ultime, puis le bouton de la
+pause, tiré de ses liaisons (une liaison changée change le bouton). La rangée
+repliée reste, salle nettoyée et halte comprises, jusqu'à la relance après une
+mort : la run n'est plus partie, le panneau revient entier. La run finie, l'écran
+de fin a la parole : tout est caché. La rangée repliée reste hors du disque de sol
+comme le panneau. Un panneau sans run reliée (une scène d'essai qui joue une salle
+seule) garde la règle de la salle : il se replie pendant le combat et revient entier
+salle nettoyée. **Le combat du boss compte comme une run partie** : le panneau se
+replie dès l'entrée dans le cercle du boss, et revient entier à la relance. Le boss
+tombé, l'écran « Boss vaincu » a la parole : tout est caché.
+
+**L'allumage.** À l'image où le héros lance un coup, le pictogramme de ce coup
+s'allume en doré (`couleurDeLAllumage`), entier comme replié, pendant
+`dureeDeLAllumage` (0,35 s de jeu, plafond `dureeMaximaleDeLAllumage`, 0,6 s), et lui
+seul : le coup de la suite qui part (celui de son rang, figé à la pression), le coup
+de dash, la parade, la spéciale, l'ultime. Un coup suivant prend sa place ; un dash,
+qui n'est pas un coup, n'allume rien.
 
 **Ce que le bandeau affiche.** Où l'on en est, sans phrase de règle : les règles
 se disent à la pause. Une phrase courte sur un fond plein, dans le coin haut droit
@@ -6670,61 +6959,59 @@ départ du héros.
 Les carrés du haut de l'écran portent le mot « Vie », et le nombre au-dessus du
 héros le mot « combo » (« Le héros », « Le combo »).
 
-**D'où vient chaque ligne.** Jamais d'un texte écrit à la main : de ce que le jeu
-lie vraiment.
+**D'où vient chaque rangée.** Jamais d'une icône posée à la main : de ce que le jeu
+lie vraiment (`LegendesDesCommandes.Rangees` et `RangeeRepliee`).
 
-- Une ligne par action publique des entrées du héros (marche, attaque, dash,
-  parade, spéciale, ultime, équiper), lues par réflexion, et une pour l'ouverture de la
-  pause. Une action
-  ajoutée plus tard a sa ligne, ou fait échouer le panneau et ses tests : elle ne
-  reste jamais sans légende.
-- Chaque ligne se lit dans les liaisons de l'action : celles de la manette d'un côté,
-  celles du clavier et de la souris de l'autre. Une action sans manette, sans
-  clavier ni souris, sans verbe, ou une liaison sans nom en français est une erreur,
-  jamais une ligne vide. Un jeu sans ligne aussi.
-- Un composite se dit en un nom, ses parties dans l'ordre haut, gauche, bas, droite :
-  « ZQSD » sur un AZERTY, « WASD » sur un QWERTY ; quatre flèches se disent
-  « flèches ».
-- Les lignes se dérivent à la fabrication du panneau, au démarrage : une liaison
-  changée ensuite ne s'y voit qu'au lancement suivant.
+- Chaque action publique des entrées du héros (marche, attaque, dash, parade,
+  spéciale, ultime, équiper), lue par réflexion, et l'ouverture de la pause ont leur
+  rangée. Une action ajoutée plus tard sans icône fait échouer le panneau et ses
+  tests : elle ne reste jamais sans légende.
+- Un bouton est la première liaison de l'action dans la famille de l'appareil : la
+  manette, ou le clavier et la souris. Une action sans liaison de la famille, une
+  liaison sans dessin, ou une icône dont le dessin manque est une erreur, jamais une
+  case vide.
+- Le nombre d'appuis de la suite suit l'arme portée : un genre d'arme a un seul coup.
+- Les rangées se dérivent de nouveau à chaque fois que le panneau se montre, entier
+  ou replié, et quand l'appareil du joueur ou l'arme portée changent pendant qu'il se
+  montre : une liaison changée sous la pause se lit à sa fermeture.
 
-**Les noms.**
+**L'appareil du joueur** (`AppareilDuJoueur`). Le dernier appareil qui a donné une
+entrée : un bouton, une touche, un clic, ou un stick poussé au-delà du seuil d'appui
+du paquet Input System. La souris qui bouge, la molette et ce qui ne fait que bruire
+ne comptent pas. Avant toute entrée, la manette branchée, sinon le clavier. Une
+manette PlayStation (DualShock ou DualSense) a ses formes, toute autre manette ses
+lettres.
 
-- Une touche de lettre porte le nom que lui donne la disposition du clavier du joueur :
-  les touches de la marche sont placées comme sur un QWERTY et se lisent à leur
-  place (`<Keyboard>/w`), donc la ligne dit Z, Q, S, D sur un AZERTY. Sans clavier, la
-  touche garde son propre nom.
-- Les autres touches ont un nom français fixe : Espace, Échap, Entrée, Tab, les
-  flèches.
-- Un bouton de la manette porte sa lettre sur une manette Xbox ou un Steam Deck, et sa
-  place : X (bouton de gauche), A (bouton du bas), B (bouton de droite), Y (bouton du
-  haut), LB (bouton de tranche gauche), RB (bouton de tranche droit), LT (gâchette
-  gauche), RT (gâchette droite), Start, Select, stick gauche, stick droit.
-- La souris : clic gauche, clic droit, clic molette.
+**Les boutons et leurs signes.**
 
-| action | manette | clavier ou souris |
-|---|---|---|
-| marcher | stick gauche | ZQSD ou flèches (sur un AZERTY) |
-| frapper | X (bouton de gauche) | clic gauche |
-| dasher | A (bouton du bas) | Espace |
-| parer | LB (bouton de tranche gauche) | clic droit |
-| spéciale | Y (bouton du haut) | E |
-| ultime | RB (bouton de tranche droit) | R |
-| pause | Start | Échap |
+| action | manette à lettres | PlayStation | clavier ou souris |
+|---|---|---|---|
+| frapper | X, le bouton de gauche du losange | le carré | la souris, bouton gauche |
+| dasher | A, le bouton du bas | la croix | Espace |
+| parer | LB, la tranche gauche | L1 | la souris, bouton droit |
+| spéciale | Y, le bouton du haut | le triangle | E |
+| ultime | RB, la tranche droite | R1 | R |
+| équiper | B, le bouton de droite | le rond | F |
+| marcher | LS, le stick gauche | L | ZQSD (sur un AZERTY) |
+| pause | Start | Options | Échap |
 
-**Ce que le temps donne.** Dit sur la ligne de l'action, tel que « Le jugement du
-temps » l'écrit :
+- Une touche de lettre porte le nom que lui donne la disposition du clavier du
+  joueur : les touches de la marche sont placées comme sur un QWERTY et se lisent à
+  leur place (`<Keyboard>/w`), donc la touche dit ZQSD sur un AZERTY, WASD sur un
+  QWERTY. Les autres touches ont un nom français fixe : Espace, Échap, Entrée, Tab,
+  les flèches.
+- Un signe garde la taille du texte du panneau (`tailleDuTexteDuPanneau`, 14 points,
+  au-dessus de la taille minimale du texte au Steam Deck) : un signe trop long pour
+  sa boîte (« Espace », « Options ») élargit son bouton, jamais ne rapetisse. Il est
+  de `couleurDesSignes`, et de la couleur du fond du panneau sur la partie allumée.
 
-- frapper, sur le temps : plus fort, de `bonusDeDegats` des réglages du temps (+50 %
-  aujourd'hui) ; le pourcentage se lit dans ces réglages, il change avec eux ;
-- parer, sur le temps : le coup est renvoyé ;
-- dasher, sur le temps : le coup est traversé ;
-- la spéciale : plus large ; sur le temps, plus forte, du même bonus ;
-- l'ultime : il part jauge pleine ; sur le temps, plus fort, du même bonus ;
-- marcher et la pause ne reçoivent rien du temps.
-
-Hors du temps, le geste part quand même, sans malus : la page des règles de la
-pause le dit.
+**Les dessins** (`DessinDesIcones`). Les boutons, la touche, la souris, les formes et
+les pictogrammes sont une donnée, `Ecrans/DessinsDesIcones.txt` (`dessinsDesIcones`
+des réglages du héros) : des disques, des anneaux, des traits, des pavés arrondis et
+des polygones en coordonnées de 0 à 1, dont certains creusent ce qui est peint avant
+eux, et dont l'étiquette dit la partie qui s'allume ou qui porte le signe. Le jeu les
+trace une fois, à `resolutionDesIcones` (64) pixels de côté, les bords adoucis. Un
+texte qui ne se lit pas est refusé en nommant sa ligne.
 
 **La lisibilité du combat.**
 
@@ -6744,11 +7031,9 @@ pause le dit.
   le héros se voit dans le tiers central de l'écran, et le disque tient à peu près
   entre le tiers et les deux tiers de sa largeur. Les coins sont libres, c'est là
   que vit le panneau.
-- Le rectangle du panneau se calcule de ses réglages et du nombre de lignes : sa marge
-  au coin, sa largeur, le rembourrage, et une hauteur faite des rangées de chaque
-  ligne (deux quand le temps lui donne quelque chose, une sinon) et des espaces.
-  Il ne se mesure jamais à l'écran. Un test mesure chaque texte : aucun ne déborde
-  ses rangées, aucun n'en laisse une vide.
+- Le rectangle du panneau se calcule de ses réglages et de ses rangées : sa marge au
+  coin, sa largeur, le rembourrage, et une hauteur d'une icône par ligne et des
+  espaces. Il ne se mesure jamais à l'écran, et ses icônes tiennent dedans.
 - **Ce qu'il ne couvre pas.** Son rectangle s'arrête sous les cases de l'équipement
   et ne coupe ni la rangée du combo, ni les jauges, aux quatre tailles d'écran :
   un panneau rallongé jusqu'aux cases est vu fautif.
@@ -6763,67 +7048,88 @@ tableau égal à l'asset. Ils sont à revoir manette en main.
 |---|---|---|
 | marge du panneau des commandes | `margeDuPanneau` | 16 pixels du coin bas gauche |
 | largeur du panneau des commandes | `largeurDuPanneau` | 380 pixels |
-| rembourrage du panneau | `rembourrageDuPanneau` | 10 pixels |
-| taille du texte du panneau | `tailleDuTexteDuPanneau` | 14 points |
-| hauteur d'une rangée du panneau | `hauteurDUneRangeeDuPanneau` | 18 pixels |
-| espace entre deux lignes du panneau | `espaceEntreLesLignesDuPanneau` | 6 pixels |
+| rembourrage du panneau entier | `rembourrageDuPanneau` | 10 pixels |
+| taille d'un signe sur un bouton | `tailleDuTexteDuPanneau` | 14 points |
 | rangées de la phrase de la zone | `rangeesDeLaPhraseDeLaZone` | 2 rangées |
 | rangées de la phrase du hors-temps | `rangeesDeLaPhraseHorsDuTemps` | 2 rangées |
 | rangées de la phrase de la vie | `rangeesDeLaPhraseDeLaVie` | 2 rangées |
 | rangées de la phrase du combo | `rangeesDeLaPhraseDuCombo` | 4 rangées |
 | rangées de la phrase de l'ultime | `rangeesDeLaPhraseDeLUltime` | 2 rangées |
+| côté d'une icône du panneau | `tailleDUneIcone` | 36 pixels, la hauteur d'une ligne d'icônes |
+| côté d'une icône du panneau replié | `tailleDUneIconeRepliee` | 36 pixels |
+| rembourrage du panneau replié | `rembourrageDuPanneauReplie` | 4 pixels autour de ses icônes |
+| écart entre deux icônes | `ecartEntreLesIcones` | 4 pixels |
+| espace entre deux rangées d'icônes | `espaceEntreLesRangeesDIcones` | 4 pixels |
+| hauteur maximale du panneau entier | `hauteurMaximaleDuPanneau` | 312 pixels |
+| hauteur maximale du panneau replié | `hauteurMaximaleDuPanneauReplie` | 44 pixels |
+| durée de l'allumage d'une icône | `dureeDeLAllumage` | 0,35 s de jeu |
+| durée maximale de l'allumage | `dureeMaximaleDeLAllumage` | 0,6 s, plafond de l'allumage |
+| résolution des icônes | `resolutionDesIcones` | 64 pixels de côté par texture |
 
-Les cinq dernières lignes du tableau sont les rangées que la page « Commandes et
+Les cinq lignes des phrases sont les rangées que la page « Commandes et
 règles » de la pause réserve à ses phrases : le panneau ne les lit plus, sa hauteur
 ne dépend que de ses lignes.
 
 Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
 `couleurDuTexteDuPanneau` (un blanc bleuté), sont froides et jamais celle du danger.
+De même pour les icônes : `couleurDesPictogrammes` (un bleu clair),
+`couleurDesBoutons` (un bleu ardoise), `couleurDuBoutonAllume` (un blanc bleuté) et
+`couleurDesSignes` (un blanc bleuté) ; `couleurDeLAllumage` est l'or du héros
+(1 ; 0,8 ; 0,3).
 
 ### Ses preuves
 
 - Des tests EditMode (`Larsen.Tests`) :
-  - `LegendesDesCommandesTests` : une ligne par action des entrées du héros et une
-    pour la pause, chacune avec un nom de manette et un nom de clavier ou de
-    souris ; une liaison changée change le texte ; une action sans verbe, une
-    liaison sans nom français, une action sans manette ou sans clavier, un jeu sans
-    ligne échouent ; la parade nomme LB et le clic droit et dit ce que le temps lui
-    donne, de même frapper (avec le bonus des réglages) et dasher ; la marche dit
-    ZQSD avec un AZERTY simulé et WASD avec un QWERTY ; équiper nomme le bouton de
-    droite et F, sans rien du temps, et ses touches courtes « B | F » suivent une
-    liaison changée ; les phrases de règles (la zone, le hors-temps, la vie) sont
-    écrites ; aucune des cinq phrases de la page ne dit « anneau » (le contrôle voit
-    l'ancienne phrase, en capitales aussi) ; la phrase de la vie dit que chaque coup éteint des carrés (et
-    jamais « un carré » tant qu'un dégât livré diffère de 1 : le contrôle échoue sur
-    l'ancienne phrase et sur une liste vide), le dernier coup et la
-    relance, la phrase du combo dit les chiffres des réglages des couches, change
-    avec eux, ne nomme aucune couche ni le morceau, reste la même quels que soient
-    les seuils (réglés plus haut, ou plus nombreux) et échoue sans ces réglages, la
-    phrase de l'ultime suit la charge du réglage ;
+  - `LegendesDesCommandesTests`, les rangées : de la suite (trois appuis, trois
+    coups) à la pause, chaque action du héros avec sa rangée ; une arme qui n'enchaîne
+    pas montre un seul appui et un seul coup, entier comme replié ; chaque bouton dans
+    chaque famille (lettres, formes, touches et souris, ZQSD et WASD) ; changer une
+    liaison change son icône et rien d'autre ; une liaison sans icône, une action sans
+    liaison de la famille, un dessin manquant, un quatrième coup sans pictogramme
+    échouent ; les dessins livrés se lisent et portent leurs étiquettes, un dessin se
+    trace de ses couleurs et un texte fautif est refusé en nommant sa ligne ;
+    l'appareil du joueur (`InputTestFixture`) : sans manette le clavier, une manette
+    branchée prend la main, une DualShock donne ses formes, le dernier appareil
+    utilisé change les boutons, un stick à peine poussé et la souris qui bouge ne
+    changent rien, et le panneau montré prend les boutons d'une touche pressée ;
+  - `LegendesDesCommandesTests`, les touches courtes et les phrases de règles : les
+    touches de chaque action du héros et de la pause, de la manette et du clavier
+    (« B | F » pour équiper, ZQSD et WASD, les flèches) ; une liaison changée change
+    le texte ; une liaison sans nom français, une action sans manette ou sans clavier
+    échouent ; aucune des cinq phrases de la page ne dit
+    « anneau » ; la phrase de la vie dit que chaque coup éteint des carrés (et jamais
+    « un carré » tant qu'un dégât livré diffère de 1), le dernier coup et la relance ;
+    la phrase du combo dit les chiffres des réglages des couches, change avec eux, ne
+    nomme aucune couche ni le morceau, et échoue sans ces réglages ; la phrase de
+    l'ultime suit la charge du réglage ;
   - `PanneauDesCommandesTests` : la toile, fabriquée une fois, sous celle de la pause,
-    sans entrée ; un texte par ligne et aucun autre (aucune des cinq phrases de règles
-    n'y est) ; un fond opaque ; le rectangle égal
-    à la formule des réglages, qui ne compte que les lignes ; chaque texte tient dans
-    sa hauteur (un panneau trop étroit est vu fautif) et n'y laisse aucune rangée vide
-    (des rangées de trop sont vues) ; sans ses phrases, le haut du panneau est sous les
-    cases à 720 de haut, et un panneau rallongé jusque dans les cases est vu
-    fautif ; le panneau se cache tant qu'un écran a pris la main, rappel
-    compris ; ce qui se voit se décide en une fonction pure (écran ouvert : rien ;
-    combat : la toile et le rappel ; sinon la toile et le panneau) ; le rappel dit
-    « Pause, commandes et règles : Start | Échap » tiré de la ligne de la pause, n'est
-    pas dans les textes du panneau, ne reçoit aucune entrée, a les couleurs et la
-    taille des réglages, tient sur sa rangée et se pose en bas à gauche à la marge, et
-    une liaison de la pause changée (Échap pour Tab) le change ; et la géométrie : à
-    1280 × 720, 1600 × 900, 1920 × 1080 et
-    1280 × 800 (Steam Deck), avec la caméra de la scène, ni le héros ni aucun de 32
-    points du cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne
-    tombent sous le panneau, ni sous le rappel. Un panneau ou un rappel agrandi
-    jusqu'au centre est vu fautif, et un
-    `rayonDeLaZone` doublé dans la donnée déplace la borne et fait couvrir le disque ;
-    et, aux mêmes quatre tailles, le rectangle du panneau ne coupe ni les cases de
-    l'équipement de la scène, ni la rangée du combo, ni la Vie, ni l'Ultime, chacun
-    tiré de la fonction de son écran (un rectangle vide est une faute) : un panneau
-    rallongé jusqu'aux cases est vu fautif ;
+    sans entrée ; les rangées des légendes posées en icônes dans chaque famille (une
+    icône par bouton, par pointe et par coup, chacune sa texture, son signe et sa
+    forme) ; aucune phrase (les seuls textes sont des signes d'un mot) ; les boutons de
+    la famille ; une arme qui n'enchaîne pas (la masse de ferraille) montre un seul
+    coup dès que le panneau la voit ; les boutons se dérivent de nouveau quand le
+    panneau se remontre (une liaison changée sous la pause), et quand l'appareil
+    change pendant qu'il se montre ; une liaison de la pause changée change la rangée
+    repliée ; un signe trop long élargit son bouton sans rapetisser ; l'allumage :
+    rien avant le premier coup, puis chaque coup (les trois de la suite, le coup de
+    dash, la parade, la spéciale, l'ultime) allume son pictogramme, lui seul, entier
+    et replié, pendant sa durée, et plus rien après ; un dash n'allume rien ; le fond
+    opaque, les couleurs des icônes et des signes ; le rectangle égal à la formule des
+    réglages sur sept lignes ; les rectangles entier et replié tiennent 380 × 312 et
+    380 × 44, leurs icônes dedans, dans chaque famille (un panneau trop haut, une
+    icône hors du panneau, un panneau sans icône sont vus) ; le haut du panneau est
+    sous les cases à 720 de haut ; le panneau se cache tant qu'un écran a pris la
+    main ; ce qui se voit se décide en une fonction pure ; sans héros, sans réglage ou
+    sans dessins, il ne fabrique rien ; avec une run, entier avant le départ, replié
+    une fois partie, caché sous la pause et la run finie, entier après la mort ;
+    face au boss, replié pendant le combat, caché le boss tombé, entier après la
+    remise ; et la géométrie : à 1280 × 720, 1600 × 900, 1920 × 1080 et 1280 × 800
+    (Steam Deck), avec la caméra de la scène, ni le héros ni aucun de 32 points du
+    cercle de rayon 2 × `rayonDeLaZone` + rayon du héros autour de lui ne tombent sous
+    le panneau, ni sous la rangée repliée ; un panneau ou une rangée agrandis jusqu'au
+    centre sont vus fautifs, et un `rayonDeLaZone` doublé dans la donnée déplace la
+    borne et fait couvrir le disque ; aux mêmes quatre tailles, le rectangle ne coupe
+    ni les cases, ni la rangée du combo, ni la Vie, ni l'Ultime ;
   - `BandeauDeLAreneTests` : la phrase exacte de chaque état de la salle, dans une
     run (le rang, le point médian, l'état, « Halte ») et sans run (l'état seul, la
     majuscule, rien en attente) ; rien sans salle, avec une salle éteinte ou
@@ -6834,63 +7140,80 @@ Les couleurs, `couleurDuFondDuPanneau` (un bleu nuit opaque) et
     borne, ni la jauge, ni le cercle de départ, qui tient à l'écran (un bandeau
     douze fois plus haut, ou étendu à tout l'écran, est vu fautif) ;
   - `JaugeDeVieTests`, `CompteurDuComboTests` : les mots « Vie » et « combo » ;
-  - `CouleurDuDangerTests` : les couleurs du panneau et des deux mots ;
+  - `CouleurDuDangerTests` : les couleurs du panneau fabriqué dans chaque famille (le
+    fond, chaque icône, chaque couleur de sa texture, chaque signe, le pictogramme
+    allumé), celles des chiffres des dégâts et des deux mots ; un allumage ou un
+    chiffre forgé dans la famille du danger est vu ;
   - `AreneTests` : l'arène porte un seul panneau, relié au héros et à ses réglages, un
     seul bandeau, relié au héros ; l'un et l'autre suivent la salle et la run de la
     scène ; et aucune toile n'est posée dans la scène ;
-  - `PanneauDesCommandesTests` : avec une run, le panneau entier avant le départ, le
-    rappel seul une fois la run partie (en combat, salle nettoyée, après la pause),
-    tout caché sous la pause et la run finie, entier après la mort et la relance ;
-    face au boss (`FaceAuBoss`), le panneau entier avant l'entrée, le rappel seul
-    pendant le combat sans que la run parte, tout caché le boss tombé, entier
-    après la remise ;
   - `BandeauDeLAreneTests` face au boss : « Boss » seul pendant le combat, quel que
     soit l'état de la salle (la phrase tient dans le bandeau) ; caché sous la pause
     et le boss tombé ; après la remise, la phrase d'avant l'entrée ;
   - `SalleEnSceneTests` : sans run, le bandeau suit la salle de l'attente à la porte
-    ouverte, et pendant le combat le panneau ne laisse que le rappel de la pause
-    (fond et textes éteints, rappel allumé), puis revient entier la salle nettoyée ;
+    ouverte, et pendant le combat le panneau se replie en sa rangée d'icônes
+    (fond et icônes du panneau entier éteints, rangée repliée allumée), puis revient
+    entier la salle nettoyée ;
   - `RunEnSceneTests` : sur la run du jeu, le bandeau dit « Salle 1 sur 12 », le
-    compte, la vague, « Salle n sur 12 · nettoyée » et « Halte », et le panneau ne
-    garde que son rappel dès le départ ;
+    compte, la vague, « Salle n sur 12 · nettoyée » et « Halte », et le panneau se
+    replie dès le départ ;
   - `ReglesDuHerosTests` : les deux tableaux de réglages du panneau (celui de
     « Le héros » et celui-ci).
 - La capture `-larsenScenario mannequin`, regardée à l'œil : le héros placé là où
   le texte du mannequin, au point du monde, passerait sous le panneau des commandes,
   le nom « Mannequin : frappez-le pour essayer vos gestes » entier à côté du panneau ;
-  puis le coup hors du temps, « 1 coup · dernier : 15, hors du temps » entier au-dessus
-  du mannequin ; puis la salle lancée, le panneau replié sur son rappel, le héros au
+  puis le coup hors du temps, le nom tu et le chiffre « 15 » entier au-dessus du
+  mannequin ; puis la salle lancée, le panneau replié, le héros au
   même endroit : le nom reste à son point, au-dessus du mannequin, et ne monte pas sur
   la ligne « Vie ». Chaque scénario échoue si le rectangle du texte sort de la photo ou
   coupe un rectangle de l'interface ; le dernier, aussi si le panneau reste entier, si
-  le rappel ne se voit pas, si le texte n'est pas à son point du monde ou touche la
+  la rangée repliée ne se voit pas, si le texte n'est pas à son point du monde ou touche la
   ligne « Vie ».
-- La capture `-larsenScenario legendes`, regardée à l'œil : l'arène au départ, sans
-  ennemi, le cercle de départ à droite du héros, le bandeau qui dit « Salle 1 sur
-  12 », le mannequin qui
-  porte son nom, le panneau réduit à ses lignes de commandes et arrêté sous les trois
-  cases de l'équipement, « Vie » et les cinq carrés lisibles, la rangée
-  fixe du combo à « Combo 0 » sans marque allumée ; puis le héros qui a frappé le
-  mannequin d'un coup hors du temps, « 1 coup · dernier : 15, hors du temps » écrit au-dessus de lui ;
-  puis la salle lancée, un ennemi à
-  portée qui annonce son coup sur le héros, le panneau réduit à son rappel de la pause, le
-  bandeau qui dit « Salle 1 sur 12 · vague 1 dans N temps », combo affiché (le nombre flottant et la rangée
-  « Combo 6 » aux marques allumées), la zone entière visible et rien qui passe sur le
-  héros ; enfin la salle en combat sans l'ennemi, seule la ligne de rappel de la pause
-  au coin bas gauche. La chute se photographie avec la mort (`-larsenScenario mort`).
+- La capture `-larsenScenario legendes`, regardée à l'œil, cinq photos avec la caméra
+  de jeu à sa distance de jeu :
+  - « arene-au-depart-a-la-manette » : l'arène au départ, sans ennemi, le cercle de
+    départ à droite du héros, le bandeau qui dit « Salle 1 sur 12 », le mannequin
+    qui porte son nom ; le panneau entier posé en icônes, sans aucune phrase, aux
+    boutons de la manette à lettres (A, B, X, Y, LB, RB, Start), aucun pictogramme
+    allumé, arrêté sous les trois cases de l'équipement, hors du disque de danger
+    et du cercle de départ ; « Vie » et les cinq carrés lisibles, la rangée fixe du
+    combo à « Combo 0 » sans marque allumée ;
+  - « arene-au-depart-au-clavier » : la même arène après une touche : les mêmes
+    rangées, les boutons devenus les touches et la souris (WASD, Espace, E, R, F,
+    Échap, la souris pour l'attaque et la parade), au même endroit ;
+  - « arene-au-depart-mannequin » : le héros qui a frappé le mannequin d'un coup
+    hors du temps, son nom tu et le chiffre « 15 » écrit au-dessus de lui, le
+    pictogramme du premier coup allumé dans le panneau ;
+  - « ennemi-a-portee » : la salle lancée, un ennemi à portée qui annonce son coup
+    sur le héros, le panneau replié en une rangée d'icônes, le bandeau qui dit
+    « Salle 1 sur 12 · vague 1 dans N temps », combo affiché (le nombre flottant et
+    la rangée « Combo 6 » aux marques allumées), la zone entière visible et rien qui
+    passe sur le héros ;
+  - « salle-en-combat-coup-allume » : la salle en combat sans l'ennemi, seule la
+    rangée repliée au coin bas gauche ; le héros lance un vrai coup, le temps du jeu
+    arrêté, et le pictogramme de ce coup, lui seul, est de l'or de l'allumage.
+  Chaque scénario échoue s'il ne voit pas ce qu'il montre : un panneau non
+  fabriqué, sans toutes ses icônes, qui porte une phrase, dont les boutons ne sont
+  pas ceux de la famille voulue (manette à lettres, clavier et souris), une icône
+  hors du panneau, un panneau qui monte jusqu'aux cases ou coupe un autre
+  rectangle de l'interface, qui couvre le héros, le disque de danger ou le cercle de
+  départ ; le dernier, aussi si la rangée repliée n'a pas toutes ses icônes dans la
+  photo, si un pictogramme reste allumé avant le coup, si l'icône allumée n'est pas
+  celle du coup lancé ou s'il y en a plusieurs. La chute se photographie avec la
+  mort (`-larsenScenario mort`).
 
 ### Ce que le propriétaire essaie manette en main
 
-Il lance le build sans rien savoir et lit les commandes à l'écran, sans être frappé :
-la salle attend. Il essaie ses cinq gestes sur le mannequin, entre dans le cercle,
-puis joue la salle d'un trait. Il dit si chaque geste juste se sent, la parade
-comprise (LB, ou le clic droit) ;
-si le panneau lui manque une fois réduit à son rappel par le départ de la run, si le bandeau lui
-suffit sans phrase de règle, et s'il le gêne :
-leur taille, leur place, la lisibilité du texte au
-canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du son à
-l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et le
-retouche à la main.
+Il lance le build sans rien savoir et lit le panneau à l'écran, sans être frappé :
+la salle attend. Il touche le clavier, puis reprend la manette, et dit si les
+boutons suivent. Il essaie ses gestes sur le mannequin, retrouve le coup de dash
+dans le panneau sans lire un mot, entre dans le cercle, puis joue la salle d'un
+trait. Il dit si l'icône qui s'allume quand un coup part l'aide ou le distrait, si
+le panneau replié lui suffit pendant le combat, si le bandeau lui suffit sans phrase
+de règle, et s'ils le gênent : leur taille, leur place, la lisibilité des icônes et
+des signes au canapé comme sur un Steam Deck. Dans la pause, il mesure le retard du
+son à l'oreille, dit si le témoin bat bien avec le son une fois la mesure faite, et
+le retouche à la main.
 
 ## Les salles
 
@@ -7137,7 +7460,7 @@ combat atteint.
   objet en jeu). Un point se voit s'il tombe à l'écran, devant la caméra, hors
   des rectangles de l'interface : la jauge de vie, la jauge de l'ultime, la
   rangée du combo, les cases de l'équipement, le compteur de la bourse, le
-  bandeau et le rappel de la pause, chacun calculé de ses réglages par la
+  bandeau et la rangée repliée du panneau, chacun calculé de ses réglages par la
   fonction de son écran (`JaugeDeVie.Rectangle`, `JaugeDeLUltime.Rectangle`,
   `CompteurDuCombo.RectangleDeLaRangee`, `EmplacementsDuHeros.Rectangle`,
   `BourseDuHeros.Rectangle`, `BandeauDeLArene.Rectangle`,
@@ -7593,8 +7916,8 @@ La capture `-larsenScenario salle` joue la salle du jeu seule, la run débranch�
 de la salle, du bandeau et du panneau. Regardée à l'œil : l'arène entière au
 départ (le cercle, les quatre entrées, les deux portes fermées, le mannequin qui
 porte son nom, aucun ennemi, le bandeau caché) ; avec la caméra de jeu, le
-mannequin après un vrai coup hors du temps, « 1 coup · dernier : 15, hors du
-temps » écrit en entier au-dessus de lui, hors de l'interface ;
+mannequin après un vrai coup hors du temps, son nom tu et le chiffre « 15 »
+écrit en entier au-dessus de lui, hors de l'interface ;
 depuis le cercle, au milieu du premier temps du compte (le bandeau dit
 « Vague 1 dans 8 temps », les deux entrées de
 la première vague déjà allumées, le repère de l'entrée nord-ouest au bord
@@ -7911,7 +8234,7 @@ bourse vide, les cases aussi sauf celle de l'objet gardé.
 ## Le banc de réglage
 
 Le banc de réglage est un outil du propriétaire, pas du jeu : il sert à changer
-en jouant les chiffres de la main, des coups, de leur recul et de la fin de salle,
+en jouant les chiffres de la main, des coups, de leur recul, de la fin de salle et des chiffres des dégâts,
 à les sentir tout de suite, puis à les garder dans un fichier. Il ne décide d'aucune règle. Son code est
 `BancDeReglage`, ses chiffres `ChiffresDuBanc`, ses touches `EntreesDuBanc`.
 
@@ -7923,7 +8246,7 @@ build livré.
 **Ce qu'il montre.** Un panneau étroit au bord droit de l'écran, sous le
 bandeau de l'arène :
 
-- un titre, « Banc de réglage · 7 sur 56 » (la ligne choisie sur le nombre de
+- un titre, « Banc de réglage · 7 sur 59 » (la ligne choisie sur le nombre de
   lignes), qui ajoute « · écrit » après une écriture, tant qu'aucun chiffre n'a
   changé depuis ;
 - 12 rangées (`rangeesMontrees`), qui suivent la ligne choisie : la fenêtre en
@@ -8003,7 +8326,7 @@ ne change jamais un chiffre livré.
 
 ### La liste du banc
 
-Les 56 lignes de `ReglagesDuBanc.asset`, dans l'ordre de l'écran. Le livré est
+Les 59 lignes de `ReglagesDuBanc.asset`, dans l'ordre de l'écran. Le livré est
 lu dans l'asset du héros, du pillard ou de la salle ; le plafond est le champ de la
 même donnée qui borne la ligne, avec sa valeur livrée. Ni dégâts ni vie. Les
 chiffres entiers (les comptes d'éclats, l'apparition de la récompense) n'ont pas
@@ -8067,6 +8390,9 @@ de ligne.
 | ralenti, facteur | `ReglagesDeLaSalle.facteurDuRalenti` | 0,3 | 0,05 | 0,1 à 1 | — |
 | ralenti, durée | `ReglagesDeLaSalle.dureeDuRalenti` | 0,5 | 0,05 | 0,1 à 0,8 | `dureeMaximaleDuRalenti` (0,8) |
 | caméra, approche | `ReglagesDeLaSalle.approcheDeLaCamera` | 0,85 | 0,05 | 0,6 à 1 | — |
+| chiffres, durée | `ReglagesDuHeros.dureeDuChiffre` | 0,6 | 0,05 | 0,2 à 1 | `dureeMaximaleDuChiffre` (1) |
+| chiffres, montée | `ReglagesDuHeros.monteeDuChiffre` | 0,8 | 0,1 | 0,2 à 1,5 | `monteeMaximaleDuChiffre` (1,5) |
+| chiffres, taille | `ReglagesDuHeros.tailleDuChiffre` | 22 | 1 | 14 à 36 | `tailleMaximaleDuChiffre` (36) |
 
 ### La mise en page
 
@@ -8107,6 +8433,9 @@ couleurs sont froides, jamais celle du danger.
   elle se règle dans `ReglagesDeLaSalle.asset`, en mode direct. Les comptes
   d'éclats, des entiers, restent hors du banc aussi, et le retour du ralenti n'a
   pas de ligne.
+- Les trois lignes des chiffres des dégâts (la durée, pas de 0,05 ; la montée,
+  0,1 ; la taille, 1 point), leurs bornes, et la taille réglée en nombre décimal
+  pour que le banc reste fermé aux entiers.
 
 ### Ses preuves
 
@@ -8914,7 +9243,7 @@ porte les mêmes réglages.
 - la phrase de l'ultime, à la page des règles de la pause, garde la charge du réglage
   (« Pleine (8) »), même quand un objet en retire ; la jauge, elle, compte ce
   qu'il faut ;
-- la trace du mannequin arrondit toujours à l'entier : un coup de 19,5 s'écrit
+- le chiffre d'un coup arrondit toujours à l'entier : un coup de 19,5 s'écrit
   « 20 » ;
 - l'effet de dash se fige à la pression : un objet équipé pendant le dash ne
   l'allonge pas ; l'effet de dégâts se lit au coup ;
@@ -9253,8 +9582,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
 - `EntreesTests` : équiper est au bouton de droite et à F, et à eux seuls ;
   aucune de ses liaisons ne sert aux cinq actions ni à la marche, et une
   liaison posée sur le dash est vue.
-- `LegendesDesCommandesTests` : la ligne « équiper » et les touches courtes de
-  la carte, tirées des liaisons.
+- `LegendesDesCommandesTests` : les touches courtes d'équiper (« B | F ») et de la
+  carte, tirées des liaisons.
 - `ReglesDuHerosTests` : le tableau des réglages du seuil est égal à l'asset.
 - `AreneTests` : l'arène porte un seul équipement, lu du fichier du jeu, et un
   seul seuil, reliés au héros, à la salle et à sa porte, au morceau, au combo, à
@@ -9269,8 +9598,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - rouge d'abord, sans objet : le coup vaut 15 (22,5 sur le temps), le dash
     3,6 m, l'ultime demande 8 crans, la spéciale et l'ultime leurs dégâts ; de
     même sans équipement relié ;
-  - +3 points : le mannequin encaisse 18 hors du temps et écrit « 1 coup ·
-    dernier : 18, hors du temps », puis 27 sur le temps ; la spéciale et
+  - +3 points : le mannequin encaisse 18 hors du temps, que son chiffre écrit
+    « 18 », puis 27 sur le temps ; la spéciale et
     l'ultime ne changent pas ; l'effet ajoute autant hors du temps que sans
     morceau ;
   - +1 m : 4,6 m en 0,14 s, sur l'automate seul et sur le héros en scène ; un
@@ -9307,8 +9636,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     taille fait échouer la mesure, la paire nommée à chaque tempo ;
   - en scène : sans arme, la hache, la faux, le pic, la lance et la masse portent
     leurs dégâts exacts hors du temps, × 1,5 sur le temps ; 26 et 39 pour la
-    masse de ferraille, 8 et 12 pour la lance à bobine, la trace du mannequin
-    comprise ; masse, peau à clous et croc de fonte font 22 + 5 ; un échange au
+    masse de ferraille, 8 et 12 pour la lance à bobine, le chiffre du coup sur
+    le mannequin compris ; masse, peau à clous et croc de fonte font 22 + 5 ; un échange au
     seuil pendant l'élan ne change ni l'élan, ni la portée, ni les dégâts du
     coup parti, et la pression suivante prend l'arme portée ; sans genre, chaque
     chiffre et chaque phase est celui de l'asset ; avec un genre, chaque chiffre
@@ -10419,7 +10748,7 @@ centré sur le centre de la porte relevé de `hauteurDesMots` et projeté par la
 caméra ; ramené dans l'écran à `margeDesMots`, et descendu sous chaque rectangle
 de l'interface qu'il toucherait : ceux des repères au bord, plus le panneau des
 commandes entier tant qu'il se montre (avant la run, quand seul le mot « boss »
-se voit ; replié, il ne laisse que son rappel). Sans place, il se cache, et sa porte garde son
+se voit ; replié, il ne laisse que sa rangée). Sans place, il se cache, et sa porte garde son
 losange au bord. Les mots se taisent en combat, sous la pause, le héros tombé et
 la run finie. Leur toile ne reçoit aucune entrée, sous la pause et l'écran de
 mort.
@@ -10719,7 +11048,7 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
     entre les deux le délai du départ du morceau du boss, où rien ne joue ; une
     mesure qui garderait ce délai, ou l'une des pauses, est vue fausse ;
   - le bandeau dit chaque phrase de la run, halte comprise ; le panneau ne garde
-    que son rappel dès le départ ; le compteur de la bourse monte avec une note à
+    que sa rangée repliée dès le départ ; le compteur de la bourse monte avec une note à
     chaque gain et revient à zéro à la mort ; les mots disent, à chaque salle
     nettoyée et à chaque halte, le mot de chaque porte proposée, « halte » compris,
     et « boss » seul à la troisième halte, jamais « fin »
@@ -11145,7 +11474,7 @@ garde sa forme simple. Les chiffres vivent dans
 `unity/Assets/Larsen/Studio/Resources/ReglagesDuDecor.asset`.
 
 Le butin du seuil et de l'étal est dit dans « Le seuil » et « L'étal en
-scène ». Le décor se lit au catalogue sous six clés ; chaque modèle est
+scène ». Le décor se lit au catalogue sous sept clés ; chaque modèle est
 posé une fois, ramené pour tenir dans la boîte de sa cible en gardant ses
 proportions, et posé au bas de cette boîte :
 
@@ -11166,6 +11495,10 @@ proportions, et posé au bas de cette boîte :
   fabriquée par le code, dans la palette du lieu : une butte de neige, un foyer
   de braise, une pierre. La pierre dressée a déjà son modèle ; le tertre et le
   feu l'attendent du Studio.
+- **`decor:muret`** habille les tronçons de muret de pierres sèches qui bordent
+  l'enclos d'une salle (« Le décor des salles »). Sans modèle, chaque tronçon
+  est un pavé qui remplit sa boîte, dans `Lieu/Muret.mat`. Il attend son modèle
+  du Studio.
 
 **Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
 portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
@@ -11182,7 +11515,7 @@ ne lit est écrite au journal (`STUDIO : clé sans emploi <clé>`). Une clé est
 quand c'est un type du catalogue des ennemis, boss compris (`ennemi:<type>`), un
 son que le jeu joue (`sfx:impact`, `sfx:parade`, `sfx:dash`,
 `sfx:geste_juste`, `sfx:ultime`, `sfx:coup_recu`, `sfx:ui_clic`), un objet du
-fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des six clés du
+fichier d'objets (`objet:<nom>` ou `arme:<nom>`), ou l'une des sept clés du
 décor. Un test garde le catalogue livré sans clé sans emploi : un asset livré
 n'attend pas en silence.
 
@@ -11190,58 +11523,101 @@ n'attend pas en silence.
 
 Autour du sol de chaque salle, des tertres, des feux funéraires et des pierres
 dressées posent le lieu : le Studio habille ce que le combat laisse nu, sans
-rien ajouter au jeu. Le décor est lu dans
+rien ajouter au jeu. La première salle est un enclos funéraire : des murets de
+pierres sèches sur ses quatre bords, et un sol à elle. Le décor est lu dans
 `unity/Assets/Larsen/Lieu/DecorDesSalles.asset` et posé par `PoseurDuDecor`.
 
 - **Un décor par salle.** Pour chacun des douze fichiers de `Salles/Run/`, pour
-  le départ, la halte et le boss, l'asset porte une liste de places : la clé,
-  x et z depuis le pivot de la salle, l'angle, la taille. Deux salles n'ont
-  jamais le même arrangement, quel que soit l'ordre des places. Au départ, deux
-  feux se tiennent derrière le mannequin. Les places vivent dans l'asset ; elles
-  ne sont pas dans le tableau plus bas.
+  la halte et le boss, l'asset porte une liste de places : la clé, x et z
+  depuis le pivot de la salle, l'angle, la taille. Deux salles n'ont jamais le
+  même arrangement, quel que soit l'ordre des places. Les places vivent dans
+  l'asset ; elles ne sont pas dans le tableau plus bas.
+- **Un seul endroit.** Le départ n'a pas de décor à lui : avant le cercle, c'est
+  celui de la salle du départ (`salleDuDepart`), `serie-1-salle-1`, la première
+  salle de toute run. Il est posé au lancement et à la relance ; entrer dans le
+  cercle, qui charge cette salle, ne le retire ni ne le repose. La salle du
+  départ doit être un fichier de la run.
 - **La salle en cours** : `boss` tant que le combat du boss est là ; sinon
-  `halte` à la halte ; sinon `depart` quand aucune run n'est partie (avant le
-  cercle, après la relance) ; sinon le fichier que la salle a chargé. Le décor
-  de la première salle remplace donc celui du départ dès l'entrée dans le
-  cercle, puisque la run y charge sa première salle : à revoir à la démo.
+  `halte` à la halte ; sinon la salle du départ quand aucune run n'est partie
+  (avant le cercle, après la relance) ; sinon le fichier que la salle a chargé.
 - **La pose et le retrait.** Le décor est posé à l'image où la salle se charge,
   après la salle et la run et avant l'ambiance, et celui d'avant est retiré :
   il n'y a jamais qu'un décor à la fois. Chaque place se pose au sol de la
-  salle, tournée de son angle, dans la boîte de sa clé (côté × hauteur × côté,
-  fois la taille). Elle prend le modèle du catalogue du Studio ramené dans cette
+  salle, tournée de son angle, dans la boîte de sa clé (côté × hauteur ×
+  épaisseur, fois la taille ; l'épaisseur d'une clé posée sur une place est
+  son côté). Elle prend le modèle du catalogue du Studio ramené dans cette
   boîte, ou sinon sa forme simple : une butte de neige (un dôme dont la moitié
   basse est sous le sol), un foyer de braise, une pierre, dans `Lieu/Tertre.mat`,
   `Lieu/Braise.mat` et `Lieu/Pierre.mat`. Une salle sans décor se dit au journal
   (`DÉCOR : la salle n'a pas de décor : <nom>`), et rien ne se pose.
-- **Les clés qui attendent leur modèle** : le tertre et le feu. La pierre
-  dressée a déjà le sien.
-- **Le décor ne change jamais le jeu.** Aucune place n'a de collision, tout est
-  hors du rectangle du sol et de ses bords, et aucun décor ne passe entre la
-  caméra et un point du sol jouable, où que soit le héros (aux quatre coins et
-  au centre, sur une grille de 0,5 m). D'où les pierres et les feux au nord et à
-  l'est, et seulement des tertres bas au sud et à l'ouest, loin des bords, du
-  côté de la caméra.
+- **L'enclos.** Une salle qui a un enclos (aujourd'hui la seule première salle)
+  porte en plus des murets et la matière de son sol :
+  - **les murets** : des tronçons de `decor:muret`, un muret de pierres sèches
+    (gabarit de 2 m de long, 0,5 m d'épaisseur et 0,6 m de haut à taille 1),
+    habillent les quatre bords du sol sur toute leur longueur, sauf devant les
+    deux portes. L'enclos donne la taille des tronçons de chaque bord : 1 au sud
+    et à l'ouest (0,6 m), 1,5 au nord et à l'est (0,9 m). Les tronçons ne sont
+    pas des places : un muret posé sur une place est une faute, ils ne comptent
+    pas dans `decorsParSalleAuPlus`, et ils ont leur plafond, `muretsAuPlus`.
+    Du côté de la caméra (sud et ouest), un muret ne dépasse pas
+    `hauteurDUnMuretCoteCameraAuPlus` ; ailleurs, `hauteurDUnMuretAuPlus`.
+    L'asset est refusé si une taille de bord fait passer ses murets au-dessus.
+    Chaque corps des bords de la scène (« Bords », hors des portes) se découpe
+    le long de son grand axe en ⌈longueur ÷ (2 m × taille)⌉ tronçons égaux, qui
+    le couvrent bout à bout ; le bord (nord, est, sud, ouest) se lit d'après le
+    pivot de la salle. Chaque tronçon est posé au sol, sa face intérieure sur
+    celle du corps, et s'épaissit vers l'extérieur ; il prend le modèle du
+    catalogue dans sa boîte, ou sa forme simple. Aujourd'hui, 34 tronçons :
+    onze au sud, onze à l'ouest, sept à l'est, cinq au nord entre et autour
+    des portes. Au-delà de `muretsAuPlus`, les suivants ne se posent pas et
+    la salle se dit au journal
+    (`DÉCOR : les murets dépassent muretsAuPlus, les suivants ne se posent pas : <nom>`).
+    Les murets ont leur propre racine (« Murets de la salle <nom> »), à côté
+    de celle des places. Tant que l'enclos est posé, la forme simple des bords
+    est éteinte ; leur corps reste, et arrête le héros comme avant. Au
+    retrait de l'enclos, les bords se rallument ;
+  - **le sol** : le sol de la salle prend la matière de l'enclos (neige tassée
+    et dalles gelées, `Rendu/SolDeLEnclos.mat`), distincte du champ de neige, le
+    temps que son décor est posé ; il reprend la sienne au retrait. L'écart de
+    clarté entre les deux, mesuré sur l'image, vaut au moins `contrasteDuSol`.
+- **Les clés qui attendent leur modèle** : le tertre, le feu et le muret. La
+  pierre dressée a déjà le sien.
+- **Le décor ne change jamais le jeu.** Aucune place ni aucun muret n'a de
+  collision, toute place est hors du rectangle du sol et de ses bords, et aucun
+  décor ne passe entre la caméra et un point du sol jouable, où que soit le
+  héros (aux quatre coins et au centre, sur une grille de 0,5 m). D'où les
+  pierres et les feux au nord et à l'est, seulement des tertres bas au sud et à
+  l'ouest, loin des bords, du côté de la caméra, et des murets bas de ce côté.
+  Le rectangle du sol, les corps des bords, les portes, les entrées des
+  ennemis, le cercle, la place de départ, le mannequin et la caméra ne bougent
+  pas.
+- **Le style, tant que la planche manque** : des aplats, des contours sombres,
+  la palette froide (bleus de nuit, gris d'ardoise, neige), la braise pour
+  seule chaleur. Aucun vert, aucune rune qui luit ; aucune couleur du décor, du
+  sol ou de la lumière n'est de la famille du danger.
 - **Le décor se mesure sur l'image** (« La mesure sur l'image », dans « La
   lisibilité du danger ») : dans chaque salle, à la halte et au boss, aucun pixel
   de décor ne recouvre le héros, un ennemi ou une zone, et aucune couleur du
   décor, de ses feux, de la neige ou de la lumière sur la neige n'est de la
-  famille du danger. Aucune place n'a eu à bouger : le décor livré tient la règle.
+  famille du danger.
 - **La traversée.** La run jouée par ses portes, de la première salle au pied de
   la porte du boss, pose dans chaque salle le décor de son fichier, ses places
   dans l'ordre de la donnée ; chaque passage tient ses temps, la veilleuse ne se
   voit qu'aux haltes, et le répit de `tempsAvantLePremierCoup` temps tient dans
   chaque salle (celui de `tempsAvantLePremierCoupDeLaPremiereSalle` dans la première), le héros immobile à la place où le jeu le ramène après une porte.
-- **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors et
-  `feuxParSalleAuPlus` feux ; les suivants ne se posent pas. Le plafond des feux
-  ne dépasse jamais les lumières qu'un objet reçoit dans le pipeline de rendu
-  (4), pour que chaque feu éclaire le sol.
-- **Les feux.** Chacun porte une lumière ponctuelle, sans ombre, à
-  `porteeDUnFeu`, `intensiteDUnFeu` et `hauteurDeLaLumiereDUnFeu`. L'ambiance
-  donne à leur rendu et à leur lumière la lueur du décor, qui bat avec le
-  morceau, plafond compris (« L'ambiance ») ; près de chaque feu, le contraste du
-  danger tient (« La lisibilité du danger »).
+- **Le plafond.** Une salle pose au plus `decorsParSalleAuPlus` décors,
+  `feuxParSalleAuPlus` feux et `muretsAuPlus` tronçons de muret ; les suivants
+  ne se posent pas. Le plafond des feux ne dépasse jamais les lumières qu'un
+  objet reçoit dans le pipeline de rendu (4), pour que chaque feu éclaire le
+  sol.
+- **Les feux.** Trois au plus par salle, chacun avec sa lumière ponctuelle, sans
+  ombre, à `porteeDUnFeu`, `intensiteDUnFeu` et `hauteurDeLaLumiereDUnFeu`.
+  L'ambiance donne à leur rendu et à leur lumière la lueur du décor, qui bat
+  avec le morceau, plafond compris (« L'ambiance ») ; près de chaque feu, le
+  contraste du danger tient (« La lisibilité du danger »). Dans la première
+  salle, ils brûlent juste hors des murets nord et est.
 - **La porte.** La porte nettoyée s'efface en `tempsDOuvertureDeLaPorte` temps
-  (« Les salles »).
+  (« Les salles ») ; dans la première salle, elle s'ouvre dans le muret nord.
 
 Ces chiffres vivent dans `unity/Assets/Larsen/Lieu/DecorDesSalles.asset`, et un
 test garde ce tableau égal à l'asset.
@@ -11250,15 +11626,25 @@ test garde ce tableau égal à l'asset.
 |---|---|---|
 | le plus de décors posés dans une salle | `decorsParSalleAuPlus` | 12 décors |
 | le plus de feux posés dans une salle | `feuxParSalleAuPlus` | 3 feux |
+| le plus de tronçons de muret posés dans une salle | `muretsAuPlus` | 48 tronçons |
+| hauteur d'un muret au plus, du côté de la caméra (sud et ouest) | `hauteurDUnMuretCoteCameraAuPlus` | 0,6 m |
+| hauteur d'un muret au plus, au nord et à l'est | `hauteurDUnMuretAuPlus` | 1,2 m |
+| écart de clarté au moins entre le sol d'un enclos et le champ | `contrasteDuSol` | 1,25 |
 | portée de la lumière d'un feu | `porteeDUnFeu` | 6 m |
 | intensité de la lumière d'un feu | `intensiteDUnFeu` | 4 |
 | hauteur de la lumière d'un feu au-dessus du sol | `hauteurDeLaLumiereDUnFeu` | 0,8 m |
 | côté de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].cote` | 3 m |
 | hauteur de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].hauteur` | 1 m |
+| épaisseur de la boîte d'un tertre, à taille 1 | `gabarits[decor:tertre].epaisseur` | 3 m |
 | côté de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].cote` | 1 m |
 | hauteur de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].hauteur` | 0,3 m |
+| épaisseur de la boîte d'un feu funéraire, à taille 1 | `gabarits[decor:feu-funeraire].epaisseur` | 1 m |
 | côté de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].cote` | 1,2 m |
 | hauteur de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].hauteur` | 4 m |
+| épaisseur de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].epaisseur` | 1,2 m |
+| longueur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].cote` | 2 m |
+| hauteur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].hauteur` | 0,6 m |
+| épaisseur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].epaisseur` | 0,5 m |
 
 ### Les réglages du décor
 
@@ -11295,8 +11681,14 @@ ce tableau égal à l'asset.
   - le mannequin touché a son modèle blanc, puis l'éclair passé reprend sa
     couleur ;
   - le décor des salles habille chaque place du modèle de sa clé, dans sa
-    boîte, sans collision ; sans modèle, chaque place montre sa forme simple, et
-    les portes et le mannequin gardent la leur.
+    boîte, sans collision ; les clés vues, places et murets compris, sont les
+    quatre clés du décor des salles ; sans modèle, chaque place montre sa forme
+    simple, et les portes et le mannequin gardent la leur ;
+  - rouge d'abord : avec un modèle non cubique sous `decor:muret`, chaque
+    tronçon de muret de la salle du départ porte ce modèle dans sa boîte,
+    tourné avec lui, posé au sol, sans forme simple dessous ni collision ; sans
+    modèle, chaque tronçon montre sa forme simple dans sa boîte, dans
+    `Lieu/Muret.mat`.
 - `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
   sous le bas des objets ; il suit la taille du plateau et se retire avec lui.
 - `SonDeLInterfaceTests` : choisir une autre ligne puis valider sonne deux
@@ -11304,6 +11696,7 @@ ce tableau égal à l'asset.
   mort et de fin sonne une fois. Sans `sfx:ui_clic`, rien ne sonne.
 - `IntegrationStudioTests` : chaque clé du catalogue livré a un emploi, et le
   catalogue en a au moins une ; des clés inventées sont rendues sans emploi,
+  à côté des clés lues du décor (le mannequin, le tertre, le feu, le muret),
   et la phrase se lit au journal. Rouge d'abord : le témoin du Studio
   (`Tests/TemoinDuStudio/`, fabriqué par Blender), intégré, porte sur chaque
   rendu une matière à contours rangée dans `Materiaux/`, sa texture embarquée
@@ -11313,24 +11706,54 @@ ce tableau égal à l'asset.
   arrête l'intégration, qui la nomme et ne laisse rien derrière elle. Chaque
   modèle du catalogue livré se peint à contours.
 - `DecorDesSallesTests` (`unity/Assets/Larsen/Tests/`) :
-  - les données livrées n'ont aucune faute : chaque fichier de la run, le
-    départ, la halte et le boss ont leur décor, le départ ses deux feux. Des
+  - les données livrées n'ont aucune faute : chaque fichier de la run, la
+    halte et le boss ont leur décor, et le départ n'en a plus à lui. La salle du
+    départ est `serie-1-salle-1`, avec son enclos : la matière de son sol, des
+    murets sur ses quatre bords, chacun sous la hauteur permise à son bord. Des
     données forgées sont vues : une salle sans décor, deux salles au même
     arrangement dans un autre ordre, une clé inconnue, une taille à 0, un
-    plafond dépassé ;
+    plafond dépassé, un muret sud forgé à taille 2, un muret posé sur une
+    place, une salle du départ inconnue ou non réglée, un plafond de murets,
+    une hauteur de muret ou une épaisseur à 0, un écart de clarté du sol à 1,
+    un enclos sur une salle sans décor, sans matière du sol, en double ou sans
+    gabarit de muret ;
   - la salle la plus chargée, celle que la mesure de la cadence impose au
-    poseur, a le plus de places, puis le plus de feux, puis vient la première
-    de la donnée ;
-  - sur la scène d'essai de la run : le départ avant le cercle, chaque salle
-    chargée qui pose son décor à l'image où elle se charge et retire
+    poseur, a un enclos, puis le plus de places, puis le plus de feux, puis
+    vient la première de la donnée ; une salle forgée qui a plus de places ne
+    la dépasse pas tant qu'elle garde son enclos, et la dépasse sans lui ;
+  - sur la scène d'essai de la run : la salle du départ avant le cercle ; à
+    l'entrée dans le cercle, la première salle de la run est la salle du
+    départ, et son décor reste celui posé avant, sans être reposé ; chaque
+    salle chargée ensuite pose son décor à l'image où elle se charge et retire
     l'ancien (un seul décor dans la scène), la halte, le boss et la relance
-    qui rend celui du départ ; chaque place au sol, à son angle, chaque feu
+    qui rend celui de la salle du départ ; chaque place au sol, à son angle, chaque feu
     avec sa lumière ; une salle sans décor se dit au journal ; une salle
     imposée garde son décor quand la run part dans le cercle ;
+  - sur la même scène d'essai, avec les bords et le sol de la première scène
+    copiés autour de sa salle : rouge d'abord, entrer dans le cercle garde la
+    racine des places, celle des murets, chaque objet posé, chaque tronçon et
+    la matière du sol, aucun détruit, et un poseur forcé à reposer la salle
+    entre les deux relevés est vu ; avant le cercle, dans le cercle et après la
+    relance, les murets couvrent les bords, les rendus des bords sont éteints
+    et le sol a la matière de l'enclos ; la salle suivante rallume les bords et
+    rend sa matière au sol ; un plafond de murets forgé à un de moins que le
+    compte laisse un bord découvert, et la salle se dit au journal ;
   - sur la première scène du build, pour chaque salle : aucune collision, tout
     hors du sol et de ses bords, rien entre la caméra et un point du sol
     jouable où que soit le héros. Un tertre forgé sur le sol, puis un tertre
-    forgé haut devant la caméra, sont vus.
+    forgé haut devant la caméra, sont vus ;
+  - sur la première scène du build, la salle du départ : ses murets couvrent
+    chaque bord sur toute sa longueur, bout à bout, la face intérieure sur
+    celle du corps, sans mordre sur une porte, sans collision ; du côté de la
+    caméra (lu sur l'écart de la caméra au héros), aucun ne monte au-dessus de
+    `hauteurDUnMuretCoteCameraAuPlus` ; aucun ne passe entre la caméra et le
+    centre du héros, posé en grille de 0,5 m sur le sol réduit aux faces
+    intérieures des bords et à son rayon ; du côté de la caméra, le rendu de
+    chaque muret tient dans la boîte du corps du bord qu'il habille, jusqu'à sa
+    face intérieure. Les rendus des bords s'éteignent,
+    leurs corps restent allumés, le sol prend la matière de l'enclos ; la
+    halte les rend. Un muret sud forgé à 3 m est vu par la hauteur, par la
+    boîte de son bord et par la vue.
 - `TraverseeDuLieuTests`, sur la scène d'essai de la run : la run part du cercle
   et va, par ses portes, jusqu'au pied de la porte du boss sans la passer. Dans
   chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre
@@ -11347,18 +11770,26 @@ ce tableau égal à l'asset.
 - `LisibiliteDuLieuTests` et la capture `-larsenScenario lieu` : le décor de chaque
   salle, de la halte et du boss, mesuré sur l'image (« La lisibilité du danger »).
 - `ReglagesDuDecorTests` : chacun des deux tableaux (« Les réglages du décor »
-  et « Le décor des salles », ce dernier avec le côté et la hauteur de chaque
-  gabarit) est égal à son asset, et une valeur fausse ou sans nombre, une ligne
-  retirée ou de trop, une valeur d'asset changée ou une taille, un plafond ou
-  une lumière à 0 est vu.
+  et « Le décor des salles », ce dernier avec le côté, la hauteur et
+  l'épaisseur de chaque gabarit, muret compris, ses plafonds de murets et
+  l'écart de clarté du sol) est égal à son asset, et une valeur fausse ou sans
+  nombre, une ligne retirée ou de trop, une valeur d'asset changée ou une
+  taille, une épaisseur, un plafond ou une lumière à 0 est vu.
 - `CouleurDuDangerTests` : le socle de chaque rareté et les matières des
   modèles d'objets, d'armes et de décor du catalogue livré ne prennent jamais
   la couleur du danger ; un socle de la couleur du danger est vu. Le parcours
   du décor compte les salles posées et échoue s'il en a lu moins qu'il n'y en a
-  d'attendues (les fichiers de la run, le départ, la halte et le boss), la
+  d'attendues (les fichiers de la run, la halte et le boss), la
   salle manquante nommée ; un parcours privé d'une salle, ou vide, échoue. Il
   lit aussi la neige posée de la même scène : la matière du rendu de ses
   flocons et leur couleur de départ.
+- La capture `-larsenScenario premiere-salle`, regardée à l'œil : « 0-avant-le-cercle »,
+  la salle du départ avant le cercle, de trois quarts, ses murets sur les quatre
+  bords, ses pierres et ses feux dans l'image, les bords éteints et le sol de
+  l'enclos (elle échoue sinon) ; « a-marques », « b-mi-sortie » et
+  « c-a-plusieurs », le combat ; « d-porte-ouverte », la salle nettoyée, la
+  porte ouverte dans le muret nord, dans le cadre de la première photo, le décor
+  objet par objet le même qu'avant le cercle (elle échoue sinon).
 - La capture `-larsenScenario studio-butin`, regardée à l'œil :
   - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
     son socle gris de commun ;

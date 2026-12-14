@@ -11,9 +11,11 @@ namespace Larsen.Captures
     // Le décor des salles (groupe « decor-des-salles » : `-larsenScenario decor-des-salles`), cinq photos dans l'ordre de leur
     // nom ; ce que l'une laisse dans la scène, la suivante le reprend. Chaque photo montre, de trois quarts, la moitié
     // nord-est du sol et le décor posé au-delà, le héros et un ennemi de contact à mi-annonce, sa zone à moitié remplie.
-    //   - « a-depart » : la run n'est pas partie, c'est le décor du départ, derrière le mannequin.
+    //   - « a-depart » : la run n'est pas partie, c'est le décor de la salle du départ (`salleDuDepart`), la première de la
+    //     run.
     //   - « b-serie-1 », « c-serie-2 », « d-serie-3 » : la run part du cercle, puis la salle charge (`Charger`) un fichier de
-    //     chaque série ; le héros se tient hors du cercle, la salle attend et aucune vague n'entre.
+    //     chaque série ; le héros se tient hors du cercle, la salle attend et aucune vague n'entre. La première, celle du
+    //     départ, garde le décor de « a-depart ».
     //   - « e-halte » : la relance clôt la run, qui repart du cercle et est menée jusqu'à sa halte, salles nettoyées et
     //     portes prises.
     // Chaque photo échoue si le décor posé n'est pas celui que la donnée donne à ce lieu (la salle en cours, ses places,
@@ -69,7 +71,7 @@ namespace Larsen.Captures
             yield return null;
             if (!s.horloge.Commence) throw new InvalidOperationException("le morceau n'a pas commencé");
 
-            foreach (var image in Photographier(camera, s, poseur, DecorDesSalles.DEPART)) yield return null;
+            foreach (var image in Photographier(camera, s, poseur, poseur.decor.salleDuDepart)) yield return null;
         }
 
         [ScenarioDeCapture("decor-des-salles", "b-serie-1")]

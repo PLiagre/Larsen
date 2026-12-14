@@ -509,6 +509,35 @@ namespace Larsen.Tests
             VerifierLaFinDuBattement(true, 0);
         }
 
+        // ------------------------------- les chiffres des dégâts
+
+        // Les chiffres sont à l'état demandé, en mémoire et dans le fichier relu.
+        bool ChiffresA(bool affiches) =>
+            Preferences.ChiffresAffiches == affiches && File.Exists(chemin) && PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches == affiches;
+
+        // Au clavier : Q les cache, D les affiche, Entrée et Espace les basculent ; chaque état est enregistré.
+        [Test]
+        public void ChiffresDesDegatsAuClavier()
+        {
+            materiel = "clavier";
+            Assert.That(Preferences.ChiffresAffiches, Is.True, "les chiffres sont cachés avant la première pression : le test ne prouve rien");
+            Ouvrir("Échap", clavier.escapeKey);
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.Tolerance), "ne descend pas à « Tolérance du geste »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.RetardDuSon), "ne descend pas à « Retard du son »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.BattementAuSol), "ne descend pas à « Battement au sol »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.ChiffresDesDegats) && Preferences.ChiffresAffiches,
+                "ne descend pas à « Chiffres des dégâts », ou les cache déjà");
+
+            Presser("Q", clavier.aKey, () => SurLaLigne(LigneDeLEcran.ChiffresDesDegats) && ChiffresA(false), "ne cache pas les chiffres ou ne l'enregistre pas");
+            Presser("D", clavier.dKey, () => ChiffresA(true), "n'affiche pas les chiffres ou ne l'enregistre pas");
+            Presser("Entrée", clavier.enterKey, () => ChiffresA(false), "ne bascule pas les chiffres affichés en cachés");
+            Presser("Espace", clavier.spaceKey, () => ChiffresA(true), "ne bascule pas les chiffres cachés en affichés");
+            Assert.That(Preferences.BattementAuSol, Is.False, materiel + " : régler les chiffres a affiché le battement au sol");
+
+            Presser("Échap", clavier.escapeKey, () => !pause.Ouvert, "ne reprend pas");
+            Assert.That(PreferencesDuTemps.Lire(temps, chemin).ChiffresAffiches, Is.True, materiel + " : le fichier ne garde pas les chiffres affichés");
+        }
+
         // ------------------------------- la page « Commandes et règles »
 
         // La page est ouverte à la place du panneau, la pause restée ouverte, le héros toujours arrêté.
@@ -526,6 +555,7 @@ namespace Larsen.Tests
             Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.Tolerance), "ne descend pas à « Tolérance du geste »");
             Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.RetardDuSon), "ne descend pas à « Retard du son »");
             Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.BattementAuSol), "ne descend pas à « Battement au sol »");
+            Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.ChiffresDesDegats), "ne descend pas à « Chiffres des dégâts »");
             Presser("S", clavier.sKey, () => SurLaLigne(LigneDeLEcran.CommandesEtRegles), "ne descend pas à « Commandes et règles »");
             Presser("Entrée", clavier.enterKey, PageOuverte, "n'ouvre pas la page des commandes");
             Presser("S", clavier.sKey, () => PageOuverte() && SurLaLigne(LigneDeLEcran.CommandesEtRegles), "change de ligne sous la page");

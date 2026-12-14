@@ -243,7 +243,7 @@ namespace Larsen.Tests
 
         // ------------------------------- un effet
 
-        // +3 points : le mannequin encaisse 18 hors du temps et l'écrit, 27 sur le temps (18 × (1 + 0,5)). La spéciale et l'ultime ne
+        // +3 points : le mannequin encaisse 18 hors du temps et son chiffre l'écrit, 27 sur le temps (18 × (1 + 0,5)). La spéciale et l'ultime ne
         // changent pas.
         [Test]
         public void TroisPointsDeDegatsSAjoutentAvantLeBonusDuTemps()
@@ -251,7 +251,7 @@ namespace Larsen.Tests
             Porter("degats-3", 0);
             mannequin.Fabriquer();
             Assert.That(HorsDuTemps(), Is.EqualTo(18f), "hors du temps, +3 points ne font pas un coup de 18");
-            Assert.That(mannequin.Ecrit, Is.EqualTo("1 coup · dernier : 18, hors du temps"));
+            Assert.That(ChiffresDesDegatsTests.Dernier(controle).texte, Is.EqualTo("18"), "le chiffre du coup ne dit pas ses 18 points");
             Assert.That(SurLeTemps(), Is.EqualTo(18f * (1 + temps.bonusDeDegats)).Within(TOLERANCE), "sur le temps, le bonus ne s'applique pas à 18");
             Assert.That(controle.DegatsDe(ActionDuHeros.Speciale), Is.EqualTo(reglages.degatsDeLaSpeciale), "l'effet de dégâts change la spéciale");
             Assert.That(controle.DegatsDe(ActionDuHeros.Ultime), Is.EqualTo(reglages.degatsDeLUltime), "l'effet de dégâts change l'ultime");

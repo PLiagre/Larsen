@@ -385,7 +385,8 @@ namespace Larsen.Tests
             Porter(nom);
             mannequin.Fabriquer();
             Assert.That(HorsDuTemps(), Is.EqualTo(hors).Within(TOLERANCE), nom + " hors du temps");
-            Assert.That(mannequin.Ecrit, Is.EqualTo(Mannequin.Trace(1, hors, false)), "le mannequin n'écrit pas le coup de " + nom);
+            Assert.That(ChiffresDesDegatsTests.Dernier(controle).texte, Is.EqualTo(Mathf.RoundToInt(hors).ToString()), "le chiffre du coup de " + nom + " n'est pas ses dégâts");
+            Assert.That(mannequin.Ecrit, Is.Empty, "le mannequin touché garde son nom");
             Assert.That(SurLeTemps(), Is.EqualTo(sur).Within(TOLERANCE), nom + " sur le temps");
             Assert.That(controle.DegatsDe(ActionDuHeros.Speciale), Is.EqualTo(reglages.degatsDeLaSpeciale), "l'arme change la spéciale");
             Assert.That(controle.DegatsDe(ActionDuHeros.Ultime), Is.EqualTo(reglages.degatsDeLUltime), "l'arme change l'ultime");

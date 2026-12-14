@@ -59,15 +59,16 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que l'asset :\n" + string.Join("\n", fautes));
         }
 
-        // Les lignes que le tableau du héros doit avoir : chaque champ chiffré de `ReglagesDuHeros` (nombre réel ou entier),
-        // puis chaque case de chaque coup de la suite de l'attaque (`suiteDeLAttaque[0].elan`…) et du coup de dash
-        // (`coupDeDash.elan`…). La ligne d'impact de chaque coup n'y est pas : elle a son tableau, dans « Les impacts ».
+        // Les lignes que le tableau du héros doit avoir : chaque champ chiffré de `ReglagesDuHeros` (nombre réel ou entier,
+        // booléen en 1 ou 0, comme l'or du chiffre de la spéciale), puis chaque case de chaque coup de la suite de l'attaque
+        // (`suiteDeLAttaque[0].elan`…) et du coup de dash (`coupDeDash.elan`…). La ligne d'impact de chaque coup n'y est
+        // pas : elle a son tableau, dans « Les impacts ».
         public static List<(string champ, float valeur)> LignesDuHeros(ReglagesDuHeros asset)
         {
             var lignes = typeof(ReglagesDuHeros)
                 .GetFields(BindingFlags.Public | BindingFlags.Instance)
-                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int))
-                .Select(f => (f.Name, Convert.ToSingle(f.GetValue(asset))))
+                .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int) || f.FieldType == typeof(bool))
+                .Select(f => (f.Name, f.FieldType == typeof(bool) ? ((bool)f.GetValue(asset) ? 1f : 0f) : Convert.ToSingle(f.GetValue(asset))))
                 .ToList();
             var suite = asset.suiteDeLAttaque ?? new CoupDeLaSuite[0];
             for (int i = 0; i < suite.Length; i++)
