@@ -660,7 +660,9 @@ namespace Larsen.Tests
     //   - les rendus des bords s'éteignent, leurs corps restent, le sol prend la matière de l'enclos ; la halte les rend.
     // Les contrôles sont des fonctions qui rendent leurs fautes, prouvées sur un tertre forgé posé sur le sol, puis sur un
     // tertre forgé haut, hors des bords, devant la caméra au sud-ouest, et sur un muret sud forgé à 3 m : elles savent
-    // échouer.
+    // échouer. Le muret forgé est posé sans modèle au catalogue, en pavé qui remplit sa boîte, et sa hauteur rendue est
+    // mesurée avant que les contrôles soient jugés : un modèle ramené dans sa boîte en gardant ses proportions n'atteint
+    // pas la hauteur forgée.
     public class DecorDesSallesSurLaSceneTests
     {
         // Le pas de la grille des points du sol visés depuis la caméra.
@@ -1139,6 +1141,8 @@ namespace Larsen.Tests
                 fautes.AddRange(FautesDuHerosCacheParUnMuret(poseur, lecture.ecart, heros.transform.position.y, RayonDuHeros(heros), out int places));
                 Assert.That(places, Is.GreaterThan(0), "aucune place du héros jugée : la vue ne prouve rien");
                 Assert.That(fautes, Is.Empty, "les murets de la salle du départ ne tiennent pas la règle :\n" + string.Join("\n", fautes));
+                TestContext.WriteLine("haut rendu des murets livrés : " + string.Join(", ", new[] { BordDeLEnclos.Nord, BordDeLEnclos.Est, BordDeLEnclos.Sud, BordDeLEnclos.Ouest }
+                    .Select(b => b + " " + HautDesMurets(poseur, b, niveauDuSol).ToString("0.00") + " m (boîte " + poseur.Murets.Where(m => m.bord == b).Select(m => m.boite.y).DefaultIfEmpty(-1).Max().ToString("0.00") + " m)")));
 
                 Assert.That(rendusDesBords.Where(r => r.enabled).Select(r => r.name), Is.Empty, "la forme simple d'un bord reste allumée sous les murets");
                 Assert.That(collisionsDesBords.Where(c => !c.enabled).Select(c => c.name), Is.Empty, "le corps d'un bord s'éteint sous les murets : il n'arrêterait plus le héros");
@@ -1153,24 +1157,54 @@ namespace Larsen.Tests
             });
         }
 
-        // Un enclos forgé dont le muret sud monte à 3 m (taille 5) : du côté de la caméra, il passe la hauteur permise et cache
-        // le centre du héros ; les deux contrôles le voient.
+        // Une copie de `source` sans modèle sous la clé `cle` : la clé y garde sa forme simple. Sans source, un catalogue
+        // vide. L'appelant détruit la copie.
+        public static CatalogueDesAssetsStudio CatalogueSansModele(CatalogueDesAssetsStudio source, string cle)
+        {
+            var copie = source != null ? Object.Instantiate(source) : ScriptableObject.CreateInstance<CatalogueDesAssetsStudio>();
+            copie.objets.RemoveAll(o => string.Equals(o.cle, cle, System.StringComparison.OrdinalIgnoreCase));
+            return copie;
+        }
+
+        // Le plus bas des hauts rendus des tronçons posés au bord `bord`, au-dessus du sol `niveauDuSol` ; -1 si aucun n'a
+        // de rendu.
+        public static float HautDesMurets(PoseurDuDecor poseur, BordDeLEnclos bord, float niveauDuSol)
+        {
+            float haut = float.PositiveInfinity;
+            foreach (var muret in poseur.Murets)
+                if (muret.bord == bord && HabilleurStudio.Bornes(muret.objet.gameObject, out var bornes))
+                    haut = Mathf.Min(haut, bornes.max.y - niveauDuSol);
+            return float.IsInfinity(haut) ? -1 : haut;
+        }
+
+        // La hauteur du muret sud forgé.
+        const float HAUTEUR_DU_MURET_FORGE_M = 3f;
+
+        // Un enclos forgé dont le muret sud monte à `HAUTEUR_DU_MURET_FORGE_M`, posé sans modèle au catalogue pour remplir
+        // sa boîte, sa hauteur rendue mesurée d'abord : du côté de la caméra, il passe la hauteur permise, sort de la boîte
+        // de son bord et cache le centre du héros ; les trois contrôles le voient.
         [Test]
         public void UnMuretForgeA3MAuSudEstVu()
         {
             var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+            CatalogueDesAssetsStudio sansMuret = null;
             try
             {
                 var enclos = forge.EnclosDe(forge.salleDuDepart);
-                enclos.tailleSud = 3f / forge.GabaritDe(FormesDuDecor.CLE_MURET).hauteur;
+                enclos.tailleSud = HAUTEUR_DU_MURET_FORGE_M / forge.GabaritDe(FormesDuDecor.CLE_MURET).hauteur;
                 DansLaScene(scene =>
                 {
                     var poseur = Unique<PoseurDuDecor>(scene);
                     poseur.decor = forge;
+                    sansMuret = CatalogueSansModele(poseur.catalogue, FormesDuDecor.CLE_MURET);
+                    poseur.catalogue = sansMuret;
                     var lecture = Lire(scene);
                     var heros = Unique<ControleDuHeros>(scene);
                     Assert.That(poseur.Poser(forge.salleDuDepart), Is.True);
                     Assert.That(poseur.Murets.Where(m => m.bord == BordDeLEnclos.Sud), Is.Not.Empty, "aucun muret au sud : l'essai ne prouve rien");
+                    float haut = HautDesMurets(poseur, BordDeLEnclos.Sud, MarchandDeLaHalte.SolDe(poseur.salle));
+                    Assert.That(haut, Is.GreaterThanOrEqualTo(HAUTEUR_DU_MURET_FORGE_M - TOLERANCE_M),
+                        "le muret sud forgé ne monte qu'à " + haut.ToString("0.00") + " m au lieu de " + HAUTEUR_DU_MURET_FORGE_M.ToString("0.00") + " m : l'essai ne prouve rien");
                     var hauteur = FautesDeLaHauteurCoteCamera(poseur, lecture.ecart, MarchandDeLaHalte.SolDe(poseur.salle), forge.hauteurDUnMuretCoteCameraAuPlus, out _);
                     Assert.That(hauteur, Has.Some.Contains("bord Sud"), "un muret sud de 3 m passe le contrôle de la hauteur :\n" + string.Join("\n", hauteur));
                     Assert.That(hauteur, Has.None.Contains("bord Nord").And.None.Contains("bord Est"), "un muret qui n'est pas du côté de la caméra est jugé comme s'il l'était");
@@ -1183,6 +1217,7 @@ namespace Larsen.Tests
             finally
             {
                 Object.DestroyImmediate(forge);
+                if (sansMuret != null) Object.DestroyImmediate(sansMuret);
             }
         }
     }
