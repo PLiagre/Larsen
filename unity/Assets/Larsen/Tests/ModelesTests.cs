@@ -632,6 +632,91 @@ namespace Larsen.Tests
             Assert.That(CalageDesGestes.LireLeCalage(ecrit).gestes["attaque"].DepartDeLElan, Is.EqualTo(0.02f), "le départ écrit ne se relit pas");
         }
 
+        // ---- Les gestes facultatifs ----
+
+        // Le geste qui joue chaque coup : le geste facultatif de son rang, ou du coup de dash, quand le corps le joue ;
+        // `attaque` sinon, et toujours pour le premier coup.
+        [Test]
+        public void ChaqueCoupJoueSonGesteQuandLeCorpsLeJoue()
+        {
+            var tous = CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS;
+            Assert.That(tous, Is.EqualTo(new[] { "attaque-2", "attaque-3", "coup-de-dash" }));
+            Assert.That(CalageDesGestes.GesteDuCoup(0, false, tous), Is.EqualTo("attaque"));
+            Assert.That(CalageDesGestes.GesteDuCoup(1, false, tous), Is.EqualTo("attaque-2"));
+            Assert.That(CalageDesGestes.GesteDuCoup(2, false, tous), Is.EqualTo("attaque-3"));
+            Assert.That(CalageDesGestes.GesteDuCoup(0, true, tous), Is.EqualTo("coup-de-dash"));
+            Assert.That(CalageDesGestes.GesteDuCoup(3, false, tous), Is.EqualTo("attaque"), "un rang au-delà de la suite joue un geste facultatif");
+            foreach (var (rang, duDash) in new[] { (0, false), (1, false), (2, false), (0, true) })
+            {
+                Assert.That(CalageDesGestes.GesteDuCoup(rang, duDash, new string[0]), Is.EqualTo("attaque"), "un corps sans geste facultatif ne joue pas « attaque »");
+                Assert.That(CalageDesGestes.GesteDuCoup(rang, duDash, null), Is.EqualTo("attaque"));
+            }
+            Assert.That(CalageDesGestes.GesteDuCoup(2, false, new[] { "attaque-2" }), Is.EqualTo("attaque"), "un geste que le corps ne joue pas est joué");
+        }
+
+        // Le calage livré du corps d'essai, sans aucune ligne de geste facultatif.
+        static string CalageSansFacultatifs() =>
+            string.Join("\n", TexteDuCalage().Split('\n').Where(l => !CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS.Any(g => l.TrimStart().StartsWith(g + " :"))));
+
+        // Un geste facultatif absent n'est pas une faute, et sa ligne de calage n'est pas lue ; présent, il se cale comme
+        // l'attaque, et chaque faute le nomme ; il n'est jouable que si son animation est là et que son coup est dit.
+        [Test]
+        public void UnGesteFacultatifSeJugeSeulementQuandIlEstLa()
+        {
+            string neuf = CalageSansFacultatifs();
+            var durees = DureesDEssai();
+            Assert.That(CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(neuf), durees), Is.Empty, "un héros sans geste facultatif est refusé");
+            Assert.That(CalageDesGestes.FacultatifsPresents(CalageDesGestes.HEROS, durees), Is.Empty);
+
+            // Une ligne fausse d'un geste absent n'est pas lue.
+            string ligneSeule = neuf + "\nattaque-3 : boucle\n";
+            Assert.That(CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(ligneSeule), durees), Is.Empty, "la ligne d'un geste facultatif absent est jugée");
+
+            // Présent, sans ligne, puis avec des lignes fausses : chaque faute le nomme.
+            var avec = new Dictionary<string, float>(durees) { ["attaque-3"] = 0.5f };
+            Assert.That(CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(neuf), avec), Is.EqualTo(new[] { "le calage ne dit rien de « attaque-3 »" }));
+            Assert.That(CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(ligneSeule), avec),
+                Is.EqualTo(new[] { "« attaque-3 » ne boucle pas, le calage dit « boucle »", "le calage ne dit pas le coup de « attaque-3 »" }));
+            string horsDeLAnimation = neuf + "\nattaque-3 : une fois ; coup 0,1 0,6\n";
+            Assert.That(CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(horsDeLAnimation), avec),
+                Is.EqualTo(new[] { "le coup de « attaque-3 » (0,1 s à 0,6 s) sort de son animation (0 à 0,5 s)" }));
+            string depuisTard = neuf + "\nattaque-3 : une fois ; coup 0,1 0,2 ; depuis 0,15\n";
+            Assert.That(CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(depuisTard), avec),
+                Is.EqualTo(new[] { "l'élan de « attaque-3 » part de 0,15 s : il faut entre 0 et le début de son coup (0,1 s)" }));
+
+            // Bien calé, il tient, et il est jouable ; sans son animation, il ne l'est pas.
+            string bon = neuf + "\nattaque-3 : une fois ; coup 0,1 0,2 ; depuis 0,05\n";
+            var calage = CalageDesGestes.LireLeCalage(bon);
+            Assert.That(CalageDesGestes.FautesDuCalage(calage, avec), Is.Empty);
+            Assert.That(CalageDesGestes.GestesJouables(calage, avec), Is.EquivalentTo(new[] { "attaque-3" }));
+            Assert.That(CalageDesGestes.GestesJouables(calage, durees), Is.Empty, "un geste sans animation est jouable");
+            Assert.That(CalageDesGestes.GestesJouables(CalageDesGestes.LireLeCalage(ligneSeule), avec), Is.Empty, "un geste dont le coup n'est pas dit est jouable");
+        }
+
+        // L'élan de chaque coup est jugé sur le geste qui le joue : un troisième coup armé par `attaque-3` trop vite est
+        // refusé et nommé, et sans ce geste, le même coup est jugé sur `attaque`.
+        [Test]
+        public void LElanDUnGesteFacultatifSeJugeSurSonCoup()
+        {
+            var r = ReglagesDuHerosLivres();
+            float plafond = ControleDesModeles.Reglages().vitesseMaximaleDeLElan;
+            var jouables = new[] { "attaque-3" };
+            Assert.That(CalageDesGestes.ElansDuHeros(r, jouables).Select(e => e.geste), Is.EqualTo(new[] { "attaque", "attaque", "attaque-3", "attaque", "speciale", "ultime" }));
+            float elan = AttaqueDuHeros.DeLaSuite(r, 2).elan;
+            Assert.That(CalageDesGestes.CoupDuGeste(r, "attaque-3")?.elan, Is.EqualTo(elan));
+            Assert.That(CalageDesGestes.CoupDuGeste(r, "coup-de-dash")?.duDash, Is.True);
+            Assert.That(CalageDesGestes.CoupDuGeste(r, "attaque"), Is.Null, "le premier coup est un geste facultatif");
+
+            // Un début de coup à quatre fois ce que le plafond permet depuis 0.
+            string debut = Nombre(4 * plafond * elan);
+            string trop = CalageSansFacultatifs() + "\nattaque-3 : une fois ; coup " + debut + " " + Nombre(4 * plafond * elan + 0.1f) + "\n";
+            var calage = CalageDesGestes.LireLeCalage(trop);
+            var fautes = CalageDesGestes.FautesDeLElan(calage, r, plafond, jouables);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("« attaque-3 », le coup 3 de la suite : "));
+            Assert.That(CalageDesGestes.FautesDeLElan(calage, r, plafond), Is.Empty, "sans le geste, le troisième coup n'est pas jugé sur « attaque »");
+        }
+
         // ---- L'élan sous son plafond ----
 
         // L'élan de chaque coup du corps d'essai, avec les durées livrées, tient sous la vitesse maximale livrée. Le plafond

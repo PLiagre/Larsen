@@ -12,7 +12,8 @@ namespace Larsen
     //     de l'automate et le temps passé dedans, le pas de jeu (nul pendant l'arrêt sur image), le déplacement horizontal
     //     de la racine, les coups reçus et la chute ; la relance se lit à l'automate qui change. Le lecteur
     //     (`LecteurDuSquelette`) pose le squelette ; l'habit ne se pose plus. Un corps fautif est dit au journal, une fois, et
-    //     l'habit garde ses poses.
+    //     l'habit garde ses poses. Un autre corps donné au héros est jugé à l'image suivante : sans faute, l'ancien corps
+    //     posé et son lecteur partent et le nouveau est posé ; fautif, le corps posé part et la silhouette revient.
     //   - Sans corps à squelette, l'état de l'automate et le temps passé dedans donnent le geste et sa part
     //     (`PoseDuCorps.DuHeros`), en secondes de jeu : l'arrêt sur image les fige, donc la pose aussi. L'attaque prend le
     //     geste de l'arme figée à sa pression (`AttaqueEnCours`) : l'estoc se fend loin, la masse se dresse pendant l'élan
@@ -48,6 +49,8 @@ namespace Larsen
         bool juge;
         bool squelette;
         GameObject corpsPose;
+        // Le corps d'où vient le corps posé.
+        CorpsDuHeros corpsDuPose;
         LecteurDuSquelette lecteur;
         AnimationDuHeros animation;
         Vector3 dernierePosition;
@@ -103,6 +106,7 @@ namespace Larsen
                 ActualiserLeSquelette(h, dt);
                 return;
             }
+            if (corpsPose != null) RetirerLeCorps();
             var corpsDesPoses = Reglages;
             if (corpsDesPoses == null || Habit == null) return;
             float jeu = h.Arret.EnCours ? 0 : dt;
@@ -162,7 +166,7 @@ namespace Larsen
 
         void ActualiserLeSquelette(ControleDuHeros h, float dt)
         {
-            if (lecteur == null) PoserLeCorps(h);
+            if (lecteur == null || corpsDuPose != corps) PoserLeCorps(h);
             float jeu = h.Arret.EnCours ? 0 : dt;
             var ici = transform.position;
             var deplacement = ici - dernierePosition;
@@ -177,6 +181,7 @@ namespace Larsen
         // corps aux pieds du corps qui touche. La silhouette de la capsule et le modèle du Studio se cachent.
         void PoserLeCorps(ControleDuHeros h)
         {
+            Liberer();
             if (Habit != null) Habit.Parties();
             foreach (var nom in new[] { HabitDuCorps.SILHOUETTE_DU_HEROS, HabilleurStudio.NOM_MODELE })
             {
@@ -217,7 +222,24 @@ namespace Larsen
 
             lecteur = new LecteurDuSquelette(corpsPose.GetComponent<Animator>(), corps.Animations());
             animation = new AnimationDuHeros(h.reglages, modeles, corps);
+            corpsDuPose = corps;
             dernierePosition = transform.position;
+        }
+
+        // Le corps posé part avec son lecteur et son animation ; la silhouette de la capsule et le modèle du Studio
+        // reviennent, et l'habit reprend ses poses.
+        void RetirerLeCorps()
+        {
+            Liberer();
+            if (corpsPose != null) Detruire(corpsPose);
+            corpsPose = null;
+            corpsDuPose = null;
+            animation = null;
+            foreach (var nom in new[] { HabitDuCorps.SILHOUETTE_DU_HEROS, HabilleurStudio.NOM_MODELE })
+            {
+                var cache = transform.Find(nom);
+                if (cache != null) cache.gameObject.SetActive(true);
+            }
         }
 
         static void Detruire(Object objet)

@@ -12,8 +12,11 @@ namespace Larsen
     //   - L'asset ne s'écrit pas à la main : l'éditeur le remplit depuis le dossier nommé (`CorpsDuHerosAuBuild`), avant
     //     chaque build et après chaque import qui touche ce dossier ou les réglages. Changer `heros` change donc le corps
     //     du build, sans code.
+    //   - Il peut porter en plus les gestes facultatifs d'un héros (`CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS`) : chacun
+    //     présent est joué par son coup, et son calage est jugé ; absent, son coup joue `attaque`.
     //   - `Fautes` dit ce qui l'empêche de jouer : un nom vide, un corps absent ou sans squelette humanoïde, chaque geste
-    //     sans animation, un calage absent ou faux pour les durées de ses animations (`CalageDesGestes`).
+    //     exigé sans animation, une animation qui n'est pas un geste d'un héros, un calage absent ou faux pour les durées de
+    //     ses animations (`CalageDesGestes`).
     [CreateAssetMenu(menuName = "Larsen/Corps du héros", fileName = "CorpsDuHeros")]
     public sealed class CorpsDuHeros : ScriptableObject
     {
@@ -60,6 +63,9 @@ namespace Larsen
         // Le calage lu ; nul sans fichier de calage.
         public CalageDesGestes.Calage Calage => calage != null ? CalageDesGestes.LireLeCalage(calage.text) : null;
 
+        // Les gestes facultatifs que ce corps joue : leur animation est là et le calage dit leur coup.
+        public HashSet<string> GestesJouables() => CalageDesGestes.GestesJouables(Calage, Durees());
+
         // Ce qui empêche ce corps de jouer, une ligne par faute ; vide s'il est bon.
         public List<string> Fautes()
         {
@@ -81,7 +87,13 @@ namespace Larsen
                 else durees[geste] = animation.length;
             }
             if (manquants.Count > 0) fautes.Add("il manque les gestes du héros : " + string.Join(", ", manquants));
-            var enTrop = (gestes ?? new List<Geste>()).Select(g => g.geste).Where(g => !CalageDesGestes.GESTES_DU_HEROS.Contains(g)).ToList();
+            foreach (var geste in CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS)
+            {
+                var animation = Animation(geste);
+                if (animation != null) durees[geste] = animation.length;
+            }
+            var enTrop = (gestes ?? new List<Geste>()).Select(g => g.geste)
+                .Where(g => !CalageDesGestes.GESTES_DU_HEROS.Contains(g) && !CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS.Contains(g)).ToList();
             if (enTrop.Count > 0) fautes.Add("des animations ne sont pas des gestes d'un héros : " + string.Join(", ", enTrop));
             fautes.AddRange(CalageDesGestes.FautesDuCalage(Calage, durees));
             return fautes;

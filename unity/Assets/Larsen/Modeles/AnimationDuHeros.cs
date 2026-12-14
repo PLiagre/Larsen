@@ -14,7 +14,10 @@ namespace Larsen
     //     calage, ou son début) au début du coup, en la durée de l'élan, jamais à plus de `vitesseMaximaleDeLElan` fois sa
     //     vitesse : un élan trop court part plus tard dans l'animation ; le coup, du début à la fin du coup, en la durée du coup ; la récupération, le reste, en sa
     //     durée. Les durées de l'attaque sont celles de l'attaque figée à sa pression : un genre joue `attaque` à ses
-    //     durées. Le dash joue son animation en `dureeDuDash`. La parade lève sa garde au rythme de l'animation, bornée par
+    //     durées. Chaque coup de la suite et le coup de dash jouent leur geste quand le corps le porte et que son calage dit
+    //     son coup (`CalageDesGestes.GesteDuCoup` : `attaque-2`, `attaque-3`, `coup-de-dash`), calé sur ses propres
+    //     repères ; sinon `attaque`. Le rang et le coup de dash se lisent sur l'attaque figée à la pression. Le dash joue
+    //     son animation en `dureeDuDash`. La parade lève sa garde au rythme de l'animation, bornée par
     //     la durée de la parade, joue la portion de garde jusqu'à la fin du blocage, puis la relâche en la durée de sa
     //     récupération.
     //   - Libre, le héros court si le stick pousse et qu'il a parcouru une distance à cette image, et la course avance de
@@ -35,7 +38,10 @@ namespace Larsen
     {
         public const string REPOS = "repos";
         public const string COURSE = "course";
-        public const string ATTAQUE = "attaque";
+        public const string ATTAQUE = CalageDesGestes.ATTAQUE;
+        public const string ATTAQUE_2 = CalageDesGestes.ATTAQUE_2;
+        public const string ATTAQUE_3 = CalageDesGestes.ATTAQUE_3;
+        public const string COUP_DE_DASH = CalageDesGestes.COUP_DE_DASH;
         public const string SPECIALE = "speciale";
         public const string ULTIME = "ultime";
         public const string DASH = "dash";
@@ -57,6 +63,8 @@ namespace Larsen
         readonly ReglagesDesModeles modeles;
         readonly CalageDesGestes.Calage calage;
         readonly IReadOnlyDictionary<string, float> durees;
+        // Les gestes facultatifs que ce corps joue : leur animation est là et le calage dit leur coup.
+        readonly HashSet<string> jouables;
 
         readonly List<Place> figees = new List<Place>();
         readonly List<Place> places = new List<Place>();
@@ -85,7 +93,11 @@ namespace Larsen
             this.modeles = modeles ?? throw new ArgumentNullException(nameof(modeles));
             this.calage = calage ?? throw new ArgumentNullException(nameof(calage));
             this.durees = durees ?? throw new ArgumentNullException(nameof(durees));
+            jouables = CalageDesGestes.GestesJouables(calage, durees.ToDictionary(p => p.Key, p => p.Value));
         }
+
+        // Les gestes facultatifs que ce corps joue.
+        public IReadOnlyCollection<string> GestesJouables => jouables;
 
         public AnimationDuHeros(ReglagesDuHeros heros, ReglagesDesModeles modeles, CorpsDuHeros corps)
             : this(heros, modeles, corps.Calage, corps.Durees()) { }
@@ -180,14 +192,25 @@ namespace Larsen
         string GesteVoulu(Heros automate, float dt, float distance, bool tombe)
         {
             if (tombe) return CHUTE;
-            if (automate.Etat != EtatDuHeros.Libre) return GesteDeLEtat(automate.Etat);
+            if (automate.Etat != EtatDuHeros.Libre) return GesteJoue(automate.Etat, automate.AttaqueEnCours, jouables);
             if (dt <= 0) return geste == COURSE ? COURSE : REPOS;
             return automate.Direction.sqrMagnitude > 0 && distance > 0 ? COURSE : REPOS;
         }
 
-        static bool EstUnCoup(string geste) => geste == ATTAQUE || geste == SPECIALE || geste == ULTIME;
+        static bool EstUnCoup(string geste) =>
+            geste == ATTAQUE || geste == ATTAQUE_2 || geste == ATTAQUE_3 || geste == COUP_DE_DASH || geste == SPECIALE || geste == ULTIME;
 
-        // Le geste que joue l'état `etat` de l'automate ; nul pour Libre, qui joue le repos ou la course.
+        // Le geste que joue l'état `etat`, l'attaque `attaque` figée à sa pression, sur un corps qui joue les gestes
+        // facultatifs `jouables` : celui de l'état, et pour l'élan, le coup et la récupération de l'attaque, le geste de ce
+        // coup (`CalageDesGestes.GesteDuCoup`). Nul pour Libre.
+        public static string GesteJoue(EtatDuHeros etat, AttaqueDuHeros attaque, IEnumerable<string> jouables)
+        {
+            string g = GesteDeLEtat(etat);
+            return g == ATTAQUE ? CalageDesGestes.GesteDuCoup(attaque, jouables) : g;
+        }
+
+        // La famille de geste que joue l'état `etat` de l'automate : `attaque` pour tout coup de l'attaque, quel que soit le
+        // geste qui le joue (`GesteJoue`) ; nul pour Libre, qui joue le repos ou la course.
         public static string GesteDeLEtat(EtatDuHeros etat)
         {
             switch (etat)
@@ -217,18 +240,20 @@ namespace Larsen
                     float cycle = calage.gestes.TryGetValue(COURSE, out var c) ? c.cycle : 0;
                     return cycle > 0 ? EnBoucle(distanceDeLaCourse / cycle * Duree(COURSE), Duree(COURSE)) : 0;
                 case CHUTE: return Math.Min(depuisLaChute, Duree(CHUTE));
-                default: return InstantDansLEtat(automate.Etat, automate.TempsDansLEtat, automate.AttaqueEnCours, heros, calage, durees, modeles.vitesseMaximaleDeLElan);
+                default: return InstantDansLEtat(automate.Etat, automate.TempsDansLEtat, automate.AttaqueEnCours, heros, calage, durees, modeles.vitesseMaximaleDeLElan, g);
             }
         }
 
-        // L'instant de l'animation que joue l'état `etat` après `temps` secondes de jeu dedans, d'après le calage ; 0 pour
-        // Libre. `attaque` est l'attaque figée à sa pression. L'élan joue de son départ (`DepartDeLElan`) jusqu'au début du
-        // coup, jamais à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation.
+        // L'instant de l'animation `geste` que joue l'état `etat` après `temps` secondes de jeu dedans, d'après son calage ;
+        // 0 pour Libre. Sans `geste`, celui de la famille de l'état (`GesteDeLEtat`). `attaque` est l'attaque figée à sa
+        // pression. L'élan joue de son départ (`DepartDeLElan`) jusqu'au début du coup, jamais à plus de
+        // `vitesseMaximaleDeLElan` fois la vitesse de l'animation.
         public static double InstantDansLEtat(EtatDuHeros etat, float temps, AttaqueDuHeros attaque, ReglagesDuHeros r, CalageDesGestes.Calage calage,
-            IReadOnlyDictionary<string, float> durees, float vitesseMaximaleDeLElan)
+            IReadOnlyDictionary<string, float> durees, float vitesseMaximaleDeLElan, string geste = null)
         {
             string g = GesteDeLEtat(etat);
             if (g == null) return 0;
+            if (geste != null) g = geste;
             double duree = durees != null && durees.TryGetValue(g, out float d) ? d : 0;
             calage.gestes.TryGetValue(g, out var cale);
             double debut = cale != null && cale.repere != null ? cale.debut : 0;
