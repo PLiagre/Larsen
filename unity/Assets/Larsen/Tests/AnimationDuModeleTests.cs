@@ -59,7 +59,8 @@ namespace Larsen.Tests
             return reglages;
         }
 
-        // Les chiffres de l'asset, un par champ entier ou réel, dans le type de `ChampsDeLAmbiance`. Un champ texte, et la
+        // Les chiffres de l'asset, un par champ entier ou réel, trois par vecteur (écrit « (x ; y ; z) » au tableau, comme une
+        // couleur opaque), dans le type de `ChampsDeLAmbiance`. Un champ texte, et la
         // liste des dossiers des ennemis (des paires de textes), sont laissés de côté (ce sont des noms de dossier, pas des
         // lignes du tableau) ; tout autre type lève une exception qui nomme le champ : un nouveau champ chiffré ne reste
         // jamais sans ligne au tableau.
@@ -69,6 +70,12 @@ namespace Larsen.Tests
             foreach (var f in reglages.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
                 if (f.FieldType == typeof(string) || f.FieldType == typeof(List<ReglagesDesModeles.DossierDUnType>)) continue;
+                if (f.FieldType == typeof(Vector3))
+                {
+                    var v = (Vector3)f.GetValue(reglages);
+                    champs.Add((f.Name, new[] { v.x, v.y, v.z }, 1f));
+                    continue;
+                }
                 if (f.FieldType != typeof(int) && f.FieldType != typeof(float))
                     throw new NotSupportedException("le champ « " + f.Name + " » de type " + f.FieldType.Name + " n'est ni un texte ni un chiffre");
                 champs.Add((f.Name, new[] { Convert.ToSingle(f.GetValue(reglages)) }, 1f));
@@ -477,7 +484,8 @@ namespace Larsen.Tests
             Assert.That(ReglesDuHerosTests.Tableau(squelette), Is.Not.Empty, "aucune ligne de tableau dans « Le héros sur son squelette » : le contrôle ne prouve rien");
             Assert.That(ReglesDuHerosTests.Tableau(ennemis), Is.Not.Empty, "aucune ligne de tableau dans « Les ennemis sur leur squelette » : le contrôle ne prouve rien");
             var champs = ChampsChiffres(ReglagesLivres());
-            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle" }));
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle",
+                "vitesseMaximaleDeLElan", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme" }));
             var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, ennemis), champs);
             Assert.That(fautes, Is.Empty, "les tableaux de docs/REGLES.md disent autre chose que l'asset :\n" + string.Join("\n", fautes));
 
@@ -500,6 +508,20 @@ namespace Larsen.Tests
             var fautesSansMarge = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, sansMarge, ennemis), champs);
             Assert.That(fautesSansMarge, Has.Count.EqualTo(1), string.Join("\n", fautesSansMarge));
             Assert.That(fautesSansMarge[0], Does.StartWith("margeDuFondu :"));
+
+            string autreVitesse = Changer(squelette, "vitesseMaximaleDeLElan", "| vitesse maximale de l'élan | `vitesseMaximaleDeLElan` | 3 fois sa vitesse |");
+            Assert.That(autreVitesse, Is.Not.EqualTo(squelette), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDeLaVitesse = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, autreVitesse, ennemis), champs);
+            Assert.That(fautesDeLaVitesse, Has.Count.EqualTo(1), string.Join("\n", fautesDeLaVitesse));
+            Assert.That(fautesDeLaVitesse[0], Does.StartWith("vitesseMaximaleDeLElan :"));
+
+            var prise = ReglagesLivres().priseDeLArme;
+            string autrePrise = Changer(squelette, "priseDeLArme", "| prise | `priseDeLArme` | (" + (prise.x + 0.1f).ToString(CultureInfo.InvariantCulture).Replace('.', ',') + " ; "
+                + prise.y.ToString(CultureInfo.InvariantCulture).Replace('.', ',') + " ; " + prise.z.ToString(CultureInfo.InvariantCulture).Replace('.', ',') + ") |");
+            Assert.That(autrePrise, Is.Not.EqualTo(squelette), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDeLaPrise = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, autrePrise, ennemis), champs);
+            Assert.That(fautesDeLaPrise, Has.Count.EqualTo(1), string.Join("\n", fautesDeLaPrise));
+            Assert.That(fautesDeLaPrise[0], Does.StartWith("priseDeLArme :"));
 
             string autresEnnemis = Changer(ennemis, "fonduDUnEnnemiVersUneBoucle", "| fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,3 s |");
             Assert.That(autresEnnemis, Is.Not.EqualTo(ennemis), "le texte n'a pas changé : l'essai ne prouve rien");
@@ -528,6 +550,36 @@ namespace Larsen.Tests
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersUnGeste :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersLeRepos :"));
                 Assert.That(fautes, Has.Some.StartsWith("margeDuFondu :"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
+        // Une vitesse maximale de l'élan sous 1, une arme plus longue que son plafond, une arme sans longueur et un plafond
+        // nul sont dits, chacun par son champ.
+        [Test]
+        public void UneVitesseDeLElanSousUnOuUneArmeHorsDeSaLongueurSontDites()
+        {
+            var faux = Object.Instantiate(ReglagesLivres());
+            try
+            {
+                Assert.That(faux.Fautes(), Is.Empty, string.Join("\n", faux.Fautes()));
+                faux.vitesseMaximaleDeLElan = 0.9f;
+                faux.longueurDeLArme = faux.longueurMaximaleDeLArme + 0.1f;
+                var fautes = faux.Fautes();
+                Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("vitesseMaximaleDeLElan :"));
+                Assert.That(fautes, Has.Some.StartsWith("longueurDeLArme :").And.Some.Contains("au-delà de longueurMaximaleDeLArme"));
+
+                faux.vitesseMaximaleDeLElan = 1;
+                faux.longueurDeLArme = 0;
+                faux.longueurMaximaleDeLArme = 0;
+                fautes = faux.Fautes();
+                Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("longueurDeLArme :"));
+                Assert.That(fautes, Has.Some.StartsWith("longueurMaximaleDeLArme :"));
             }
             finally
             {

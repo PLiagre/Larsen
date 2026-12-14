@@ -196,7 +196,8 @@ namespace Larsen
             {
                 "# Le calage des gestes : une ligne « geste : valeur » par geste ; « # » ouvre un commentaire.",
                 "# « boucle » ou « une fois » ; puis, séparés par « ; », « cycle <m> m » (les mètres parcourus en un cycle),",
-                "# « coup <début> <fin> », « coup <instant> » ou « garde <levée> <relâchée> », en secondes de l'animation.",
+                "# « coup <début> <fin> », « coup <instant> » ou « garde <levée> <relâchée> », en secondes de l'animation ;",
+                "# un coup par son début et sa fin peut dire d'où part son élan, « depuis <instant> ».",
                 MARQUE,
             };
             foreach (var nom in jeu.gestes)
@@ -206,6 +207,7 @@ namespace Larsen
                 if (g.cycle > 0) parties.Add("cycle " + Nombre(g.cycle) + " m");
                 if (g.repere != null)
                     parties.Add(g.instant ? g.repere + " " + Nombre(g.debut) : g.repere + " " + Nombre(g.debut) + " " + Nombre(g.fin));
+                if (g.depart) parties.Add(CalageDesGestes.DEPUIS + " " + Nombre(g.depuis));
                 lignes.Add(nom + " : " + string.Join(" ; ", parties));
             }
             return string.Join("\n", lignes) + "\n";

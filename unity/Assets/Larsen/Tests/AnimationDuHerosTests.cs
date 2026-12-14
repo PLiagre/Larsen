@@ -113,6 +113,19 @@ namespace Larsen.Tests
             }
         }
 
+        // L'élan part de son départ, ou plus tard quand il irait au-delà de la vitesse maximale : jamais avant 0, jamais après
+        // le début du coup ; un élan nul part du début du coup.
+        [Test]
+        public void LElanPartDeSonDepartOuPlusTardSousSonPlafond()
+        {
+            Assert.That(AnimationDuHeros.DepartJoue(0.04, 0, 0.08, 2.5), Is.EqualTo(0).Within(ARRONDI_S), "un élan sous le plafond ne part pas du début");
+            Assert.That(AnimationDuHeros.DepartJoue(0.04, 0.03, 0.08, 2.5), Is.EqualTo(0.03).Within(ARRONDI_S), "un élan ne part pas de son départ");
+            Assert.That(AnimationDuHeros.DepartJoue(0.01, 0, 0.08, 2.5), Is.EqualTo(0.055).Within(ARRONDI_S), "un élan trop court ne part pas plus tard");
+            Assert.That(AnimationDuHeros.DepartJoue(0.01, 0.07, 0.08, 2.5), Is.EqualTo(0.07).Within(ARRONDI_S), "un départ tardif est avancé par le plafond");
+            Assert.That(AnimationDuHeros.DepartJoue(0, 0, 0.08, 2.5), Is.EqualTo(0.08).Within(ARRONDI_S), "un élan nul joue de l'animation");
+            Assert.That(AnimationDuHeros.DepartJoue(0.04, -0.1, 0.08, 2.5), Is.EqualTo(0).Within(ARRONDI_S), "un départ négatif sort de l'animation");
+        }
+
         [Test]
         public void UnReleveVideDuRepereEchoue()
         {

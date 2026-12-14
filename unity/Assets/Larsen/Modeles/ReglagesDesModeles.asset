@@ -20,6 +20,11 @@ MonoBehaviour:
   margeDuFondu: 1.5
   fonduDUnEnnemiVersUnGeste: 0.1
   fonduDUnEnnemiVersUneBoucle: 0.25
+  vitesseMaximaleDeLElan: 2.5
+  longueurDeLArme: 1
+  longueurMaximaleDeLArme: 1.3
+  priseDeLArme: {x: 0, y: 0, z: 0}
+  angleDeLArme: {x: 0, y: 0, z: 0}
   ennemis:
   - type: contact
     dossier: pillard-essai

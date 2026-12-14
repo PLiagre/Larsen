@@ -525,6 +525,11 @@ namespace Larsen.Tests
         [TestCase("coup-recu : une fois", "coup-recu : de temps en temps", "le calage de « coup-recu » ne dit ni « boucle » ni « une fois » : « de temps en temps »")]
         [TestCase("dash : une fois", "dash : une fois ; vite", "le calage de « dash » a une partie illisible : « vite »")]
         [TestCase("dash : une fois", "dash : une fois\ndash : une fois", "le calage dit deux fois « dash »")]
+        [TestCase("dash : une fois", "dash : une fois ; depuis 0,02", "« dash » n'a pas d'élan à caler, le calage lui donne « depuis »")]
+        [TestCase("parade : une fois ; garde 0,06 0,40", "parade : une fois ; garde 0,06 0,40 ; depuis 0,02", "« parade » n'a pas d'élan à caler, le calage lui donne « depuis »")]
+        [TestCase("attaque : une fois ; coup 0,08 0,18", "attaque : une fois ; coup 0,08 0,18 ; depuis 0,1", "l'élan de « attaque » part de 0,1 s : il faut entre 0 et le début de son coup (0,08 s)")]
+        [TestCase("attaque : une fois ; coup 0,08 0,18", "attaque : une fois ; coup 0,08 0,18 ; depuis -0,1", "l'élan de « attaque » part de -0,1 s : il faut entre 0 et le début de son coup (0,08 s)")]
+        [TestCase("attaque : une fois ; coup 0,08 0,18", "attaque : une fois ; coup 0,08 0,18 ; depuis 0,02 ; depuis 0,03", "le calage de « attaque » a une partie illisible : « depuis 0,03 »")]
         public void UnCalageFauxEstVu(string ligne, string remplacee, string faute)
         {
             string texte = TexteDuCalage();
@@ -532,6 +537,77 @@ namespace Larsen.Tests
             string faux = string.Join("\n", texte.Split('\n').Select(l => l.TrimEnd('\r') == ligne ? remplacee : l));
             var fautes = CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(faux), DureesDuHeros());
             Assert.That(fautes, Is.EqualTo(new[] { faute }), string.Join("\n", fautes));
+        }
+
+        // Un coup qui dit d'où part son élan : le départ se lit, le calage tient, et la mesure l'écrit comme elle l'a lu.
+        [Test]
+        public void UnDepartDitSeLitTientEtSEcrit()
+        {
+            string texte = TexteDuCalage();
+            const string LIGNE = "attaque : une fois ; coup 0,08 0,18";
+            Assert.That(texte.Split('\n').Select(l => l.TrimEnd('\r')), Does.Contain(LIGNE), "le calage livré n'a pas la ligne de l'attaque : l'essai ne prouve rien");
+            var sans = CalageDesGestes.LireLeCalage(texte).gestes["attaque"];
+            Assert.That((sans.depart, sans.DepartDeLElan), Is.EqualTo((false, 0f)), "un coup qui ne dit pas son départ part d'ailleurs que du début de l'animation");
+
+            string avec = string.Join("\n", texte.Split('\n').Select(l => l.TrimEnd('\r') == LIGNE ? LIGNE + " ; depuis 0,02" : l));
+            var calage = CalageDesGestes.LireLeCalage(avec);
+            var attaque = calage.gestes["attaque"];
+            Assert.That((attaque.depart, attaque.depuis, attaque.DepartDeLElan), Is.EqualTo((true, 0.02f, 0.02f)));
+            var fautes = CalageDesGestes.FautesDuCalage(calage, DureesDuHeros());
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            string ecrit = MesureDuCalage.Texte(CalageDesGestes.HEROS, calage.gestes);
+            Assert.That(ecrit.Split('\n'), Does.Contain(LIGNE + " ; depuis 0,02"), ecrit);
+            Assert.That(CalageDesGestes.LireLeCalage(ecrit).gestes["attaque"].DepartDeLElan, Is.EqualTo(0.02f), "le départ écrit ne se relit pas");
+        }
+
+        // ---- L'élan sous son plafond ----
+
+        // L'élan de chaque coup du corps d'essai, avec les durées livrées, tient sous la vitesse maximale livrée. Le plafond
+        // tient au bord : à la vitesse du plus rapide des élans, rien n'est refusé ; juste en dessous, seul ce coup l'est,
+        // nommé. Un élan raccourci sans départ est refusé et nommé ; un départ plus tard le ramène sous le plafond. Un calage
+        // absent ou qui ne dit aucun coup, ou des réglages absents, ne prouvent rien.
+        [Test]
+        public void LElanDeChaqueCoupTientSousSonPlafond()
+        {
+            var calage = CalageDesGestes.LireLeCalage(TexteDuCalage());
+            var r = ReglagesDuHerosLivres();
+            float plafond = ControleDesModeles.Reglages().vitesseMaximaleDeLElan;
+            Assert.That(plafond, Is.EqualTo(2.5f));
+            var elans = CalageDesGestes.ElansDuHeros(r);
+            Assert.That(elans.Select(e => e.coup), Is.EqualTo(new[] { "le coup 1 de la suite", "le coup 2 de la suite", "le coup 3 de la suite", "le coup de dash", "la spéciale", "l'ultime" }));
+            var livrees = CalageDesGestes.FautesDeLElan(calage, r, plafond);
+            Assert.That(livrees, Is.Empty, string.Join("\n", livrees));
+
+            // Le plus rapide des élans livrés : le coup de dash du corps d'essai (0,08 s d'animation en 0,04 s, deux fois).
+            var vitesses = elans.Select(e => (e.coup, v: CalageDesGestes.VitesseDeLElan(calage.gestes[e.geste].DepartDeLElan, calage.gestes[e.geste].debut, e.duree))).ToList();
+            var plusRapide = vitesses.OrderByDescending(x => x.v).First();
+            TestContext.WriteLine(string.Join("\n", vitesses.Select(x => x.coup + " : " + x.v + " fois")));
+            Assert.That(plusRapide.coup, Is.EqualTo("le coup de dash"));
+            Assert.That(CalageDesGestes.FautesDeLElan(calage, r, plusRapide.v), Is.Empty, "au bord du plafond, un élan est refusé");
+            var sousLeBord = CalageDesGestes.FautesDeLElan(calage, r, plusRapide.v * 0.95f);
+            Assert.That(sousLeBord, Has.Count.EqualTo(1), string.Join("\n", sousLeBord));
+            Assert.That(sousLeBord[0], Does.StartWith("« attaque », le coup de dash : "));
+
+            var court = Object.Instantiate(r);
+            try
+            {
+                court.coupDeDash.elan = 0.01f;
+                var fautes = CalageDesGestes.FautesDeLElan(calage, court, plafond);
+                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.StartWith("« attaque », le coup de dash : l'élan joue l'animation de 0 s à 0,08 s en 0,01 s, à 8 fois sa vitesse"));
+                string texte = TexteDuCalage().Replace("attaque : une fois ; coup 0,08 0,18", "attaque : une fois ; coup 0,08 0,18 ; depuis 0,06");
+                Assert.That(CalageDesGestes.FautesDeLElan(CalageDesGestes.LireLeCalage(texte), court, plafond), Is.Empty, "un départ plus tard ne ramène pas l'élan sous le plafond");
+                court.coupDeDash.elan = 0;
+                Assert.That(CalageDesGestes.FautesDeLElan(calage, court, plafond), Has.Count.EqualTo(1).And.Some.Contains("une infinité de fois"), "un élan nul qui a de l'animation à jouer passe");
+            }
+            finally
+            {
+                Object.DestroyImmediate(court);
+            }
+
+            Assert.That(CalageDesGestes.FautesDeLElan(null, r, plafond), Has.Count.EqualTo(1));
+            Assert.That(CalageDesGestes.FautesDeLElan(calage, null, plafond), Has.Count.EqualTo(1));
+            Assert.That(CalageDesGestes.FautesDeLElan(CalageDesGestes.LireLeCalage(""), r, plafond), Has.Count.EqualTo(1).And.Some.Contains("aucun geste"), "un calage qui ne dit aucun coup passe");
         }
 
         [Test]

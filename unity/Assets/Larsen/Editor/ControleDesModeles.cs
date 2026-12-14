@@ -29,7 +29,9 @@ namespace Larsen
     //     passe par son bassin ;
     //   - pour le héros, si au début du coup de l'attaque et de la spéciale la lame ne pointe pas dans la part de disque
     //     que le coup touche (les demi-angles de `ReglagesDuHeros.asset`) ; l'ultime touche tout autour, et le verdict
-    //     dit que la règle y est sans objet.
+    //     dit que la règle y est sans objet ;
+    //   - pour le héros, si l'élan d'un coup, joué de son départ au début du coup avec les durées de `ReglagesDuHeros.asset`,
+    //     va à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation (`CalageDesGestes.FautesDeLElan`).
     // Le dossier que `ReglagesDesModeles.veilleuse` nomme porte le jeu de la veilleuse (`CalageDesGestes.VEILLEUSE`) : son
     // repos, qui boucle sans saut de pose, et son calage ; son jeu est exclusif, et tout autre geste est refusé, nommé.
     // Chaque contrôle est une fonction pure de ce qu'on lui donne (un texte, des noms, un modèle et sa description) : un
@@ -381,6 +383,9 @@ namespace Larsen
             var heros = jeu == CalageDesGestes.HEROS ? AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(CHEMIN_DES_REGLAGES_DU_HEROS) : null;
             if (jeu == CalageDesGestes.HEROS && heros == null)
                 fautes.Add("les réglages du héros (" + CHEMIN_DES_REGLAGES_DU_HEROS + ") manquent : la part de disque des coups ne se lit pas");
+            // L'élan de chaque coup, joué de son départ au début du coup avec les durées du héros, tient sous son plafond.
+            if (heros != null && calage != null && reglages != null && reglages.Fautes().Count == 0)
+                fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, reglages.vitesseMaximaleDeLElan));
             fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes));
             return fautes;
         }

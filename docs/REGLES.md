@@ -3196,7 +3196,13 @@ secondes de l'animation, avec la virgule ou le point pour les décimales :
 - `repos` et `course` bouclent, et eux seuls ;
 - `course` dit les mètres parcourus en un cycle ;
 - `attaque`, `speciale` et `ultime` disent leur coup, `parade` sa garde ;
-  aucun autre geste n'a de repère.
+  aucun autre geste n'a de repère ;
+- `attaque`, `speciale` et `ultime` peuvent dire d'où part leur élan,
+  `depuis <instant>` : l'élan joue l'animation de cet instant jusqu'au début du
+  coup, au lieu de son début (« Le héros sur son squelette »). Sans `depuis`,
+  l'élan part de 0. Une animation de bibliothèque arme son geste longtemps (le
+  coup de l'attaque de Brandr commence à 0,467 s, quand l'élan du jeu dure
+  0,06 s) : son élan se joue de là où l'arme est déjà armée.
 
 Le champ `heros` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset` nomme
 ce dossier ; il vaut « heros-essai ». Un autre dossier, comme le témoin, n'a pas
@@ -3211,6 +3217,17 @@ ce dossier ; il vaut « heros-essai ». Un autre dossier, comme le témoin, n'a 
 - **une boucle mal dite** (« repos » doit boucler, « attaque » ne boucle pas),
   le cycle de `course` absent, un repère manquant ou en trop ;
 - **un repère sort de son animation**, ou une fin ne vient pas après son début ;
+- **un `depuis` mal placé** : sur un geste qui n'a pas de coup (« « dash » n'a
+  pas d'élan à caler, le calage lui donne « depuis » »), dit deux fois, ou hors
+  de 0 au début de son coup (« l'élan de « attaque » part de 0,1 s : il faut
+  entre 0 et le début de son coup (0,08 s) ») ;
+- **un élan joué trop vite** : avec les durées de `ReglagesDuHeros.asset`,
+  l'élan d'un coup, joué de son départ au début du coup, irait à plus de
+  `vitesseMaximaleDeLElan` fois la vitesse de l'animation ; chaque coup est
+  nommé, ceux de la suite et le coup de dash comptés un à un (« « attaque », le
+  coup de dash : l'élan joue l'animation de 0 s à 0,08 s en 0,01 s, à 8 fois sa
+  vitesse, au-delà de 2,5 fois : un « depuis » plus tard le ramène sous le
+  plafond ») ;
 - **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
   **une animation est immobile**. Une animation qui ne boucle pas n'a que son
   mouvement à prouver : aucun os ne tourne d'une pose à la suivante, et elle est
@@ -3613,8 +3630,9 @@ et un test garde ce tableau égal à l'asset.
 | cadence de la mesure | `imagesParSecondeDeLaMesure` | 60 images par seconde |
 
 Le même asset porte aussi `heros`, le nom du dossier du héros (« Les gestes d'un
-héros ») : un texte, qui n'est pas dans ce tableau ; et les fondus du héros, dans
-celui de « Le héros sur son squelette ».
+héros ») : un texte, qui n'est pas dans ce tableau ; et les fondus du héros, la
+vitesse maximale de l'élan et l'arme tenue, dans celui de « Le héros sur son
+squelette ».
 
 ### Le héros sur son squelette
 
@@ -3629,6 +3647,15 @@ main.
 | fondu vers une action | `fonduVersUnGeste` | 0,04 s |
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
 | marge du saut de pose d'un fondu | `margeDuFondu` | 1,5 fois la référence |
+| vitesse maximale de l'élan d'un coup, au moins 1 | `vitesseMaximaleDeLElan` | 2,5 fois sa vitesse |
+| longueur de l'arme tenue, de la main à la pointe | `longueurDeLArme` | 1 m |
+| plafond de la longueur de l'arme tenue | `longueurMaximaleDeLArme` | 1,3 m |
+| prise de l'arme tenue, en mètres dans le repère de la main droite | `priseDeLArme` | (0 ; 0 ; 0) |
+| angle de l'arme tenue, en degrés dans le repère de la main droite | `angleDeLArme` | (0 ; 0 ; 0) |
+
+La longueur, le plafond, la prise et l'angle disent l'arme qu'un corps tient
+comme une pièce à part, posée sur l'os de sa main droite : le corps d'essai
+tient sa lame dans son propre maillage et ne les lit pas.
 
 - **L'automate mène, l'animation suit** (`AnimationDuHeros`). L'état du héros et
   le temps passé dedans, en secondes de jeu, donnent l'instant de l'animation.
@@ -3636,13 +3663,21 @@ main.
   pose à 30, 60 et 144 images par seconde. L'arrêt sur image ne fait rien passer
   et fige le squelette. L'animation ne rend rien à l'automate.
 - **Le calage.** Pour l'attaque, la spéciale et l'ultime, l'élan joue
-  l'animation de son début jusqu'au début du coup du calage, en la durée de
-  l'élan ; le coup joue du début à la fin du coup, en la durée du coup ; la
-  récupération joue le reste, en sa durée. Les durées sont celles de l'attaque
-  figée à la pression : les genres gelés jouent `attaque` à leurs durées. Changer
-  une durée dans `ReglagesDuHeros.asset` change la vitesse de l'animation, jamais
-  l'inverse : à la première image du coup, l'animation est au début du coup de
-  son calage, à une image près.
+  l'animation de son départ (le `depuis` du calage, ou 0) jusqu'au début du coup
+  du calage, en la durée de l'élan ; le coup joue du début à la fin du coup, en
+  la durée du coup ; la récupération joue le reste, en sa durée. Les durées sont
+  celles de l'attaque figée à la pression : les genres gelés jouent `attaque` à
+  leurs durées. Changer une durée dans `ReglagesDuHeros.asset` change la vitesse
+  de l'animation, jamais l'inverse : à la première image du coup, l'animation est
+  au début du coup de son calage, à une image près.
+- **Le plafond de l'élan.** L'élan n'est jamais joué à plus de
+  `vitesseMaximaleDeLElan` fois la vitesse de l'animation : un élan trop court
+  pour son départ (une durée raccourcie au banc, l'estoc) part plus tard dans
+  l'animation, au plus tard au début du coup. Un élan nul part donc du début du
+  coup. Avec les durées livrées, aucun élan n'atteint le plafond : le contrôle
+  des modèles refuse un calage dont un coup le dépasserait (« Les gestes d'un
+  héros »). Sur le corps d'essai, le plus vif est le coup de dash, deux fois la
+  vitesse de son animation (0,08 s en 0,04 s).
 - **La lame sur la cible.** À la première image du coup de l'attaque et de la
   spéciale, celle où le coup peut toucher, la lame pointe dans la part de disque
   que le coup touche : vue du poignet, la pointe de l'arme fait au sol avec le
@@ -3744,8 +3779,10 @@ PC :
 - `AnimationDuHerosTests` : à la première image du coup de l'attaque, de la
   spéciale et de l'ultime, à 30, 60 et 144 images par seconde, l'animation est au
   début du coup de son calage, à une image près ; un relevé en retard est vu, un
-  relevé vide échoue. À la première image du coup de l'attaque et de la spéciale,
-  aux trois cadences, sur le héros monté comme dans l'arène, la lame pointe dans
+  relevé vide échoue. L'élan part de son départ, ou plus tard quand il irait
+  au-delà de son plafond, jamais avant 0 ni après le début du coup. À la
+  première image du coup de l'attaque et de la spéciale, aux trois cadences,
+  sur le héros monté comme dans l'arène, la lame pointe dans
   la part de disque du coup ; rejoué sur l'animation d'avant la retouche (la lame
   à 165° et 134° du regard), le test échoue ; une lame derrière, ou dressée, est
   vue, un relevé vide échoue, et pour l'ultime la règle se dit sans objet. Une
@@ -4046,8 +4083,14 @@ moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
     passe, et le build n'en emporte que le dossier nommé par `heros`. Le corps du héros
     porte le dossier nommé par `heros`, ses neuf gestes et son calage, chacun de
     son fichier ; un corps resté sur un autre dossier, privé d'un geste ou de son
-    calage, est vu ; le remplir quand il est à jour ne réécrit rien. Pour les
-    ennemis, les trois corps d'essai (pillard, archer, porte-bouclier) sont
+    calage, est vu ; le remplir quand il est à jour ne réécrit rien. Un `depuis`
+    se lit, tient et s'écrit comme il a été lu ; un `depuis` sur un geste sans
+    coup, hors de 0 au début du coup ou dit deux fois est vu. L'élan de chaque
+    coup du corps d'essai tient sous `vitesseMaximaleDeLElan` avec les durées
+    livrées ; à la vitesse du plus vif, le coup de dash, rien n'est refusé, et
+    juste en dessous, lui seul l'est ; un élan raccourci sans départ est refusé
+    et nommé, un départ plus tard le ramène sous le plafond ; un calage absent,
+    sans coup, ou des réglages absents ne prouvent rien. Pour les ennemis, les trois corps d'essai (pillard, archer, porte-bouclier) sont
     acceptés comme dossiers d'ennemi, sept gestes et calage compris ; les
     réglages nomment un dossier par type et le relevé refuse un dossier nommé
     absent ; une copie du pillard sans son annonce ou sans provenance est
@@ -4065,7 +4108,9 @@ moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
     et 144 images par seconde. Le saut de la boucle du témoin sous sa marge, et
     une boucle tronquée vue. Les tableaux « Le saut de pose » et « Le héros sur
     son squelette » égaux à l'asset, une case changée dans l'un ou l'autre vue ;
-    un fondu nul, une marge du fondu sous 1 dits ;
+    un fondu nul, une marge du fondu sous 1 dits ; une vitesse maximale de
+    l'élan sous 1, une arme tenue sans longueur ou plus longue que son plafond
+    dites ;
   - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, le
     jugement des durées d'images, celui des gestes du héros (aucun geste, ou
     un seul, ne prouve rien) et celui des chiffres des dégâts (aucun chiffre
