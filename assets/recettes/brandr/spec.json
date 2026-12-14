@@ -24,5 +24,6 @@
     "parade": 147,
     "coup-recu": 178,
     "chute": 187
-  }
+  },
+  "note": "Décision du CTO au déblocage de #260 : le livrable est le corps seul et ses neuf gestes. Meshy ne rend pas d'arme tenue en a-pose ni en t-pose (quatre générations, mains vides). La lame est un objet à part, attaché à l'os de la main droite par la chaîne principale : son absence dans ce maillage n'est pas un constat bloquant. Le prompt reste inchangé pour reprendre la génération déjà payée."
 }
