@@ -339,6 +339,19 @@
       "outil": "meshy"
     },
     {
+      "id": "porte-tertre",
+      "categorie": "3d",
+      "slot": "decor:porte-arene",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/porte-tertre/porte-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/porte-tertre/porte-tertre.blend"
+      ],
+      "recette": "assets/recettes/porte-tertre",
+      "outil": "meshy"
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "slot": "sfx:coup_recu",
