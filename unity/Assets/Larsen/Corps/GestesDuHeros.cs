@@ -7,7 +7,8 @@ namespace Larsen
     //   - Avec un corps à squelette (`corps`, et les réglages des modèles `modeles`), tous deux sans faute, l'automate mène
     //     et l'animation suit (`AnimationDuHeros`) : au premier passage, le corps s'instancie sous la racine, sans
     //     collision, ramené à la hauteur du CharacterController, les pieds au bas du corps qui touche ; la silhouette de la
-    //     capsule (et ce qui la suit) se cache, et l'éclat d'impact reste dehors. À chaque image, l'animation reçoit l'état
+    //     capsule (et ce qui la suit) se cache, et l'éclat d'impact reste dehors ; un corps qui ne tient rien dans sa main
+    //     droite y reçoit l'arme du corps (`ArmeTenue`), à la taille du corps ramené. À chaque image, l'animation reçoit l'état
     //     de l'automate et le temps passé dedans, le pas de jeu (nul pendant l'arrêt sur image), le déplacement horizontal
     //     de la racine, les coups reçus et la chute ; la relance se lit à l'automate qui change. Le lecteur
     //     (`LecteurDuSquelette`) pose le squelette ; l'habit ne se pose plus. Un corps fautif est dit au journal, une fois, et
@@ -210,6 +211,9 @@ namespace Larsen
             // Les bornes des rendus suivent la pose : un corps couché ou en plein tour n'est pas retranché de l'image sur
             // les bornes de sa pose de liaison.
             foreach (var rendu in corpsPose.GetComponentsInChildren<SkinnedMeshRenderer>(true)) rendu.updateWhenOffscreen = true;
+            // Un corps qui ne tient rien reçoit sa pièce dans la main droite, à la taille du corps déjà ramené : elle suit
+            // la main, ne touche rien, et reçoit l'éclair du coup reçu comme les autres rendus du héros.
+            if (corps.arme != null) ArmeTenue.Tenir(corpsPose, corps.arme, modeles);
 
             lecteur = new LecteurDuSquelette(corpsPose.GetComponent<Animator>(), corps.Animations());
             animation = new AnimationDuHeros(h.reglages, modeles, corps);

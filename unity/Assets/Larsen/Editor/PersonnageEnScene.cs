@@ -17,6 +17,8 @@ namespace Larsen
     //   - Le geste montré : celui du coup de son jeu de gestes (l'attaque d'un héros, l'annonce d'un ennemi), au milieu de
     //     son coup si le calage le dit, au milieu de l'animation sinon ; à défaut de ce geste, le premier fichier de geste du
     //     dossier, au milieu.
+    //   - Le dossier du héros, si son corps ne tient rien dans sa main droite, y reçoit la pièce que le jeu lui pose
+    //     (`ControleDesModeles.ArmeAPoser`, `ArmeTenue`).
     public static class PersonnageEnScene
     {
         public const string PREFIXE = "Personnage livré ";
@@ -111,6 +113,10 @@ namespace Larsen
             var (geste, clip, instant) = GesteMontre(dossier);
             var corps = Object.Instantiate(modele, position, Quaternion.Euler(0, cap, 0));
             corps.name = PREFIXE + nom;
+            // Le héros qui ne tient rien dans sa main droite y reçoit la pièce que le jeu lui pose.
+            var reglages = ControleDesModeles.Reglages();
+            if (reglages != null && nom == reglages.heros)
+                ArmeTenue.Tenir(corps, ControleDesModeles.ArmeAPoser(modele), reglages);
             var personnage = new Personnage { nom = nom, corps = corps, geste = geste, instant = instant };
             personnage.lecteur = new LecteurDuModele(corps.GetComponent<Animator>(), clip, false);
             personnage.lecteur.Poser(instant);

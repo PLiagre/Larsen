@@ -25,8 +25,10 @@ namespace Larsen.Tests
     //   - chaque geste donne deux poses différentes à deux instants ; une animation immobile qui ne boucle pas est refusée ;
     //   - `repos` et `course` bouclent sous leur marge, et chacune coupée à 60 % est vue ;
     //   - pour chaque coup, la pose au début du coup n'est pas celle du début de l'animation ;
-    //   - chaque geste se joue comme il est écrit : la chute finit au sol, le tour de la spéciale fait un tour entier ;
-    //   - le tableau « Les gestes d'un héros » de docs/REGLES.md est égal au calage livré.
+    //   - chaque geste se joue comme il est écrit : la chute finit au sol, le tour de la spéciale fait un tour entier.
+    // Le tableau « Les gestes d'un héros » de docs/REGLES.md, lui, est égal au calage du héros que les réglages nomment :
+    // colonne « depuis » (l'instant d'où part l'élan) comprise ; une case changée ou une ligne retirée
+    // est vue, nommée.
     public class AnimationDuModeleTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Modeles/ReglagesDesModeles.asset";
@@ -59,7 +61,8 @@ namespace Larsen.Tests
             return reglages;
         }
 
-        // Les chiffres de l'asset, un par champ entier ou réel, dans le type de `ChampsDeLAmbiance`. Un champ texte, et la
+        // Les chiffres de l'asset, un par champ entier ou réel, trois par vecteur (écrit « (x ; y ; z) » au tableau, comme une
+        // couleur opaque), dans le type de `ChampsDeLAmbiance`. Un champ texte, et la
         // liste des dossiers des ennemis (des paires de textes), sont laissés de côté (ce sont des noms de dossier, pas des
         // lignes du tableau) ; tout autre type lève une exception qui nomme le champ : un nouveau champ chiffré ne reste
         // jamais sans ligne au tableau.
@@ -69,6 +72,12 @@ namespace Larsen.Tests
             foreach (var f in reglages.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
                 if (f.FieldType == typeof(string) || f.FieldType == typeof(List<ReglagesDesModeles.DossierDUnType>)) continue;
+                if (f.FieldType == typeof(Vector3))
+                {
+                    var v = (Vector3)f.GetValue(reglages);
+                    champs.Add((f.Name, new[] { v.x, v.y, v.z }, 1f));
+                    continue;
+                }
                 if (f.FieldType != typeof(int) && f.FieldType != typeof(float))
                     throw new NotSupportedException("le champ « " + f.Name + " » de type " + f.FieldType.Name + " n'est ni un texte ni un chiffre");
                 champs.Add((f.Name, new[] { Convert.ToSingle(f.GetValue(reglages)) }, 1f));
@@ -248,7 +257,7 @@ namespace Larsen.Tests
         {
             var fautes = ReglagesLivres().Fautes();
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
-            Assert.That(ReglagesLivres().heros, Is.EqualTo("heros-essai"));
+            Assert.That(ReglagesLivres().heros, Is.EqualTo(ModelesTests.HEROS_LIVRE));
             var faux = Object.Instantiate(ReglagesLivres());
             try
             {
@@ -276,10 +285,10 @@ namespace Larsen.Tests
         // Le corps d'essai posé dans la scène, son animateur et le lecteur du geste `geste`, passés à `essai`, puis retirés.
         static void AvecLeCorpsDEssai(string geste, Action<Animator, LecteurDuModele> essai)
         {
-            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_DU_HEROS);
-            Assert.That(modele, Is.Not.Null, ModelesTests.CORPS_DU_HEROS + " ne se charge pas");
-            var clip = ControleDesModeles.AnimationDe(ModelesTests.GesteDuHeros(geste));
-            Assert.That(clip, Is.Not.Null, ModelesTests.GesteDuHeros(geste) + " n'a pas d'animation");
+            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_D_ESSAI);
+            Assert.That(modele, Is.Not.Null, ModelesTests.CORPS_D_ESSAI + " ne se charge pas");
+            var clip = ControleDesModeles.AnimationDe(ModelesTests.GesteDEssai(geste));
+            Assert.That(clip, Is.Not.Null, ModelesTests.GesteDEssai(geste) + " n'a pas d'animation");
             var heros = Object.Instantiate(modele);
             try
             {
@@ -363,12 +372,12 @@ namespace Larsen.Tests
             fige.SetCurve("", typeof(Transform), "m_LocalPosition.x", AnimationCurve.Constant(0f, 0.4f, 0f));
             try
             {
-                var modele = AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_DU_HEROS);
+                var modele = AssetDatabase.LoadAssetAtPath<GameObject>(ModelesTests.CORPS_D_ESSAI);
                 var fautes = ControleDesModeles.FautesDuMouvement(modele, new Dictionary<string, AnimationClip> { { "attaque", fige } }, ReglagesLivres());
                 Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
                 Assert.That(fautes[0], Does.StartWith("« attaque » :").And.Contains("immobile"));
 
-                var vraie = ControleDesModeles.AnimationDe(ModelesTests.GesteDuHeros("attaque"));
+                var vraie = ControleDesModeles.AnimationDe(ModelesTests.GesteDEssai("attaque"));
                 Assert.That(ControleDesModeles.FautesDuMouvement(modele, new Dictionary<string, AnimationClip> { { "attaque", vraie } }, ReglagesLivres()), Is.Empty, "la vraie attaque est refusée");
             }
             finally
@@ -477,7 +486,8 @@ namespace Larsen.Tests
             Assert.That(ReglesDuHerosTests.Tableau(squelette), Is.Not.Empty, "aucune ligne de tableau dans « Le héros sur son squelette » : le contrôle ne prouve rien");
             Assert.That(ReglesDuHerosTests.Tableau(ennemis), Is.Not.Empty, "aucune ligne de tableau dans « Les ennemis sur leur squelette » : le contrôle ne prouve rien");
             var champs = ChampsChiffres(ReglagesLivres());
-            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle" }));
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle", "margeDuFonduDUnEnnemi",
+                "vitesseMaximaleDeLElan", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme" }));
             var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, ennemis), champs);
             Assert.That(fautes, Is.Empty, "les tableaux de docs/REGLES.md disent autre chose que l'asset :\n" + string.Join("\n", fautes));
 
@@ -501,6 +511,20 @@ namespace Larsen.Tests
             Assert.That(fautesSansMarge, Has.Count.EqualTo(1), string.Join("\n", fautesSansMarge));
             Assert.That(fautesSansMarge[0], Does.StartWith("margeDuFondu :"));
 
+            string autreVitesse = Changer(squelette, "vitesseMaximaleDeLElan", "| vitesse maximale de l'élan | `vitesseMaximaleDeLElan` | 3 fois sa vitesse |");
+            Assert.That(autreVitesse, Is.Not.EqualTo(squelette), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDeLaVitesse = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, autreVitesse, ennemis), champs);
+            Assert.That(fautesDeLaVitesse, Has.Count.EqualTo(1), string.Join("\n", fautesDeLaVitesse));
+            Assert.That(fautesDeLaVitesse[0], Does.StartWith("vitesseMaximaleDeLElan :"));
+
+            var prise = ReglagesLivres().priseDeLArme;
+            string autrePrise = Changer(squelette, "priseDeLArme", "| prise | `priseDeLArme` | (" + (prise.x + 0.1f).ToString(CultureInfo.InvariantCulture).Replace('.', ',') + " ; "
+                + prise.y.ToString(CultureInfo.InvariantCulture).Replace('.', ',') + " ; " + prise.z.ToString(CultureInfo.InvariantCulture).Replace('.', ',') + ") |");
+            Assert.That(autrePrise, Is.Not.EqualTo(squelette), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDeLaPrise = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, autrePrise, ennemis), champs);
+            Assert.That(fautesDeLaPrise, Has.Count.EqualTo(1), string.Join("\n", fautesDeLaPrise));
+            Assert.That(fautesDeLaPrise[0], Does.StartWith("priseDeLArme :"));
+
             string autresEnnemis = Changer(ennemis, "fonduDUnEnnemiVersUneBoucle", "| fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,3 s |");
             Assert.That(autresEnnemis, Is.Not.EqualTo(ennemis), "le texte n'a pas changé : l'essai ne prouve rien");
             var fautesDesEnnemis = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, autresEnnemis), champs);
@@ -521,13 +545,45 @@ namespace Larsen.Tests
                 faux.margeDuFondu = 0.9f;
                 faux.fonduDUnEnnemiVersUnGeste = 0;
                 faux.fonduDUnEnnemiVersUneBoucle = -0.1f;
+                faux.margeDuFonduDUnEnnemi = 0.9f;
                 var fautes = faux.Fautes();
-                Assert.That(fautes, Has.Count.EqualTo(5), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Count.EqualTo(6), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("margeDuFonduDUnEnnemi :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduDUnEnnemiVersUnGeste :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduDUnEnnemiVersUneBoucle :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersUnGeste :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersLeRepos :"));
                 Assert.That(fautes, Has.Some.StartsWith("margeDuFondu :"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
+        // Une vitesse maximale de l'élan sous 1, une arme plus longue que son plafond, une arme sans longueur et un plafond
+        // nul sont dits, chacun par son champ.
+        [Test]
+        public void UneVitesseDeLElanSousUnOuUneArmeHorsDeSaLongueurSontDites()
+        {
+            var faux = Object.Instantiate(ReglagesLivres());
+            try
+            {
+                Assert.That(faux.Fautes(), Is.Empty, string.Join("\n", faux.Fautes()));
+                faux.vitesseMaximaleDeLElan = 0.9f;
+                faux.longueurDeLArme = faux.longueurMaximaleDeLArme + 0.1f;
+                var fautes = faux.Fautes();
+                Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("vitesseMaximaleDeLElan :"));
+                Assert.That(fautes, Has.Some.StartsWith("longueurDeLArme :").And.Some.Contains("au-delà de longueurMaximaleDeLArme"));
+
+                faux.vitesseMaximaleDeLElan = 1;
+                faux.longueurDeLArme = 0;
+                faux.longueurMaximaleDeLArme = 0;
+                fautes = faux.Fautes();
+                Assert.That(fautes, Has.Count.EqualTo(2), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("longueurDeLArme :"));
+                Assert.That(fautes, Has.Some.StartsWith("longueurMaximaleDeLArme :"));
             }
             finally
             {
@@ -584,6 +640,7 @@ namespace Larsen.Tests
             var cycles = ReglesDuHerosTests.Tableau(sousSection, 3);
             var debuts = ReglesDuHerosTests.Tableau(sousSection, 4);
             var fins = ReglesDuHerosTests.Tableau(sousSection, 5);
+            var departs = ReglesDuHerosTests.Tableau(sousSection, 6);
             string Lire(Dictionary<string, string> colonne, string geste) => colonne.TryGetValue(geste, out var texte) ? texte : null;
 
             var fautes = new List<string>();
@@ -602,6 +659,7 @@ namespace Larsen.Tests
                 FauteDeLaColonne(fautes, nom, "cycle", Lire(cycles, nom), g.cycle >= 0, g.cycle);
                 FauteDeLaColonne(fautes, nom, "début", Lire(debuts, nom), g.repere != null, g.debut);
                 FauteDeLaColonne(fautes, nom, "fin", Lire(fins, nom), g.repere != null, g.fin);
+                FauteDeLaColonne(fautes, nom, "depuis", Lire(departs, nom), g.depart, g.depuis);
             }
             foreach (var nom in boucles.Keys)
                 if (!calage.gestes.ContainsKey(nom))
@@ -609,21 +667,38 @@ namespace Larsen.Tests
             return fautes;
         }
 
+        // Un instant écrit comme le tableau le fait : en secondes, la virgule pour les décimales (« 0,08 s »).
+        static string Secondes(float s) => s.ToString("0.0###", CultureInfo.InvariantCulture).Replace('.', ',') + " s";
+
         [Test]
         public void LeTableauDuCalageEstEgalAuFichier()
         {
-            var calage = CalageDesGestes.LireLeCalage(ModelesTests.TexteDuCalage());
+            var calage = CalageDesGestes.LireLeCalage(ModelesTests.TexteDuCalageDuHeros());
             Assert.That(calage.fautes, Is.Empty, "le calage livré est mal formé :\n" + string.Join("\n", calage.fautes));
             string texte = TexteDesGestes();
             var fautes = FautesDuTableauDuCalage(texte, calage);
             Assert.That(fautes, Is.Empty, "le tableau de docs/REGLES.md dit autre chose que calage.txt :\n" + string.Join("\n", fautes));
 
-            // Un chiffre changé dans une case : une seule faute, qui nomme le geste.
-            string autre = string.Join("\n", texte.Split('\n').Select(l => l.StartsWith("|") && l.Contains("`attaque`") ? "| attaque | `attaque` | non | — | 0,08 s | 0,2 s |" : l));
+            // Un chiffre changé dans une case : une seule faute, qui nomme le geste. La ligne est écrite d'après le calage
+            // livré, sa fin seule changée.
+            var attaque = calage.gestes["attaque"];
+            string ligneFausse = "| attaque | `attaque` | non | — | " + Secondes(attaque.debut) + " | " + Secondes(attaque.fin + 0.1f) + " | "
+                + (attaque.depart ? Secondes(attaque.depuis) : VIDE_DU_TABLEAU) + " |";
+            string autre = string.Join("\n", texte.Split('\n').Select(l => l.StartsWith("|") && l.Contains("`attaque`") ? ligneFausse : l));
             Assert.That(autre, Is.Not.EqualTo(texte), "le texte n'a pas changé : l'essai ne prouve rien");
             var fautesAutre = FautesDuTableauDuCalage(autre, calage);
             Assert.That(fautesAutre, Has.Count.EqualTo(1), string.Join("\n", fautesAutre));
-            Assert.That(fautesAutre[0], Does.StartWith("attaque :"));
+            Assert.That(fautesAutre[0], Does.StartWith("attaque :").And.Contains("fin"));
+
+            // Une case « depuis » remplie alors que le calage ne dit pas de départ (le dash n'a pas d'élan à caler) : une seule
+            // faute, qui nomme le geste.
+            Assert.That(calage.gestes["dash"].depart, Is.False, "le calage livré dit un départ pour le dash : l'essai ne prouve rien");
+            string avecUnDepart = string.Join("\n", texte.Split('\n').Select(l =>
+                l.StartsWith("|") && l.Contains("`dash`") ? l.TrimEnd().TrimEnd('|').Substring(0, l.TrimEnd().TrimEnd('|').LastIndexOf('|') + 1) + " 0,02 s |" : l));
+            Assert.That(avecUnDepart, Is.Not.EqualTo(texte), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDepart = FautesDuTableauDuCalage(avecUnDepart, calage);
+            Assert.That(fautesDepart, Has.Count.EqualTo(1), string.Join("\n", fautesDepart));
+            Assert.That(fautesDepart[0], Does.StartWith("dash :").And.Contains("depuis"));
 
             // Une ligne retirée : une seule faute, qui nomme le geste.
             string sans = string.Join("\n", texte.Split('\n').Where(l => !(l.StartsWith("|") && l.Contains("`parade`"))));

@@ -95,12 +95,22 @@ namespace Larsen.Tests
             public string DireLeSquelette() => "tour du squelette " + TourDuSquelette + "°, gestes " + string.Join(", ", GestesDuSquelette.OrderBy(g => g));
         }
 
-        // Pose le corps à squelette livré sur le héros : il doit le mener, sinon le combat ne prouve rien.
+        // Pose le corps à squelette livré sur le héros : il doit le mener, sinon le combat ne prouve rien. Le corps porte le
+        // dossier que les réglages nomment, et il tient son arme : la pièce qu'on lui pose dans la main droite, ou la sienne
+        // quand son corps tient déjà une lame.
         static void DonnerLeSqueletteAuHeros(GestesDuHeros gestesDuHeros)
         {
-            gestesDuHeros.corps = BancDuHeros.CorpsLivre();
+            var corps = BancDuHeros.CorpsLivre();
+            gestesDuHeros.corps = corps;
             gestesDuHeros.modeles = BancDuHeros.ModelesLivres();
             Assert.That(gestesDuHeros.MeneUnSquelette, Is.True, "le corps à squelette ne mène pas le héros : le combat ne prouve rien");
+            gestesDuHeros.Actualiser(0);
+            Assert.That(gestesDuHeros.CorpsPose, Is.Not.Null, "le squelette n'est pas posé : le combat ne prouve rien");
+            Assert.That(corps.nom, Is.EqualTo(ControleDesModeles.NomDuHeros()), "le corps du héros ne porte pas le dossier que les réglages nomment");
+            if (corps.arme != null)
+                Assert.That(ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestesDuHeros.CorpsPose)), Is.Not.Null, "la main droite du corps posé ne tient pas la pièce");
+            else
+                Assert.That(ControleDesModeles.TientUneArme(corps.corps), Is.True, "le corps du héros, sans pièce à poser, ne tient pas sa propre arme");
         }
 
         // Les gardes du combat à squelette : les os ont tourné et le lecteur a joué plusieurs gestes.

@@ -3053,8 +3053,10 @@ Une sensation ne se prouve pas par une commande :
 
 Le chemin par lequel un personnage à squelette entre dans le jeu : Brandr
 d'abord, puis chaque guerrier mort. Le héros du build passe par lui : il porte
-le dossier que nomme `heros`, aujourd'hui le corps d'essai (« Le héros sur son
-squelette »). Les trois types d'ennemis qui ont un dossier nommé y passent
+le dossier que nomme `heros`, aujourd'hui Brandr, le guerrier de Meshy, sa lame
+d'essai posée dans sa main droite (« Les gestes d'un héros », « Le héros sur son
+squelette »). Le corps d'essai `heros-essai` reste dans le dépôt, hors du build :
+il juge le chemin. Les trois types d'ennemis qui ont un dossier nommé y passent
 aussi : le pillard, l'archer et le porte-bouclier mènent leur corps d'essai
 (« Les gestes d'un ennemi », « Les ennemis sur leur squelette »). Le rôdeur, le
 mortier, le boss et le mannequin gardent leur habit et leurs poses (« Les
@@ -3180,6 +3182,18 @@ contours, ou si une matière reste blanche sans texture
 (`PersonnageEnScene.Fautes`). Il n'entre pas au catalogue des assets : rien ne
 le porte tant que `ReglagesDesModeles` ne nomme pas son dossier.
 
+**Brandr en jeu.** `Modeles/brandr/` est le héros du build : `heros` le nomme.
+Le Studio l'a livré le 14 décembre 2026 (provenance : Meshy, formule Pro) : un
+seul maillage remaillé de Meshy, une matière, « Material_0 », d'un ton blanc
+que sa texture peinte (`Textures/Material_0_baseColor.jpg`, la fourrure blanche,
+la tunique bleue) colore, et le squelette `mixamo` sans os des doigts. Sa main
+droite est vide : il tient la lame d'essai comme une pièce à part (« Les gestes
+d'un héros »). Ses neuf gestes viennent de la bibliothèque de Meshy, à 30 images
+par seconde ; leur calage a été mesuré sur la main, puis retouché sur la lame
+tenue (« Les gestes d'un héros »). Les trois gestes d'attaque de la suite et
+celui du coup de dash viendront d'une seconde demande au Studio : d'ici là, les
+trois coups et le coup de dash jouent `attaque`, chacun à sa durée.
+
 ### Les gestes d'un héros
 
 Le dossier du personnage que le héros porte a neuf animations, une par
@@ -3196,10 +3210,16 @@ secondes de l'animation, avec la virgule ou le point pour les décimales :
 - `repos` et `course` bouclent, et eux seuls ;
 - `course` dit les mètres parcourus en un cycle ;
 - `attaque`, `speciale` et `ultime` disent leur coup, `parade` sa garde ;
-  aucun autre geste n'a de repère.
+  aucun autre geste n'a de repère ;
+- `attaque`, `speciale` et `ultime` peuvent dire d'où part leur élan,
+  `depuis <instant>` : l'élan joue l'animation de cet instant jusqu'au début du
+  coup, au lieu de son début (« Le héros sur son squelette »). Sans `depuis`,
+  l'élan part de 0. Une animation de bibliothèque arme son geste longtemps (le
+  coup de l'attaque de Brandr commence à 0,6 s, quand l'élan du jeu dure
+  0,06 s) : son élan se joue de là où l'arme est déjà armée.
 
 Le champ `heros` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset` nomme
-ce dossier ; il vaut « heros-essai ». Un autre dossier, comme le témoin, n'a pas
+ce dossier ; il vaut « brandr ». Un autre dossier, comme le témoin, n'a pas
 à porter ces gestes. Le dossier nommé par `heros` est refusé :
 
 - **un geste manque**, chacun nommé (« il manque les gestes du héros :
@@ -3211,6 +3231,17 @@ ce dossier ; il vaut « heros-essai ». Un autre dossier, comme le témoin, n'a 
 - **une boucle mal dite** (« repos » doit boucler, « attaque » ne boucle pas),
   le cycle de `course` absent, un repère manquant ou en trop ;
 - **un repère sort de son animation**, ou une fin ne vient pas après son début ;
+- **un `depuis` mal placé** : sur un geste qui n'a pas de coup (« « dash » n'a
+  pas d'élan à caler, le calage lui donne « depuis » »), dit deux fois, ou hors
+  de 0 au début de son coup (« l'élan de « attaque » part de 0,1 s : il faut
+  entre 0 et le début de son coup (0,08 s) ») ;
+- **un élan joué trop vite** : avec les durées de `ReglagesDuHeros.asset`,
+  l'élan d'un coup, joué de son départ au début du coup, irait à plus de
+  `vitesseMaximaleDeLElan` fois la vitesse de l'animation ; chaque coup est
+  nommé, ceux de la suite et le coup de dash comptés un à un (« « attaque », le
+  coup de dash : l'élan joue l'animation de 0 s à 0,08 s en 0,01 s, à 8 fois sa
+  vitesse, au-delà de 2,5 fois : un « depuis » plus tard le ramène sous le
+  plafond ») ;
 - **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
   **une animation est immobile**. Une animation qui ne boucle pas n'a que son
   mouvement à prouver : aucun os ne tourne d'une pose à la suivante, et elle est
@@ -3222,6 +3253,43 @@ ce dossier ; il vaut « heros-essai ». Un autre dossier, comme le témoin, n'a 
 
 Si le dossier nommé par `heros` manque, le relevé du contrôle le dit (« Le
 squelette ») et sort 1.
+
+**L'arme tenue.** Un corps peut tenir son arme comme une pièce à part : un
+personnage de Meshy est un seul maillage, sa main droite vide. Un corps tient
+son arme quand le plus loin des sommets pesés surtout sur sa main droite dépasse
+de la main plus loin que son avant-bras n'est long : la main elle-même, pesée sur
+son os, est plus courte ; une lame est plus longue. Sinon, le jeu y pose une pièce
+(`ArmeTenue`) : le modèle que le catalogue du Studio range sous
+`arme:lame-de-brandr` s'il existe, sinon la lame d'essai. La pièce est un enfant
+de l'os de la main droite, nommé « Arme tenue », et en suit chaque pose ; sa
+poignée est à `priseDeLArme` de la main, dans les axes de l'os, elle est tournée
+de `angleDeLArme` dans le repère de l'os, et mise à l'échelle pour que sa pointe
+soit à `longueurDeLArme` mètres de sa poignée, quelle que soit l'échelle du corps
+(« Le héros sur son squelette »). Elle n'a aucune collision et ne change aucune
+portée : les coups touchent ce que l'automate dit. La pointe de l'arme se lit
+alors sur elle : son sommet le plus loin de la main. La longueur ne dépasse pas
+son plafond, `longueurMaximaleDeLArme` (1,3 m), et ce plafond ne dépasse pas la
+portée du premier coup de la suite (1,8 m) : la lame ne passe jamais où le coup
+ne touche pas. Un corps qui tient sa propre arme, comme le corps d'essai, ne
+reçoit pas de pièce.
+
+La lame d'essai (`Modeles/LameDEssai.prefab`, son maillage `LameDEssai.asset` et
+sa matière `LameDEssai.mat`) est la lame du corps d'essai, sortie en modèle à
+part par l'outil `LameDEssai` : les triangles de sa matière « Lame », la poignée
+à l'origine, la lame sur l'axe avant, un acier clair sur le rendu à contours.
+Elle est posée à la racine de `Modeles/`, hors du dossier d'un personnage :
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.LameDEssai.Commande -logFile $journal
+```
+
+Le contrôle d'un héros qui ne tient rien le juge avec sa pièce. Le corps du
+héros au build (`CorpsDuHerosAuBuild`) nomme la pièce, et refuse une main droite
+vide sans pièce (« le corps ne tient aucune arme dans sa main droite, et aucune
+pièce ne lui est posée »), un élan au-delà de son plafond et une arme plus
+longue que la portée du premier coup : la commande sort alors 1. La capture
+d'un personnage (`studio-personnage`) et la mesure du calage posent la pièce
+au dossier du héros.
 
 Le corps d'essai, `Modeles/heros-essai/`, est fabriqué par sa recette Blender,
 sur le PC :
@@ -3242,25 +3310,58 @@ Les animations sont écrites à 60 images par seconde, aux durées de
 (≈ 0,717 s), `ultime` 37 (≈ 0,617 s), `dash` 11 (≈ 0,183 s), `parade` 39
 (0,65 s), `coup-recu` 12 (0,2 s), `chute` 24 (0,4 s, sa dernière pose se tient).
 Ce sont des chiffres de départ, et les animations sont faites par script : elles
-prouvent le chemin et le calage, pas le niveau d'un jeu vendu. Le héros du build
-porte ce dossier, le seul de `Modeles/` à entrer dans le build. Brandr prendra sa
-place en changeant `heros`, sans code.
+prouvent le chemin et le calage, pas le niveau d'un jeu vendu. Le corps d'essai
+n'est plus le héros du build : Brandr a pris sa place en changeant `heros`, sans
+code, et le build n'emporte plus rien de `heros-essai/`. Il reste le banc du
+chemin : l'import, la copie d'un dossier, la lecture du calage et sa lame se
+jugent sur lui (son calage : l'attaque 0,08 à 0,18 s, la spéciale 0,25 à 0,37 s,
+l'ultime 0,2 à 0,32 s, la parade 0,06 à 0,4 s, la course 3,5 m, aucun `depuis`).
 
-Le calage livré, que ce tableau garde égal à `calage.txt`. Pour la parade,
-« début » et « fin » sont l'instant où la garde est levée et celui où elle se
-relâche.
+**Le corps de Brandr** (`Modeles/brandr/`, « Brandr en jeu ») joue les neuf
+gestes de la bibliothèque de Meshy, à 30 images par seconde : `repos` 1,667 s,
+`course` 0,533 s (pour 3,559 m), `attaque` 1,5 s, `speciale` 2,2 s, `ultime`
+2,5 s, `dash` 1,833 s, `parade` 1,833 s, `coup-recu` 1,633 s, `chute` 2,5 s.
+Leur calage a été mesuré sur la main nue (`MesureDuCalage`), puis retouché sur la
+lame tenue :
 
-| geste | nom | boucle | cycle | début | fin |
-|---|---|---|---|---|---|
-| repos | `repos` | oui | — | — | — |
-| course | `course` | oui | 3,5 m | — | — |
-| attaque | `attaque` | non | — | 0,08 s | 0,18 s |
-| spéciale | `speciale` | non | — | 0,25 s | 0,37 s |
-| ultime | `ultime` | non | — | 0,2 s | 0,32 s |
-| dash | `dash` | non | — | — | — |
-| parade | `parade` | non | — | 0,06 s | 0,4 s |
-| coup reçu | `coup-recu` | non | — | — | — |
-| chute | `chute` | non | — | — | — |
+- **le début du coup** de l'attaque et de la spéciale est l'instant où la lame
+  tenue entre dans la part de disque du coup, dans la fenêtre que la mesure a
+  trouvée sur la main (0,467 à 0,667 s pour l'attaque, 1,083 à 1,3 s pour la
+  spéciale). Mesurée sur la main, la fenêtre s'ouvrait quand la lame était encore
+  armée derrière Brandr : l'attaque commence à 0,6 s, la lame à 22° à droite du
+  regard ; la spéciale à 1,183 s, la lame à 57° à gauche. L'ultime garde son début
+  mesuré, 0,733 s, la lame devant lui ;
+- **le `depuis`** de chaque coup part d'une pose d'armé, l'élan sous sa vitesse
+  maximale avec l'élan le plus court du geste : l'attaque à 0,51 s, la lame armée
+  derrière lui (le coup de dash y joue 0,09 s d'animation en 0,04 s, 2,25 fois sa
+  vitesse) ; la spéciale à 0,967 s, la main au plus loin derrière lui (0,86 fois) ;
+  l'ultime à 0,4 s, le bras qui monte (1,67 fois).
+
+Le calage livré de Brandr, que ce tableau garde égal à `calage.txt`. Pour la
+parade, « début » et « fin » sont l'instant où la garde est levée et celui où
+elle se relâche ; « depuis » est l'instant d'où part l'élan du coup, « — » quand
+le calage ne dit pas de départ (l'élan part alors de 0).
+
+| geste | nom | boucle | cycle | début | fin | depuis |
+|---|---|---|---|---|---|---|
+| repos | `repos` | oui | — | — | — | — |
+| course | `course` | oui | 3,559 m | — | — | — |
+| attaque | `attaque` | non | — | 0,6 s | 0,667 s | 0,51 s |
+| spéciale | `speciale` | non | — | 1,183 s | 1,3 s | 0,967 s |
+| ultime | `ultime` | non | — | 0,733 s | 1,083 s | 0,4 s |
+| dash | `dash` | non | — | — | — | — |
+| parade | `parade` | non | — | 0,35 s | 0,683 s | — |
+| coup reçu | `coup-recu` | non | — | — | — | — |
+| chute | `chute` | non | — | — | — | — |
+
+**Sa lame.** Brandr tient la lame d'essai (« L'arme tenue ») d'une prise de
+poing : la poignée à 9 cm de l'os de la main le long de l'avant-bras
+(`priseDeLArme`, (0 ; 0,09 ; 0)), la lame sortant du poing côté pouce, à angle
+droit de l'avant-bras, la garde dans le sens de l'avant-bras (`angleDeLArme`,
+(−3,15 ; −35,3 ; −5,73)). Au repos, elle pointe en avant, basse, à 40° à droite du
+regard ; en parade, elle est levée en travers devant lui. Aucune matière de
+Brandr ni de sa lame n'est de la famille du danger : ni le ton de sa matière, ni
+le ton moyen que sa texture peint, ni l'acier clair de la lame.
 
 ### Les gestes d'un ennemi
 
@@ -3604,17 +3705,23 @@ refusée :
 - si sa référence est nulle : une animation immobile ne prouve rien ;
 - si la suite a moins de deux images.
 
+La marge était de 1,5 fois la référence. La course de Brandr, une boucle de la
+bibliothèque de Meshy, saute de 38,1° quand elle repart, pour une référence de
+24,6° (1,55 fois) : la marge est passée à 1,6. Les boucles coupées que les tests
+font voir sautent bien au-delà.
+
 Ces chiffres vivent dans `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`,
 et un test garde ce tableau égal à l'asset.
 
 | réglage | champ | valeur |
 |---|---|---|
-| marge du saut de pose | `margeDuSautDePose` | 1,5 fois la référence |
+| marge du saut de pose | `margeDuSautDePose` | 1,6 fois la référence |
 | cadence de la mesure | `imagesParSecondeDeLaMesure` | 60 images par seconde |
 
 Le même asset porte aussi `heros`, le nom du dossier du héros (« Les gestes d'un
-héros ») : un texte, qui n'est pas dans ce tableau ; et les fondus du héros, dans
-celui de « Le héros sur son squelette ».
+héros ») : un texte, qui n'est pas dans ce tableau ; et les fondus du héros, la
+vitesse maximale de l'élan et l'arme tenue, dans celui de « Le héros sur son
+squelette ».
 
 ### Le héros sur son squelette
 
@@ -3628,7 +3735,17 @@ main.
 |---|---|---|
 | fondu vers une action | `fonduVersUnGeste` | 0,04 s |
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
-| marge du saut de pose d'un fondu | `margeDuFondu` | 1,5 fois la référence |
+| marge du saut de pose d'un fondu | `margeDuFondu` | 26,5 fois la référence |
+| vitesse maximale de l'élan d'un coup, au moins 1 | `vitesseMaximaleDeLElan` | 2,5 fois sa vitesse |
+| longueur de l'arme tenue, de sa poignée à sa pointe | `longueurDeLArme` | 1 m |
+| plafond de la longueur de l'arme tenue | `longueurMaximaleDeLArme` | 1,3 m |
+| prise de l'arme tenue, en mètres dans le repère de la main droite | `priseDeLArme` | (0 ; 0,09 ; 0) |
+| angle de l'arme tenue, en degrés dans le repère de la main droite | `angleDeLArme` | (-3,15 ; -35,3 ; -5,73) |
+
+La longueur, le plafond, la prise et l'angle disent l'arme qu'un corps tient
+comme une pièce à part, posée sur l'os de sa main droite : la prise et l'angle
+sont réglés sur la main de Brandr (« Les gestes d'un héros », « Sa lame ») ; le
+corps d'essai tient sa lame dans son propre maillage et ne les lit pas.
 
 - **L'automate mène, l'animation suit** (`AnimationDuHeros`). L'état du héros et
   le temps passé dedans, en secondes de jeu, donnent l'instant de l'animation.
@@ -3636,29 +3753,40 @@ main.
   pose à 30, 60 et 144 images par seconde. L'arrêt sur image ne fait rien passer
   et fige le squelette. L'animation ne rend rien à l'automate.
 - **Le calage.** Pour l'attaque, la spéciale et l'ultime, l'élan joue
-  l'animation de son début jusqu'au début du coup du calage, en la durée de
-  l'élan ; le coup joue du début à la fin du coup, en la durée du coup ; la
-  récupération joue le reste, en sa durée. Les durées sont celles de l'attaque
-  figée à la pression : les genres gelés jouent `attaque` à leurs durées. Changer
-  une durée dans `ReglagesDuHeros.asset` change la vitesse de l'animation, jamais
-  l'inverse : à la première image du coup, l'animation est au début du coup de
-  son calage, à une image près.
+  l'animation de son départ (le `depuis` du calage, ou 0) jusqu'au début du coup
+  du calage, en la durée de l'élan ; le coup joue du début à la fin du coup, en
+  la durée du coup ; la récupération joue le reste, en sa durée. Les durées sont
+  celles de l'attaque figée à la pression : les genres gelés jouent `attaque` à
+  leurs durées. Changer une durée dans `ReglagesDuHeros.asset` change la vitesse
+  de l'animation, jamais l'inverse : à la première image du coup, l'animation est
+  au début du coup de son calage, à une image près.
+- **Le plafond de l'élan.** L'élan n'est jamais joué à plus de
+  `vitesseMaximaleDeLElan` fois la vitesse de l'animation : un élan trop court
+  pour son départ (une durée raccourcie au banc, l'estoc) part plus tard dans
+  l'animation, au plus tard au début du coup. Un élan nul part donc du début du
+  coup. Avec les durées livrées, aucun élan n'atteint le plafond : le contrôle
+  des modèles refuse un calage dont un coup le dépasserait (« Les gestes d'un
+  héros »). Sur Brandr, le plus vif est le coup de dash, 2,25 fois la vitesse de
+  son animation (de 0,51 à 0,6 s en 0,04 s) ; ses élans partaient de 0, et il
+  jouait 0,467 s d'animation en 0,06 s, près de huit fois sa vitesse.
 - **La lame sur la cible.** À la première image du coup de l'attaque et de la
   spéciale, celle où le coup peut toucher, la lame pointe dans la part de disque
   que le coup touche : vue du poignet, la pointe de l'arme fait au sol avec le
   regard du héros un angle d'au plus le demi-angle du coup de
   `ReglagesDuHeros.asset` (`demiAngleDuCoup`, 60°, ou celui de l'arme figée à la
-  pression ; `demiAngleDeLaSpeciale`, 100°). La pointe est le sommet le plus
-  éloigné de la main droite parmi ceux qui sont pesés surtout sur elle, à la pose
-  de liaison : la règle vaut pour tout corps qui tient son arme dans cette main.
+  pression ; `demiAngleDeLaSpeciale`, 100°). La règle vaut pour chacun des trois
+  coups de la suite et pour le coup de dash, qui jouent tous `attaque`. La pointe
+  est celle de l'arme tenue comme une pièce à part, son sommet le plus loin de la
+  main ; pour un corps qui tient sa propre arme, le sommet le plus éloigné de la
+  main droite parmi ceux qui sont pesés surtout sur elle, à la pose de liaison.
   L'ultime touche tout autour du héros : la règle y est sans objet, et le
   contrôle des modèles le dit. Pour les trois coups, au début du coup, la pointe
   de l'arme est devant le corps : au-delà du plan qui passe par le bassin, du côté
   de l'avant du modèle (« Les gestes d'un ennemi » donne la même règle à
-  l'annonce). Sur le corps d'essai, la lame est à 36° à droite du regard au début
-  du coup de l'attaque, et à 64° au début du coup de la spéciale ; l'élan arme le
-  geste avant, et le coup balaie de droite à gauche. L'ultime se dresse pendant
-  l'élan ; au début du coup, la lame a basculé devant lui.
+  l'annonce). Sur Brandr, la lame est à 22° à droite du regard au début du coup
+  de l'attaque, et à 57° à gauche au début du coup de la spéciale ; l'élan part
+  de la lame armée derrière lui, et le coup balaie de droite à gauche. L'ultime
+  lève le bras pendant l'élan ; au début du coup, la lame est devant lui.
 - **Les autres gestes.**
   - Libre, le héros court si le stick pousse et qu'il a parcouru une distance à
     cette image : la course avance son cycle de la distance parcourue, sur les
@@ -3695,18 +3823,21 @@ main.
 - **Sans saut de pose.** Pendant un passage, aucun os ne tourne en une image de
   plus que `margeDuFondu` fois la référence. La référence est le plus grand
   écart entre deux images voisines des deux animations, lu à
-  `imagesParSecondeDeLaMesure`. La marge est réglée sur le corps d'essai : avec
-  les fondus livrés, le pire passage fait 1,46 fois la référence (l'élan de la
-  spéciale coupé en son milieu par le dash) ; coupés secs, le repos et la course l'un
-  vers l'autre font 3,3 fois. Les animations du corps d'essai, faites par script,
-  font basculer l'avant-bras et la main droite de plus de 100° en une image dans
-  plusieurs gestes : ces bascules gonflent la
-  référence, et un fondu qui les traverse les suit. La marge se règle de nouveau
-  quand un autre corps prend la place du corps d'essai.
+  `imagesParSecondeDeLaMesure`. La marge est réglée sur le corps de Brandr : avec
+  les fondus livrés, le pire passage fait 26,2 fois la référence, le repos vers la
+  parade. Le repos et la parade de Brandr sont presque immobiles (leur plus grand
+  écart d'une image à l'autre est de 0,48° et 1,07°) : le fondu de 0,04 s entre
+  ces deux poses éloignées tourne un os de 28° en une image, quand la même coupe,
+  sèche, le tourne de 66°. Ailleurs, le pire passage fondu fait 10,3 fois (l'élan
+  de l'ultime coupé par le dash), et le pire passage sec 12,5 fois : avec Brandr, la
+  marge, rapportée à la vitesse des animations, ne sépare plus un fondu d'une
+  coupe sèche que vers la parade et depuis elle. La marge sur le corps d'essai
+  était de 1,5 (son pire passage fondu, 1,46 fois).
 - **Le corps.** Le héros porte le dossier que nomme `heros`. L'éditeur en remplit
   `unity/Assets/Larsen/Modeles/CorpsDuHeros.asset` (`CorpsDuHerosAuBuild`) : le
   nom du dossier, son corps, l'animation de chacun des neuf gestes et son calage,
-  chacun de son fichier. L'asset ne s'écrit pas à la main ; il se remplit avant
+  chacun de son fichier, et l'arme tenue quand le corps ne tient rien dans sa
+  main droite (aujourd'hui `LameDEssai.prefab`). L'asset ne s'écrit pas à la main ; il se remplit avant
   chaque build, après chaque import sous `Modeles/`, et par la commande :
 
   ```powershell
@@ -3726,8 +3857,9 @@ main.
   de ses rendus suivent la pose. Il remplace la capsule et le modèle du Studio
   (`heros-guerrier`, sans os), qui sortent du build : le Studio n'habille plus un
   héros qui mène un squelette. De `Modeles/`, le build emporte ce dossier, ceux
-  des ennemis (« Les ennemis sur leur squelette ») et les assets qui les
-  nomment ; jamais le témoin. Un corps fautif est dit
+  des ennemis (« Les ennemis sur leur squelette »), la pièce que le héros tient
+  (la lame d'essai, son maillage et sa matière) et les assets qui les nomment ;
+  jamais le témoin, ni le corps d'essai. Un corps fautif est dit
   au journal, et le héros garde alors son habit et ses poses (« Les corps »).
 - **Ce qui ne change pas.** La racine ne se déplace jamais par l'animation : le
   `CharacterController`, les portées et les zones restent ceux de l'automate. Les
@@ -3735,8 +3867,8 @@ main.
   d'impact ne changent pas. L'éclair blanc du coup reçu se peint sur le corps,
   comme sur les autres corps ; l'éclat d'impact et les effets au sol sont les
   mêmes. Le combat est le même avec et sans le squelette. Aucune animation ne
-  prend la couleur du danger (les matières du corps d'essai sont un bleu d'acier
-  et un acier clair) ni ne couvre une zone.
+  prend la couleur du danger (la matière de Brandr, sa texture comprise, et
+  l'acier clair de sa lame) ni ne couvre une zone.
 
 **Ses preuves.** Dans les tests EditMode `Larsen.Tests`, joués par le passage du
 PC :
@@ -3744,8 +3876,10 @@ PC :
 - `AnimationDuHerosTests` : à la première image du coup de l'attaque, de la
   spéciale et de l'ultime, à 30, 60 et 144 images par seconde, l'animation est au
   début du coup de son calage, à une image près ; un relevé en retard est vu, un
-  relevé vide échoue. À la première image du coup de l'attaque et de la spéciale,
-  aux trois cadences, sur le héros monté comme dans l'arène, la lame pointe dans
+  relevé vide échoue. L'élan part de son départ, ou plus tard quand il irait
+  au-delà de son plafond, jamais avant 0 ni après le début du coup. À la
+  première image du coup de l'attaque et de la spéciale, aux trois cadences,
+  sur le héros monté comme dans l'arène, la lame pointe dans
   la part de disque du coup ; rejoué sur l'animation d'avant la retouche (la lame
   à 165° et 134° du regard), le test échoue ; une lame derrière, ou dressée, est
   vue, un relevé vide échoue, et pour l'ultime la règle se dit sans objet. Une
@@ -3786,13 +3920,27 @@ PC :
   `heros` et les trois dossiers nommés par `ennemis`, entiers, et les trois
   assets qui les nomment ; un héros ou un ennemi nommé sans un de ses gestes, ou
   le témoin dans le build, est vu. Pour les ennemis, ce qu'il prouve de neuf est
-  dans « Les gestes d'un ennemi » et « Les ennemis sur leur squelette ».
+  dans « Les gestes d'un ennemi » et « Les ennemis sur leur squelette ». Brandr
+  est accepté comme héros ; le build emporte `brandr` et la lame d'essai, et rien
+  de `heros-essai/` ; le calage de Brandr privé de ses `depuis` est refusé, le
+  coup de dash nommé ; le coup de son attaque calé au départ de son élan, la lame
+  encore armée, est vu.
+- `SilhouettesTests` : aucune matière de Brandr ni de sa lame n'est de la famille
+  du danger, ni par son ton, ni par le ton moyen que sa texture peint ; une
+  matière au ton du danger est vue. Les matières des ennemis ne reprennent ni le
+  nom ni le ton de celles du héros livré.
+- `CorpsDuHerosAuBuild.Commande` sort 1 sans la lame en main (« le corps ne tient
+  aucune arme dans sa main droite, et aucune pièce ne lui est posée »), 0 avec.
 
-La capture `-larsenScenario heros-anime`, regardée à l'œil : la course ; la lame
+La capture `-larsenScenario heros-anime`, regardée à l'œil : la course ; Brandr
+au repos, la lame dans la main droite, de près et de trois quarts (la première
+photo : la capture échoue si la main ne tient rien) ; la lame
 sur le mannequin au milieu du coup (sa première image se photographie dans le
 groupe « ennemis-essai », « f-lame-au-coup ») ; la spéciale ; l'ultime ; le dash qui coupe une
 attaque ; la garde devant un coup annoncé, la zone du danger restant ce qui se
-voit le mieux ; le coup reçu, éclairé en blanc ; la chute. La mesure de la
+voit le mieux ; le coup reçu, éclairé en blanc ; la chute ; Brandr relevé au
+milieu de quatre pillards en attente, sur leur vrai corps, caméra du jeu reculée
+(la dernière photo : on dit si on le distingue d'un coup d'œil). La mesure de la
 cadence (« La cadence des modèles ») se joue avec le héros mené par son lecteur
 parmi les corps.
 
@@ -3821,6 +3969,7 @@ main.
 |---|---|---|
 | fondu d'un ennemi vers un geste | `fonduDUnEnnemiVersUnGeste` | 0,1 s |
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
+| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,5 fois la référence |
 
 - **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
   l'automate, l'horloge du morceau et la distance que son corps a parcourue
@@ -3867,8 +4016,10 @@ main.
   lecteur est celui du héros (`LecteurDuSquelette`). La relance d'un ennemi rend
   le geste de l'état sans fondu.
 - **Sans saut de pose.** Comme pour le héros (« Le héros sur son squelette »),
-  aucun os ne tourne en une image de plus que `margeDuFondu` fois la référence
-  pendant un passage. Les fondus des ennemis sont plus longs que ceux du héros :
+  aucun os ne tourne en une image de plus que `margeDuFonduDUnEnnemi` fois la
+  référence pendant un passage. Les ennemis ont leur propre marge, celle que le
+  héros avait sur son corps d'essai : réglée sur Brandr, la marge du héros ne
+  sépare plus un fondu d'une coupe sèche chez les ennemis. Les fondus des ennemis sont plus longs que ceux du héros :
   la marche et l'étourdi du corps d'essai bougent peu d'une image à l'autre, et
   leur référence est petite. Avec les fondus du héros, quitter la marche vers
   l'étourdi faisait 4,5 fois la référence sur le pillard, 9 fois sur le
@@ -3975,7 +4126,8 @@ corps à squelette que la run peut en mettre à l'écran :
   son squelette ») ; les autres sont des ennemis du jeu, fabriqués par le
   catalogue des ennemis de la salle, chacun à son tour d'un des types qui mènent
   un corps à squelette, posés sur un arc à 4,5 m du héros, du côté où la caméra
-  voit le sol le plus loin (de 30° de sa droite à 30° de sa gauche), tous dans
+  voit le sol le plus loin (de 40° de sa droite à 40° de sa gauche ; de 30°, le
+  dernier des dix ennemis, repoussé par un coup, sortait de l'image), tous dans
   son champ, leur place suivant le héros que ses dashs déplacent, sur leur vrai corps et leur vrai lecteur (« Les ennemis
   sur leur squelette »), avec leur zone au sol. La caméra du jeu rend dans une
   image de 1600 × 900.
@@ -4021,8 +4173,19 @@ corps à squelette que la run peut en mettre à l'écran :
   n'étaient pas animés), un ennemi ou le héros hors du champ, un ennemi ou le
   héros sans squelette, un héros touché, un héros ou des ennemis qui n'ont pas
   joué au moins deux gestes différents (le repos ne compte pas), un héros qui
-  n'a écrit aucun chiffre des dégâts, ou une salle qui se lance.
-- **Le relevé** dit le nombre de corps, le décor posé (ses décors, ses feux et
+  n'a écrit aucun chiffre des dégâts, ou une salle qui se lance. La mesure ne
+  commence pas (2) quand le héros de la scène ne porte pas le dossier que
+  `ReglagesDesModeles.heros` nomme (le nom de son corps diffère, ou l'un des noms
+  est vide), ou ne mène pas son squelette, ou quand son corps doit recevoir une
+  lame et que sa main droite ne la tient pas ; ni quand le temps du jeu ne va pas
+  à sa vitesse (`Time.timeScale` différent de 1 : « le temps du jeu va à 0,3 fois
+  sa vitesse ») : un ralenti de fin de salle resté dans le réglage du projet
+  (`ProjectSettings/TimeManager.asset`) faisait mesurer un combat au ralenti, et
+  un test exige que ce réglage livré vaille 1.
+- **Le relevé** dit le nombre de corps, le héros (« héros : brandr, lame
+  tenue » : le dossier qu'il porte, et sa lame quand la main droite de son corps
+  posé tient la pièce que le jeu lui pose, « son arme » quand le corps tient la
+  sienne), le décor posé (ses décors, ses feux et
   le nom de sa salle), la neige (ses flocons vivants au début et à la fin), les
   chiffres des dégâts (écrits, montrés ensemble au plus), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
   les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
@@ -4032,9 +4195,31 @@ corps à squelette que la run peut en mettre à l'écran :
 
 La mesure est prise dans l'éditeur, qui coûte plus que le jeu construit : un
 seuil tenu dans l'éditeur l'est dans le build. C'est à revoir sur le Deck,
-l'affichage de performance ouvert. Aujourd'hui, sur le PC, avec le décor du boss
-(dix décors et deux feux) et 480 flocons : de 208 à 221 images par seconde en
-moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
+l'affichage de performance ouvert. Avec le décor du boss (dix décors et deux
+feux), neuf ennemis et 480 flocons, le PC tenait de 208 à 221 images par seconde
+en moyenne, la plus longue sous 15 ms, toutes sous 1/60 s.
+
+**La preuve ne tient pas aujourd'hui.** Le 14 décembre 2026, avec le décor de la
+première salle (12 décors, 3 feux, 34 murets), dix ennemis (4 pillards, 3
+archers, 3 porte-boucliers) et 480 flocons, la mesure sort 1, avec Brandr comme
+avec le corps d'essai. Six mesures dans la même session, le temps du jeu à sa
+vitesse, aucun autre Unity ouvert, les deux corps en alternance (le dossier que
+nomme `heros` changé entre deux mesures) ; les dix ennemis restent dans le champ
+à chacune :
+
+| mesure | héros | images par seconde en moyenne | part des images sous 1/60 s | image la plus longue |
+|---|---|---|---|---|
+| 1 | Brandr | 129,8 | 98,7 % | 23,6 ms |
+| 2 | corps d'essai | 127,1 | 98 % | 29,4 ms |
+| 3 | Brandr | 127,6 | 98,4 % | 27,2 ms |
+| 4 | corps d'essai | 121,3 | 98,2 % | 24,1 ms |
+| 5 | Brandr | 121,1 | 97,5 % | 24,8 ms |
+| 6 | corps d'essai | 120,1 | 98,3 % | 28,1 ms |
+
+Ce n'est pas Brandr : le corps d'essai ne tient pas mieux. Son corps coûte
+presque rien de plus : son lecteur pose son squelette en 0,19 ms (le corps
+d'essai, 0,18 ms), et sa peau se calcule en 0,1 ms (0,04 ms). Ce qui coûte est
+à chercher dans la salle : le décor, les dix ennemis, la neige, les chiffres.
 
 ### Ses preuves
 
@@ -4046,8 +4231,14 @@ moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
     passe, et le build n'en emporte que le dossier nommé par `heros`. Le corps du héros
     porte le dossier nommé par `heros`, ses neuf gestes et son calage, chacun de
     son fichier ; un corps resté sur un autre dossier, privé d'un geste ou de son
-    calage, est vu ; le remplir quand il est à jour ne réécrit rien. Pour les
-    ennemis, les trois corps d'essai (pillard, archer, porte-bouclier) sont
+    calage, est vu ; le remplir quand il est à jour ne réécrit rien. Un `depuis`
+    se lit, tient et s'écrit comme il a été lu ; un `depuis` sur un geste sans
+    coup, hors de 0 au début du coup ou dit deux fois est vu. L'élan de chaque
+    coup du corps d'essai tient sous `vitesseMaximaleDeLElan` avec les durées
+    livrées ; à la vitesse du plus vif, le coup de dash, rien n'est refusé, et
+    juste en dessous, lui seul l'est ; un élan raccourci sans départ est refusé
+    et nommé, un départ plus tard le ramène sous le plafond ; un calage absent,
+    sans coup, ou des réglages absents ne prouvent rien. Pour les ennemis, les trois corps d'essai (pillard, archer, porte-bouclier) sont
     acceptés comme dossiers d'ennemi, sept gestes et calage compris ; les
     réglages nomment un dossier par type et le relevé refuse un dossier nommé
     absent ; une copie du pillard sans son annonce ou sans provenance est
@@ -4065,11 +4256,17 @@ moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
     et 144 images par seconde. Le saut de la boucle du témoin sous sa marge, et
     une boucle tronquée vue. Les tableaux « Le saut de pose » et « Le héros sur
     son squelette » égaux à l'asset, une case changée dans l'un ou l'autre vue ;
-    un fondu nul, une marge du fondu sous 1 dits ;
+    un fondu nul, une marge du fondu sous 1 dits ; une vitesse maximale de
+    l'élan sous 1, une arme tenue sans longueur ou plus longue que son plafond
+    dites ;
   - `CadenceDesModelesTests` : le nombre de corps lu dans les salles, le
     jugement des durées d'images, celui des gestes du héros (aucun geste, ou
     un seul, ne prouve rien) et celui des chiffres des dégâts (aucun chiffre
-    écrit ne prouve rien) ;
+    écrit ne prouve rien), la ligne du héros du relevé (un corps qui ne porte
+    pas le dossier nommé, ou un nom vide, n'a pas de ligne ; le corps et les
+    réglages livrés donnent « héros : brandr, lame tenue ») ; un temps du jeu à
+    0,3 refusé et nommé, à 1 accepté, et le réglage livré du projet
+    (`ProjectSettings/TimeManager.asset`, lu sur le disque) à 1 ;
   - pour le héros sur son squelette, ses preuves sont dans « Le héros sur son
     squelette ».
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la

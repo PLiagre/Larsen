@@ -21,6 +21,9 @@ namespace Larsen.Tests
     //     comme ceux du héros : la marche seule échoue, la marche et l'annonce passent ;
     //   - le jugement des éclats : un relevé sans éclat émis, ou sans éclatement, échoue en nommant ce qui manque ; un
     //     relevé qui a les deux passe ;
+    //   - la ligne du héros du relevé : le dossier qu'il porte et sa lame (« héros : brandr, lame tenue »), ou son arme ; un
+    //     corps qui ne porte pas le dossier nommé, ou dont un nom est vide, n'a pas de ligne et sa faute nomme les deux
+    //     dossiers ; le corps et les réglages livrés donnent « héros : brandr, lame tenue » ;
     //   - la première salle de la run met ses dix pillards en vie ensemble, lus dans son fichier.
     public class CadenceDesModelesTests
     {
@@ -141,6 +144,72 @@ namespace Larsen.Tests
             Assert.That(fautes[0], Does.Contain("aucun chiffre des dégâts écrit").And.Contain("ne prouve rien"), "la faute ne nomme pas les chiffres");
             Assert.That(MesureDeLaCadence.JugerLesChiffres(-1), Is.Not.Empty, "un compte de chiffres écrits négatif passe");
             Assert.That(MesureDeLaCadence.JugerLesChiffres(1), Is.Empty, "un chiffre écrit ne passe pas");
+        }
+
+        [Test]
+        public void LaLigneDuHerosDitSonDossierEtSaLame()
+        {
+            Assert.That(MesureDeLaCadence.LigneDuHeros("brandr", "brandr", true), Is.EqualTo("héros : brandr, lame tenue"));
+            // Un corps qui tient la sienne le dit : aucune lame n'est posée dans sa main.
+            Assert.That(MesureDeLaCadence.LigneDuHeros("guerrier", "guerrier", false), Is.EqualTo("héros : guerrier, son arme"));
+            Assert.That(MesureDeLaCadence.FauteDuHeros("brandr", "brandr"), Is.Null);
+        }
+
+        [Test]
+        public void UnCorpsQuiNePortePasLeDossierNommeNAPasDeLigneEtSaFauteDitLesDeuxNoms()
+        {
+            Assert.That(MesureDeLaCadence.LigneDuHeros("brandr", "guerrier", true), Is.Null, "un autre dossier passe pour celui qui est nommé");
+            var faute = MesureDeLaCadence.FauteDuHeros("brandr", "guerrier");
+            Assert.That(faute, Does.Contain("« guerrier »").And.Contain("« brandr »"), "la faute ne nomme pas les deux dossiers");
+            // La casse compte : un nom n'est pas son homonyme.
+            Assert.That(MesureDeLaCadence.LigneDuHeros("brandr", "Brandr", false), Is.Null);
+        }
+
+        [Test]
+        public void UnNomVideNAPasDeLigneEtSaFauteLeDit()
+        {
+            Assert.That(MesureDeLaCadence.LigneDuHeros("brandr", "", true), Is.Null, "un corps sans nom passe pour celui qui est nommé");
+            Assert.That(MesureDeLaCadence.LigneDuHeros("brandr", null, true), Is.Null);
+            Assert.That(MesureDeLaCadence.FauteDuHeros("brandr", "  "), Does.Contain("ne porte aucun dossier"));
+            // Des réglages qui ne nomment personne ne s'accordent avec aucun corps, même sans nom.
+            Assert.That(MesureDeLaCadence.LigneDuHeros("", "", true), Is.Null);
+            Assert.That(MesureDeLaCadence.LigneDuHeros(null, "brandr", true), Is.Null);
+            Assert.That(MesureDeLaCadence.FauteDuHeros(null, "brandr"), Does.Contain("ne nomment pas"));
+        }
+
+        // Le temps du jeu va à sa vitesse pour la mesure : une autre échelle est refusée, et la faute la nomme.
+        [Test]
+        public void UnTempsDuJeuQuiNeVaPasASaVitesseEstRefuseEtNomme()
+        {
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(1f), Is.Null);
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(0.3f), Does.Contain("0,3").And.Contain("Time.timeScale"));
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(2f), Is.Not.Null, "un temps accéléré passe");
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(0f), Is.Not.Null, "un temps arrêté passe");
+        }
+
+        // Le temps du jeu livré va à sa vitesse : le réglage du projet (`ProjectSettings/TimeManager.asset`), lu sur le
+        // disque, vaut 1. `Time.timeScale` ne le dit pas : les tests le remettent à 1 avant de jouer, quoi que dise le fichier.
+        [Test]
+        public void LeTempsDuJeuLivreVaASaVitesse()
+        {
+            string chemin = Path.Combine(Application.dataPath, "..", "ProjectSettings", "TimeManager.asset");
+            Assert.That(File.Exists(chemin), Is.True, "ProjectSettings/TimeManager.asset est introuvable");
+            var ligne = File.ReadAllLines(chemin).Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("m_TimeScale:"));
+            Assert.That(ligne, Is.Not.Null, "ProjectSettings/TimeManager.asset ne dit pas m_TimeScale");
+            float echelle = float.Parse(ligne.Substring("m_TimeScale:".Length).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.That(MesureDeLaCadence.FauteDuTempsDuJeu(echelle), Is.Null, "le projet livre un temps du jeu qui ne va pas à sa vitesse : " + ligne);
+        }
+
+        [Test]
+        public void LaLigneDuHerosLivreEstBrandrEtSaLame()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            Assert.That(reglages, Is.Not.Null, "les réglages des modèles ne sont pas à " + ControleDesModeles.CHEMIN_DES_REGLAGES);
+            var corps = AssetDatabase.LoadAssetAtPath<CorpsDuHeros>(CorpsDuHerosAuBuild.CHEMIN);
+            Assert.That(corps, Is.Not.Null, "le corps du héros n'est pas à " + CorpsDuHerosAuBuild.CHEMIN);
+            // Le corps livré tient la lame que le jeu lui pose : il a une arme à poser.
+            string ligne = MesureDeLaCadence.LigneDuHeros(reglages.heros, corps.nom, corps.arme != null);
+            Assert.That(ligne, Is.EqualTo("héros : brandr, lame tenue"), MesureDeLaCadence.FauteDuHeros(reglages.heros, corps.nom));
         }
 
         static List<double> Images(int nombre, double duree) => Enumerable.Repeat(duree, nombre).ToList();

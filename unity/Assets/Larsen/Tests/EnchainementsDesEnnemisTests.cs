@@ -19,7 +19,7 @@ namespace Larsen.Tests
     //     et de la projection.
     // On lit la pose de l'image d'avant le passage, puis de chaque image jusqu'après la fin du plus long fondu. Le plus grand
     // tour d'un os en une image, avec les fondus des ennemis (`fonduDUnEnnemiVersUnGeste`, `fonduDUnEnnemiVersUneBoucle`),
-    // tient sous `margeDuFondu` fois la référence, le plus grand écart entre deux images voisines
+    // tient sous `margeDuFonduDUnEnnemi` fois la référence, le plus grand écart entre deux images voisines
     // des animations que le passage joue (`SautDePose.MesurerLePassage`). Avec des fondus de 0 seconde, des passages sont
     // refusés, chacun nommé ; une liste de passages vide est refusée.
     public class EnchainementsDesEnnemisTests
@@ -243,7 +243,7 @@ namespace Larsen.Tests
             }
             Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
             float reference = joues.Max(g => references[banc.type][g]);
-            return SautDePose.MesurerLePassage(poses, reference, banc.modeles.margeDuFondu);
+            return SautDePose.MesurerLePassage(poses, reference, banc.modeles.margeDuFonduDUnEnnemi);
         }
 
         // Chaque passage refusé, une faute par passage, commençant par son nom ; une liste vide est une faute : elle ne
