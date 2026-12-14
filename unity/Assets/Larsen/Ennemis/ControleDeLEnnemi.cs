@@ -19,7 +19,8 @@ namespace Larsen
     //   - À zéro, il tombe : le coup du héros ne le touche plus, sa zone s'efface, et le héros traverse son corps, qui
     //     glisse dans le sens du coup puis ne touche plus rien. Le corps reste à terre son temps, sur l'horloge audio, puis
     //     disparaît ; sans morceau qui joue, il disparaît tout de suite. Un type qui éclate en tombant éclate à la fin de sa
-    //     glissade : son corps s'efface et ses éclats froids partent dans la réserve du héros, dans le sens du coup. Il
+    //     glissade : son corps s'efface, ses éclats froids partent dans la réserve du héros, dans le sens du coup, et le
+    //     héros annonce l'éclatement (`ControleDuHeros.AnnoncerLEclatement`). Il
     //     revient à sa place de départ, la vie pleine.
     //   - Sa vie de départ est celle du réglage ; la salle d'une run qui a pris la contrainte de vie l'endurcit à son
     //     entrée (`Endurcir`), fois le facteur de la run.
@@ -294,12 +295,13 @@ namespace Larsen
         public int EclatsDeSonEclatement { get; private set; }
 
         // Il vient d'éclater : son corps et ses rendus s'éteignent, et ses éclats d'éclatement partent dans la réserve de son
-        // héros.
+        // héros, qui annonce l'éclatement.
         void Eclater()
         {
             eclatEmis = true;
             Montrer(false);
             EclatsDeSonEclatement = EmettreSonEclatement(heros);
+            if (heros != null) heros.AnnoncerLEclatement(this);
         }
 
         // Fait partir ses éclats d'éclatement (sous leur plafond) dans la réserve de `dans`, du milieu de son corps, dans le

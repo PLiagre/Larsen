@@ -5,7 +5,7 @@ namespace Larsen
 {
     // Un coup de l'attaque, tel que le héros le frappe : son genre, ses trois durées, sa portée, son demi-angle, ses dégâts,
     // s'il enchaîne, son avancée, sa ligne d'impact, son rang dans la suite, s'il est le coup de dash, ses éclats, sa
-    // traînée de lame et le style du chiffre de ses dégâts.
+    // traînée de lame, le style du chiffre de ses dégâts et le sifflement de sa lame.
     //   - Sans arme, ou avec une arme qui ne nomme aucun genre, c'est un coup de la suite des réglages du héros
     //     (`ReglagesDuHeros.suiteDeLAttaque`), ou leur coup de dash (`coupDeDash`) : chacun enchaîne, et son avancée est
     //     ramenée sous l'avancée maximale.
@@ -50,6 +50,8 @@ namespace Larsen
         // de la suite pour un genre.
         public readonly float echelleDuChiffre;
         public readonly bool chiffreDore;
+        // Le sifflement de sa lame, qui part à l'image où le coup part ; celui du premier coup de la suite pour un genre.
+        public readonly LigneDeSon sifflement;
 
         AttaqueDuHeros(GenreDArme genre, float elan, float coup, float recuperation, float portee, float demiAngle, float degats, bool enchaine,
             float avancee, ImpactDUnCoup impact, int rang, bool duDash, CoupDeLaSuite lame)
@@ -61,6 +63,7 @@ namespace Larsen
             rayonDArriveeDeLaLame = lame.rayonDArriveeDeLaLame;
             echelleDuChiffre = lame.echelleDuChiffre;
             chiffreDore = lame.chiffreDore;
+            sifflement = lame.sifflement;
             this.genre = genre;
             this.elan = elan;
             this.coup = coup;

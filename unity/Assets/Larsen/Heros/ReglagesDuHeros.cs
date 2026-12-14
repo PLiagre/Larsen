@@ -5,7 +5,8 @@ using UnityEngine;
 namespace Larsen
 {
     // Les chiffres du héros : ses durées, ses distances, les coups de la suite de son attaque et son coup de dash, et la
-    // ligne d'impact de chaque coup qu'il porte, bloque, renvoie ou reçoit, sous ses plafonds. Aucun n'a de valeur dans le
+    // ligne d'impact de chaque coup qu'il porte, bloque, renvoie ou reçoit, sous ses plafonds, et les lignes de son des coups
+    // (`SonBorne`, `SifflementQuiJoue`, `FautesDesSons`). Aucun n'a de valeur dans le
     // code : ils vivent dans `ReglagesDuHeros.asset`, et un champ à 0 veut dire « non réglé ». Chaque chiffre qui a un
     // plafond se lit ramené sous lui (`FenetreDeLAppuiGarde`, `AngleDAimantation`, `DureeDeLaMontee`, `DureeDeLArret`,
     // `AvanceeBornee`, `PartDuReculBornee`, `TailleDUnEclatBornee`, `DureeDuChiffre`, `MonteeDuChiffre`, `TailleDuChiffre`,
@@ -141,6 +142,22 @@ namespace Larsen
         public ImpactDUnCoup impactDuCoupRecu;
         [Tooltip("s : le mannequin touché s'éclaire")]
         public float dureeDeLEclairDuMannequin;
+
+        [Header("Les sons des coups")]
+        [Tooltip("le sifflement de la spéciale, à l'image où elle part ; chaque coup de la suite et le coup de dash portent le leur")]
+        public LigneDeSon sifflementDeLaSpeciale;
+        [Tooltip("un ennemi touché sans tomber, une fois par coup quel que soit le nombre de cibles ; ni le mannequin ni le boss")]
+        public LigneDeSon sonDeLEnnemiTouche;
+        [Tooltip("un ennemi abattu, une fois par image : à l'image de son éclatement pour un type qui éclate, à l'image du coup sinon")]
+        public LigneDeSon sonDeLEnnemiTombe;
+        [Tooltip("vrai : un sifflement dont la banque est vide reste muet au lieu de jouer son repli")]
+        public bool sifflementsDEmpruntMuets;
+        [Tooltip("part de la pleine échelle : aucun son de coup ne part plus fort ; une ligne réglée au-delà est ramenée ici")]
+        public float volumeMaximalDUnSon;
+        [Tooltip("aucun son de coup ne part plus grave ; une hauteur réglée en deçà est ramenée ici")]
+        public float hauteurMinimaleDUnSon;
+        [Tooltip("aucun son de coup ne part plus aigu ; une hauteur réglée au-delà est ramenée ici")]
+        public float hauteurMaximaleDUnSon;
 
         [Header("La traînée de lame et les éclats")]
         [Tooltip("s de l'image : la traînée de lame s'éteint en ce temps après la fin de la fenêtre du coup, ou quand le coup est coupé")]
@@ -377,6 +394,41 @@ namespace Larsen
             if (!(echelleDuChiffreDeLaSpeciale > 0)) fautes.Add("la spéciale n'a pas d'échelle de chiffre");
             if (!(echelleDuChiffreDeLUltime > 0)) fautes.Add("l'ultime n'a pas d'échelle de chiffre");
             return fautes;
+        }
+
+        // Ce qui empêche une ligne de son de jouer : le sifflement d'un coup de la suite, du coup de dash ou de la spéciale,
+        // le son de l'ennemi touché ou de l'ennemi qui tombe, non réglé (`LigneDeSon.EstReglee`). Une ligne non réglée reste
+        // muette ; le coup, lui, joue. Vide si chaque ligne est réglée.
+        public List<string> FautesDesSons()
+        {
+            var fautes = new List<string>();
+            if (suiteDeLAttaque != null)
+                for (int i = 0; i < suiteDeLAttaque.Length; i++)
+                    if (!suiteDeLAttaque[i].sifflement.EstReglee) fautes.Add("le sifflement du coup " + (i + 1) + " de la suite n'est pas réglé");
+            if (!coupDeDash.sifflement.EstReglee) fautes.Add("le sifflement du coup de dash n'est pas réglé");
+            if (!sifflementDeLaSpeciale.EstReglee) fautes.Add("le sifflement de la spéciale n'est pas réglé");
+            if (!sonDeLEnnemiTouche.EstReglee) fautes.Add("le son de l'ennemi touché n'est pas réglé");
+            if (!sonDeLEnnemiTombe.EstReglee) fautes.Add("le son de l'ennemi qui tombe n'est pas réglé");
+            return fautes;
+        }
+
+        // `ligne`, son volume ramené sous `volumeMaximalDUnSon`, sa hauteur et celle de son repli entre
+        // `hauteurMinimaleDUnSon` et `hauteurMaximaleDUnSon`.
+        public LigneDeSon SonBorne(LigneDeSon ligne)
+        {
+            ligne.volume = Mathf.Min(ligne.volume, volumeMaximalDUnSon);
+            ligne.hauteur = Mathf.Clamp(ligne.hauteur, hauteurMinimaleDUnSon, hauteurMaximaleDUnSon);
+            if (ligne.ARepli) ligne.hauteurDuRepli = Mathf.Clamp(ligne.hauteurDuRepli, hauteurMinimaleDUnSon, hauteurMaximaleDUnSon);
+            return ligne;
+        }
+
+        // Le sifflement `ligne` tel qu'il joue : sans repli quand les sifflements d'emprunt sont muets, tel quel sinon.
+        public LigneDeSon SifflementQuiJoue(LigneDeSon ligne)
+        {
+            if (!sifflementsDEmpruntMuets) return ligne;
+            ligne.repli = null;
+            ligne.hauteurDuRepli = 0;
+            return ligne;
         }
 
         // La ligne d'impact du coup `coup`. Celle de l'attaque n'est pas ici : chaque coup de la suite et le coup de dash

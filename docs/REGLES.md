@@ -1278,6 +1278,10 @@ un test garde ce tableau égal à l'asset.
 | fréquence du tremblement | `frequenceDuTremblement` | 30 tours/s, pour toutes les secousses |
 | part maximale du recul | `partMaximaleDuRecul` | 2, plafond de la part du recul de chaque ligne d'impact |
 | durée de l'éclair du mannequin | `dureeDeLEclairDuMannequin` | 0,15 s |
+| sifflements d'emprunt muets | `sifflementsDEmpruntMuets` | non : un sifflement dont la banque est vide joue son repli |
+| volume maximal d'un son | `volumeMaximalDUnSon` | 1 de la pleine échelle, plafond de chaque ligne de son |
+| hauteur minimale d'un son | `hauteurMinimaleDUnSon` | 0,5, plancher de la hauteur de chaque ligne de son et de son repli |
+| hauteur maximale d'un son | `hauteurMaximaleDUnSon` | 2, plafond de la hauteur de chaque ligne de son et de son repli |
 | durée de la traînée de lame | `dureeDeLaTraineeDeLame` | 0,12 s après la fin de la fenêtre du coup |
 | hauteur de la lame | `hauteurDeLaLame` | 1 m au-dessus des pieds |
 | largeur de la traînée de lame | `largeurDeLaTraineeDeLame` | 0,35 m |
