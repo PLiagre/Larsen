@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // Le héros qui joue ses gestes sur son corps à squelette (groupe « heros-anime » : `-larsenScenario heros-anime`),
-    // dix photos dans l'ordre de leur nom (comparaison ordinale : « a-course » passe avant « a0-lame-en-main », et aucun
+    // quatorze photos dans l'ordre de leur nom (comparaison ordinale : « a-course » passe avant « a0-lame-en-main », et aucun
     // des deux ne compte sur l'autre). Le héros est celui de la scène, avec le corps que son composant de gestes pose
     // sous sa racine ; le scénario le mène par ses vraies commandes (`Commander`, `Recevoir`, la charge de l'ultime, le
     // stick) et ne retient rien du jeu : il pose la scène et attend des images. Chaque photo échoue si le héros ne mène pas
@@ -34,8 +34,13 @@ namespace Larsen.Captures
     //   - « i-parmi-les-pillards » : le héros relevé de sa chute, au repos, au milieu de quatre pillards fabriqués par le
     //     catalogue des ennemis de la salle, sur leur vrai corps à squelette, à quelques mètres de lui, en attente, sans
     //     attaquer ; caméra du jeu, reculée pour tout garder dans l'image : le héros se distingue des pillards d'un coup
-    //     d'œil. Elle échoue si l'un des corps sort de l'image ou si un pillard ne mène pas son squelette. Elle passe la
-    //     dernière.
+    //     d'œil. Elle échoue si l'un des corps sort de l'image ou si un pillard ne mène pas son squelette.
+    //   - « j-essai-coup-1 », « k-essai-coup-2 », « l-essai-coup-3 », « m-essai-coup-de-dash » : le héros de la scène porte
+    //     le corps d'essai (`CorpsDuHerosAuBuild.CorpsDuDossier("heros-essai")`), qui a ses trois gestes facultatifs ; face
+    //     au mannequin, à la première image du coup 1, du coup 2, du coup 3 de la suite et du coup de dash, cadré de trois
+    //     quarts avec le mannequin. Chacune échoue si le lecteur ne joue pas le geste de ce coup (`attaque`, `attaque-2`,
+    //     `attaque-3`, `coup-de-dash`) : quatre poses qui se distinguent à l'œil. Elles passent les dernières ; tout autre
+    //     scénario rend d'abord au héros son corps livré.
     // Le temps du jeu est arrêté dès le premier scénario : le scénario fait avancer l'automate du héros par petits pas, et
     // donne à son corps le même pas, car un corps à squelette ne lit que le pas de jeu qu'on lui donne. Chaque scénario range
     // ce que le précédent a posé (les ennemis fabriqués) et relève le héros à sa place de départ, au repos. Le mannequin ne
@@ -96,6 +101,11 @@ namespace Larsen.Captures
         static Vector3? depart;
         static Quaternion? rotationDeJeu;
         static Mannequin mannequin;
+        // Le corps d'essai que portent les photos des gestes facultatifs, et le corps livré qu'il remplace le temps de ces
+        // photos.
+        const string CORPS_D_ESSAI = "heros-essai";
+        static CorpsDuHeros corpsDEssai;
+        static CorpsDuHeros corpsLivre;
 
         // ----- les scénarios -----
 
@@ -165,6 +175,7 @@ namespace Larsen.Captures
         internal static IEnumerator LaLameSurLeMannequin(Camera camera, Mannequin cible, bool aLaPremiereImage)
         {
             var controle = Retrouver<ControleDuHeros>();
+            RendreLeCorpsLivre(controle);
             Time.timeScale = 0f;
             if (cible.CoupsRecus != 0) cible.Remettre();
 
@@ -481,6 +492,99 @@ namespace Larsen.Captures
             Verifier(camera, controle, AnimationDuHeros.REPOS, "le héros parmi les pillards");
         }
 
+        [ScenarioDeCapture(GROUPE, "j-essai-coup-1")]
+        static IEnumerator EssaiCoup1(Camera camera) => LeCoupDuCorpsDEssai(camera, 0, false, "le coup 1");
+
+        [ScenarioDeCapture(GROUPE, "k-essai-coup-2")]
+        static IEnumerator EssaiCoup2(Camera camera) => LeCoupDuCorpsDEssai(camera, 1, false, "le coup 2");
+
+        [ScenarioDeCapture(GROUPE, "l-essai-coup-3")]
+        static IEnumerator EssaiCoup3(Camera camera) => LeCoupDuCorpsDEssai(camera, 2, false, "le coup 3");
+
+        [ScenarioDeCapture(GROUPE, "m-essai-coup-de-dash")]
+        static IEnumerator EssaiCoupDeDash(Camera camera) => LeCoupDuCorpsDEssai(camera, 0, true, "le coup de dash");
+
+        // Le héros, portant le corps d'essai, face au mannequin, à la première image du coup de rang `rang` de la suite
+        // (chaque coup pressé dans la récupération du précédent) ou du coup de dash (`duDash` : l'attaque pressée un pas
+        // après le dash) ; caméra de trois quarts sur le héros et le mannequin. Échoue si le héros n'arrive pas à ce coup, s'il
+        // n'est plus à sa première image, s'il ne regarde pas le mannequin, ou si le lecteur ne joue pas le geste du coup.
+        static IEnumerator LeCoupDuCorpsDEssai(Camera camera, int rang, bool duDash, string quoi)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var cible = LeMannequin();
+            Ranger();
+            MontrerLeMannequin(true);
+            if (cible.CoupsRecus != 0) cible.Remettre();
+            PorterLeCorpsDEssai(controle);
+
+            var vers = ScenarioCorps.PlacerFaceAuMannequin(controle, cible);
+            var stick = new Vector2(vers.x, vers.z);
+            controle.Gestes.Actualiser(0);
+            if (controle.Gestes.corps != corpsDEssai || controle.Gestes.Animation == null)
+                throw new InvalidOperationException("le héros ne porte pas le corps d'essai : la photo ne montrerait pas ses gestes");
+            GarderLaSalleEnAttente();
+            var automate = controle.Automate;
+            if (duDash)
+            {
+                if (!controle.Commander(ActionDuHeros.Dash, stick)) throw new InvalidOperationException("le dash du héros ne part pas");
+                Pas(controle, PAS_S);
+                if (!controle.Commander(ActionDuHeros.Attaque, stick)) throw new InvalidOperationException("le coup de dash ne part pas pendant le dash");
+            }
+            else
+            {
+                if (!controle.Commander(ActionDuHeros.Attaque, stick)) throw new InvalidOperationException("l'attaque du héros ne part pas");
+                for (int r = 1; r <= rang; r++)
+                {
+                    AvancerJusqua(controle, () => automate.Etat == EtatDuHeros.Recuperation, () => automate.Etat == EtatDuHeros.Libre,
+                        "la récupération du coup " + r, PAS_S);
+                    if (!controle.Commander(ActionDuHeros.Attaque, stick)) throw new InvalidOperationException("le coup " + (r + 1) + " ne part pas dans la récupération du coup " + r);
+                }
+            }
+            Func<bool> auCoup = () => automate.AttaqueEnCours.duDash == duDash && (duDash || automate.AttaqueEnCours.rang == rang);
+            AvancerJusqua(controle, () => automate.Etat == EtatDuHeros.Coup && auCoup(),
+                () => !auCoup() || (automate.Etat != EtatDuHeros.Elan && automate.Etat != EtatDuHeros.Coup), "la première image de " + quoi, PAS_S);
+            if (!(automate.TempsDansLEtat <= PAS_S + TOLERANCE * PAS_S))
+                throw new InvalidOperationException("le héros est dans " + quoi + " depuis " + automate.TempsDansLEtat + " s : ce n'est plus la première image du coup");
+
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            var enveloppe = ScenarioCorps.Enveloppe(ScenarioCorps.CorpsDuSquelette(controle.Gestes));
+            enveloppe.Encapsulate(EnveloppeDuMannequin(cible));
+            ScenarioCorps.CadrerLeCorps(camera, controle.transform, enveloppe, AZIMUT_DEG);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            if (automate.Etat != EtatDuHeros.Coup || !auCoup()) throw new InvalidOperationException("le héros a quitté " + quoi + " avant la photo : " + automate.Etat);
+            if (Vector3.Angle(controle.transform.forward, vers) > ECART_DE_VISEE_DEG)
+                throw new InvalidOperationException("le héros ne regarde pas le mannequin : il s'en écarte de " + Vector3.Angle(controle.transform.forward, vers).ToString("0.0") + "°");
+            string geste = CalageDesGestes.GesteDuCoup(rang, duDash, CalageDesGestes.GESTES_FACULTATIFS_DU_HEROS);
+            Verifier(camera, controle, geste, quoi + " du corps d'essai");
+            ScenarioCorps.VerifierQueLeCorpsSeVoit(camera, "le mannequin", EnveloppeDuMannequin(cible));
+        }
+
+        // Le héros porte le corps d'essai, composé de son dossier une fois, sans faute ; son corps livré est gardé.
+        static void PorterLeCorpsDEssai(ControleDuHeros controle)
+        {
+            var gestes = controle.Gestes;
+            if (gestes == null) throw new InvalidOperationException("le héros n'a pas ses gestes");
+            if (corpsDEssai == null)
+            {
+                var ecartes = new List<string>();
+                corpsDEssai = CorpsDuHerosAuBuild.CorpsDuDossier(CORPS_D_ESSAI, ecartes);
+                var fautes = ecartes.Concat(corpsDEssai.Fautes()).ToList();
+                if (fautes.Count > 0) throw new InvalidOperationException("le corps d'essai ne joue pas ses gestes :\n" + string.Join("\n", fautes));
+            }
+            if (gestes.corps != corpsDEssai) corpsLivre = gestes.corps;
+            gestes.corps = corpsDEssai;
+        }
+
+        // Le héros reprend son corps livré s'il porte le corps d'essai.
+        static void RendreLeCorpsLivre(ControleDuHeros controle)
+        {
+            var gestes = controle.Gestes;
+            if (gestes != null && corpsDEssai != null && gestes.corps == corpsDEssai) gestes.corps = corpsLivre;
+        }
+
         // ----- la scène -----
 
         // Une fois, au premier scénario : la place du héros, la caméra du jeu, le mannequin ; et le temps du jeu s'arrête.
@@ -523,6 +627,7 @@ namespace Larsen.Captures
         {
             if (depart == null) throw new InvalidOperationException("« a-course » n'a pas noté la place du héros : les scénarios se jouent dans l'ordre de leur nom");
             Ranger();
+            RendreLeCorpsLivre(controle);
             controle.Relever(depart.Value, Quaternion.LookRotation(cap, Vector3.up));
             Physics.SyncTransforms();
             var gestes = controle.Gestes;

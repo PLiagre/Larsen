@@ -268,6 +268,34 @@ namespace Larsen.Tests
             }
         }
 
+        // La lame du héros est une clé que le jeu lit : une faute de frappe dans sa clé reste sans emploi, la clé exacte (celle que
+        // le contrôle des modèles cherche aussi) ne l'est pas.
+        [Test]
+        public void LaLameDuHerosEstUneCleLue()
+        {
+            var fautive = ScriptableObject.CreateInstance<CatalogueDesAssetsStudio>();
+            var exact = ScriptableObject.CreateInstance<CatalogueDesAssetsStudio>();
+            var modele = new GameObject("Modèle d'essai");
+            try
+            {
+                var noms = NomsDesObjetsDuJeu();
+                var types = HabilleurStudio.TypesDEnnemis(TroisEnnemisTests.CatalogueLivre());
+                fautive.objets.Add(new EntreeObjetStudio { cle = "arme:lame-de-brand", modele = modele });
+                exact.objets.Add(new EntreeObjetStudio { cle = HabilleurStudio.CLE_LAME_DU_HEROS, modele = modele });
+
+                Assert.That(HabilleurStudio.ClesSansEmploi(fautive, noms, types), Is.EquivalentTo(new[] { "arme:lame-de-brand" }));
+                Assert.That(HabilleurStudio.ClesSansEmploi(exact, noms, types), Is.Empty);
+                Assert.That(HabilleurStudio.CLE_LAME_DU_HEROS, Is.EqualTo("arme:lame-de-brandr"));
+                Assert.That(ControleDesModeles.SLOT_DE_LA_LAME, Is.EqualTo(HabilleurStudio.CLE_LAME_DU_HEROS));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fautive);
+                Object.DestroyImmediate(exact);
+                Object.DestroyImmediate(modele);
+            }
+        }
+
         // Une clé sans emploi se dit au journal, une ligne par clé.
         [Test]
         public void UneCleSansEmploiSeDitAuJournal()

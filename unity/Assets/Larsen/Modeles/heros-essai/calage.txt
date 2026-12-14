@@ -10,3 +10,6 @@ dash : une fois
 parade : une fois ; garde 0,06 0,40
 coup-recu : une fois
 chute : une fois
+attaque-2 : une fois ; coup 0,06 0,14
+attaque-3 : une fois ; coup 0,12 0,22
+coup-de-dash : une fois ; coup 0,04 0,12

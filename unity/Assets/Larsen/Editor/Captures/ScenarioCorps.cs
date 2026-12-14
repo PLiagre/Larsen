@@ -198,8 +198,10 @@ namespace Larsen.Captures
             if (gestes == null) throw new InvalidOperationException("le héros n'a pas ses gestes");
             if (gestes.MeneUnSquelette)
             {
-                string attendu = AnimationDuHeros.GesteDeLEtat(etat);
                 string joue = gestes.Animation != null ? gestes.Animation.Geste : null;
+                string attendu = gestes.Animation != null
+                    ? AnimationDuHeros.GesteJoue(etat, controle.Automate.AttaqueEnCours, gestes.Animation.GestesJouables)
+                    : AnimationDuHeros.GesteDeLEtat(etat);
                 if (joue != attendu)
                     throw new InvalidOperationException("le lecteur du héros joue « " + joue + " » au lieu de « " + attendu + " » (" + etat + ")");
                 VerifierQueLeCorpsSeVoit(camera, "le héros", Enveloppe(CorpsDuSquelette(gestes)));
