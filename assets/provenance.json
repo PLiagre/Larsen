@@ -215,6 +215,21 @@
       "prompt": "Modèle 3D procédural Blender 5.2 LTS (0 €, sans IA générative) de l'ennemi tireur de Larsen : vigie cyber-nordique élancée et longiligne (hauteur 2,60 m, emprise au sol étroite ~0,68 m de large pour rayonDuCorps = 0,30 m) immédiatement lisible à longue portée (9 m) en vue isométrique trois quarts. Torse-fût étroit et haut en acier ardoise sombre et fer bleu-nuit dans l'esprit d'Ennemi.mat, jambes blindées et basques segmentées, collerette haute, épaulières à écailles et manteau court de tôles rivetées en rouille terne très désaturée façon Repere.mat (saturation < 0,30, strictement hors de la famille du danger), ampli-émetteur de guerre dorsal à tubes cryogéniques froids et antennes en diapason, tête sphérique façon casque-optique scandinave à cimier et lentille froide cyan-glacier, et long canon électro-runique droit pointé vers l'avant (~1,55 m) à rails d'acier clair, quatre bobines condensatrices froides cyan-glacier et bouche en diapason. Identité 100 % originale, sans aucune teinte rouge ou orangé vif."
     },
     {
+      "id": "feu-funeraire-tertre",
+      "categorie": "3d",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre/feu-funeraire-tertre.fbx",
+        "unity/Assets/Larsen/Assets/3d/decors/feu-funeraire-tertre/feu-funeraire-tertre.blend"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Low wide circular dark-fantasy Nordic funerary stone fire hearth, broad flat ring silhouette over three times wider than tall. Thick ring of heavy angular rough-hewn basalt and chiseled stone blocks seated on a flat frosted stone collar dusted with snow. Strapped around the outside with chunky blackened forged-iron bands, heavy riveted clasps and iron brackets. Recessed circular basin packed with a low compact bed of chunky charred wood logs and hot red-orange ember coals level with the stone rim. No flames, no smoke, no legs, no pedestal. Solid flat grounded circular base."
+    },
+    {
       "id": "heros-guerrier",
       "categorie": "3d",
       "fichiers": [
