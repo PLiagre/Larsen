@@ -74,6 +74,8 @@ namespace Larsen.Captures
         const float MARGE_DU_TEXTE_PX = 14f;
         const int TAILLE_DU_TEXTE = 26;
         const float OPACITE_DU_FOND = 0.82f;
+        // La part gauche du bas de l'image que tient le panneau des commandes : l'écriteau commence à sa droite.
+        const float PART_DU_PANNEAU_DES_COMMANDES = 0.27f;
         // Les débuts des deux lignes de l'écriteau, et ce qu'elles disent quand aucun son n'est parti.
         const string DEBUT_DU_COUP_DANS_LE_VIDE = "coup dans le vide :";
         const string DEBUT_DU_COUP_PORTE = "coup porté :";
@@ -93,7 +95,8 @@ namespace Larsen.Captures
         }
 
         // Ce que « a-pleines-couches » pose et que les suivants reprennent : l'horloge figée, l'écart de la caméra au héros, la
-        // hauteur du héros et le temps où la première vague est entrée.
+        // hauteur du héros et le temps où la première vague est entrée, puis, une fois posé, celui où elle est sortie de la
+        // neige.
         static SourceAudioFigee source;
         static Vector3 ecartDeJeu;
         static float hauteurDuHeros;
@@ -145,6 +148,15 @@ namespace Larsen.Captures
                 yield return null;
             if (salle.VaguesParties < 1 || salle.EnnemisVivants == 0)
                 throw new InvalidOperationException("la première vague n'est pas entrée sur son temps : " + salle.VaguesParties + " vague(s), " + salle.EnnemisVivants + " ennemi(s)");
+
+            // Les ennemis de la vague sortent de la neige, et le coup du héros ne les touche qu'une fois sortis : l'horloge se
+            // pose sur le premier temps où chacun l'est, et c'est de ce temps que partent les coups des scénarios du groupe.
+            tempsDeLaPremiere += TempsDeLaSortie(salle);
+            source.TempsDsp = horloge.Depart + tempsDeLaPremiere * duree;
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            var enSortie = salle.Ennemis.Where(e => e.SortDuSol).Select(e => e.reglages.type).ToList();
+            if (enSortie.Count > 0) throw new InvalidOperationException("des ennemis de la première vague sortent encore de la neige : " + string.Join(", ", enSortie));
 
             // L'intensité monte par le chemin du jeu : chaque cible touchée est signalée au combo, jusqu'au maximum.
             int maximum = combo.Intensite.Regles.Maximum;
@@ -456,7 +468,7 @@ namespace Larsen.Captures
             image.color = FOND;
             image.raycastTarget = false;
             var r = image.rectTransform;
-            r.anchorMin = new Vector2(0f, 0f);
+            r.anchorMin = new Vector2(PART_DU_PANNEAU_DES_COMMANDES, 0f);
             r.anchorMax = new Vector2(1f, 0f);
             r.offsetMin = new Vector2(MARGE_DE_L_ECRITEAU_PX, MARGE_DE_L_ECRITEAU_PX);
             r.offsetMax = new Vector2(-MARGE_DE_L_ECRITEAU_PX, MARGE_DE_L_ECRITEAU_PX + HAUTEUR_DE_L_ECRITEAU_PX);
@@ -516,6 +528,17 @@ namespace Larsen.Captures
             foreach (var famille in new[] { FamilleDuSon.Musique, FamilleDuSon.Coups })
                 if (nombre[(int)famille] == 0)
                     throw new InvalidOperationException("aucune source de la famille " + famille + " dans la scène " + quand + " : le contrôle du mixage ne prouverait rien");
+        }
+
+        // Les temps entiers que dure la sortie de la neige la plus longue des ennemis en vie de la salle, marque comprise ;
+        // 0 si aucun n'en sort.
+        static long TempsDeLaSortie(ControleDeLaSalle salle)
+        {
+            long plusLongue = 0;
+            foreach (var ennemi in salle.Ennemis)
+                if (ennemi != null && ennemi.reglages != null)
+                    plusLongue = Math.Max(plusLongue, ennemi.reglages.tempsDeLaMarque + ennemi.reglages.tempsDeLaSortie);
+            return plusLongue;
         }
 
         // Pose les ennemis en vie de la salle autour du héros, répartis sur un tour complet à partir de la droite de l'écran :

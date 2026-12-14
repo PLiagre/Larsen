@@ -981,8 +981,8 @@ namespace Larsen.Tests
             string section = SectionDuHeros();
             Assert.That(FautesDuTableauDesImpacts(TableauDesImpacts(section), r), Is.Empty, "le tableau livré a des fautes : le contrôle ne prouve rien");
 
-            // Le troisième coup de la suite a la même hauteur et la même force que la spéciale : seule sa ligne est changée.
-            string faux = DansLaLigne(section, "`impactDeLaSpeciale`", "hauteur 0,85 | coup fort |", "hauteur 0,85 | coup |");
+            // Le troisième coup de la suite a le même repli et la même force que la spéciale : seule sa ligne est changée.
+            string faux = DansLaLigne(section, "`impactDeLaSpeciale`", "à 0,85 | coup fort |", "à 0,85 | coup |");
             Assert.That(faux, Is.Not.EqualTo(section), "la case de la force de la spéciale n'est pas dans le tableau : le contrôle ne prouve rien");
             var fautes = FautesDuTableauDesImpacts(TableauDesImpacts(faux), r);
             Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
@@ -1002,7 +1002,9 @@ namespace Larsen.Tests
 
             r.suiteDeLAttaque[0].impact.force = ForceDuCoup.NonReglee;
             Assert.That(r.suiteDeLAttaque[0].impact.EstReglee, Is.False, "une ligne sans force réglée est réglée");
-            Assert.That(() => TableauDesImpacts(section.Replace("hauteur 0,85 | coup fort |", "hauteur 0,85 | fort |")), Throws.TypeOf<FormatException>(), "une force illisible n'est pas une erreur de format");
+            string illisible = section.Replace("à 0,85 | coup fort |", "à 0,85 | fort |");
+            Assert.That(illisible, Is.Not.EqualTo(section), "la case de la force du troisième coup et de la spéciale n'est pas dans le tableau : le contrôle ne prouve rien");
+            Assert.That(() => TableauDesImpacts(illisible), Throws.TypeOf<FormatException>(), "une force illisible n'est pas une erreur de format");
         }
 
         // Les deux premiers coups de la suite et le coup de dash repoussent de leur part du recul, chacune plus grande que la
