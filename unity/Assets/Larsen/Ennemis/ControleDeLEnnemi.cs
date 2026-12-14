@@ -208,7 +208,8 @@ namespace Larsen
         // Habille sa sortie de la neige telle que son automate l'a lue : pendant la marque, le corps caché et le disque posé ;
         // pendant la sortie, le corps visible, sa racine sous sa place de la part qui reste à sortir ; la sortie finie, le
         // corps à sa place, rendu à la physique, et la marque retirée. Son corps physique reste éteint toute la sortie.
-        void Habiller()
+        // `Avancer` l'appelle à chaque image ; ce qui mène l'automate sans lui (un ennemi sans héros) l'appelle après son pas.
+        public void Habiller()
         {
             if (Automate.Etat == EtatDeLEnnemi.Sortie)
             {
