@@ -94,7 +94,7 @@ namespace Larsen
         // finie, est ramené à sa place s'il en est à plus de `ECART_A_SA_PLACE_M`. Sa place suit le héros, que ses dashs
         // déplacent et que la caméra suit.
         const float RAYON_DES_ENNEMIS_M = 4.5f;
-        const float BORD_DE_L_ARC_DEG = 30f;
+        const float BORD_DE_L_ARC_DEG = 40f;
         const float ECART_A_SA_PLACE_M = 0.5f;
         // L'horloge audio doit avancer au moins de cette part de la mesure : sans quoi les corps n'étaient pas animés.
         const double PART_DE_L_HORLOGE_MIN = 0.5;

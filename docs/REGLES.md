@@ -4126,7 +4126,8 @@ corps à squelette que la run peut en mettre à l'écran :
   son squelette ») ; les autres sont des ennemis du jeu, fabriqués par le
   catalogue des ennemis de la salle, chacun à son tour d'un des types qui mènent
   un corps à squelette, posés sur un arc à 4,5 m du héros, du côté où la caméra
-  voit le sol le plus loin (de 30° de sa droite à 30° de sa gauche), tous dans
+  voit le sol le plus loin (de 40° de sa droite à 40° de sa gauche ; de 30°, le
+  dernier des dix ennemis, repoussé par un coup, sortait de l'image), tous dans
   son champ, leur place suivant le héros que ses dashs déplacent, sur leur vrai corps et leur vrai lecteur (« Les ennemis
   sur leur squelette »), avec leur zone au sol. La caméra du jeu rend dans une
   image de 1600 × 900.
@@ -4190,9 +4191,18 @@ corps à squelette que la run peut en mettre à l'écran :
 
 La mesure est prise dans l'éditeur, qui coûte plus que le jeu construit : un
 seuil tenu dans l'éditeur l'est dans le build. C'est à revoir sur le Deck,
-l'affichage de performance ouvert. Aujourd'hui, sur le PC, avec le décor du boss
-(dix décors et deux feux) et 480 flocons : de 208 à 221 images par seconde en
-moyenne selon la mesure, la plus longue sous 15 ms, toutes sous 1/60 s.
+l'affichage de performance ouvert. Avec le décor du boss (dix décors et deux
+feux), neuf ennemis et 480 flocons, le PC tenait de 208 à 221 images par seconde
+en moyenne, la plus longue sous 15 ms, toutes sous 1/60 s.
+
+Le 14 décembre 2026, avec le décor de la première salle (12 décors, 3 feux, 34
+murets), dix ennemis (4 pillards, 3 archers, 3 porte-boucliers), 480 flocons et
+Brandr, la mesure ne tient pas : de 113 à 123 images par seconde en moyenne, de
+96,7 à 98,8 % des images sous 1/60 s, pour 99 % exigés, et des images de 27 à
+34 ms. Ce n'est pas Brandr : le corps d'essai, mesuré dans la même salle entre
+deux mesures de Brandr, tient 116 images par seconde et 96,5 %. Son corps ne
+coûte presque rien de plus : son lecteur pose son squelette en 0,19 ms, le corps
+d'essai en 0,18 ms, et sa peau se calcule en 0,1 ms, contre 0,04 ms.
 
 ### Ses preuves
 
