@@ -130,11 +130,11 @@ namespace Larsen.Tests
             var mixage = MixageLivre();
             TestContext.WriteLine(releve.Texte());
             var juges = releve.Sons.Where(s => s.Juge).ToList();
-            // Chaque banque des coups livrée est mesurée ; une banque que le Studio n'a pas encore livrée n'a rien à mesurer.
-            var livrees = HabilleurStudio.BANQUES_DES_COUPS.Where(b => CatalogueLivre().ClipsSon(b).Any(c => c != null)).ToList();
-            Assert.That(livrees, Is.Not.Empty, "aucune banque des coups n'est livrée : le contrôle ne prouve rien");
-            foreach (var banque in livrees)
-                Assert.That(juges.Count(s => s.Banque == banque), Is.GreaterThan(0), "aucun son de la banque " + banque + " n'est mesuré : le contrôle ne prouve rien");
+            // Chaque banque des coups est mesurée. Seules les cinq banques neuves peuvent attendre le Studio : une banque
+            // qu'il n'a pas encore livrée n'a rien à mesurer, et sa ligne joue son repli. Une autre qui manque est vue.
+            var attendues = HabilleurStudio.BANQUES_DES_COUPS.Where(b => !LES_CINQ_NEUVES.Contains(b) || CatalogueLivre().ClipsSon(b).Any(c => c != null)).ToList();
+            foreach (var banque in attendues)
+                Assert.That(juges.Count(s => s.Banque == banque), Is.GreaterThan(0), "aucun son de la banque " + banque + " n'est mesuré");
             // Chaque usage jugé sur la musique se mesure sur la banque qui joue vraiment : la sienne, ou son repli, imprimé
             // « attend le Studio » sans faute. Les sifflements et l'ennemi touché ne sont pas jugés sur la musique.
             var surLaMusique = Mixage.Usages(HerosLivre()).Where(u => u.SurLaMusique).ToList();
