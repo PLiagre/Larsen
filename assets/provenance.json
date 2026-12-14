@@ -17,6 +17,28 @@
       "prompt": "Talisman rare de dark fantasy nordique (« Les Refusés », champ de tertres, sans futur ni aucune machine), hauteur 0,60 m, emprise ~0,55 × 0,55 × 0,60 m, pivot centré posé au sol Z = 0, face avant orientée -Y, aux formes franches et stylisées, compact et plus sobre que le talisman légendaire, immédiatement lisible au sol ou sur l'étal en vue de trois quarts. Socle-présentoir octogonal à gradins en fer forgé bleu-anthracite, boulonné de huit têtes hexagonales en acier froid, renforcé de quatre contreforts diagonaux et rehaussé d'une couronne supérieure en acier patiné, surmonté d'un berceau forgé incliné à 38° présentant le médaillon vers la caméra. Épais médaillon hexagonal chanfreiné en fer forgé sombre, serti d'une lunette intérieure en acier froid, d'une couronne de six runes géométriques nordiques inventées en relief et de cinq crampons d'angle en acier froid, coiffé d'une chape à axe d'acier givré clair et d'un anneau de suspension forgé facetté que traverse une courte lanière sombre repliée en arc sur le socle à embouts d'acier. Au cœur de la chambre hexagonale creusée : un cristal runique facetté bleu glacier rare (RGB 0,30 / 0,62 / 1,00) à émission froide maîtrisée, serti par deux griffes d'acier givré clair, entouré d'une couronne de dix rayons forgés en acier froid et accompagné aux trois angles de trois pierres triangulaires bleu glacier serties dans des logements d'acier givré clair. Identité 100 % originale, production procédurale Blender 5.2 LTS sans IA générative, licence propriétaire Larsen ; palette froide de champ de tertres (fer forgé bleu-anthracite, acier froid patiné, acier givré clair, cuir sombre ardoise et cristal bleu glacier rare, toutes teintes entre 200° et 230°), strictement sans aucun vert (réservé au danger spectral) ni rouge ou orangé vif."
     },
     {
+      "id": "archer-de-tertre",
+      "categorie": "animation",
+      "fichiers": [
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@repos.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@marche.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@annonce.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@coup-recu.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@projection.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@chute.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/archer-de-tertre@etourdi.fbx",
+        "unity/Assets/Larsen/Modeles/archer-de-tertre/provenance.txt"
+      ],
+      "outil": "meshy",
+      "forfait": "pro",
+      "licence": "commercial-meshy-pro",
+      "usage_commercial_ok": true,
+      "ia_generative": true,
+      "date": "2026-12-14",
+      "prompt": "Very tall, gaunt, lanky undead Nordic archer, slim narrow silhouette, full body standing upright facing forward in a neutral A-pose, arms held wide away from torso, empty open hands, legs straight and clearly separated. Pointed dark wool hood framing a pale frosted corpse face. Fitted long split slate-blue wool tunic under a supple strapped charcoal leather chest guard with dull iron buckles, reinforced archery bracer on left forearm, back quiver of weathered wood and leather filled with grey-white fletched arrows, frosted leggings and tall boots. No bow, no weapon, no cape."
+    },
+    {
       "id": "arme-hache-du-grand-ampli",
       "categorie": "3d",
       "fichiers": [

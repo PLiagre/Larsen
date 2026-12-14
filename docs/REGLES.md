@@ -6875,10 +6875,16 @@ lieux en scène »).
     clarté du champ et une image sans champ sont vus. Sur la première scène, chaque décor de la donnée tient la
     règle, au centre et aux quatre coins ; rouge d'abord, un tertre forgé haut devant
     le héros, un feu forgé vert et une neige forgée opaque sont vus, chacun par sa
-    faute ; la première salle, au centre, tient `contrasteDuSol` sur le champ, et
+    faute ; le tertre forgé est posé sans modèle au catalogue, en butte qui monte
+    au haut de sa boîte, et sa hauteur rendue est mesurée d'abord (« l'essai ne
+    prouve rien » sous 6 m) ; la première salle, au centre, tient `contrasteDuSol` sur le champ, et
     son sol forgé dans la matière du champ est vu ; ses murets y sont du décor, et
     un muret sud forgé à 6 m devant le héros, à 2,5 m du bord, le recouvre sur
-    l'image, quand les murets livrés ne le recouvrent pas ;
+    l'image, quand les murets livrés ne le recouvrent pas ; le muret forgé est
+    posé sans modèle au catalogue (une copie de celui de la scène sans
+    `decor:muret`), en pavé qui remplit sa boîte, et sa hauteur rendue est
+    mesurée d'abord : sous 6 m, l'essai échoue (« l'essai ne prouve rien »), les
+    murets livrés restant jugés avec le vrai catalogue ;
   - `AmbianceDeLAreneTests` : figée, l'ambiance est au repos du lieu et de la teinte
     imposés, au battement imposé borné à 0 et au plafond ; libérée, elle suit le jeu ;
   - `ReglagesDeLAmbianceTests` : `contrasteMinimalDesCorps` à 1, à 0 ou sans nombre est
@@ -11725,12 +11731,12 @@ proportions, et posé au bas de cette boîte :
   pierre dressée) habillent les places du décor de chaque salle, autour du sol
   (« Le décor des salles »). Sans modèle, chacune garde une forme simple
   fabriquée par le code, dans la palette du lieu : une butte de neige, un foyer
-  de braise, une pierre. La pierre dressée a déjà son modèle ; le tertre et le
-  feu l'attendent du Studio.
+  de braise, une pierre. Les trois ont leur modèle au catalogue.
 - **`decor:muret`** habille les tronçons de muret de pierres sèches qui bordent
-  l'enclos d'une salle (« Le décor des salles »). Sans modèle, chaque tronçon
-  est un pavé qui remplit sa boîte, dans `Lieu/Muret.mat`. Il attend son modèle
-  du Studio.
+  l'enclos d'une salle (« Le décor des salles »). Il a son modèle, ramené dans
+  la boîte du tronçon en gardant ses proportions : il y est donc plus bas et
+  plus fin qu'elle. Sans modèle, chaque tronçon est un pavé qui remplit sa
+  boîte, dans `Lieu/Muret.mat`.
 
 **Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
 portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
@@ -11794,6 +11800,12 @@ pierres sèches sur ses quatre bords, et un sol à elle. Le décor est lu dans
     Du côté de la caméra (sud et ouest), un muret ne dépasse pas
     `hauteurDUnMuretCoteCameraAuPlus` ; ailleurs, `hauteurDUnMuretAuPlus`.
     L'asset est refusé si une taille de bord fait passer ses murets au-dessus.
+    La hauteur et l'épaisseur d'un tronçon (le gabarit fois la taille du bord)
+    sont celles de sa boîte ; le modèle, ramené dans cette boîte en gardant ses
+    proportions, est plus bas et plus fin. Sous Unity, les murets livrés de la
+    salle du départ mesurent 0,43 m au sud et à l'ouest, pour une boîte de
+    0,6 m, et 0,66 m au nord et 0,67 m à l'est, pour une boîte de 0,9 m : ils
+    restent sous les plafonds de hauteur.
     Chaque corps des bords de la scène (« Bords », hors des portes) se découpe
     le long de son grand axe en ⌈longueur ÷ (2 m × taille)⌉ tronçons égaux, qui
     le couvrent bout à bout ; le bord (nord, est, sud, ouest) se lit d'après le
@@ -11812,8 +11824,8 @@ pierres sèches sur ses quatre bords, et un sol à elle. Le décor est lu dans
     et dalles gelées, `Rendu/SolDeLEnclos.mat`), distincte du champ de neige, le
     temps que son décor est posé ; il reprend la sienne au retrait. L'écart de
     clarté entre les deux, mesuré sur l'image, vaut au moins `contrasteDuSol`.
-- **Les clés qui attendent leur modèle** : le tertre, le feu et le muret. La
-  pierre dressée a déjà le sien.
+- **Chaque clé du décor a son modèle** au catalogue du Studio : le tertre, le
+  feu, la pierre dressée et le muret.
 - **Le décor ne change jamais le jeu.** Aucune place ni aucun muret n'a de
   collision, toute place est hors du rectangle du sol et de ses bords, et aucun
   décor ne passe entre la caméra et un point du sol jouable, où que soit le
@@ -11973,7 +11985,10 @@ ce tableau égal à l'asset.
   - sur la première scène du build, pour chaque salle : aucune collision, tout
     hors du sol et de ses bords, rien entre la caméra et un point du sol
     jouable où que soit le héros. Un tertre forgé sur le sol, puis un tertre
-    forgé haut devant la caméra, sont vus ;
+    forgé haut devant la caméra, sont vus ; ils sont posés sans modèle au
+    catalogue, en butte qui monte au haut de sa boîte, et la hauteur rendue du
+    tertre haut est mesurée avant que la vue soit jugée (« l'essai ne prouve
+    rien » sous 6 m) ;
   - sur la première scène du build, la salle du départ : ses murets couvrent
     chaque bord sur toute sa longueur, bout à bout, la face intérieure sur
     celle du corps, sans mordre sur une porte, sans collision ; du côté de la
@@ -11985,7 +12000,11 @@ ce tableau égal à l'asset.
     face intérieure. Les rendus des bords s'éteignent,
     leurs corps restent allumés, le sol prend la matière de l'enclos ; la
     halte les rend. Un muret sud forgé à 3 m est vu par la hauteur, par la
-    boîte de son bord et par la vue.
+    boîte de son bord et par la vue. Il est forgé sans modèle au catalogue (une
+    copie de celui de la scène sans `decor:muret`), donc en pavé qui remplit sa
+    boîte, et sa hauteur rendue est mesurée avant que les contrôles soient
+    jugés : sous la hauteur forgée, l'essai échoue (« l'essai ne prouve rien »).
+    Les murets livrés, eux, sont jugés avec le vrai catalogue de la scène.
 - `TraverseeDuLieuTests`, sur la scène d'essai de la run : la run part du cercle
   et va, par ses portes, jusqu'au pied de la porte du boss sans la passer. Dans
   chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre
