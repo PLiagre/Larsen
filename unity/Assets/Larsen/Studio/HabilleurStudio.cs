@@ -35,6 +35,12 @@ namespace Larsen
     //     les sifflements d'emprunt sont muets. Une ligne dont ni la banque ni le repli n'ont de clip reste muette, et se dit
     //     une fois au journal (`PhraseDuSonMuet`), en simple message. Le dash, la parade et l'ultime pressés, et le geste
     //     sur le temps, sonnent à leur pression, à pleine échelle. Le temps ne change le son d'aucun coup.
+    //   - Le son de l'ennemi : un coup du héros qui touche un ennemi encore debout (`ControleDuHeros.UneCibleEstTouchee`)
+    //     fait partir le son de l'ennemi touché, une fois par coup quel que soit le nombre d'ennemis touchés ; un ennemi
+    //     abattu fait partir celui de l'ennemi qui tombe, à l'image du coup (`UneCibleEstAbattue`), ou, pour un type qui
+    //     éclate en tombant, à l'image de son éclatement (`UnEnnemiEclate`), une fois par image du héros
+    //     (`ControleDuHeros.Images`). Ni le mannequin ni le boss ne les font partir. Leurs lignes sont celles des réglages du
+    //     héros, jouées comme les autres, repli compris.
     //   - Chaque son part d'une source libre de la réserve de sa famille, ajoutée au besoin : régler la hauteur d'un son ne
     //     change pas celle d'un son déjà en cours. Les sons des coups (les impacts, le dash, la parade, l'ultime, le geste
     //     sur le temps) partent de la réserve des coups, sur l'enfant `NOM_SONS_DES_COUPS` ; le clic part de celle de
@@ -633,6 +639,11 @@ namespace Larsen
             herosSuivi.UnGesteEstJuge += SurGesteDuHeros;
             herosSuivi.UnImpactEstRendu += SurImpact;
             herosSuivi.UnCoupPart += SurCoupQuiPart;
+            herosSuivi.UneCibleEstTouchee += SurCibleTouchee;
+            herosSuivi.UneCibleEstAbattue += SurCibleAbattue;
+            herosSuivi.UnEnnemiEclate += SurEnnemiEclate;
+            automateDuDernierTouche = null;
+            imageDeLaDerniereChute = -1;
         }
 
         void DetacherHeros()
@@ -641,6 +652,9 @@ namespace Larsen
             herosSuivi.UnGesteEstJuge -= SurGesteDuHeros;
             herosSuivi.UnImpactEstRendu -= SurImpact;
             herosSuivi.UnCoupPart -= SurCoupQuiPart;
+            herosSuivi.UneCibleEstTouchee -= SurCibleTouchee;
+            herosSuivi.UneCibleEstAbattue -= SurCibleAbattue;
+            herosSuivi.UnEnnemiEclate -= SurEnnemiEclate;
             herosSuivi = null;
         }
 
@@ -690,6 +704,44 @@ namespace Larsen
         {
             var reglages = herosSuivi != null ? herosSuivi.reglages : null;
             Jouer(Borne(reglages != null ? reglages.SifflementQuiJoue(sifflement) : sifflement), FamilleDuSon.Coups, true);
+        }
+
+        // Le coup (l'automate et son numéro d'attaque) qui a déjà fait partir le son d'un ennemi touché, et l'image du héros
+        // où le son d'un ennemi qui tombe est parti : chacun ne part qu'une fois par coup, ou par image.
+        Heros automateDuDernierTouche;
+        int numeroDuDernierTouche;
+        int imageDeLaDerniereChute = -1;
+
+        // Un coup du héros vient de toucher `cible` : un ennemi encore debout fait partir le son de l'ennemi touché, une fois
+        // par coup quel que soit le nombre d'ennemis touchés. Ni le mannequin ni le boss ne le font partir.
+        void SurCibleTouchee(Cible cible)
+        {
+            if (!(cible is ControleDeLEnnemi ennemi) || ennemi == null || !ennemi.Touchable || herosSuivi == null || herosSuivi.reglages == null) return;
+            var automate = herosSuivi.Automate;
+            int numero = automate.NumeroDAttaque;
+            if (automateDuDernierTouche == automate && numeroDuDernierTouche == numero) return;
+            automateDuDernierTouche = automate;
+            numeroDuDernierTouche = numero;
+            Jouer(Borne(herosSuivi.reglages.sonDeLEnnemiTouche), FamilleDuSon.Coups, true);
+        }
+
+        // `cible` vient d'être abattue : un ennemi d'un type qui n'éclate pas fait partir le son de sa chute à cette image ;
+        // un type qui éclate attend son éclatement (`SurEnnemiEclate`). Ni le mannequin ni le boss ne le font partir.
+        void SurCibleAbattue(Cible cible)
+        {
+            if (!(cible is ControleDeLEnnemi ennemi) || ennemi == null || ennemi.reglages == null) return;
+            if (!ennemi.reglages.eclateEnTombant) FaireTomber();
+        }
+
+        void SurEnnemiEclate(ControleDeLEnnemi ennemi) => FaireTomber();
+
+        // Le son de l'ennemi qui tombe, une fois par image du héros : les chutes et les éclatements d'une même image n'en
+        // font partir qu'un.
+        void FaireTomber()
+        {
+            if (herosSuivi == null || herosSuivi.reglages == null || imageDeLaDerniereChute == herosSuivi.Images) return;
+            imageDeLaDerniereChute = herosSuivi.Images;
+            Jouer(Borne(herosSuivi.reglages.sonDeLEnnemiTombe), FamilleDuSon.Coups, true);
         }
 
         // `ligne` sous les plafonds des réglages du héros suivi ; telle quelle sans eux.
