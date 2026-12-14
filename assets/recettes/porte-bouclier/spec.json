@@ -22,5 +22,6 @@
     "projection": 608,
     "chute": 8,
     "etourdi": 650
-  }
+  },
+  "note": "Décision du CTO au déblocage de #266 : le livrable est le corps seul et ses sept gestes. Meshy ne rend pas d'objet tenu en a-pose ni en t-pose (trois générations, mains vides). La hache et le bouclier sont des objets à part, attachés aux os des mains par la chaîne principale : leur absence dans ce maillage n'est pas un constat bloquant. Le prompt reste inchangé pour reprendre la génération déjà payée."
 }
