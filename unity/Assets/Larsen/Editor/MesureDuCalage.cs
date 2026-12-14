@@ -18,7 +18,9 @@ namespace Larsen
     //     l'animation, plus ce que glisse un pied posé pendant sa durée. Une animation sur place glisse ses pieds sous un
     //     bassin immobile ; une animation qui avance garde ses pieds posés sous un bassin qui avance : les deux se mesurent.
     //   - Le coup, par son début et sa fin : autour de l'image où la pointe de l'arme de la main droite va le plus vite, les
-    //     images où elle va au moins à `partDuPicDuCoup` de ce pic. Sans arme dans la main droite, la main elle-même. Le coup
+    //     images où elle va au moins à `partDuPicDuCoup` de ce pic. Un héros qui ne tient rien reçoit d'abord la pièce que
+    //     le jeu pose dans sa main droite (`ArmeTenue`), et la pointe se lit sur elle ; un corps sans arme ni pièce, sur la
+    //     main elle-même. Le coup
     //     d'un seul instant (l'annonce d'un ennemi) : l'image du pic.
     //   - La garde, levée puis relâchée : la première et la dernière image où la main la plus haute dépasse `partDeLaGarde`
     //     de sa course au-dessus du bassin.
@@ -284,6 +286,9 @@ namespace Larsen
             try
             {
                 corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                // Le corps d'un héros qui ne tient rien dans sa main droite y reçoit la pièce que le jeu lui pose : la pointe
+                // du coup se lit sur elle.
+                if (jeu == CalageDesGestes.HEROS) ArmeTenue.Tenir(corps, ControleDesModeles.ArmeAPoser(modele), modeles);
                 var gestes = new Dictionary<string, CalageDesGestes.CalageDUnGeste>();
                 foreach (var geste in jeu.gestes)
                 {

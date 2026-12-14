@@ -9,10 +9,12 @@ using UnityEngine;
 namespace Larsen
 {
     // Remplit `Modeles/CorpsDuHeros.asset` depuis le dossier de Modeles/ que nomme `ReglagesDesModeles.heros` : son nom, son
-    // corps `<nom>.fbx`, l'animation de chaque geste d'un héros `<nom>@<geste>.fbx` et son calage `calage.txt`. L'asset
-    // n'est jamais écrit à la main, et il n'est réécrit que s'il diffère de ce que le dossier donne.
-    //   - Avant chaque build : un corps du héros fautif (un geste ou un calage qui manque, un calage faux) fait échouer le
-    //     build, avec ses fautes.
+    // corps `<nom>.fbx`, l'animation de chaque geste d'un héros `<nom>@<geste>.fbx`, son calage `calage.txt`, et l'arme
+    // qu'il tient comme une pièce à part quand son corps ne tient rien dans sa main droite (`ControleDesModeles.ArmeAPoser`).
+    // L'asset n'est jamais écrit à la main, et il n'est réécrit que s'il diffère de ce que le dossier donne.
+    //   - Avant chaque build : un corps du héros fautif (un geste ou un calage qui manque, un calage faux, une main droite
+    //     vide sans pièce, un élan au-delà de son plafond, une arme plus longue que la portée du premier coup) fait échouer
+    //     le build, avec ses fautes.
     //   - Après chaque import, suppression ou déplacement sous Modeles/, à l'image suivante de l'éditeur, hors du jeu.
     //   - Par le menu « Larsen/Remplir le corps du héros », ou sans écran :
     //     Unity -batchmode -projectPath unity -executeMethod Larsen.CorpsDuHerosAuBuild.Commande -logFile <journal>
@@ -39,13 +41,15 @@ namespace Larsen
             foreach (var geste in CalageDesGestes.GESTES_DU_HEROS)
                 Comparer(ecarts, "« " + geste + " »", corps.Animation(geste), CheminDuGeste(nom, geste));
             Comparer(ecarts, "le calage", corps.calage, CheminDuCalage(nom));
+            var arme = ControleDesModeles.ArmeAPoser(AssetDatabase.LoadAssetAtPath<GameObject>(CheminDuCorps(nom)));
+            Comparer(ecarts, "l'arme tenue", corps.arme, arme != null ? AssetDatabase.GetAssetPath(arme) : null);
             return ecarts;
         }
 
         static void Comparer(List<string> ecarts, string quoi, UnityEngine.Object objet, string attendu)
         {
             string chemin = objet != null ? AssetDatabase.GetAssetPath(objet) : null;
-            if (chemin != attendu) ecarts.Add(quoi + " vient de « " + (chemin ?? "rien") + " », il faut « " + attendu + " »");
+            if (chemin != attendu) ecarts.Add(quoi + " vient de « " + (chemin ?? "rien") + " », il faut « " + (attendu ?? "rien") + " »");
         }
 
         // Remplit l'asset depuis le dossier nommé par les réglages, le crée s'il manque, et ne l'enregistre que s'il a
@@ -69,8 +73,9 @@ namespace Larsen
                 if (animation != null) gestes.Add(new CorpsDuHeros.Geste { geste = geste, animation = animation });
             }
             var calage = AssetDatabase.LoadAssetAtPath<TextAsset>(CheminDuCalage(nom));
+            var arme = ControleDesModeles.ArmeAPoser(modele);
 
-            bool change = nouveau || corps.nom != nom || corps.corps != modele || corps.calage != calage
+            bool change = nouveau || corps.nom != nom || corps.corps != modele || corps.calage != calage || corps.arme != arme
                 || corps.gestes == null || !corps.gestes.Select(g => (g.geste, g.animation)).SequenceEqual(gestes.Select(g => (g.geste, g.animation)));
             if (change)
             {
@@ -78,6 +83,7 @@ namespace Larsen
                 corps.corps = modele;
                 corps.gestes = gestes;
                 corps.calage = calage;
+                corps.arme = arme;
                 if (nouveau) AssetDatabase.CreateAsset(corps, CHEMIN);
                 EditorUtility.SetDirty(corps);
                 AssetDatabase.SaveAssetIfDirty(corps);
@@ -86,6 +92,27 @@ namespace Larsen
 
             var fautes = Ecarts(corps, nom);
             fautes.AddRange(corps.Fautes());
+            fautes.AddRange(FautesDuJeu(corps, reglages));
+            return fautes;
+        }
+
+        // Ce que le corps `corps` a de faux face au jeu, avec les réglages des modèles `modeles` : une main droite vide sans
+        // pièce à poser, l'élan d'un coup au-delà de son plafond avec les durées du héros, une arme tenue plus longue que la
+        // portée du premier coup.
+        public static List<string> FautesDuJeu(CorpsDuHeros corps, ReglagesDesModeles modeles)
+        {
+            var fautes = new List<string>();
+            if (corps == null) return fautes;
+            fautes.AddRange(ControleDesModeles.FautesDeLaMain(corps.corps, corps.arme));
+            var heros = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS);
+            if (heros == null)
+            {
+                fautes.Add("les réglages du héros (" + ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS + ") manquent : l'élan des coups ne se juge pas");
+                return fautes;
+            }
+            var calage = corps.Calage;
+            if (calage != null && modeles != null) fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, modeles.vitesseMaximaleDeLElan));
+            fautes.AddRange(ControleDesModeles.FautesDeLaLongueurDeLArme(modeles, heros));
             return fautes;
         }
 

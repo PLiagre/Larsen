@@ -31,7 +31,10 @@ namespace Larsen
     //     que le coup touche (les demi-angles de `ReglagesDuHeros.asset`) ; l'ultime touche tout autour, et le verdict
     //     dit que la règle y est sans objet ;
     //   - pour le héros, si l'élan d'un coup, joué de son départ au début du coup avec les durées de `ReglagesDuHeros.asset`,
-    //     va à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation (`CalageDesGestes.FautesDeLElan`).
+    //     va à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation (`CalageDesGestes.FautesDeLElan`) ;
+    //   - pour le héros, si le plafond de la longueur de l'arme tenue dépasse la portée du premier coup de la suite.
+    // Un héros qui ne tient rien dans sa main droite se juge avec la pièce que le jeu lui pose (`ArmeAPoser`) : le modèle du
+    // catalogue du Studio sous `arme:lame-de-brandr`, ou la lame d'essai (`LameDEssai.prefab`).
     // Le dossier que `ReglagesDesModeles.veilleuse` nomme porte le jeu de la veilleuse (`CalageDesGestes.VEILLEUSE`) : son
     // repos, qui boucle sans saut de pose, et son calage ; son jeu est exclusif, et tout autre geste est refusé, nommé.
     // Chaque contrôle est une fonction pure de ce qu'on lui donne (un texte, des noms, un modèle et sa description) : un
@@ -48,6 +51,9 @@ namespace Larsen
         public const string CHEMIN_DES_REGLAGES_DU_HEROS = "Assets/Larsen/Heros/ReglagesDuHeros.asset";
         public const string HEROS_ACTUEL = "Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx";
         public const string AUCUN_SQUELETTE = "aucun squelette";
+        // La lame que le Studio livre au héros, et celle d'essai qui la remplace d'ici là (`LameDEssai`).
+        public const string SLOT_DE_LA_LAME = "arme:lame-de-brandr";
+        public const string CHEMIN_DE_LA_LAME_D_ESSAI = ImportDesModeles.DOSSIER + "/LameDEssai.prefab";
         static readonly string[] CLES_DE_PROVENANCE = { "outil", "formule", "date" };
         static readonly Regex LIGNE_DE_PROVENANCE = new Regex(@"^\s*([^:#]+?)\s*:\s*(.*?)\s*$");
         static readonly Regex NOM_DE_GESTE = new Regex(@"^[a-z0-9][a-z0-9_-]*$");
@@ -167,13 +173,15 @@ namespace Larsen
             return fautes;
         }
 
-        // La pointe de l'arme que tient l'os `main` du corps `corps` : parmi les sommets des rendus pesés surtout sur cet os,
-        // celui qui est le plus loin de l'os à la pose de liaison, rendu dans le repère de l'os. Elle suit donc l'os dans
-        // chaque pose. Faux si aucun sommet n'est pesé sur l'os : le corps ne tient rien dans cette main.
+        // La pointe de l'arme que tient l'os `main` du corps `corps`, rendue dans le repère de l'os : elle suit donc l'os dans
+        // chaque pose. D'abord celle de la pièce que l'os tient (`ArmeTenue.Pointe`) ; à défaut, parmi les sommets des rendus
+        // pesés surtout sur cet os, celui qui est le plus loin de l'os à la pose de liaison. Faux si l'os ne tient aucune
+        // pièce et qu'aucun sommet n'y est pesé : le corps ne tient rien dans cette main.
         public static bool PointeDeLArme(GameObject corps, Transform main, out Vector3 pointe)
         {
             pointe = Vector3.zero;
             if (corps == null || main == null) return false;
+            if (ArmeTenue.Pointe(main, out pointe)) return true;
             float loin = -1;
             foreach (var rendu in corps.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -196,6 +204,63 @@ namespace Larsen
             }
             return loin > 0;
         }
+
+        // Vrai si le corps `modele` tient une arme dans sa main droite : le plus loin de ses sommets pesés sur cette main
+        // dépasse de la main plus loin que son avant-bras n'est long. La main elle-même, pesée sur son os, n'est pas une
+        // arme : elle est plus courte que l'avant-bras ; une lame est plus longue.
+        public static bool TientUneArme(GameObject modele)
+        {
+            if (modele == null) return false;
+            var corps = UnityEngine.Object.Instantiate(modele);
+            try
+            {
+                corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var animateur = corps.GetComponent<Animator>();
+                var main = ArmeTenue.MainDroite(corps);
+                var avantBras = animateur != null && animateur.isHuman ? animateur.GetBoneTransform(HumanBodyBones.RightLowerArm) : null;
+                if (main == null || avantBras == null || !PointeDeLArme(corps, main, out var pointe)) return false;
+                return Vector3.Distance(main.TransformPoint(pointe), main.position) > Vector3.Distance(avantBras.position, main.position);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(corps);
+            }
+        }
+
+        // La pièce que le jeu pose dans la main droite d'un héros qui n'y tient rien : le modèle que le catalogue du Studio
+        // range sous `SLOT_DE_LA_LAME` s'il y en a un, la lame d'essai sinon ; nulle si l'une et l'autre manquent.
+        public static GameObject PieceDuHeros()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            var duStudio = catalogue != null ? catalogue.ModeleObjet(SLOT_DE_LA_LAME) : null;
+            return duStudio != null ? duStudio : AssetDatabase.LoadAssetAtPath<GameObject>(CHEMIN_DE_LA_LAME_D_ESSAI);
+        }
+
+        // La pièce à poser dans la main droite du corps `modele` d'un héros : nulle s'il y tient déjà son arme,
+        // `PieceDuHeros` sinon.
+        public static GameObject ArmeAPoser(GameObject modele) => modele == null || TientUneArme(modele) ? null : PieceDuHeros();
+
+        // Ce qui manque à la main droite du corps `modele` d'un héros qui reçoit la pièce `arme` (nulle : aucune) : un corps
+        // qui ne tient rien et ne reçoit rien est une faute.
+        public static List<string> FautesDeLaMain(GameObject modele, GameObject arme)
+        {
+            if (modele == null || arme != null || TientUneArme(modele)) return new List<string>();
+            return new List<string> { "le corps ne tient aucune arme dans sa main droite, et aucune pièce ne lui est posée (ni « " + SLOT_DE_LA_LAME + " » au catalogue du Studio, ni " + CHEMIN_DE_LA_LAME_D_ESSAI + ")" };
+        }
+
+        // Ce que la longueur de l'arme tenue a de faux face aux coups du héros réglé par `heros` : son plafond ne dépasse pas
+        // la portée du premier coup de la suite, sans quoi la lame passerait là où le coup ne touche pas.
+        public static List<string> FautesDeLaLongueurDeLArme(ReglagesDesModeles modeles, ReglagesDuHeros heros)
+        {
+            var fautes = new List<string>();
+            if (modeles == null || heros == null || AttaqueDuHeros.CoupsDeLaSuite(heros) == 0) return fautes;
+            float portee = AttaqueDuHeros.DeLaSuite(heros, 0).portee;
+            if (modeles.longueurMaximaleDeLArme > portee)
+                fautes.Add("longueurMaximaleDeLArme : " + Metres(modeles.longueurMaximaleDeLArme) + ", au-delà de la portée du premier coup de la suite (" + Metres(portee) + ") : la lame passerait où le coup ne touche pas");
+            return fautes;
+        }
+
+        static string Metres(float m) => m.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + " m";
 
         // L'angle, en degrés, que fait au sol la direction `arme` avec le regard `avant` (0 à 180) ; NaN si l'une ou l'autre
         // est verticale : son angle au sol ne se lit pas.
@@ -386,7 +451,14 @@ namespace Larsen
             // L'élan de chaque coup, joué de son départ au début du coup avec les durées du héros, tient sous son plafond.
             if (heros != null && calage != null && reglages != null && reglages.Fautes().Count == 0)
                 fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, reglages.vitesseMaximaleDeLElan));
-            fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes));
+            // Un héros qui ne tient rien dans sa main droite reçoit la pièce que le jeu lui pose, et se juge avec elle.
+            GameObject arme = null;
+            if (jeu == CalageDesGestes.HEROS)
+            {
+                arme = ArmeAPoser(corps);
+                fautes.AddRange(FautesDeLaLongueurDeLArme(reglages, heros));
+            }
+            fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes, arme, reglages));
             return fautes;
         }
 
@@ -408,9 +480,10 @@ namespace Larsen
         // dans la main droite) est devant le corps, au-delà du plan qui passe par le bassin, sur l'avant du modèle. Avec
         // `heros`, la lame du héros pointe aussi, au début du coup, dans la part de disque du coup (`DemiAngleDuCoup`) ; un
         // geste à coup sans part de disque (l'ultime) le dit dans `notes`. Un repère que le calage ne dit pas, ou une
-        // animation absente, est déjà une faute ailleurs : il n'est pas jugé ici.
+        // animation absente, est déjà une faute ailleurs : il n'est pas jugé ici. Avec `arme` et `modeles`, le corps tient
+        // cette pièce dans sa main droite (`ArmeTenue.Tenir`), et c'est elle qui est jugée.
         public static List<string> FautesDeLArme(GameObject modele, IDictionary<string, AnimationClip> clips, CalageDesGestes.Calage calage,
-            CalageDesGestes.JeuDeGestes jeu, ReglagesDuHeros heros, List<string> notes = null)
+            CalageDesGestes.JeuDeGestes jeu, ReglagesDuHeros heros, List<string> notes = null, GameObject arme = null, ReglagesDesModeles modeles = null)
         {
             var fautes = new List<string>();
             if (modele == null || clips == null || calage == null || jeu == null) return fautes;
@@ -424,6 +497,7 @@ namespace Larsen
                 corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 var animateur = corps.GetComponent<Animator>();
                 if (animateur == null) return new List<string> { "le corps n'a pas d'Animator : l'arme au repère du coup ne se juge pas" };
+                if (arme != null && modeles != null) ArmeTenue.Tenir(corps, arme, modeles);
                 var main = animateur.GetBoneTransform(HumanBodyBones.RightHand);
                 var bassin = animateur.GetBoneTransform(HumanBodyBones.Hips);
                 if (main == null || bassin == null || !PointeDeLArme(corps, main, out var pointe))

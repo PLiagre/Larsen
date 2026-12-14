@@ -398,7 +398,9 @@ namespace Larsen.Tests
 
             var resteSurLeTemoin = CorpsDuHerosAuBuild.Ecarts(corps, "temoin");
             Assert.That(resteSurLeTemoin, Has.Some.Contains("« temoin »"), "un corps resté sur un autre dossier passe :\n" + string.Join("\n", resteSurLeTemoin));
-            Assert.That(resteSurLeTemoin, Has.Count.EqualTo(CalageDesGestes.GESTES_DU_HEROS.Length + 3), string.Join("\n", resteSurLeTemoin));
+            // Le nom, le corps, chaque geste, le calage, et l'arme : le témoin ne tient rien, il lui faut la pièce du héros.
+            Assert.That(resteSurLeTemoin, Has.Count.EqualTo(CalageDesGestes.GESTES_DU_HEROS.Length + 4), string.Join("\n", resteSurLeTemoin));
+            Assert.That(resteSurLeTemoin, Has.Some.StartsWith("l'arme tenue vient de « rien »"), string.Join("\n", resteSurLeTemoin));
             Assert.That(CorpsDuHerosAuBuild.Ecarts(null, nom), Has.Count.EqualTo(1));
 
             var copie = Object.Instantiate(corps);
@@ -408,6 +410,10 @@ namespace Larsen.Tests
                 Assert.That(copie.Fautes(), Has.Some.EqualTo("il manque les gestes du héros : parade"), string.Join("\n", copie.Fautes()));
                 var sansParade = CorpsDuHerosAuBuild.Ecarts(copie, nom);
                 Assert.That(sansParade, Has.Count.EqualTo(1).And.Some.StartsWith("« parade »"), string.Join("\n", sansParade));
+                copie.arme = LameDEssaiLivree();
+                var armeEnTrop = CorpsDuHerosAuBuild.Ecarts(copie, nom);
+                Assert.That(armeEnTrop, Has.Count.EqualTo(2).And.Some.StartsWith("l'arme tenue vient de"), "une pièce donnée à un corps qui tient sa lame passe :\n" + string.Join("\n", armeEnTrop));
+                copie.arme = null;
                 copie.calage = null;
                 Assert.That(copie.Fautes(), Has.Some.StartsWith("aucun calage (" + CalageDesGestes.FICHIER_DE_CALAGE + ")"), string.Join("\n", copie.Fautes()));
                 copie.nom = " ";
@@ -676,6 +682,176 @@ namespace Larsen.Tests
             finally
             {
                 Object.DestroyImmediate(corps);
+            }
+        }
+
+        // ---- L'arme tenue comme une pièce à part ----
+
+        static GameObject LameDEssaiLivree()
+        {
+            var piece = AssetDatabase.LoadAssetAtPath<GameObject>(ControleDesModeles.CHEMIN_DE_LA_LAME_D_ESSAI);
+            Assert.That(piece, Is.Not.Null, ControleDesModeles.CHEMIN_DE_LA_LAME_D_ESSAI + " ne se charge pas");
+            return piece;
+        }
+
+        // Le témoin ne tient rien dans sa main droite : il reçoit la pièce que le jeu pose à un héros (la lame d'essai, tant
+        // que le catalogue du Studio n'a pas `arme:lame-de-brandr`), sous l'os de sa main, sans aucune collision, sa pointe
+        // à `longueurDeLArme` de sa poignée, quelle que soit l'échelle du corps ; la pointe de l'arme se lit alors sur la
+        // pièce. Le corps d'essai, qui tient sa lame, n'en reçoit pas. Une main vide sans pièce est une faute.
+        [Test]
+        public void LeTemoinQuiNeTientRienPorteLaPieceSansCollisionASaLongueur()
+        {
+            var piece = LameDEssaiLivree();
+            var reglages = ControleDesModeles.Reglages();
+            var temoin = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_TEMOIN);
+            var essai = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_HEROS);
+            Assert.That(ControleDesModeles.TientUneArme(temoin), Is.False, "le témoin tient une arme : l'essai ne prouve rien");
+            Assert.That(ControleDesModeles.TientUneArme(essai), Is.True, "le corps d'essai ne tient pas sa lame");
+            var brandr = AssetDatabase.LoadAssetAtPath<GameObject>(ImportDesModeles.DOSSIER + "/brandr/brandr.fbx");
+            Assert.That(brandr, Is.Not.Null, "le corps de Brandr ne se charge pas");
+            Assert.That(ControleDesModeles.TientUneArme(brandr), Is.False, "le corps de Brandr, un seul maillage, tient une arme : sa main serait prise pour une lame");
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            var duStudio = catalogue != null ? catalogue.ModeleObjet(ControleDesModeles.SLOT_DE_LA_LAME) : null;
+            Assert.That(ControleDesModeles.ArmeAPoser(temoin), Is.SameAs(duStudio != null ? duStudio : piece));
+            Assert.That(ControleDesModeles.ArmeAPoser(essai), Is.Null, "le corps d'essai, qui tient sa lame, reçoit une pièce");
+
+            Assert.That(ControleDesModeles.FautesDeLaMain(temoin, null), Has.Count.EqualTo(1).And.Some.Contains("ne tient aucune arme dans sa main droite"));
+            Assert.That(ControleDesModeles.FautesDeLaMain(temoin, piece), Is.Empty);
+            Assert.That(ControleDesModeles.FautesDeLaMain(essai, null), Is.Empty);
+
+            foreach (float echelle in new[] { 1f, 1.6f })
+            {
+                var corps = Object.Instantiate(temoin);
+                try
+                {
+                    corps.transform.localScale = Vector3.one * echelle;
+                    var main = ArmeTenue.MainDroite(corps);
+                    Assert.That(main, Is.Not.Null, "le témoin n'a pas de main droite");
+                    Assert.That(ArmeTenue.PieceDe(main), Is.Null, "le témoin tient une pièce avant qu'on la lui pose");
+                    var arme = ArmeTenue.Tenir(corps, piece, reglages);
+                    Assert.That(arme, Is.Not.Null);
+                    Assert.That(arme.transform.parent, Is.SameAs(main), "la pièce n'est pas sous l'os de la main droite");
+                    Assert.That(arme.name, Is.EqualTo(ArmeTenue.NOM));
+                    Assert.That(arme.GetComponentsInChildren<Collider>(true), Is.Empty, "la pièce a une collision");
+                    Assert.That(ControleDesModeles.FautesDuRendu(arme), Is.Empty, string.Join("\n", ControleDesModeles.FautesDuRendu(arme)));
+                    Assert.That(ControleDesModeles.PointeDeLArme(corps, main, out var pointe), Is.True, "la pointe ne se lit pas sur la pièce");
+                    float longueur = Vector3.Distance(main.TransformPoint(pointe), arme.transform.position);
+                    Assert.That(longueur, Is.EqualTo(reglages.longueurDeLArme).Within(0.01f), "à l'échelle " + echelle + ", la pointe est à " + longueur + " m de la poignée");
+                    Assert.That(Vector3.Distance(arme.transform.position, main.position + main.rotation * reglages.priseDeLArme), Is.LessThan(1e-4f), "la poignée n'est pas à sa prise");
+
+                    ArmeTenue.Tenir(corps, piece, reglages);
+                    Assert.That(main.Cast<Transform>().Count(t => t.name == ArmeTenue.NOM), Is.EqualTo(1), "la pièce posée deux fois est tenue deux fois");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(corps);
+                }
+            }
+        }
+
+        // La lame d'essai posée dans la main du corps d'essai, à l'angle qui la remet où sa propre lame était : l'arme est
+        // devant le corps au début de chaque coup, et la lame dans la part de disque. Retournée de 180°, elle est vue
+        // derrière le corps.
+        [Test]
+        public void UnePriseRetourneeEstVueDerriereLeCorps()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_HEROS);
+            var calage = CalageDesGestes.LireLeCalage(TexteDuCalage());
+            var copie = Object.Instantiate(ControleDesModeles.Reglages());
+            try
+            {
+                var angle = LameDEssai.Extraire().angleDansLaMain;
+                copie.angleDeLArme = angle;
+                var notes = new List<string>();
+                var fautes = ControleDesModeles.FautesDeLArme(corps, ClipsDuHeros(), calage, CalageDesGestes.HEROS, ReglagesDuHerosLivres(), notes, LameDEssaiLivree(), copie);
+                Assert.That(fautes, Is.Empty, "la lame d'essai remise où était celle du corps d'essai est refusée :\n" + string.Join("\n", fautes));
+
+                copie.angleDeLArme = (Quaternion.Euler(angle) * Quaternion.Euler(0, 180, 0)).eulerAngles;
+                var retournee = ControleDesModeles.FautesDeLArme(corps, ClipsDuHeros(), calage, CalageDesGestes.HEROS, ReglagesDuHerosLivres(), null, LameDEssaiLivree(), copie);
+                Assert.That(retournee, Has.Some.Contains("l'arme est derrière le corps"), "une prise retournée passe :\n" + string.Join("\n", retournee));
+            }
+            finally
+            {
+                Object.DestroyImmediate(copie);
+            }
+        }
+
+        // La lame d'essai livrée est celle que l'outil sort du corps d'essai : le même maillage, la matière du rendu à
+        // contours au ton de la lame du corps d'essai, une pièce sans collision.
+        [Test]
+        public void LaLameDEssaiRejoueeRendLeMemeMaillage()
+        {
+            var lame = LameDEssai.Extraire();
+            try
+            {
+                var livre = AssetDatabase.LoadAssetAtPath<Mesh>(LameDEssai.CHEMIN_DU_MAILLAGE);
+                Assert.That(livre, Is.Not.Null, LameDEssai.CHEMIN_DU_MAILLAGE + " ne se charge pas");
+                Assert.That(livre.vertexCount, Is.GreaterThan(0), "la lame livrée n'a aucun sommet");
+                Assert.That(livre.vertexCount, Is.EqualTo(lame.maillage.vertexCount));
+                Assert.That(livre.triangles, Is.EqualTo(lame.maillage.triangles));
+                var a = livre.vertices;
+                var b = lame.maillage.vertices;
+                for (int i = 0; i < a.Length; i++)
+                    Assert.That(Vector3.Distance(a[i], b[i]), Is.LessThan(1e-5f), "le sommet " + i + " a bougé");
+                Assert.That(livre.bounds.max.z, Is.GreaterThan(0.8f), "la lame ne suit pas l'axe avant");
+
+                var matiere = AssetDatabase.LoadAssetAtPath<Material>(LameDEssai.CHEMIN_DE_LA_MATIERE);
+                Assert.That(matiere, Is.Not.Null);
+                Assert.That(matiere.shader.name, Is.EqualTo(RenduAContours.NOM_DU_SHADER));
+                var ton = matiere.GetColor("_BaseColor");
+                Assert.That(Mathf.Abs(ton.r - lame.ton.r) + Mathf.Abs(ton.g - lame.ton.g) + Mathf.Abs(ton.b - lame.ton.b), Is.LessThan(1e-4f), "la matière n'a pas le ton de la lame du corps d'essai");
+
+                var piece = LameDEssaiLivree();
+                Assert.That(piece.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(livre));
+                Assert.That(piece.GetComponent<MeshRenderer>().sharedMaterial, Is.SameAs(matiere));
+                Assert.That(piece.GetComponentsInChildren<Collider>(true), Is.Empty, "la lame d'essai a une collision");
+            }
+            finally
+            {
+                Object.DestroyImmediate(lame.maillage);
+            }
+        }
+
+        // Le plafond de la longueur de l'arme tenue ne dépasse pas la portée du premier coup de la suite : la lame ne passe
+        // jamais où le coup ne touche pas.
+        [Test]
+        public void LaLongueurDeLArmeNeDepassePasLaPorteeDuPremierCoup()
+        {
+            var heros = ReglagesDuHerosLivres();
+            Assert.That(ControleDesModeles.FautesDeLaLongueurDeLArme(ControleDesModeles.Reglages(), heros), Is.Empty);
+            var copie = Object.Instantiate(ControleDesModeles.Reglages());
+            try
+            {
+                copie.longueurMaximaleDeLArme = AttaqueDuHeros.DeLaSuite(heros, 0).portee + 0.2f;
+                var fautes = ControleDesModeles.FautesDeLaLongueurDeLArme(copie, heros);
+                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.StartWith("longueurMaximaleDeLArme :").And.Contains("portée du premier coup"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(copie);
+            }
+        }
+
+        // Le corps du héros porté par un corps qui ne tient rien : sans pièce, sa main vide est une faute du remplissage, et
+        // la commande sortirait 1 en la nommant ; avec la pièce, elle n'en est plus une.
+        [Test]
+        public void UnCorpsDuHerosSansLameEnMainEstUneFaute()
+        {
+            var copie = Object.Instantiate(BancDuHeros.CorpsLivre());
+            try
+            {
+                Assert.That(CorpsDuHerosAuBuild.FautesDuJeu(copie, ControleDesModeles.Reglages()), Is.Empty, string.Join("\n", CorpsDuHerosAuBuild.FautesDuJeu(copie, ControleDesModeles.Reglages())));
+                copie.corps = AssetDatabase.LoadAssetAtPath<GameObject>(CORPS_DU_TEMOIN);
+                copie.arme = null;
+                var fautes = CorpsDuHerosAuBuild.FautesDuJeu(copie, ControleDesModeles.Reglages());
+                Assert.That(fautes, Has.Count.EqualTo(1).And.Some.Contains("ne tient aucune arme dans sa main droite"), string.Join("\n", fautes));
+                copie.arme = LameDEssaiLivree();
+                Assert.That(CorpsDuHerosAuBuild.FautesDuJeu(copie, ControleDesModeles.Reglages()), Is.Empty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(copie);
             }
         }
 

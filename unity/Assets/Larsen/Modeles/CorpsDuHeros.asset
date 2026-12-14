@@ -34,3 +34,4 @@ MonoBehaviour:
   - geste: chute
     animation: {fileID: -623603649343465320, guid: e2ce2e4f2bd9f6f4f99910b9b174ff7f, type: 3}
   calage: {fileID: 4900000, guid: 26133fcc11083594eb78f24bced20024, type: 3}
+  arme: {fileID: 0}

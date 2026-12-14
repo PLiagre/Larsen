@@ -3240,6 +3240,43 @@ ce dossier ; il vaut « heros-essai ». Un autre dossier, comme le témoin, n'a 
 Si le dossier nommé par `heros` manque, le relevé du contrôle le dit (« Le
 squelette ») et sort 1.
 
+**L'arme tenue.** Un corps peut tenir son arme comme une pièce à part : un
+personnage de Meshy est un seul maillage, sa main droite vide. Un corps tient
+son arme quand le plus loin des sommets pesés surtout sur sa main droite dépasse
+de la main plus loin que son avant-bras n'est long : la main elle-même, pesée sur
+son os, est plus courte ; une lame est plus longue. Sinon, le jeu y pose une pièce
+(`ArmeTenue`) : le modèle que le catalogue du Studio range sous
+`arme:lame-de-brandr` s'il existe, sinon la lame d'essai. La pièce est un enfant
+de l'os de la main droite, nommé « Arme tenue », et en suit chaque pose ; sa
+poignée est à `priseDeLArme` de la main, dans les axes de l'os, elle est tournée
+de `angleDeLArme` dans le repère de l'os, et mise à l'échelle pour que sa pointe
+soit à `longueurDeLArme` mètres de sa poignée, quelle que soit l'échelle du corps
+(« Le héros sur son squelette »). Elle n'a aucune collision et ne change aucune
+portée : les coups touchent ce que l'automate dit. La pointe de l'arme se lit
+alors sur elle : son sommet le plus loin de la main. La longueur ne dépasse pas
+son plafond, `longueurMaximaleDeLArme` (1,3 m), et ce plafond ne dépasse pas la
+portée du premier coup de la suite (1,8 m) : la lame ne passe jamais où le coup
+ne touche pas. Un corps qui tient sa propre arme, comme le corps d'essai, ne
+reçoit pas de pièce.
+
+La lame d'essai (`Modeles/LameDEssai.prefab`, son maillage `LameDEssai.asset` et
+sa matière `LameDEssai.mat`) est la lame du corps d'essai, sortie en modèle à
+part par l'outil `LameDEssai` : les triangles de sa matière « Lame », la poignée
+à l'origine, la lame sur l'axe avant, un acier clair sur le rendu à contours.
+Elle est posée à la racine de `Modeles/`, hors du dossier d'un personnage :
+
+```powershell
+& $unity -batchmode -projectPath unity -executeMethod Larsen.LameDEssai.Commande -logFile $journal
+```
+
+Le contrôle d'un héros qui ne tient rien le juge avec sa pièce. Le corps du
+héros au build (`CorpsDuHerosAuBuild`) nomme la pièce, et refuse une main droite
+vide sans pièce (« le corps ne tient aucune arme dans sa main droite, et aucune
+pièce ne lui est posée »), un élan au-delà de son plafond et une arme plus
+longue que la portée du premier coup : la commande sort alors 1. La capture
+d'un personnage (`studio-personnage`) et la mesure du calage posent la pièce
+au dossier du héros.
+
 Le corps d'essai, `Modeles/heros-essai/`, est fabriqué par sa recette Blender,
 sur le PC :
 
