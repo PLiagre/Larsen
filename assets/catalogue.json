@@ -545,6 +545,21 @@
       "outil": "synthese"
     },
     {
+      "id": "sfx-lame-sifflement",
+      "categorie": "son",
+      "slot": "sfx:lame",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-lame-sifflement.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-lame-sifflement_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-lame-sifflement_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-lame-sifflement_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-lame-sifflement",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-parade",
       "categorie": "son",
       "slot": "sfx:parade",
