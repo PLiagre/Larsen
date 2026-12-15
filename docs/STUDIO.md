@@ -4,14 +4,14 @@ Larsen dispose de **deux chaînes autonomes et indépendantes** :
 
 | chaîne | harnais & modèle | rôle | issues / branches | fusion |
 |---|---|---|---|---|
-| **principale** (code) | Claude Code (`fable`, `opus`, `sonnet`, `haiku`) | code du jeu (`coeur/`, `unity/*.cs`, `outils/`) | `lot` / `lot/<n>-<slug>` | auto après CI + relecture |
-| **secondaire** (`studio`) | **Antigravity CLI (`agy`) · Gemini 4 Neon (`xhigh`)** + **CTO (Fable)** | **modèles 3D, animations, sons du combat** | `asset` / `asset/<n>-<slug>` | **auto après import Unity + validation CTO (Fable)** |
+| **principale** (code) | Claude Code (`opus`, `sonnet`, `haiku`) | code du jeu (`coeur/`, `unity/*.cs`, `outils/`) | `lot` / `lot/<n>-<slug>` | auto après CI + relecture |
+| **secondaire** (`studio`) | **Antigravity CLI (`agy`) · Gemini 4 Neon (`xhigh`)** + **CTO** | **modèles 3D, animations, sons du combat** | `asset` / `asset/<n>-<slug>` | **auto après import Unity + validation CTO** |
 
 Les deux chaînes ne partagent ni leurs issues, ni leurs branches, ni leurs
 marques (`<!-- atelier ... -->` vs `<!-- studio ... -->`), ni leurs quotas
 d'abonnement de production. Un lot de la chaîne principale ignore les issues
 `asset` ; la chaîne secondaire ignore les issues `lot` et ne peut jamais
-modifier `coeur/` ni la machinerie `atelier/`. Le **CTO (Fable)** relit et
+modifier `coeur/` ni la machinerie `atelier/`. Le **CTO** relit et
 valide les livrables des deux chaînes.
 
 ---
@@ -38,7 +38,7 @@ quitté.
 ## 1. Comment Neon orchestre le studio et comment le CTO valide
 
 **Gemini 4 Neon** en raisonnement très élevé (`antigravity/gemini-4-neon@xhigh`)
-est le chef d'orchestre de production ; le **CTO (Fable)** valide chaque asset
+est le chef d'orchestre de production ; le **CTO** valide chaque asset
 intégré avant fusion :
 
 1. **Audit autonome du projet (VPS)** — toutes les 10 minutes sur le VPS
@@ -98,9 +98,9 @@ intégré avant fusion :
      aux siens. Un son n'a pas de photo en jeu ;
    - publie tous les aperçus PNG sur la branche `journal`, commit via Git LFS,
      pousse, passe la PR en prête et pose la marque `pret_relecture_cto`.
-4. **Validation par le CTO (Fable, VPS, lecture seule)** — au tour suivant sur
+4. **Validation par le CTO (Opus, VPS, lecture seule)** — au tour suivant sur
    le VPS, `PiloteStudio` télécharge les aperçus (Blender + capture Unity en
-   jeu) dans `.atelier/captures/` et appelle le **CTO (Fable)** en lecture
+   jeu) dans `.atelier/captures/` et appelle le **CTO** en lecture
    seule. Le CTO vérifie la DA et la lisibilité de silhouette, le rendu à
    contours en jeu, l'absence de shader rose ou de couleur danger,
    l'intégration effective dans
@@ -144,7 +144,7 @@ intégré avant fusion :
    propriétaire sur une PR passe toujours devant, mais rien ne l'attend.
 6. **Un asset bloqué passe au CTO** — quand Neon s'arrête, que les
    corrections sont épuisées ou que la validation échoue deux fois, le CTO
-   (Fable, lecture seule) décide au tour suivant : `relancer` avec une
+   (Opus, lecture seule) décide au tour suivant : `relancer` avec une
    consigne pour Neon (au plus `deblocages_max` fois, le compte de corrections
    repart de zéro), `attendre` que le code du jeu soit réparé (il regarde de
    nouveau six heures plus tard), ou `abandonner` (issue et PR fermées). Avant

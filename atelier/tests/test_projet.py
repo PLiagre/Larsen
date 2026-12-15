@@ -53,7 +53,7 @@ def _avec_chef(ligne):
 # ------------------------------------------------------- le vrai fichier
 def test_le_vrai_fichier_donne_son_modele_a_chacun_des_six_roles(vrai):
     assert ROLES == ("cto", "chef", "developpeur", "relecteur", "lecteur", "testeur") and set(vrai.agents) == set(ROLES)
-    for role, modele in (("cto", "fable"), ("chef", "opus"), ("developpeur", "sonnet"), ("relecteur", "opus"),
+    for role, modele in (("cto", "opus"), ("chef", "opus"), ("developpeur", "sonnet"), ("relecteur", "opus"),
                          ("lecteur", "haiku"), ("testeur", "opus")):
         assert modele in vrai.agent(role).modele and vrai.agent(role).outil == "claude", role
 
@@ -169,7 +169,7 @@ def test_le_delai_la_capacite_et_le_plafond_se_lisent_ou_prennent_leur_defaut(pr
 def test_la_table_des_roles_a_six_lignes_et_dit_le_parallelisme_et_le_poids_du_testeur(projet, vrai):
     lignes = table_des_roles(vrai).splitlines()
     assert [l.split()[0] for l in lignes[1:7]] == list(ROLES) and lignes[7] == ""
-    assert lignes[1].split() == ["cto", "claude-fable-5-2", "high", "1800", "s"]
+    assert lignes[1].split() == ["cto", "claude-opus-5-5", "high", "1800", "s"]
     assert lignes[5].split() == ["lecteur", "claude-haiku-5-5", "medium", "600", "s"]
     assert lignes[6].split() == ["testeur", "claude-opus-5-5", "high", "2700", "s"]
     assert lignes[8:11] == [
@@ -181,7 +181,7 @@ def test_la_table_des_roles_a_six_lignes_et_dit_le_parallelisme_et_le_poids_du_t
     assert lignes[11] == ""
     assert lignes[12] == "chaîne secondaire (studio, active) : antigravity/gemini-4-neon@xhigh (2700 s)"
     assert "fournisseurs assets : modele_3d=meshy, animation=meshy, son=synthese, musique=synthese" == lignes[13]
-    assert "validé par le CTO (claude-fable-5-2) puis fusion auto" in lignes[14]
+    assert "validé par le CTO (claude-opus-5-5) puis fusion auto" in lignes[14]
     assert vrai.studio.validation_cto is True and vrai.studio.validation_proprietaire is False
     assert table_des_roles(projet).splitlines()[-3:] == [
         "lots en même temps : vps 1, pc 1", "agents en même temps : sans plafond",

@@ -12,7 +12,7 @@ packs `Vendor`) la recette préparée par Neon sur le VPS :
    pertinents (`pc.TESTS_STUDIO`) et photographie le rendu réel en jeu ;
 4. publie tous les aperçus PNG (Blender / forme d'onde + captures Unity en jeu)
    sur la branche `journal` ;
-5. commit via Git LFS, pousse, met la PR prête et passe la main au CTO (Fable)
+5. commit via Git LFS, pousse, met la PR prête et passe la main au CTO
    pour validation (`PRET_RELECTURE_CTO`), ou au propriétaire si
    `validation_cto = false` — sans jamais fusionner seul.
 """
@@ -293,7 +293,7 @@ def travailler(projet: Projet, gh: GitHub, depot: Depot, *, issue: int, recette:
             gh.etiqueter(issue, ajouter=("en-cours",), retirer=("pret", "en-attente-validation"))
             entete = f"✅ **Asset produit et intégré — prêt pour validation du CTO** (`{res.id_asset}`, `{sha[:7]}`)"
             pied = (
-                "Le CTO (Fable) va relire les aperçus (Blender + rendu Unity en jeu), "
+                "Le CTO va relire les aperçus (Blender + rendu Unity en jeu), "
                 "l'intégration dans `CatalogueDesAssetsStudio.asset` et la provenance Steam avant fusion."
             )
             etat_suivant = studio.PRET_RELECTURE_CTO

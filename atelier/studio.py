@@ -1,7 +1,7 @@
 """La chaîne secondaire (Studio) : création d'assets dirigée par Neon et validée par le CTO.
 
 Architecture miroir de `atelier/lots.py` + `atelier/pilote.py`, découplée des lots
-de code et reliée au CTO (Fable) pour la validation finale :
+de code et reliée au CTO pour la validation finale :
 - issues GitHub dédiées (étiquette `asset`, états `pret`, `en-cours`,
   `en-attente-validation`, `bloque`, `livre`, catégories `3d`, `animation`,
   `son`, `musique`, `pc` quand Blender / LFS / GPU / Unity est requis) ;
@@ -11,7 +11,7 @@ de code et reliée au CTO (Fable) pour la validation finale :
 - VPS pour l'audit du projet, la conception des recettes et la relecture CTO ;
   PC Windows (`asset-pc.yml`) pour Blender 5.2, Git LFS binaire, GPU, import
   automatique Unity (`CatalogueDesAssetsStudio.asset`) et captures réelles en jeu ;
-- validation finale par le CTO (Fable, lecture seule) sur les aperçus Blender +
+- validation finale par le CTO (lecture seule) sur les aperçus Blender +
   captures Unity en jeu + provenance Steam, puis fusion automatique (ou passage
   en `en-attente-validation` si `validation_proprietaire = true`) ;
 - un asset validé sort seul : une PR en conflit repasse par le PC, une CI rouge
@@ -428,7 +428,7 @@ def corps_pr_asset(demande: DemandeAsset, studio: Studio, *, resume: str, dossie
             "Vérifier les aperçus Blender + capture Unity en jeu, la liaison dans "
             "`CatalogueDesAssetsStudio.asset` et la provenance Steam."
         )
-        section = f"## À vérifier par le CTO\n{note}\n\n> Le CTO (Fable) valide cet asset puis active la fusion automatique ; le propriétaire peut intervenir à tout moment."
+        section = f"## À vérifier par le CTO\n{note}\n\n> Le CTO valide cet asset puis active la fusion automatique ; le propriétaire peut intervenir à tout moment."
     elif studio.validation_cto:
         note = note_proprietaire.strip() or "Le CTO relit d'abord les aperçus et l'intégration Unity, puis la PR attend ta validation."
         section = f"## À vérifier (CTO puis propriétaire)\n{note}\n\n> Tant que tu ne valides pas (fusion GitHub ou commentaire `oui`), cette PR ne fusionne jamais seule."
@@ -787,7 +787,7 @@ class PiloteStudio:
                 session=derniere_session(liste),
             )
 
-        # Validation par le CTO (Fable) dès que le PC (ou le VPS) a livré la révision.
+        # Validation par le CTO dès que le PC (ou le VPS) a livré la révision.
         if derniere and derniere.get("etat") in (PRET_RELECTURE_CTO, ECHEC_CTO):
             if pr is None:
                 self.noter(demande.numero, "attente-cto", "PR introuvable")
@@ -832,7 +832,7 @@ class PiloteStudio:
         if est_retouche:
             motifs = {
                 ECHEC_CONTROLE: "échec de contrôle technique",
-                RETOUCHE_CTO: "retour du CTO (Fable)",
+                RETOUCHE_CTO: "retour du CTO",
                 # Une relance vient du CTO ; seule une retouche écrite sur la PR vient du propriétaire.
                 RETOUCHE_DEMANDEE: "relance du CTO" if derniere.get("relance") else "retour propriétaire",
             }
@@ -956,7 +956,7 @@ class PiloteStudio:
         return True
 
     def _valider_par_cto(self, demande: DemandeAsset, pr: dict, liste: list[dict]) -> bool:
-        """Le CTO (Fable, lecture seule) inspecte les aperçus (Blender + capture Unity en jeu),
+        """Le CTO (lecture seule) inspecte les aperçus (Blender + capture Unity en jeu),
         l'intégration dans `CatalogueDesAssetsStudio.asset` et la provenance Steam, puis rend
         `ACCEPTE` (fusion auto) ou `CORRIGER` (reprise Neon)."""
         numero_pr, tete = pr["number"], pr["headRefOid"]
@@ -1250,7 +1250,7 @@ class PiloteStudio:
         self.noter(demande.numero, "bloque", raison[:160])
 
     def _debloquer(self, demande: DemandeAsset) -> bool:
-        """Le CTO (Fable, lecture seule) lit l'asset arrêté et décide : le relancer
+        """Le CTO (lecture seule) lit l'asset arrêté et décide : le relancer
         avec une consigne pour Neon, l'abandonner, ou le faire attendre que le code
         du jeu avance. Rien n'attend le propriétaire. Rend vrai si un agent est parti."""
         issue = self.gh.issue(demande.numero)
