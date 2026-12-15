@@ -29,7 +29,7 @@ MonoBehaviour:
   angleDeLArme: {x: -3.15, y: -35.3, z: -5.73}
   ennemis:
   - type: contact
-    dossier: pillard-essai
+    dossier: pillard
   - type: tireur
     dossier: archer-essai
   - type: lourd

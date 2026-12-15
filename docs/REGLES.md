@@ -3198,14 +3198,14 @@ Le relevé se lit sur le PC :
 Il écrit, dans l'ordre :
 
 - une ligne par dossier de `Modeles/`, dans l'ordre de leur nom (« temoin :
-  accepté », « pillard-essai : accepté ») ;
+  accepté », « pillard : accepté ») ;
 - sous la ligne d'un dossier, ses notes « sans objet », une ligne chacune : une
   règle qui ne s'applique pas n'est pas un refus, mais le relevé la dit
   (« heros-essai, sans objet : « ultime » touche tout autour du héros : la
   direction de la lame au début de son coup est sans objet ») ;
 - une ligne de refus pour chaque dossier nommé qui manque : celui du héros (le
   champ `heros`) comme celui de chaque type d'ennemi (le champ `ennemis`), dans
-  l'ordre des réglages (« heros-essai : refusé, aucun dossier », « pillard-essai :
+  l'ordre des réglages (« heros-essai : refusé, aucun dossier », « pillard :
   refusé, aucun dossier »). Des réglages qui ne nomment pas le dossier du héros
   le disent aussi (« heros : refusé, les réglages des modèles (…) ne nomment pas
   son dossier ») ;
@@ -3547,9 +3547,13 @@ rejouée, la mesure n'écrit rien.
 Le champ `ennemis` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`
 nomme, pour chaque type d'ennemi du catalogue, le dossier qui porte son corps :
 
-- `contact` : `pillard-essai` ;
+- `contact` : `pillard`, le pillard de Meshy ;
 - `tireur` : `archer-essai` ;
 - `lourd` : `porte-bouclier-essai`.
+
+Le corps d'essai `pillard-essai` reste dans le dépôt comme banc du chemin (les
+copies et la marche coupée des preuves ci-dessous s'y jouent) : les réglages ne
+le nomment pas, et le build n'en emporte rien.
 
 Un type sans dossier nommé (le rôdeur, le mortier) n'en exige pas. Un type vide,
 un dossier vide ou un type nommé deux fois rend les réglages faux : le contrôle
@@ -3605,7 +3609,9 @@ est derrière le corps »). Le héros y ajoute la lame sur la cible (« Le héro
 son squelette »). L'ultime touche tout autour : la règle de la part de disque y
 est sans objet, et le relevé le dit (« Le squelette »).
 
-Les trois corps d'essai sont fabriqués par leur recette Blender, sur le PC :
+Les trois corps d'essai (dont le banc du pillard) sont fabriqués par leur recette
+Blender, sur le PC ; le pillard de Meshy est livré tel que Meshy l'a rendu, avec sa
+provenance :
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\pillard-essai\recette.py
@@ -3646,7 +3652,10 @@ formule (un logiciel libre) et sa date.
   (0,6 ; 0,62 ; 0,64) et « Fer » pour l'arme (0,16 ; 0,17 ; 0,2). Aucune n'a la
   couleur du danger, ni le nom ou le ton d'une matière du héros.
 
-**Les durées** viennent des réglages livrés du jeu, lus dans leurs fichiers :
+**Les durées** des corps d'essai (le banc du pillard compris) viennent des réglages
+livrés du jeu, lus dans leurs fichiers ; le pillard de Meshy garde celles de ses
+animations (le tableau ci-dessous), et le jeu joue ses gestes sur les durées
+réelles de son type :
 
 - l'annonce dure `tempsDAnnonce` temps de son type (`Ennemis/`), au tempo du
   morceau du lieu (`Musique/ReglagesDuTemps.asset`, 120, un temps de 0,5 s) : 1 s
@@ -3665,29 +3674,32 @@ formule (un logiciel libre) et sa date.
   dernière pose se tient) n'ont aucun réglage : ce sont des chiffres de départ,
   à revoir manette en main.
 
-Tout est écrit à 60 images par seconde, arrondi à l'image. Le calage livré, que ce
-tableau garde égal aux trois `calage.txt` : pour chaque corps, si le geste boucle,
-ses mètres par cycle, l'instant du coup de l'annonce, sa durée en secondes et en
-images.
+Tout est écrit à 60 images par seconde, arrondi à l'image : c'est vrai des corps
+d'essai (`archer-essai`, `porte-bouclier-essai`, et le banc `pillard-essai`) ; le
+pillard de Meshy est à 30 images par seconde, et ses durées sont celles de ses
+animations. Le calage livré, que ce tableau garde égal aux trois `calage.txt` des
+dossiers nommés : pour chaque corps, si le geste boucle, ses mètres par cycle,
+l'instant du coup de l'annonce et celui d'où part sa montée (`depuis`), sa durée
+en secondes et en images.
 
-| geste | nom | `pillard-essai` | `archer-essai` | `porte-bouclier-essai` |
+| geste | nom | `pillard` | `archer-essai` | `porte-bouclier-essai` |
 |---|---|---|---|---|
-| repos | `repos` | boucle ; 2 s (120 images) | boucle ; 2 s (120 images) | boucle ; 2 s (120 images) |
-| marche | `marche` | boucle ; cycle 3,5 m ; 1 s (60 images) | boucle ; cycle 2,5 m ; 1 s (60 images) | boucle ; cycle 1,8 m ; 1 s (60 images) |
-| annonce | `annonce` | une fois ; coup 1 s ; 1 s (60 images) | une fois ; coup 0,75 s ; 1 s (60 images) | une fois ; coup 2 s ; 2 s (120 images) |
-| coup reçu | `coup-recu` | une fois ; 0,3 s (18 images) | une fois ; 0,3 s (18 images) | une fois ; 0,3 s (18 images) |
-| projection | `projection` | une fois ; 1,2 s (72 images) | une fois ; 1,2 s (72 images) | une fois ; 1,2 s (72 images) |
-| chute | `chute` | une fois ; 1 s (60 images) | une fois ; 1 s (60 images) | une fois ; 1 s (60 images) |
-| étourdi | `etourdi` | boucle ; 0,5 s (30 images) | boucle ; 0,5 s (30 images) | boucle ; 0,5 s (30 images) |
+| repos | `repos` | boucle ; 1,667 s (50 images) | boucle ; 2 s (120 images) | boucle ; 2 s (120 images) |
+| marche | `marche` | boucle ; cycle 2,033 m ; 5,5 s (165 images) | boucle ; cycle 2,5 m ; 1 s (60 images) | boucle ; cycle 1,8 m ; 1 s (60 images) |
+| annonce | `annonce` | une fois ; coup 1,517 s ; depuis 1,184 s ; 1,833 s (55 images) | une fois ; coup 0,75 s ; 1 s (60 images) | une fois ; coup 2 s ; 2 s (120 images) |
+| coup reçu | `coup-recu` | une fois ; 1,633 s (49 images) | une fois ; 0,3 s (18 images) | une fois ; 0,3 s (18 images) |
+| projection | `projection` | une fois ; 1,5 s (45 images) | une fois ; 1,2 s (72 images) | une fois ; 1,2 s (72 images) |
+| chute | `chute` | une fois ; 2,967 s (89 images) | une fois ; 1 s (60 images) | une fois ; 1 s (60 images) |
+| étourdi | `etourdi` | boucle ; 4,833 s (145 images) | boucle ; 0,5 s (30 images) | boucle ; 0,5 s (30 images) |
 
-Le relevé du contrôle (« Le squelette ») écrit une ligne par dossier, donc une
-pour chacun des trois (« pillard-essai : accepté »), et une ligne de refus par
-dossier nommé qui manque (« pillard-essai : refusé, aucun dossier »), avec la
-sortie 1.
+Le relevé du contrôle (« Le squelette ») écrit une ligne par dossier de
+`Modeles/`, dont une pour chacun des trois dossiers nommés (« pillard :
+accepté »), et une ligne de refus par dossier nommé qui manque (« pillard :
+refusé, aucun dossier »), avec la sortie 1.
 
 De `Modeles/`, le build emporte le dossier du héros et les trois dossiers
-nommés, entiers ; jamais le témoin. Ces corps mènent leurs ennemis en salle
-(« Les ennemis sur leur squelette »).
+nommés, entiers ; jamais le témoin, ni le banc du pillard. Ces corps mènent leurs
+ennemis en salle (« Les ennemis sur leur squelette »).
 
 **Ses preuves.** Dans les tests EditMode `Larsen.Tests` :
 
@@ -3695,15 +3707,21 @@ nommés, entiers ; jamais le témoin. Ces corps mènent leurs ennemis en salle
   est nommé ; une copie sans provenance est refusée ; un coup calé à 0,6 s, quand
   le bras est encore levé derrière le corps, est refusé, l'arme derrière le corps
   étant la seule faute ; la marche du pillard, entière, passe sous la marge du
-  saut, et coupée à mi-cycle, saute et est vue. Les trois corps sont acceptés ;
-  les réglages nomment contact → pillard-essai, tireur → archer-essai, lourd →
+  saut, et coupée à mi-cycle, saute et est vue (ces essais jouent le banc
+  `pillard-essai`, accepté comme un ennemi quand on le lui demande, que les
+  réglages ne nomment pas). Le pillard de Meshy et les deux corps d'essai nommés
+  sont acceptés, avec leurs sept gestes, leur calage et leur provenance ;
+  les réglages nomment contact → pillard, tireur → archer-essai, lourd →
   porte-bouclier-essai, et pas le rôdeur ni le mortier ; un type vide, un dossier
   vide ou un type nommé deux fois est dit ; un dossier nommé absent sort en refus.
   Chaque calage faux est vu, avec son message : un coup hors de son animation, un
   coup dit par un début et une fin ou pas dit, une boucle mal dite, des mètres de
   marche absents, un repère en trop, un geste que le calage ne dit pas ; un
-  calage d'ennemi jugé comme celui d'un héros est refusé. Le build emporte les
-  trois dossiers entiers, et un geste ou un corps qui en manque est vu, nommé.
+  calage d'ennemi jugé comme celui d'un héros est refusé. Les corps des ennemis du
+  build portent les trois dossiers nommés, et le remplir de nouveau ne change
+  rien. Le build emporte les trois dossiers entiers et rien du banc du pillard
+  (un fichier du banc qui y entrerait est refusé), et un geste ou un corps qui en
+  manque est vu, nommé.
   Une annonce `coup 1,517 ; depuis 0,9` se lit et se relit ; un `depuis` au
   repère, après lui ou avant 0, et un `depuis` sur `marche` ou `chute`, sont
   vus. La montée de 1,517 s sans départ, en un temps à 120, est refusée à
@@ -4472,13 +4490,14 @@ d'essai, 0,18 ms), et sa peau se calcule en 0,1 ms (0,04 ms). Ce qui coûte est
     livrées ; à la vitesse du plus vif, le coup de dash, rien n'est refusé, et
     juste en dessous, lui seul l'est ; un élan raccourci sans départ est refusé
     et nommé, un départ plus tard le ramène sous le plafond ; un calage absent,
-    sans coup, ou des réglages absents ne prouvent rien. Pour les ennemis, les trois corps d'essai (pillard, archer, porte-bouclier) sont
-    acceptés comme dossiers d'ennemi, sept gestes et calage compris ; les
-    réglages nomment un dossier par type et le relevé refuse un dossier nommé
-    absent ; une copie du pillard sans son annonce ou sans provenance est
-    refusée ; un coup d'annonce calé quand l'arme est encore derrière le corps,
-    une marche coupée à mi-cycle et chaque calage d'ennemi faux sont vus ; le
-    build n'emporte aucun des trois dossiers (« Les gestes d'un ennemi ») ;
+    sans coup, ou des réglages absents ne prouvent rien. Pour les ennemis, le pillard de Meshy et les deux corps d'essai (archer,
+    porte-bouclier) sont acceptés comme dossiers d'ennemi, sept gestes et calage
+    compris ; les réglages nomment un dossier par type et le relevé refuse un
+    dossier nommé absent ; une copie du banc du pillard sans son annonce ou sans
+    provenance est refusée ; un coup d'annonce calé quand l'arme est encore
+    derrière le corps, une marche coupée à mi-cycle et chaque calage d'ennemi faux
+    sont vus ; le build emporte les trois dossiers nommés entiers et rien du banc
+    du pillard (« Les gestes d'un ennemi ») ;
   - `RenduAContoursTests` : le tableau du rendu, la couleur du danger,
     l'éclair. La photo d'une sphère en deux tons et un contour, qu'un rendu Lit
     ou un contour d'épaisseur nulle ne tiennent pas. La photo des deux boules
