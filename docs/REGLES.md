@@ -4206,8 +4206,9 @@ juge à la marge du pire passage fondu, pas à la marge livrée.
 
 ### Les ennemis sur leur squelette
 
-Le pillard (`contact`), l'archer (`tireur`) et le porte-bouclier (`lourd`)
-mènent leur corps d'essai par leurs sept gestes (« Les gestes d'un ennemi ») :
+Le pillard (`contact`) mène le corps livré par Meshy, l'archer (`tireur`) et le
+porte-bouclier (`lourd`) leur corps d'essai, chacun par ses sept gestes (« Les
+gestes d'un ennemi ») :
 l'automate mène, l'animation suit, comme pour le héros. Le rôdeur et le mortier,
 qui n'ont pas de dossier nommé, gardent leur habit et leurs poses (« Les
 corps »). Les fondus des ennemis vivent dans
@@ -4219,7 +4220,7 @@ main.
 |---|---|---|
 | fondu d'un ennemi vers un geste | `fonduDUnEnnemiVersUnGeste` | 0,1 s |
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
-| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,5 fois la référence |
+| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,7 fois la référence |
 | vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
 
 - **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
@@ -4231,7 +4232,8 @@ main.
   30, 60 et 144 images par seconde. L'animation ne rend rien à l'automate.
 - **Le geste de chaque état.** En attente, `repos`, qui boucle ; en approche,
   `marche`, qui avance son cycle de la distance parcourue sur les mètres par
-  cycle du calage, sauf quand un coup le repousse ; en annonce et en
+  cycle du calage, sauf quand un coup le repousse (la vitesse à laquelle elle
+  joue, plus bas) ; en annonce et en
   récupération, `annonce` ; étourdi, `etourdi`, qui boucle depuis le début de
   l'étourdissement ; à terre après un coup fort, `projection`, joué jusqu'à
   l'instant où il se relève, debout à la fin ; tombé, `chute`, joué une fois,
@@ -4245,16 +4247,37 @@ main.
   une image près : l'arme touche, ou la flèche part, quand la zone est pleine.
   Après le départ, le reste de l'animation se joue en `tempsDeDetente` temps du
   morceau, puis tient sa dernière pose jusqu'à la fin de la récupération. Le
-  repère du pillard et du porte-bouclier est à la fin de leur annonce : ils
-  n'ont rien à jouer après la frappe. Celui de l'archer est à 0,75 s : le reste
-  (la main qui part au carquois) se joue depuis le départ du tir.
-- **La chute tient dans le temps à terre.** Tué, le corps reste à terre jusqu'au
-  dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` (« Les
-  ennemis ») : au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa
-  vitesse, y tient en entier au tempo le plus rapide des morceaux où ces
-  ennemis se battent (120, celui du premier lieu) : 3 temps pour les trois types,
-  dont le corps reste ainsi entre 1 et 1,5 s. Avec 2 temps, le corps disparaissait
-  en pleine chute.
+  repère du porte-bouclier est à la fin de son annonce : il n'a rien à jouer
+  après la frappe. Celui de l'archer est à 0,75 s : le reste (la main qui part
+  au carquois) se joue depuis le départ du tir. Le pillard de Meshy monte de
+  son `depuis` (1,184 s, l'arme au plus haut) à son coup (1,517 s) en un temps
+  de 0,5 s, à 0,67 fois sa vitesse, puis joue le reste de son geste (0,316 s)
+  pendant sa détente.
+- **La marche joue à la vitesse du corps.** Elle avance son cycle de la distance
+  parcourue : à la vitesse d'approche de son type, elle joue à
+  `vitesseDApproche` × durée / cycle fois sa vitesse. L'archer et le
+  porte-bouclier d'essai, écrits pour leur vitesse, la jouent à 1 fois. Le
+  pillard de Meshy court à 5,5 m/s sur une marche lente de 5,5 s pour 2,033 m :
+  elle joue à 5,5 × 5,5 / 2,033 ≈ 14,9 fois sa vitesse, bien au-delà des
+  2,5 fois que la montée d'une annonce s'interdit. La vitesse du pillard ne
+  change pas pour elle : une course propre au pillard est une demande au
+  Studio.
+- **La chute tient dans le temps à terre, ou s'éclate avant sa fin.** Le
+  catalogue livré dit si un type éclate en tombant (`eclateEnTombant`, « Les
+  ennemis »).
+  - Un type dont le corps reste à terre (l'archer, le porte-bouclier) y reste
+    jusqu'au dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` :
+    au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa vitesse, y
+    tient en entier au tempo le plus rapide des morceaux où ces ennemis se
+    battent (120, celui du premier lieu) : 3 temps, dont le corps reste ainsi
+    entre 1 et 1,5 s. Avec 2 temps, le corps disparaissait en pleine chute.
+  - Un type qui éclate en tombant (le pillard) disparaît à son éclatement, à la
+    fin de sa glissade ou de l'arrêt du coup : son `tempsDuCorpsATerre` ne compte
+    pas pour lui. Sa chute se joue à sa vitesse, sans être accélérée ni coupée,
+    jusqu'à l'éclatement, qui vient avant sa fin : son corps ne tient jamais sa
+    dernière pose. Le pillard de Meshy, dont la chute dure 2,967 s, éclate au
+    plus tard à 0,35 s de sa chute (un coup fort, après l'arrêt sur image le
+    plus long).
 - **Le coup reçu** (des points de vie qui baissent sans qu'il tombe) est une
   couche par-dessus le geste en cours, le temps de son animation : son poids
   monte en `fonduDUnEnnemiVersUnGeste` et redescend en
@@ -4280,6 +4303,17 @@ main.
   0,1 s vers un geste (la projection, depuis la fin de la marche). Un ennemi
   frappé est un ennemi qui vacille, pas un coup du joueur : un fondu plus lent
   n'y retarde aucune action.
+
+  La marge est mesurée sur les corps nommés, le pillard de Meshy compris, et
+  réglée sur leur pire passage fondu, arrondi au dixième supérieur : 1,7 fois.
+  Le pire est celui du pillard, de la fin de l'annonce, de la récupération ou
+  de l'étourdi vers la projection : un os y tourne de 41,6° en une image, pour
+  une référence de 25,88°, 1,61 fois. Les durées des fondus ne changent pas.
+  La référence d'un passage est celle des animations telles qu'il les joue : la
+  marche du pillard, jouée à 14,9 fois sa vitesse, tourne ses os de 43,84° d'une
+  image à la suivante. Lue à sa vitesse propre (5,69°), elle aurait fait passer
+  la fin de l'étourdi vers la marche pour un saut de 5 fois la référence, alors
+  que ce qui tourne là est la marche elle-même, pas le fondu.
 - **Le corps.** L'éditeur remplit `unity/Assets/Larsen/Modeles/CorpsDesEnnemis.asset`
   (`CorpsDesEnnemisAuBuild`) : pour chaque type que `ennemis` nomme, le nom du
   dossier, son corps, l'animation de chacun des sept gestes et son calage. L'asset
@@ -4319,21 +4353,30 @@ main.
   l'ennemi qui n'attaque pas donne un relevé vide, qui échoue. Une image où
   l'horloge ne bouge pas, hors de la marche et d'un changement d'état, ne change
   ni le geste ni la pose. Étourdi, il joue `etourdi`. Les types qui ont un corps
-  à squelette sont des types du catalogue. La chute de chacun tient dans son
-  temps à terre au tempo le plus rapide des deux lieux ; avec un temps de moins,
-  chaque chute serait coupée, et c'est vu.
+  à squelette sont des types du catalogue. La chute de chaque type dont le corps
+  reste à terre tient dans son temps à terre au tempo le plus rapide des deux
+  lieux ; avec un temps de moins, chaque chute serait coupée, et c'est vu. Chaque
+  type qui éclate en tombant, joué dans l'automate et tué par un coup puis par un
+  coup fort, après l'arrêt sur image le plus long, éclate avant la fin de sa
+  chute ; relu sans éclater, il tient sa dernière pose, et il est refusé. La
+  montée de l'annonce part du `depuis` du calage : à mi-annonce, l'animation est
+  à mi-chemin du départ au repère.
 - `EnchainementsDesEnnemisTests`, pour chacun des trois types : chaque état
   d'où l'automate peut partir (l'approche vers l'annonce ; l'approche,
   l'annonce et la récupération vers l'étourdi, la projection et la chute ;
   l'étourdi vers la projection et la chute ; à terre vers la chute), coupé au
   début, au milieu et à la fin, et la fin naturelle de l'annonce, de la
   récupération, de l'étourdi et de la projection : le plus grand tour d'un os en
-  une image tient sous la marge du fondu. Avec des fondus de 0 seconde, des
-  passages sont refusés, chacun nommé ; une liste de passages vide échoue.
-- `GestesSansEffetTests` : le même combat dans une salle du jeu, joué sans
-  gestes puis avec le héros et les ennemis à squelette, rend les mêmes
-  positions, les mêmes vies, les mêmes coups et le même récit ; les squelettes
-  des ennemis ont tourné et ont joué plusieurs gestes.
+  une image tient sous la marge du fondu, la marche lue au pas où la vitesse
+  d'approche la fait jouer. Avec des fondus de 0 seconde, des passages sont
+  refusés, chacun nommé ; une liste de passages vide échoue. La vitesse de la
+  marche de chaque type se lit sur son calage : 14,88 fois pour le pillard de
+  Meshy, 1 fois pour les deux corps d'essai.
+- `GestesSansEffetTests` : le même combat dans une salle du jeu, puis dans la
+  première salle de la run et ses pillards, joué sans gestes puis avec le héros
+  et les ennemis à squelette, rend les mêmes positions, les mêmes vies, les
+  mêmes coups et le même récit ; les squelettes des ennemis ont tourné et ont
+  joué plusieurs gestes.
 - `ModelesTests` : `CorpsDesEnnemis.asset` suit les dossiers nommés, et le
   remplir de nouveau ne change rien ; le build emporte les trois dossiers
   entiers.

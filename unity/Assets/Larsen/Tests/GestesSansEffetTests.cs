@@ -165,8 +165,9 @@ namespace Larsen.Tests
         const int TEMPS_JOUES = 40;
         const int PREMIERE_IMAGE_DES_GESTES = 32;
 
-        // `arme` est le nom de l'objet du fichier du jeu que le héros porte ; nul : sans arme.
-        static Releve JouerLaSalle(ModeDesGestes mode, string arme = null)
+        // `arme` est le nom de l'objet du fichier du jeu que le héros porte ; nul : sans arme. `texteDeLaSalle` est la salle
+        // jouée ; nul : la salle du jeu, qui mêle les trois ennemis.
+        static Releve JouerLaSalle(ModeDesGestes mode, string arme = null, string texteDeLaSalle = null)
         {
             bool avecLesPoses = mode != ModeDesGestes.Sans;
             var releve = new Releve();
@@ -175,7 +176,7 @@ namespace Larsen.Tests
             var aDetruire = new List<Object>();
             try
             {
-                using (var essai = new SalleLivreeEnEssai(PremierCoupTests.TexteLivre(), reglagesDeLaSalle, AILLEURS))
+                using (var essai = new SalleLivreeEnEssai(texteDeLaSalle ?? PremierCoupTests.TexteLivre(), reglagesDeLaSalle, AILLEURS))
                 {
                     var salle = essai.Salle;
                     var heros = essai.Heros;
@@ -318,6 +319,29 @@ namespace Larsen.Tests
             Assert.That(avec.GestesLances, Is.GreaterThanOrEqualTo(GESTES.Length), "le héros n'a pas fait ses gestes : le combat ne prouve rien");
             Assert.That(avec.AttaquesLancees, Is.GreaterThan(0), "le héros n'a pas attaqué : le geste de l'arme n'est pas joué");
             Assert.That(avec.EcartDUnEnnemi, Is.GreaterThan(ECARTE_M), "aucun ennemi n'a bougé : la comparaison ne prouve rien");
+            LeSqueletteABouge(avec);
+            TestContext.WriteLine(avec.DireLesEnnemis());
+            Assert.That(avec.PremieresPosesDesEnnemis, Is.Not.Empty, "aucun ennemi n'a mené son squelette : la comparaison ne prouve rien");
+            Assert.That(avec.TourDesEnnemis, Is.GreaterThan(TOUR_DU_SQUELETTE_DEG), "le squelette d'aucun ennemi n'a tourné : la comparaison ne prouve rien");
+            Assert.That(avec.GestesDesEnnemis.Count, Is.GreaterThanOrEqualTo(GESTES_DIFFERENTS_DES_ENNEMIS),
+                "les lecteurs des ennemis n'ont joué que « " + string.Join(", ", avec.GestesDesEnnemis) + " » : la comparaison ne prouve rien");
+            Egaux(sans, avec);
+        }
+
+        // Le combat de la première salle de la run, celle du premier combat : ses pillards portent le corps que les réglages
+        // des modèles nomment pour leur type, et le combat est le même que sans gestes.
+        [Test]
+        public void LesSquelettesNeChangentRienAuCombatDeLaPremiereSalle()
+        {
+            string premiere = PremiereSalleTests.TexteLivre();
+            var sans = JouerLaSalle(ModeDesGestes.Sans, null, premiere);
+            var avec = JouerLaSalle(ModeDesGestes.Squelette, null, premiere);
+            TestContext.WriteLine("première salle squelette : " + avec.Images.Count + " images, " + avec.Recit.Count + " coups résolus, " + avec.GestesLances
+                + " gestes du héros ; " + avec.DireLeSquelette() + " ; écart d'un ennemi " + avec.EcartDUnEnnemi + " m");
+            Assert.That(avec.Recit, Is.Not.Empty, "aucun coup résolu : le combat ne prouve rien");
+            Assert.That(sans.Recit, Is.Not.Empty, "aucun coup résolu sans les gestes : le combat ne prouve rien");
+            Assert.That(avec.GestesLances, Is.GreaterThanOrEqualTo(GESTES.Length), "le héros n'a pas fait ses gestes : le combat ne prouve rien");
+            Assert.That(avec.AttaquesLancees, Is.GreaterThan(0), "le héros n'a pas attaqué : le geste de l'arme n'est pas joué");
             LeSqueletteABouge(avec);
             TestContext.WriteLine(avec.DireLesEnnemis());
             Assert.That(avec.PremieresPosesDesEnnemis, Is.Not.Empty, "aucun ennemi n'a mené son squelette : la comparaison ne prouve rien");

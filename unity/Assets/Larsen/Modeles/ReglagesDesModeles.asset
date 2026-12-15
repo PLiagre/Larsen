@@ -20,7 +20,7 @@ MonoBehaviour:
   margeDuFondu: 26.5
   fonduDUnEnnemiVersUnGeste: 0.1
   fonduDUnEnnemiVersUneBoucle: 0.25
-  margeDuFonduDUnEnnemi: 1.5
+  margeDuFonduDUnEnnemi: 1.7
   vitesseMaximaleDeLElan: 2.5
   vitesseMaximaleDeLAnnonce: 2.5
   longueurDeLArme: 1
