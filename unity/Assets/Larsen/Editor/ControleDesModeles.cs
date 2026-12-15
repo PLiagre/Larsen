@@ -32,6 +32,10 @@ namespace Larsen
     //     dit que la règle y est sans objet ;
     //   - pour le héros, si l'élan d'un coup, joué de son départ au début du coup avec les durées de `ReglagesDuHeros.asset`,
     //     va à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation (`CalageDesGestes.FautesDeLElan`) ;
+    //   - pour un ennemi, si la montée de son annonce, jouée de son départ (« depuis », ou le début de l'animation) à
+    //     l'instant de son coup en `tempsDAnnonce` temps de chaque type qui porte le dossier (le catalogue des ennemis
+    //     livré), au tempo le plus rapide des morceaux où il se bat (`TempoDesCombats`), va à plus de
+    //     `vitesseMaximaleDeLAnnonce` fois la vitesse de l'animation (`FautesDeLAnnonceDuDossier`) ;
     //   - pour le héros, si le plafond de la longueur de l'arme tenue dépasse la portée du premier coup de la suite ;
     //   - pour le héros, si un geste facultatif qu'il porte (`attaque-2`, `attaque-3`, `coup-de-dash`) est fautif : sa ligne
     //     de calage, son mouvement, l'élan de son coup, l'arme devant le corps et la lame dans la part de disque de son coup
@@ -52,6 +56,9 @@ namespace Larsen
         public const string FICHIER_DE_PROVENANCE = "provenance.txt";
         public const string CHEMIN_DES_REGLAGES = ImportDesModeles.DOSSIER + "/ReglagesDesModeles.asset";
         public const string CHEMIN_DES_REGLAGES_DU_HEROS = "Assets/Larsen/Heros/ReglagesDuHeros.asset";
+        public const string CHEMIN_DU_CATALOGUE_DES_ENNEMIS = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
+        public const string CHEMIN_DES_REGLAGES_DU_TEMPS = "Assets/Larsen/Musique/ReglagesDuTemps.asset";
+        public const string CHEMIN_DU_MORCEAU_DES_ORGUES = "Assets/Larsen/Musique/MorceauDesOrgues.asset";
         public const string HEROS_ACTUEL = "Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx";
         public const string AUCUN_SQUELETTE = "aucun squelette";
         // La lame que le Studio livre au héros, et celle d'essai qui la remplace d'ici là (`LameDEssai`).
@@ -443,6 +450,9 @@ namespace Larsen
 
             var corps = AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
             var reglages = Reglages();
+            // La montée de l'annonce de chaque type qui porte ce dossier tient sous son plafond, au tempo des combats.
+            if (jeu == CalageDesGestes.ENNEMI && calage != null && reglages != null && reglages.Fautes().Count == 0)
+                fautes.AddRange(FautesDeLAnnonceDuDossier(nom, calage, reglages, CatalogueDesEnnemisLivre(), TempoDesCombats()));
             if (reglages == null || reglages.Fautes().Count > 0)
                 fautes.Add("les réglages des modèles (" + CHEMIN_DES_REGLAGES + ") manquent ou sont faux : le mouvement des gestes ne se mesure pas");
             else
@@ -526,6 +536,42 @@ namespace Larsen
             fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, modeles.vitesseMaximaleDeLElan, new[] { geste })
                 .Where(f => f.StartsWith("« " + geste + " »", StringComparison.Ordinal)));
             fautes.AddRange(FautesDeLArme(corps, clips, calage, CalageDesGestes.HEROS, heros, null, arme, modeles));
+            return fautes;
+        }
+
+        // Le catalogue des ennemis livré ; nul s'il manque.
+        public static CatalogueDesEnnemis CatalogueDesEnnemisLivre() => AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE_DES_ENNEMIS);
+
+        // Le tempo le plus rapide des morceaux où les ennemis des salles se battent : celui des salles
+        // (`ReglagesDuTemps.asset`) et celui des Orgues ; NaN si l'un manque, l'annonce ne se juge alors pas.
+        public static double TempoDesCombats()
+        {
+            var salles = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(CHEMIN_DES_REGLAGES_DU_TEMPS);
+            var orgues = AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(CHEMIN_DU_MORCEAU_DES_ORGUES);
+            if (salles == null || orgues == null) return double.NaN;
+            return Math.Max(salles.tempo, orgues.tempo);
+        }
+
+        // Ce que l'annonce du dossier `nom` a de faux pour chaque type d'ennemi que les réglages `reglages` lui donnent : sa
+        // montée, de son départ à l'instant de son coup, en `tempsDAnnonce` temps du type (lu dans `catalogue`) au tempo
+        // `tempo`, ne va jamais à plus de `vitesseMaximaleDeLAnnonce` fois la vitesse de l'animation
+        // (`CalageDesGestes.FautesDeLAnnonce`). Chaque faute commence par le type ; un type que le catalogue ne connaît pas
+        // est une faute.
+        public static List<string> FautesDeLAnnonceDuDossier(string nom, CalageDesGestes.Calage calage, ReglagesDesModeles reglages, CatalogueDesEnnemis catalogue, double tempo)
+        {
+            var fautes = new List<string>();
+            if (reglages == null) return fautes;
+            foreach (var e in reglages.ennemis ?? new List<ReglagesDesModeles.DossierDUnType>())
+            {
+                if (e == null || e.dossier != nom || string.IsNullOrWhiteSpace(e.type)) continue;
+                var r = catalogue != null ? catalogue.Trouver(e.type) : null;
+                if (r == null)
+                {
+                    fautes.Add(e.type + " : le catalogue des ennemis (" + CHEMIN_DU_CATALOGUE_DES_ENNEMIS + ") ne connaît pas ce type : son annonce ne se juge pas");
+                    continue;
+                }
+                fautes.AddRange(CalageDesGestes.FautesDeLAnnonce(calage, r.tempsDAnnonce, tempo, reglages.vitesseMaximaleDeLAnnonce, r.avanceDuDepart).Select(f => e.type + " : " + f));
+            }
             return fautes;
         }
 

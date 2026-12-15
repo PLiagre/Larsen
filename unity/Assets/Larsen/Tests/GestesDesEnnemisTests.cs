@@ -511,6 +511,46 @@ namespace Larsen.Tests
                     yield return new TestCaseData(type, cadence).SetName("Squelette_" + type + "_a_" + cadence + "ips");
         }
 
+        // La montée de l'annonce part de son « depuis » : l'animation y reste jusqu'au début de l'annonce, va en ligne droite
+        // jusqu'au repère, qu'elle atteint à l'échantillon du départ du coup, puis joue sa détente. Sans départ, elle part du
+        // début de l'animation, comme avant ; un départ hors de 0 à repère est borné.
+        [Test]
+        public void LAnnonceMonteDeSonDepartASonRepere()
+        {
+            const double tempo = 120, depuis = 0.9, repere = 1.517, duree = 1.833, detente = 0.5;
+            var horloge = new Larsen.Coeur.Horloge(Larsen.Coeur.CarteDesTemps.ATempoConstant(tempo, 0), FREQUENCE);
+            Assert.That(AttaqueDeLEnnemi.Poser(horloge, 4, 5, 0, 0, FormeDeLaZone.Disque, Vector2.zero, Vector2.up, 1, 0, 0, out var a), Is.True);
+            Assert.That(a.InstantDuDepart - a.InstantDuDebut, Is.EqualTo(60 / tempo).Within(1e-9), "l'annonce d'essai ne dure pas un temps");
+            double milieu = (a.InstantDuDebut + a.InstantDuDepart) / 2;
+
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDebut - 0.2, depuis, repere, duree, detente), Is.EqualTo(depuis).Within(1e-9), "avant le début de l'annonce, le corps ne tient pas son départ");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDebut, depuis, repere, duree, detente), Is.EqualTo(depuis).Within(1e-9), "au début de l'annonce, le corps n'est pas à son départ");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, depuis, repere, duree, detente), Is.EqualTo((depuis + repere) / 2).Within(1e-9), "à mi-annonce, l'animation n'est pas à mi-chemin du départ au repère");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDepart, depuis, repere, duree, detente), Is.EqualTo(repere).Within(1e-9), "au départ du coup, l'animation n'est pas à son repère");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDepart + detente, depuis, repere, duree, detente), Is.EqualTo(duree).Within(1e-9), "après la détente, l'animation n'est pas à sa fin");
+
+            // Sans départ, la montée part du début de l'animation : la mi-annonce est à la moitié du repère.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, repere, duree, detente), Is.EqualTo(repere / 2).Within(1e-9));
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, 0, repere, duree, detente), Is.EqualTo(repere / 2).Within(1e-9));
+            // Le départ lu ne change rien d'autre : à mi-annonce, il fait toute la différence, et c'est vu.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, depuis, repere, duree, detente), Is.Not.EqualTo(repere / 2).Within(1e-3));
+            // Un départ après le repère est borné au repère : l'animation n'y recule pas.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, repere + 0.2, repere, duree, detente), Is.EqualTo(repere).Within(1e-9));
+        }
+
+        // Le départ de l'annonce se lit dans le calage du corps : son « depuis », ou 0 sans lui.
+        [Test]
+        public void LeDepartDeLAnnonceSeLitDansLeCalage()
+        {
+            var modeles = BancDuHeros.ModelesLivres();
+            var durees = new Dictionary<string, float> { { AnimationDeLEnnemi.ANNONCE, 1.833f } };
+            var avec = new AnimationDeLEnnemi(modeles, CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517 ; depuis 0,9"), durees, 1);
+            Assert.That(avec.DepartDeLAnnonce, Is.EqualTo(0.9).Within(1e-6));
+            Assert.That(avec.RepereDeLAnnonce, Is.EqualTo(1.517).Within(1e-6));
+            var sans = new AnimationDeLEnnemi(modeles, CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517"), durees, 1);
+            Assert.That(sans.DepartDeLAnnonce, Is.EqualTo(0));
+        }
+
         // Les fautes de la chute des corps à squelette : tué, un ennemi reste à terre jusqu'au dernier temps atteint à
         // l'image du coup plus `tempsDuCorpsATerre` ; le coup peut tomber à la fin d'un temps, et son corps reste alors
         // `tempsDuCorpsATerre - 1` temps. Sa chute (l'animation `chute`, jouée à sa vitesse) doit y tenir en entier, au tempo

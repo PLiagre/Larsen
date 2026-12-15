@@ -3517,7 +3517,32 @@ l'animation, avec la virgule ou le point pour les décimales :
 - `marche` dit les mètres parcourus en un cycle ;
 - `annonce` est le seul geste à repère : `coup <instant>`, un seul instant, celui
   où l'arme touche, ou, pour un tir, celui où le tir part. Aucun autre geste n'a
-  de repère.
+  de repère ;
+- `annonce` peut dire d'où part sa montée, `depuis <instant>`, comme l'élan d'un
+  coup du héros : une pose où l'arme est déjà levée. L'annonce joue alors
+  l'animation de ce départ à son repère, au lieu de son début. Le départ tombe
+  entre 0 et le repère, exclu (« l'annonce de « annonce » part de 0,95 s : il
+  faut entre 0 et l'instant de son coup (0,9 s) ») ; aucun autre geste n'a de
+  `depuis` (« « marche » n'a pas d'élan à caler, le calage lui donne
+  « depuis » »).
+
+**Le départ de l'annonce se mesure** (`MesureDuCalage`), sur le corps du
+dossier, comme le calage d'un personnage de Meshy (« Les gestes d'un héros ») :
+seulement si l'annonce, jouée de son début, irait au-delà de son plafond (le
+refus « l'annonce monte trop vite », plus bas). Parmi les images d'où elle joue
+jusqu'à son repère sous ce plafond, le départ est celle où la pointe de l'arme
+de la main droite est la plus haute, la plus tardive à égalité : une pose où
+l'arme est déjà levée, écrite au millième supérieur. La durée de l'annonce est
+celle des types qui portent le dossier, au tempo des combats ; la commande dit
+le type quand les réglages ne le nomment pas encore :
+
+```powershell
+& $unity -batchmode -quit -projectPath unity -executeMethod Larsen.MesureDuCalage.Mesurer -larsenModele pillard -larsenType contact -logFile $journal
+```
+
+Un calage d'ennemi déjà là n'est jamais réécrit : sa ligne `annonce` reçoit
+seulement son `depuis`, quand il lui en faut un et qu'elle n'en dit pas ;
+rejouée, la mesure n'écrit rien.
 
 Le champ `ennemis` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`
 nomme, pour chaque type d'ennemi du catalogue, le dossier qui porte son corps :
@@ -3550,6 +3575,21 @@ dépôt » et de « Le squelette », comme celui du héros :
   son animation (0 à 1 s) ») ;
 - **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
   **une animation est immobile**, comme pour le héros ;
+- **l'annonce monte trop vite.** Pour chaque type qui porte le dossier, sa
+  montée joue l'animation de son départ (`depuis`, ou 0) à son repère pendant
+  la durée de son annonce : `tempsDAnnonce` temps du type (le catalogue des
+  ennemis livré), moins `avanceDuDepart` d'un temps pour un tir, au tempo le
+  plus rapide des morceaux où les ennemis des salles se battent (celui des
+  salles, `Musique/ReglagesDuTemps.asset`, et celui des Orgues : 120). Elle ne
+  va jamais à plus de `vitesseMaximaleDeLAnnonce` fois la vitesse de
+  l'animation (2,5 fois, « Les ennemis sur leur squelette ») ; au-delà, la
+  faute nomme le type, l'annonce et sa vitesse (« contact : « annonce » :
+  l'annonce joue l'animation de 0 s à 1,517 s en 0,5 s (1 temps au tempo 120),
+  à 3,03 fois sa vitesse, au-delà de 2,5 fois : un « depuis » plus tard la
+  ramène sous le plafond »). Un type que le catalogue ne connaît pas, une annonce
+  sans tempo ou un calage qui ne dit pas le coup sont des fautes : rien n'y
+  serait jugé. Aucun chiffre du combat ne bouge pour loger une animation : c'est
+  l'annonce qui choisit son départ ;
 - **l'arme n'est pas devant le corps** (ci-dessous).
 
 **L'arme devant le corps**, pour le héros comme pour l'ennemi. Au repère du coup
@@ -3663,7 +3703,19 @@ nommés, entiers ; jamais le témoin. Ces corps mènent leurs ennemis en salle
   coup dit par un début et une fin ou pas dit, une boucle mal dite, des mètres de
   marche absents, un repère en trop, un geste que le calage ne dit pas ; un
   calage d'ennemi jugé comme celui d'un héros est refusé. Le build emporte les
-  trois dossiers entiers, et un geste ou un corps qui en manque est vu, nommé ;
+  trois dossiers entiers, et un geste ou un corps qui en manque est vu, nommé.
+  Une annonce `coup 1,517 ; depuis 0,9` se lit et se relit ; un `depuis` au
+  repère, après lui ou avant 0, et un `depuis` sur `marche` ou `chute`, sont
+  vus. La montée de 1,517 s sans départ, en un temps à 120, est refusée à
+  3,03 fois sa vitesse ; avec un départ, elle passe, jusqu'au plafond lui-même ;
+  un tir se juge sur sa montée raccourcie ; un calage absent ou vide, une
+  annonce sans tempo, sont des fautes. Chaque dossier d'ennemi nommé tient sa
+  montée ; celui du type contact, calé sans départ sur 1,517 s, est refusé, son
+  type nommé ; un type que le catalogue ne connaît pas est dit. Le calage livré
+  du pillard de Meshy, privé de son `depuis`, est refusé, l'annonce nommée et sa
+  vitesse dite ; la mesure, rejouée sur son corps, rend le `depuis` écrit, à une
+  image près ; à ce départ, la pointe de son arme est plus haute qu'au début de
+  l'animation et qu'au repère ;
 - `SilhouettesTests` : les trois corps, au repos, dessinés sur la grille de 5 cm,
   de face, de côté et d'en haut, ne se recouvrent pas au-delà de 60 %, aucune
   paire ; le recouvrement relevé va de 18 à 31 %. Un pillard aux formes de
@@ -4150,6 +4202,7 @@ main.
 | fondu d'un ennemi vers un geste | `fonduDUnEnnemiVersUnGeste` | 0,1 s |
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
 | marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,5 fois la référence |
+| vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
 
 - **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
   l'automate, l'horloge du morceau et la distance que son corps a parcourue
@@ -4165,9 +4218,10 @@ main.
   l'étourdissement ; à terre après un coup fort, `projection`, joué jusqu'à
   l'instant où il se relève, debout à la fin ; tombé, `chute`, joué une fois,
   qui tient sa dernière pose.
-- **L'annonce se lit sur l'attaque.** L'animation reste à son début jusqu'au
-  temps du début de l'annonce, puis va de son début à son repère de coup (le
-  seul instant de son calage) jusqu'à l'échantillon du départ du coup : la
+- **L'annonce se lit sur l'attaque.** L'animation reste à son départ (le
+  `depuis` de son calage, ou son début sans lui) jusqu'au temps du début de
+  l'annonce, puis va de ce départ à son repère de coup (le seul instant de son
+  calage), en ligne droite, jusqu'à l'échantillon du départ du coup : la
   frappe, ou, pour l'archer, le départ du tir, `avanceDuDepart` plus tôt. À la
   première image qui a joué cet échantillon, l'animation est à son repère, à
   une image près : l'arme touche, ou la flèche part, quand la zone est pleine.
