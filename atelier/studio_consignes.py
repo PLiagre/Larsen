@@ -374,7 +374,7 @@ def retoucher_asset(projet: Projet, *, numero: int, titre: str, motif: str,
                     dossier_recette: str, fautes: list[str] | None = None,
                     retour_humain: str = "") -> str:
     """Consigne courte de reprise de session pour corriger un échec technique,
-    un retour du CTO (Fable) ou une demande du propriétaire."""
+    un retour du CTO ou une demande du propriétaire."""
     bloc_fautes = "\n".join(f"- {f}" for f in (fautes or []))
     details = []
     if retour_humain.strip():
@@ -396,7 +396,7 @@ def valider_asset_cto(projet: Projet, *, numero: int, titre: str, corps_issue: s
                       url_pr: str, sha: str, dossier_recette: str, slot: str,
                       rapport_pc: str, captures_lisibles: Iterable[str] = (),
                       captures_illisibles: Iterable[str] = ()) -> str:
-    """Consigne donnée au CTO (Fable, lecture seule) pour valider un asset produit
+    """Consigne donnée au CTO (lecture seule) pour valider un asset produit
     par Neon, importé automatiquement dans Unity, et décider de la fusion."""
     lisibles = list(captures_lisibles)
     illisibles = list(captures_illisibles)
@@ -458,7 +458,7 @@ SCHEMA_DEBLOCAGE_CTO_STUDIO = _objet({
 
 def debloquer_asset_cto(projet: Projet, *, numero: int, titre: str, corps_issue: str, raison: str,
                         issue: str, pr: str, dossier_recette: str, relances: int, relances_max: int) -> str:
-    """Consigne donnée au CTO (Fable, lecture seule) devant un asset arrêté : il
+    """Consigne donnée au CTO (lecture seule) devant un asset arrêté : il
     décide seul de la suite, le propriétaire n'est jamais attendu."""
     deja = (f"\nTu as déjà relancé cet asset {relances} fois sur {relances_max}"
             + (" : ne le relance plus." if relances >= relances_max else " : relance encore seulement pour une cause nouvelle.")

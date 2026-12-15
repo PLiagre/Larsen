@@ -20,7 +20,7 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 | rôle | modèle | il fait | il ne fait jamais |
 |---|---|---|---|
-| **le CTO** | Fable | quand une étape n'a plus de lot ouvert, écrit sa note de démo et propose la suite ; quand le propriétaire a écrit, la refait d'après ce qu'il a dit ; pendant l'étape, tranche les questions, débloque ou redécoupe un lot, relit après le relecteur ce qui touche le cœur du jeu | coder ; trancher une question ouverte de la vision |
+| **le CTO** | Opus | quand une étape n'a plus de lot ouvert, écrit sa note de démo et propose la suite ; quand le propriétaire a écrit, la refait d'après ce qu'il a dit ; pendant l'étape, tranche les questions, débloque ou redécoupe un lot, relit après le relecteur ce qui touche le cœur du jeu | coder ; trancher une question ouverte de la vision |
 | **le chef de lot** | Opus | conçoit, écrit le plan dans la PR, code le difficile, confie le reste, tient la PR jusqu'à la fusion | relire son propre lot |
 | **le développeur** | Sonnet | les tâches bornées que le chef lui confie, dans la session du chef ; mène seul les lots simples (données, écran courant) | décider d'une règle du jeu |
 | **le relecteur** | Opus, autre session, lecture seule | lit la fiche et le diff, rejoue des tests, rend un verdict | écrire |
@@ -62,7 +62,7 @@ construit. Le détail : [docs/WORKFLOW.md](docs/WORKFLOW.md).
   produit) en parallèle du code, dirigée par **Gemini 4 Neon**
   (`antigravity/gemini-4-neon@xhigh`) sur issues `asset` et PR `asset/...`,
   importés automatiquement dans Unity (`CatalogueDesAssetsStudio.asset`) et
-  validés par le **CTO (Fable)** sur les aperçus et captures en jeu avant
+  validés par le **CTO** sur les aperçus et captures en jeu avant
   fusion ([docs/STUDIO.md](docs/STUDIO.md)).
 
 ## 2. Le mode direct — réparer, retoucher, changer la chaîne

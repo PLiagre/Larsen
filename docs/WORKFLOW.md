@@ -44,7 +44,7 @@ Leur modèle, leur effort et leur délai sont une ligne chacun dans
 
 | rôle | modèle | quand il est appelé | ce qu'il rend |
 |---|---|---|---|
-| **le CTO** | Fable, lecture seule | une étape sans lot ouvert (sa note de démo, puis la suite) ; une parole du propriétaire sur l'issue de l'étape ; un lot bloqué ; un désaccord entre le chef et le relecteur ; un lot qui touche le cœur du jeu, à relire après le relecteur ; master rouge | des fiches ; une décision avec ses raisons et ses bornes ; un verdict ; la note de démo |
+| **le CTO** | Opus, lecture seule | une étape sans lot ouvert (sa note de démo, puis la suite) ; une parole du propriétaire sur l'issue de l'étape ; un lot bloqué ; un désaccord entre le chef et le relecteur ; un lot qui touche le cœur du jeu, à relire après le relecteur ; master rouge | des fiches ; une décision avec ses raisons et ses bornes ; un verdict ; la note de démo |
 | **le chef de lot** | Opus | à la prise du lot, puis à chaque étape et à chaque correction, **dans la même session** | un plan en étapes, puis du code et un compte rendu par étape |
 | **le développeur** | Sonnet | par le chef, dans sa session, pour une tâche bornée ; ou à la place du chef pour un lot simple | des fichiers, et un compte rendu d'une ligne au chef |
 | **le relecteur** | Opus, autre session, lecture seule | quand la CI est verte, sur tout lot | un verdict structuré : `ACCEPTE` ou `CORRIGER`, ses constats, la promesse au joueur tenue ou non, les tests changés justifiés ou non |
@@ -131,7 +131,7 @@ animations, sons et musiques** sous la direction de **Gemini 4 Neon**
 (`antigravity/gemini-4-neon@xhigh`). Elle travaille sur des issues `asset` et
 des PR `asset/<n>-<slug>` totalement séparées des lots de code, délègue
 Blender, Git LFS et le GPU au PC via `asset-pc.yml`, et **fusionne seule** un
-asset que le CTO (Fable) a validé, dès que sa CI est verte. Rien n'y attend
+asset que le CTO a validé, dès que sa CI est verte. Rien n'y attend
 le propriétaire : ce qu'il écrit sur une PR passe devant, et un asset arrêté
 va au CTO. Le détail : [docs/STUDIO.md](STUDIO.md).
 
