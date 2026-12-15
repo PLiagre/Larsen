@@ -39,7 +39,7 @@ deblocages_max = 2
 # Quand une étape n'a plus de lot ouvert, il écrit sa note de démo et propose
 # l'étape suivante d'avance. Pendant l'étape, il tranche, débloque, redécoupe
 # et relit le cœur du jeu. Il ne code pas : il est appelé en lecture seule.
-cto         = "claude/claude-fable-5-2@high"
+cto         = "claude/claude-opus-5-5@high"
 # Il conçoit le lot, écrit son plan, code le difficile et confie le reste,
 # dans une seule session reprise jusqu'à la fusion.
 chef        = "claude/claude-opus-5-5@high"
@@ -97,7 +97,7 @@ jours_max = 400
 # via Antigravity CLI (`agy`) sur abonnement Google AI Pro/Ultra, sans clé API.
 # Découplée des lots de code : issues `asset`, branches `asset/`, import
 # automatique dans Unity (`CatalogueDesAssetsStudio.asset`), puis validation
-# par le CTO (Fable) avant fusion automatique.
+# par le CTO avant fusion automatique.
 [studio]
 actif = true
 prefixe_branche = "asset/"
@@ -107,7 +107,7 @@ delai = 2700
 # Plafond d'assets ouverts ou en attente de validation pour ne pas saturer les revues.
 en_attente_max = 3
 corrections_max = 2
-# Le CTO (Fable) relit les aperçus (Blender + capture Unity en jeu), la DA,
+# Le CTO relit les aperçus (Blender + capture Unity en jeu), la DA,
 # l'intégration et la provenance Steam, puis active la fusion automatique.
 validation_cto = true
 # Passer à true pour exiger en plus une validation manuelle du propriétaire avant fusion.
