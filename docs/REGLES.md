@@ -4397,9 +4397,18 @@ La capture `-larsenScenario ennemis-animes`, regardée à l'œil : le pillard,
 l'archer et le porte-bouclier à la fin de leur annonce, l'arme armée juste avant
 le coup, leur zone presque pleine (l'archer, la corde tendue, juste avant son
 départ) ; l'archer dont le tir vient de
-partir, la main au carquois ; le porte-bouclier dont la hache est tombée ; le
-pillard projeté par un coup fort, puis étourdi ; un corps à terre ; une vague de
-six autour du héros, à divers moments de leur marche.
+partir, la main au carquois ; le porte-bouclier dont la hache est tombée, et le
+pillard dont le coup est abattu ; le pillard projeté par un coup fort, puis
+étourdi ; un corps à terre ; une vague de six autour du héros, à divers moments
+de leur marche ; quatre pillards en marche, chacun à un autre moment de son
+cycle. La fin d'annonce exige que l'animation soit dans la plage de sa montée,
+de son `depuis` à son repère. Le groupe « ennemis-essai » garde le banc
+`pillard-essai` pour le type contact, chargé par son dossier.
+
+La mesure de la cadence (« La cadence des modèles ») peut faire porter au type
+contact le corps d'un autre dossier, en mémoire, sans rien enregistrer
+(`-larsenCorpsDuContact <dossier>`) : le pillard de Meshy et le banc se
+mesurent l'un après l'autre, et le relevé dit le corps de chaque type.
 
 **Ce que le propriétaire essaie manette en main**, dans le build figé : entrer
 dans la première salle et laisser chaque type approcher et frapper, puis parer
