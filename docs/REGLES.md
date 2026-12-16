@@ -3650,7 +3650,7 @@ formule (un logiciel libre) et sa date.
   bouclier au poing gauche.
 - **Deux matières**, les mêmes pour les trois, en linéaire : « OsPale » pour le corps
   (0,6 ; 0,62 ; 0,64) et « Fer » pour l'arme (0,16 ; 0,17 ; 0,2). Aucune n'a la
-  couleur du danger, ni le nom ou le ton d'une matière du héros.
+  couleur du danger, ni le ton peint d'une matière du héros.
 
 **Les durées** des corps d'essai (le banc du pillard compris) viennent des réglages
 livrés du jeu, lus dans leurs fichiers ; le pillard de Meshy garde celles de ses
@@ -3736,12 +3736,22 @@ ennemis en salle (« Les ennemis sur leur squelette »).
   l'animation et qu'au repère ;
 - `SilhouettesTests` : les trois corps, au repos, dessinés sur la grille de 5 cm,
   de face, de côté et d'en haut, ne se recouvrent pas au-delà de 60 %, aucune
-  paire ; le recouvrement relevé va de 18 à 31 %. Un pillard aux formes de
+  paire ; le recouvrement relevé va de 9 à 31 %. Un pillard aux formes de
   l'archer est vu confondu avec lui. Le plancher d'une silhouette non vide est le
   quart de celui des formes simples du catalogue : un corps maigre en couvre
-  moins. Chaque corps a la taille de son type, à 5 cm près. Aucune des matières
-  n'a la couleur du danger, ni le nom ou le ton de celles du héros, et le
-  contrôle voit le danger et ces matières quand on les lui donne ;
+  moins. Chaque corps a la taille de son type, à 5 cm près. Aucune matière d'un
+  des trois corps n'est de la famille du danger, ni par son ton ni par le ton que
+  sa texture peint, et aucune ne peint le ton d'une matière de Brandr (à 0,01
+  près) ; le nom ne compte pas, toutes les matières de Meshy s'appelant
+  « Material_0 », et le `_BaseColor` d'une matière à texture est blanc : seul le
+  ton peint se compare. Relevé : le pillard peint (0,30 ; 0,28 ; 0,26) avec sa
+  seule matière ; Brandr, lame comprise, peint en moyenne (0,65 ; 0,64 ; 0,65), et
+  la matière de son corps (0,44 ; 0,39 ; 0,38) : les deux tons moyens sont
+  distincts. Le contrôle voit une matière au ton du danger, une matière au ton de
+  celles de Brandr, un pillard peint au ton de Brandr (sa texture retirée, le ton
+  posé au ton que Brandr peint), et ne reproche pas à une matière le nom d'une
+  matière du héros ; une texture peignant le danger ne s'essaie pas, sa moyenne se
+  lisant dans un fichier ;
 - la capture `-larsenScenario ennemis-essai`, regardée à l'œil, la caméra restant
   celle du jeu : les trois côte à côte au repos, de trois quarts, dans l'arène près
   du héros et du mannequin ; l'arme levée à la fin de l'annonce (0,75 s, 0,73 s,
@@ -4160,8 +4170,8 @@ PC :
   neuf lignes d'avant identiques, et l'intégration rejouée ne réécrit rien.
 - `SilhouettesTests` : aucune matière de Brandr ni de sa lame n'est de la famille
   du danger, ni par son ton, ni par le ton moyen que sa texture peint ; une
-  matière au ton du danger est vue. Les matières des ennemis ne reprennent ni le
-  nom ni le ton de celles du héros livré.
+  matière au ton du danger est vue. Les matières des trois corps ne peignent le
+  ton d'aucune matière du héros livré ; le nom ne compte pas.
 - `CorpsDuHerosAuBuild.Commande` sort 1 sans la lame en main (« le corps ne tient
   aucune arme dans sa main droite, et aucune pièce ne lui est posée »), 0 avec.
 
