@@ -21,7 +21,8 @@ namespace Larsen
     //     longueur. Le bord se lit d'après le pivot de la salle (nord, est, sud, ouest) et donne la taille des tronçons ;
     //     chacun est haut et épais de la boîte de la clé fois cette taille, posé au sol, sa face intérieure sur celle du
     //     corps, épaissi vers l'extérieur. Chaque tronçon prend le modèle du catalogue dans sa boîte, ou sa forme simple,
-    //     sans collision. Au plus `muretsAuPlus` tronçons se posent ; au-delà, une phrase le dit une fois au journal.
+    //     sans collision : le modèle prend la hauteur et l'épaisseur de la boîte, en gardant leurs proportions entre elles,
+    //     et se resserre ou s'allonge à la longueur du tronçon (`HabilleurStudio.RamenerALaLongueur`). Au plus `muretsAuPlus` tronçons se posent ; au-delà, une phrase le dit une fois au journal.
     //   - Tant que l'enclos est posé, les rendus des bords (hors des portes) sont éteints et leurs corps restent : ils
     //     arrêtent le héros comme avant ; le rendu `sol` prend la matière du sol de l'enclos. Au retrait, les rendus
     //     éteints se rallument et le sol reprend sa matière.
@@ -263,8 +264,12 @@ namespace Larsen
             var gabarit = decor != null ? decor.GabaritDe(cle) : null;
             if (objet == null || gabarit == null || !(boite.x > 0) || !(boite.y > 0) || !(boite.z > 0)) return false;
             var modele = catalogue != null ? catalogue.ModeleObjet(cle) : null;
-            if (modele == null || HabilleurStudio.Ramener(objet, modele, boite, Vector3.zero) == null)
-                FormesDuDecor.Fabriquer(cle, objet, boite, gabarit.matiere);
+            // Un tronçon de muret prend la hauteur et l'épaisseur de sa boîte, et se resserre à la longueur du tronçon ; une
+            // place garde les proportions de son modèle.
+            var pose = modele == null ? null
+                : cle == FormesDuDecor.CLE_MURET ? HabilleurStudio.RamenerALaLongueur(objet, modele, boite, Vector3.zero)
+                : HabilleurStudio.Ramener(objet, modele, boite, Vector3.zero);
+            if (pose == null) FormesDuDecor.Fabriquer(cle, objet, boite, gabarit.matiere);
             if (cle != FormesDuDecor.CLE_FEU) return true;
 
             var porteur = new GameObject(NOM_LUMIERE).transform;

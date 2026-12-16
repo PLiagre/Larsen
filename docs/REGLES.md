@@ -12076,9 +12076,9 @@ test garde ce tableau égal à l'asset.
 | côté de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].cote` | 1,2 m |
 | hauteur de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].hauteur` | 4 m |
 | épaisseur de la boîte d'une pierre dressée, à taille 1 | `gabarits[decor:pilier-ampli].epaisseur` | 1,2 m |
-| longueur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].cote` | 2 m |
+| longueur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].cote` | 2,6 m |
 | hauteur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].hauteur` | 0,6 m |
-| épaisseur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].epaisseur` | 0,5 m |
+| épaisseur d'un tronçon de muret, à taille 1 | `gabarits[decor:muret].epaisseur` | 0,45 m |
 
 ### Les réglages du décor
 

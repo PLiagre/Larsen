@@ -492,6 +492,55 @@ namespace Larsen
             return support.gameObject;
         }
 
+        // Le nom de l'objet qui resserre ou allonge un modèle le long de sa boîte, sous son support.
+        public const string NOM_ETIREMENT = "Étirement du modèle";
+
+        // Pose `modele` sous `parent` dans une boîte de `taille` mètres (longueur en x, hauteur, épaisseur en z, dans le
+        // repère du parent), le milieu de sa face du bas à `bas` du pivot, comme `Ramener` : un support annule l'échelle du
+        // parent, le modèle n'a pas de collision, un ancien support est retiré. Mais seules sa hauteur et son épaisseur
+        // gardent leurs proportions entre elles : le modèle touche l'une et tient dans l'autre ; sa longueur prend celle de
+        // la boîte, resserrée ou allongée par un objet d'étirement (`NOM_ETIREMENT`) sous le support. Nul, sans rien
+        // changer, si le modèle n'a aucun rendu ou une boîte à plat.
+        public static GameObject RamenerALaLongueur(Transform parent, GameObject modele, Vector3 taille, Vector3 bas)
+        {
+            if (parent == null || modele == null) return null;
+            var instance = Instantiate(modele);
+            RetirerLesCollisions(instance);
+            instance.transform.position = Vector3.zero;
+            if (!Bornes(instance, out var bornes) || !(bornes.size.x > 0) || !(bornes.size.y > 0) || !(bornes.size.z > 0))
+            {
+                Detruire(instance);
+                return null;
+            }
+            float facteur = Mathf.Min(taille.y / bornes.size.y, taille.z / bornes.size.z);
+            float etirement = taille.x / (bornes.size.x * facteur);
+            if (!(facteur > 0) || !(etirement > 0))
+            {
+                Detruire(instance);
+                return null;
+            }
+            RetirerEnfant(parent, NOM_MODELE);
+
+            var support = new GameObject(NOM_MODELE).transform;
+            support.SetParent(parent, false);
+            var echelle = parent.lossyScale;
+            support.localScale = new Vector3(Inverse(echelle.x), Inverse(echelle.y), Inverse(echelle.z));
+            // L'étirement, posé au milieu du bas de la boîte, n'allonge que l'axe de la longueur, dans le repère de la boîte.
+            var etire = new GameObject(NOM_ETIREMENT).transform;
+            etire.SetParent(support, false);
+            etire.localPosition = bas;
+            etire.localScale = new Vector3(etirement, 1, 1);
+
+            var rotation = instance.transform.rotation;
+            var echelleDuModele = instance.transform.localScale;
+            instance.transform.SetParent(etire, false);
+            instance.transform.localRotation = rotation;
+            instance.transform.localScale = echelleDuModele * facteur;
+            var centre = bornes.center * facteur;
+            instance.transform.localPosition = -new Vector3(centre.x, centre.y - bornes.extents.y * facteur, centre.z);
+            return support.gameObject;
+        }
+
         static float Inverse(float v) => Mathf.Approximately(v, 0) ? 1 : 1 / v;
 
         // `forme` montre `objet` : si ce n'est plus celui qu'elle montrait, elle prend son modèle, ou sa forme simple.

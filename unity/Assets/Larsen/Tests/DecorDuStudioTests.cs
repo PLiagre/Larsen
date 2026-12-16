@@ -306,8 +306,8 @@ namespace Larsen.Tests
 
         // Rouge d'abord : la salle du départ, posée par le poseur de la scène avec un catalogue d'essai aux modèles non
         // cubiques sous chaque clé du décor, habille chaque tronçon de muret du modèle de `decor:muret`, dans la boîte du
-        // tronçon (sa longueur, sa hauteur, son épaisseur), tournée avec lui, posé au sol, sans forme simple dessous et sans
-        // une collision sous la racine des murets.
+        // tronçon (sa longueur, sa hauteur, son épaisseur), dont il remplit la longueur et la hauteur, tournée avec lui, posé
+        // au sol, sans forme simple dessous et sans une collision sous la racine des murets.
         [Test]
         public void ChaqueTronconDeMuretPrendLeModeleDeSaCleDansSaBoite()
         {
@@ -328,6 +328,11 @@ namespace Larsen.Tests
                     var support = m.objet.Find(HabilleurStudio.NOM_MODELE);
                     if (support != null && !support.GetComponentsInChildren<Transform>().Any(t => t.name == MARQUE + FormesDuDecor.CLE_MURET)) fautes.Add(qui + " : il ne porte pas le modèle de sa clé");
                     if (m.objet.Find(FormesDuDecor.NOM_FORME) != null) fautes.Add(qui + " : sa forme simple est posée sous le modèle");
+                    // Le modèle d'un muret remplit la longueur et la hauteur de sa boîte : il se resserre au tronçon.
+                    if (support == null) continue;
+                    var bornes = BornesDans(support, support.gameObject);
+                    if (Mathf.Abs(bornes.size.x - m.boite.x) > TOLERANCE_M) fautes.Add(qui + " : le modèle a " + bornes.size.x + " m de long au lieu de " + m.boite.x);
+                    if (Mathf.Abs(bornes.size.y - m.boite.y) > TOLERANCE_M) fautes.Add(qui + " : le modèle monte à " + bornes.size.y + " m au lieu de " + m.boite.y);
                 }
                 Assert.That(poseur.RacineDesMurets.GetComponentsInChildren<Collider>(true), Is.Empty, "un tronçon de muret de « " + salle + " » a une collision");
                 Assert.That(fautes, Is.Empty, "les murets de la salle n'habillent pas leurs tronçons comme la règle le dit :\n" + string.Join("\n", fautes));
