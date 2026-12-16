@@ -233,7 +233,7 @@ namespace Larsen.Tests
             Assert.That(salle.VaguesParties, Is.EqualTo(0));
             Assert.That(salle.TempsDOuverture, Is.EqualTo(-1));
             Assert.That(porte.Ouverte, Is.False);
-            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true), Is.Empty, "un ennemi est posé dans la salle qui attend");
+            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Where(e => !e.EnReserve), Is.Empty, "un ennemi est posé dans la salle qui attend, hors de sa réserve");
         }
 
         [Test]
@@ -518,7 +518,7 @@ namespace Larsen.Tests
             Jouer(sorti + 1, sorti + retour + 1);
             Assert.That(sorti + retour + 1, Is.LessThan(TEMPS_DES_TROIS_VAGUES[1]), "la deuxième vague entre pendant le relevé : il ne prouve rien");
             Assert.That(salle.EnnemisVivants, Is.EqualTo(1), "un ennemi tombé est revenu");
-            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Length, Is.EqualTo(1));
+            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Count(e => !e.EnReserve), Is.EqualTo(1));
         }
 
         // Rouge d'abord : le corps d'un ennemi vivant arrête le héros qui marche droit sur lui ; tombé, le même corps,

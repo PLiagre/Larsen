@@ -144,9 +144,9 @@ namespace Larsen.Captures
             if (controle.transform.position != placeDeDepart) throw new InvalidOperationException("le héros n'est pas à sa place de départ : " + controle.transform.position);
             if (jauge.MarquesAllumees != controle.reglages.pointsDeVie) throw new InvalidOperationException("la jauge ne montre pas la vie pleine");
             if (salle.Etat != EtatDeLaSalle.Attente || salle.VaguesParties != 0) throw new InvalidOperationException("la salle n'est pas revenue à son attente : " + salle.Etat);
-            if (Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length != 0)
+            if (Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(e => !e.EnReserve))
                 throw new InvalidOperationException("un ennemi reste dans la salle relancée");
-            if (Object.FindObjectsByType<ZoneDuDanger>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length != 0)
+            if (Object.FindObjectsByType<ZoneDuDanger>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(z => z.ennemi == null || !z.ennemi.EnReserve))
                 throw new InvalidOperationException("une zone du danger reste dans la salle relancée");
             if (salle.Cercle == null || !salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ n'est pas revenu");
             if (combo.Valeur != 0 || combo.Meilleur != 0) throw new InvalidOperationException("le combo n'est pas revenu à zéro");

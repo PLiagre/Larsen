@@ -10,6 +10,8 @@ namespace Larsen
     //   - `Fabriquer` pose un ennemi neuf : son corps (un CharacterController aux mesures du type), sa silhouette faite
     //     des formes simples de ses réglages, son contrôle relié au héros et au morceau, et sa zone du danger, posée à
     //     part au sol, qui part avec lui. Il attend à sa place comme tout ennemi : à qui le pose de l'éveiller.
+    //   - `Preparer` en fabrique un d'avance, son corps à squelette posé et le disque de sa marque fait, et le met en réserve,
+    //     éteint : il entre plus tard sans que rien ne soit fabriqué à son entrée.
     //   - Les parties de la silhouette n'ont pas de collision : seul le corps arrête et se touche.
     //   - Chaque ennemi et le boss portent leurs gestes (`GestesDeLEnnemi`, `GestesDuBoss`), lus à l'horloge audio, sans
     //     jamais bouger le corps. Un ennemi reçoit les corps à squelette (`corpsDesEnnemis`) et les réglages des modèles :
@@ -144,9 +146,14 @@ namespace Larsen
             return Fabriquer(reglages, auSol, heros, horloge, regard, parent);
         }
 
+        // Le nombre d'ennemis fabriqués depuis le lancement, tous catalogues confondus : une mesure ou un test en lit la
+        // différence entre deux instants.
+        public static long EnnemisFabriques { get; private set; }
+
         public ControleDeLEnnemi Fabriquer(ReglagesDeLEnnemi reglages, Vector3 auSol, ControleDuHeros heros, HorlogeDuMorceau horloge, Vector3 regard = default, Transform parent = null)
         {
             if (reglages == null) throw new ArgumentNullException(nameof(reglages));
+            EnnemisFabriques++;
             var objet = new GameObject("Ennemi " + reglages.type);
             objet.transform.SetParent(parent, false);
             regard.y = 0;
@@ -183,6 +190,18 @@ namespace Larsen
             plan.SetActive(true);
             controle.Zone = zone;
             return controle;
+        }
+
+        // Prépare un ennemi du type `nom` pour plus tard : fabriqué à `auSol` sous `parent`, son corps à squelette posé et le
+        // disque de sa marque fait, puis mis en réserve, éteint avec sa zone (`ControleDeLEnnemi.Reserver`). Il entrera par
+        // `ControleDeLEnnemi.Entrer` sans rien fabriquer. Un type inconnu est une erreur, comme pour `Fabriquer`.
+        public ControleDeLEnnemi Preparer(string nom, Vector3 auSol, ControleDuHeros heros, HorlogeDuMorceau horloge, Transform parent = null)
+        {
+            var ennemi = Fabriquer(nom, auSol, heros, horloge, default, parent);
+            var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
+            if (gestes != null) gestes.PreparerLeCorps();
+            ennemi.Reserver();
+            return ennemi;
         }
 
         // Fabrique le corps du boss de réglages `reglages`, les pieds en `auSol`, tourné vers `regard` (dans le plan du sol ;

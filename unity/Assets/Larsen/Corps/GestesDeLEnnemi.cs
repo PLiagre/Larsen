@@ -62,6 +62,10 @@ namespace Larsen
         Vector3[] osAuRepos;
         Vector3 dernierePosition;
 
+        // Le nombre de corps à squelette posés depuis le lancement, tous ennemis confondus : une mesure ou un test en lit la
+        // différence entre deux instants.
+        public static long CorpsPoses { get; private set; }
+
         public ControleDeLEnnemi Ennemi => ennemi != null ? ennemi : (ennemi = GetComponent<ControleDeLEnnemi>());
         public ReglagesDesCorps Reglages => reglages != null ? reglages : (reglages = ReglagesDesCorps.Livres());
         public HabitDuCorps Habit => habit ?? (habit = Ennemi != null ? new HabitDuCorps(transform, Ennemi.CorpsDeLEnnemi) : null);
@@ -102,6 +106,20 @@ namespace Larsen
             lecteur?.Dispose();
             lecteur = null;
         }
+
+        // Pose tout de suite le corps à squelette de son type, s'il en mène un et ne l'a pas encore posé, sans le faire jouer :
+        // une salle prépare ainsi ses ennemis avant le combat. Vrai si le corps est posé.
+        public bool PreparerLeCorps()
+        {
+            var e = Ennemi;
+            if (e == null || e.reglages == null || !MeneUnSquelette) return false;
+            if (lecteur == null) PoserLeCorps(e, null, 0);
+            return corpsPose != null;
+        }
+
+        // Le corps oublie d'où venait sa racine : l'ennemi qui entre depuis la réserve ne marche pas, à sa première image, de
+        // la réserve à son entrée.
+        public void OublierLeDeplacement() => dernierePosition = transform.position;
 
         // Une image : le corps prend la pose que l'automate tient à l'échantillon que l'horloge dit joué. `dt` n'y change
         // rien : le temps des ennemis se lit sur l'horloge audio.
@@ -211,6 +229,7 @@ namespace Larsen
         // corps tombé retiré, ou sa marque seule au sol) garde son corps caché.
         void PoserLeCorps(ControleDeLEnnemi e, Horloge horloge, long echantillons)
         {
+            CorpsPoses++;
             for (int i = 0; i < transform.childCount; i++)
             {
                 var enfant = transform.GetChild(i);

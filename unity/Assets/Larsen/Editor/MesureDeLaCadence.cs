@@ -35,10 +35,11 @@ namespace Larsen
     //   - Les ennemis jouent leurs gestes : à chaque image, la mesure mène leur automate sur l'horloge audio, vers le héros,
     //     et leur corps suit son pas. Ils marchent, annoncent et frappent, mais aucun de leurs coups n'est résolu : rien ne
     //     touche le héros. Les coups du héros les touchent comme en jeu ; un ennemi tombé, son temps à terre passé, est
-    //     retiré, et le catalogue fabrique à sa place un ennemi neuf de son type, qui sort de la neige (`SortirDeLaNeige`,
-    //     sa marque comprise), comme la salle retire ses tombés et fait entrer ses vagues : les tombés attendent, couchés
-    //     ou éclatés, d'être autant que la plus grande vague des salles de la run (`PlusGrandeVague`), puis toute la vague
-    //     est fabriquée dans la même image. La mesure habille leur sortie après chaque pas. Un ennemi repoussé au-delà de l'arc, sa glissade finie, y est ramené. La mesure échoue si un ennemi ne
+    //     retiré, et un ennemi de son type entre à sa place et sort de la neige (`SortirDeLaNeige`, sa marque comprise),
+    //     comme la salle retire ses tombés et fait entrer ses vagues : les tombés attendent, couchés ou éclatés, d'être
+    //     autant que la plus grande vague des salles de la run (`PlusGrandeVague`), puis toute la vague entre dans la même
+    //     image. Comme une salle, la mesure a préparé ses ennemis avant la chauffe (`CatalogueDesEnnemis.Preparer`,
+    //     `RESERVE_PAR_TYPE` de chaque type) : une vague ne fabrique rien. La mesure habille leur sortie après chaque pas. Un ennemi repoussé au-delà de l'arc, sa glissade finie, y est ramené. La mesure échoue si un ennemi ne
     //     mène pas son squelette ou sort du champ.
     //   - Le héros joue ses gestes pendant la mesure, par ses vraies commandes (`Commander`) : à chaque temps du morceau
     //     de la scène, lu sur son horloge audio, une action, dans l'ordre attaque, spéciale, dash, parade, ultime (la
@@ -71,7 +72,7 @@ namespace Larsen
     //   - Chaque image du relevé garde aussi ce qu'elle a coûté et ce qui s'y est passé (`ImageMesuree`) : le temps des
     //     scripts du jeu, du rendu, de l'éditeur et du ramassage de la mémoire et la mémoire allouée, lus au profileur
     //     (`ProfilerRecorder`, calé sur les images par le temps du fil principal), le pas de la mesure et le rendu qu'elle
-    //     demande, chronométrés, et ses événements : ramassage achevé, ennemi fabriqué, corps posé, marque posée,
+    //     demande, chronométrés, et ses événements : ramassage achevé, ennemi fabriqué, corps posé, marque fabriquée,
     //     éclatement, texte de chiffre fabriqué, chiffre écrit, maillage d'effet refait, action du héros acceptée. Le
     //     relevé est réservé à l'avance et la mesure n'alloue rien à chaque image. Chaque image au-delà de
     //     1 / `imagesParSecondeAuMoins` est dite avec ses causes, ou « cause inconnue » (`JugerLesImagesLongues`) ; un relevé
@@ -248,7 +249,7 @@ namespace Larsen
             public double mesure, renduParLaMesure;
             public long octets;
             public int ramassages;
-            public int ennemisFabriques, corpsPoses, marquesPosees, eclatements, chiffresEcrits, textesFabriques, maillagesRefaits;
+            public int ennemisFabriques, corpsPoses, marquesFabriquees, eclatements, chiffresEcrits, textesFabriques, maillagesRefaits;
             // Les actions du héros acceptées, et la dernière.
             public int actions;
             public ActionDuHeros action;
@@ -258,7 +259,7 @@ namespace Larsen
         public const string CAUSE_RAMASSAGE = "ramassage de mémoire";
         public const string CAUSE_ENNEMI_FABRIQUE = "ennemi fabriqué";
         public const string CAUSE_CORPS_POSE = "corps posé";
-        public const string CAUSE_MARQUE_POSEE = "marque posée";
+        public const string CAUSE_MARQUE_FABRIQUEE = "marque fabriquée";
         public const string CAUSE_ECLATEMENT = "éclatement";
         public const string CAUSE_TEXTE_FABRIQUE = "texte de chiffre fabriqué";
         public const string CAUSE_CHIFFRE_ECRIT = "chiffre écrit";
@@ -273,7 +274,7 @@ namespace Larsen
             if (image.ramassages > 0) causes.Add(CAUSE_RAMASSAGE);
             if (image.ennemisFabriques > 0) causes.Add(CAUSE_ENNEMI_FABRIQUE);
             if (image.corpsPoses > 0) causes.Add(CAUSE_CORPS_POSE);
-            if (image.marquesPosees > 0) causes.Add(CAUSE_MARQUE_POSEE);
+            if (image.marquesFabriquees > 0) causes.Add(CAUSE_MARQUE_FABRIQUEE);
             if (image.eclatements > 0) causes.Add(CAUSE_ECLATEMENT);
             if (image.textesFabriques > 0) causes.Add(CAUSE_TEXTE_FABRIQUE);
             if (image.chiffresEcrits > 0) causes.Add(CAUSE_CHIFFRE_ECRIT);
@@ -492,7 +493,7 @@ namespace Larsen
         static readonly HashSet<string> gestesVus = new HashSet<string>();
         static int pressionsTentees, pressionsAcceptees, imageDeLaSortie = -1;
         // Les ennemis posés, leurs places de départ et leurs gestes ; les gestes vus à leurs lecteurs pendant le relevé, les
-        // ennemis tombés remplacés par un neuf, et la première image où un ennemi est sorti du champ (-1 : jamais).
+        // ennemis tombés remplacés par un préparé, et la première image où un ennemi est sorti du champ (-1 : jamais).
         static readonly List<ControleDeLEnnemi> ennemisPoses = new List<ControleDeLEnnemi>();
         static readonly List<GestesDeLEnnemi> gestesDesEnnemis = new List<GestesDeLEnnemi>();
         static readonly List<Vector3> placesDesEnnemis = new List<Vector3>();
@@ -525,6 +526,11 @@ namespace Larsen
         // terre est passé attendent leur vague (`enAttente`, `attente`) ; elle entre quand ils sont `tailleDeLaVague`, la
         // plus grande vague de la run, et `vaguesEntrees` les compte.
         static CatalogueDesEnnemis catalogueDeLaMesure;
+        // Les ennemis préparés avant la chauffe pour remplacer les tombés, par type, comme une salle prépare ses vagues ;
+        // `RESERVE_PAR_TYPE` de chaque type à squelette, plus qu'une mesure n'en remplace (une trentaine de tombés sur trois
+        // types en dix secondes).
+        const int RESERVE_PAR_TYPE = 24;
+        static readonly Dictionary<string, Stack<ControleDeLEnnemi>> reserveDeLaMesure = new Dictionary<string, Stack<ControleDeLEnnemi>>();
         static bool[] enAttente;
         static int attente, tailleDeLaVague, vaguesEntrees;
 
@@ -540,10 +546,9 @@ namespace Larsen
         static int ramassagesVus, textesVus;
         static long chiffresVus;
         static GameObject[] corpsVus;
-        static Renderer[] marquesVues;
         static SkinnedMeshRenderer[][] rendusDesEnnemis;
         static GameObject corpsDuHerosVu;
-        static readonly HashSet<ControleDeLEnnemi> ennemisConnus = new HashSet<ControleDeLEnnemi>();
+        static long fabriquesVus, corpsPosesVus, marquesFabriqueesVues;
         static EffetsDuHeros effets;
         static Mesh traceVue;
         // La demande de rendu de la caméra du jeu, faite une fois.
@@ -633,6 +638,7 @@ namespace Larsen
             debutDeLaChauffe = debutDeLaMesure = derniereImage = -1;
             durees.Clear();
             catalogueDeLaMesure = null;
+            reserveDeLaMesure.Clear();
             enAttente = null;
             attente = tailleDeLaVague = vaguesEntrees = 0;
             images.Clear();
@@ -641,10 +647,9 @@ namespace Larsen
             ramassagesVus = textesVus = 0;
             chiffresVus = 0;
             corpsVus = null;
-            marquesVues = null;
             rendusDesEnnemis = null;
             corpsDuHerosVu = null;
-            ennemisConnus.Clear();
+            fabriquesVus = corpsPosesVus = marquesFabriqueesVues = 0;
             effets = null;
             traceVue = null;
             requete = null;
@@ -807,33 +812,28 @@ namespace Larsen
             }
         }
 
-        // Regarde ce qui a changé depuis la dernière observation et le compte dans `image` : les ramassages achevés, un
-        // ennemi fabriqué (une cible ennemie que la mesure ne connaissait pas), un corps posé (un ennemi ou le héros), une
-        // marque de sortie posée, les chiffres écrits et les textes fabriqués, le maillage de la trace refait. Les rendus du
-        // corps d'un ennemi se prennent ici, quand il change, et nulle part ailleurs. N'alloue rien hors de ces changements.
+        // Regarde ce qui a changé depuis la dernière observation et le compte dans `image` : les ramassages achevés, les
+        // ennemis fabriqués, les corps à squelette d'ennemi posés et les disques de marque fabriqués (lus aux compteurs du
+        // jeu), le corps du héros posé, les chiffres écrits et les textes fabriqués, le maillage de la trace refait. Les
+        // rendus du corps d'un ennemi se prennent ici, quand il change, et nulle part ailleurs. N'alloue rien hors de ces
+        // changements.
         static void Observer(ref ImageMesuree image)
         {
             int ramassages = GC.CollectionCount(0);
             image.ramassages += ramassages - ramassagesVus;
             ramassagesVus = ramassages;
-            var cibles = Cible.Toutes;
-            for (int i = 0; i < cibles.Count; i++)
-                if (cibles[i] is ControleDeLEnnemi ennemi && ennemisConnus.Add(ennemi)) image.ennemisFabriques++;
+            image.ennemisFabriques += (int)(CatalogueDesEnnemis.EnnemisFabriques - fabriquesVus);
+            fabriquesVus = CatalogueDesEnnemis.EnnemisFabriques;
+            image.corpsPoses += (int)(GestesDeLEnnemi.CorpsPoses - corpsPosesVus);
+            corpsPosesVus = GestesDeLEnnemi.CorpsPoses;
+            image.marquesFabriquees += (int)(ControleDeLEnnemi.MarquesFabriquees - marquesFabriqueesVues);
+            marquesFabriqueesVues = ControleDeLEnnemi.MarquesFabriquees;
             for (int i = 0; i < ennemisPoses.Count; i++)
             {
                 var corps = gestesDesEnnemis[i].CorpsPose;
-                if (corps != corpsVus[i])
-                {
-                    corpsVus[i] = corps;
-                    rendusDesEnnemis[i] = corps != null ? corps.GetComponentsInChildren<SkinnedMeshRenderer>(true) : new SkinnedMeshRenderer[0];
-                    if (corps != null) image.corpsPoses++;
-                }
-                var marque = ennemisPoses[i].Marque;
-                if (marque != marquesVues[i])
-                {
-                    marquesVues[i] = marque;
-                    if (marque != null) image.marquesPosees++;
-                }
+                if (corps == corpsVus[i]) continue;
+                corpsVus[i] = corps;
+                rendusDesEnnemis[i] = corps != null ? corps.GetComponentsInChildren<SkinnedMeshRenderer>(true) : new SkinnedMeshRenderer[0];
             }
             var corpsDuHeros = heros.Gestes.CorpsPose;
             if (corpsDuHeros != corpsDuHerosVu)
@@ -869,7 +869,6 @@ namespace Larsen
         {
             int n = ennemisPoses.Count;
             corpsVus = new GameObject[n];
-            marquesVues = new Renderer[n];
             rendusDesEnnemis = new SkinnedMeshRenderer[n][];
             for (int i = 0; i < n; i++) rendusDesEnnemis[i] = new SkinnedMeshRenderer[0];
             ramassagesVus = GC.CollectionCount(0);
@@ -926,13 +925,20 @@ namespace Larsen
             {
                 float angle = bord + (Mathf.PI - 2 * bord) * (i + 0.5f) / nombre;
                 var place = centre + (droite * Mathf.Cos(angle) + avant * Mathf.Sin(angle)) * RAYON_DES_ENNEMIS_M;
-                var ennemi = catalogue.Fabriquer(types[i % types.Count], place, null, morceau, centre - place);
+                var ennemi = catalogue.Preparer(types[i % types.Count], place, null, morceau);
+                ennemi.Entrer(place, centre - place);
                 ennemi.name += " de la mesure " + (i + 1);
                 var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
                 if (gestes == null || !gestes.MeneUnSquelette) throw new InvalidOperationException(ennemi.name + " ne mène pas de squelette : la mesure ne prouve rien");
                 ennemisPoses.Add(ennemi);
                 gestesDesEnnemis.Add(gestes);
                 placesDesEnnemis.Add(ennemi.transform.position);
+            }
+            foreach (var type in types)
+            {
+                var prepares = new Stack<ControleDeLEnnemi>();
+                for (int i = 0; i < RESERVE_PAR_TYPE; i++) prepares.Push(catalogue.Preparer(type, centre, null, morceau));
+                reserveDeLaMesure[type] = prepares;
             }
         }
 
@@ -1034,17 +1040,20 @@ namespace Larsen
             vaguesEntrees++;
         }
 
-        // Remplace l'ennemi tombé `i` comme la salle le fait : il est retiré, sa zone avec lui, et le catalogue de la mesure
-        // fabrique à sa place un ennemi neuf de son type, tourné vers le héros, qui sort de la neige ; son corps à squelette
-        // se pose à la fin de l'image, comme en jeu. Un ennemi neuf sans squelette ne prouve rien.
+        // Remplace l'ennemi tombé `i` comme la salle le fait : il est retiré, sa zone avec lui, et un ennemi de son type,
+        // préparé avant la chauffe (`CatalogueDesEnnemis.Preparer`), entre à sa place, tourné vers le héros, et sort de la
+        // neige, sans que rien soit fabriqué. Une réserve vide, ou un ennemi entré sans squelette, ne prouve rien.
         static ControleDeLEnnemi Remplacer(int i)
         {
             var ancien = ennemisPoses[i];
             var place = PlaceDe(i);
-            var nouveau = catalogueDeLaMesure.Fabriquer(ancien.reglages.type, place, null, morceau, Horizontal(heros.transform.position) - place);
+            if (!reserveDeLaMesure.TryGetValue(ancien.reglages.type, out var prepares) || prepares.Count == 0)
+                throw new InvalidOperationException("la réserve de la mesure n'a plus de « " + ancien.reglages.type + " » préparé : la mesure ne joue plus les vagues du jeu");
+            var nouveau = prepares.Pop();
+            nouveau.Entrer(place, Horizontal(heros.transform.position) - place);
             nouveau.name = ancien.name;
             var gestes = nouveau.GetComponent<GestesDeLEnnemi>();
-            if (gestes == null || !gestes.MeneUnSquelette) throw new InvalidOperationException(nouveau.name + ", fabriqué de nouveau, ne mène pas de squelette : la mesure ne prouve rien");
+            if (gestes == null || !gestes.MeneUnSquelette) throw new InvalidOperationException(nouveau.name + ", entré de la réserve, ne mène pas de squelette : la mesure ne prouve rien");
             ennemisEclates.Remove(ancien);
             if (ancien.Zone != null) UnityEngine.Object.Destroy(ancien.Zone.gameObject);
             UnityEngine.Object.Destroy(ancien.gameObject);
@@ -1361,7 +1370,7 @@ namespace Larsen
                 "décor : " + decorsPoses + " décors, " + feuxPoses + " feux et " + muretsPoses + " murets posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
                 "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
-                "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis tombés remplacés par un neuf sorti de la neige, en " + vaguesEntrees + " vagues de " + tailleDeLaVague + " (la plus grande vague de la run), " + ennemisRamenes + " ramenés à leur place après une glissade",
+                "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis tombés remplacés par un préparé sorti de la neige, en " + vaguesEntrees + " vagues de " + tailleDeLaVague + " (la plus grande vague de la run), " + ennemisRamenes + " ramenés à leur place après une glissade",
                 "éclats : " + eclatsEmis + " éclats émis, " + eclatsVivantsAuPlus + " vivants ensemble au plus (sur " + heros.Eclats.Capacite + " de réserve), " + eclatements + " ennemis éclatés",
                 "chiffres des dégâts : " + chiffresEcrits + " chiffres écrits par les coups du héros, " + chiffresMontresAuPlus + " montrés ensemble au plus, affichés de force sans toucher au jugement",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,

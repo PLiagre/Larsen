@@ -88,7 +88,7 @@ namespace Larsen.Captures
 
             if (salle.Refus != null) throw new InvalidOperationException("la salle du jeu est refusée : " + salle.Refus);
             if (salle.Etat != EtatDeLaSalle.Attente) throw new InvalidOperationException("la salle n'attend pas au départ : " + salle.Etat);
-            if (Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length != 0)
+            if (Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(e => !e.EnReserve))
                 throw new InvalidOperationException("un ennemi est dans l'arène avant que la salle soit lancée");
             if (salle.Cercle == null || !salle.Cercle.enabled) throw new InvalidOperationException("le cercle de départ ne se voit pas");
             foreach (var entree in salle.entrees)
@@ -407,9 +407,9 @@ namespace Larsen.Captures
             if (porte.EnEffacement || porte.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled))
                 throw new InvalidOperationException("la porte ne s'est pas effacée : un rendu de la porte, son modèle compris, est encore allumé après son temps");
 
-            if (Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length != 0)
+            if (Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(e => !e.EnReserve))
                 throw new InvalidOperationException("un ennemi tombé reste dans la salle nettoyée");
-            if (Object.FindObjectsByType<ZoneDuDanger>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length != 0)
+            if (Object.FindObjectsByType<ZoneDuDanger>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(z => z.ennemi == null || !z.ennemi.EnReserve))
                 throw new InvalidOperationException("une zone du danger reste dans la salle nettoyée");
             if (sorties != 0) throw new InvalidOperationException("le héros est sorti de la salle sans franchir la porte");
             bandeau.Actualiser();

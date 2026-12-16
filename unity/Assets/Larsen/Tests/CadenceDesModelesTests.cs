@@ -330,7 +330,7 @@ namespace Larsen.Tests
             // Chaque événement relevé est une cause.
             var toutes = new MesureDeLaCadence.ImageMesuree
             {
-                duree = 0.025, ramassages = 1, ennemisFabriques = 1, corpsPoses = 1, marquesPosees = 1, eclatements = 1,
+                duree = 0.025, ramassages = 1, ennemisFabriques = 1, corpsPoses = 1, marquesFabriquees = 1, eclatements = 1,
                 textesFabriques = 1, chiffresEcrits = 1, maillagesRefaits = 1, actions = 1, action = ActionDuHeros.Dash,
             };
             var causes = MesureDeLaCadence.CausesDe(toutes);

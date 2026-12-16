@@ -297,7 +297,7 @@ namespace Larsen.Tests
                 ["salle"] = string.Join(" ; ", salle.Etat, "vagues parties " + salle.VaguesParties, "vivants " + salle.EnnemisVivants,
                     "ouverte au temps " + salle.TempsDOuverture, "porte ouverte " + porte.Ouverte, "porte pleine " + porte.GetComponent<Collider>().enabled,
                     "porte visible " + porte.GetComponent<Renderer>().enabled, "cercle visible " + (salle.Cercle != null && salle.Cercle.enabled),
-                    "ennemis posés " + salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Length, "zones posées " + salle.GetComponentsInChildren<ZoneDuDanger>(true).Length),
+                    "ennemis posés " + salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Count(e => !e.EnReserve), "zones posées " + salle.GetComponentsInChildren<ZoneDuDanger>(true).Count(z => z.ennemi == null || !z.ennemi.EnReserve)),
                 ["héros"] = string.Join(" ; ", "vie " + controle.PointsDeVie, "tombé " + controle.Tombe, "en " + ou.ToString("F3"), "regard " + regard.ToString("F3"),
                     controle.Automate.Etat, "ultime " + controle.Automate.ChargeDeLUltime, "coups reçus " + controle.CoupsRecus, "coups portés " + controle.CoupsPortes,
                     "dernier coup de " + (controle.DernierCoupRecu ?? "personne"), "parade " + controle.TempsDeLaDerniereParade, "dash " + controle.TempsDuDernierDash,
@@ -1113,12 +1113,12 @@ namespace Larsen.Tests
             Jouer(OUVERTURE, OUVERTURE + 2);
             Assert.That(salle.EnnemisVivants, Is.EqualTo(2));
             Abattre(LeTireur());
-            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Length, Is.EqualTo(2), "l'ennemi tombé est déjà retiré : le test ne prouve rien");
+            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Count(e => !e.EnReserve), Is.EqualTo(2), "l'ennemi tombé est déjà retiré : le test ne prouve rien");
 
             salle.Remettre();
             Assert.That(salle.EnnemisVivants, Is.EqualTo(0));
-            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true), Is.Empty, "un ennemi reste dans la salle remise");
-            Assert.That(salle.GetComponentsInChildren<ZoneDuDanger>(true), Is.Empty, "une zone du danger reste dans la salle remise");
+            Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true).Where(e => !e.EnReserve), Is.Empty, "un ennemi reste dans la salle remise, hors de sa réserve");
+            Assert.That(salle.GetComponentsInChildren<ZoneDuDanger>(true).Where(z => z.ennemi == null || !z.ennemi.EnReserve), Is.Empty, "une zone du danger reste dans la salle remise, hors de sa réserve");
             Assert.That(salle.Etat, Is.EqualTo(EtatDeLaSalle.Attente));
             Assert.That(salle.VaguesParties, Is.EqualTo(0));
             Assert.That(salle.TempsDOuverture, Is.EqualTo(-1));

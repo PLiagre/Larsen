@@ -26,8 +26,11 @@ namespace Larsen
     //     entrée (`Endurcir`), fois le facteur de la run.
     //   - Au départ, il attend à sa place : il ne marche ni ne frappe tant que le héros n'est pas venu à moins de
     //     `porteeDEveil`, ou qu'un coup ne l'a pas touché. Éveillé, il le reste jusqu'à ce qu'on le repose (`Poser`).
+    //   - Une salle le prépare d'avance (`Reserver`) : fabriqué, son corps posé et le disque de sa marque fait, il attend
+    //     éteint, avec sa zone, et entre ensuite (`Entrer`) comme un ennemi qu'on vient de fabriquer à son entrée.
     //   - Un type qui a une marque sort de la neige quand on le fait entrer (`SortirDeLaNeige`) : pendant sa marque, son
-    //     corps est caché et un disque plat de la matière de la marque, froide, est posé au sol sous lui ; pendant sa
+    //     corps est caché et un disque plat de la matière de la marque, froide, se montre au sol sous lui (fabriqué une
+    //     fois et gardé, caché hors de sa sortie) ; pendant sa
     //     sortie, son corps monte du sol, sa racine allant d'une hauteur de corps sous sa place jusqu'à elle. Tout ce temps,
     //     son corps n'arrête rien et le coup du héros ne le touche pas. Sortie finie, il est à sa place, la marque
     //     s'efface et il approche. Un type sans marque s'éveille tout de suite, comme avant.
@@ -69,8 +72,10 @@ namespace Larsen
         bool departNote;
         // Ses rendus se voient.
         bool montre = true;
-        // Il est dans sa sortie de la neige, telle que la dernière image l'a habillée, et le disque de sa marque.
+        // Il est dans sa sortie de la neige, telle que la dernière image l'a habillée ; le disque de sa marque, fabriqué une
+        // fois et gardé, et ce disque quand il se montre.
         bool enSortie;
+        Renderer disque;
         Renderer marque;
 
         public Ennemi Automate => automate ?? (automate = new Ennemi(reglages, FacteurDeVie) { Meute = meute });
@@ -109,6 +114,41 @@ namespace Larsen
         public float PartDeLaSortie => Automate.PartDeLaSortie;
         // Le disque de sa marque, nul hors de sa sortie ou sans matière de la marque.
         public Renderer Marque => marque;
+        // Le nombre de disques de marque fabriqués depuis le lancement, tous ennemis confondus : une mesure ou un test en lit
+        // la différence entre deux instants.
+        public static long MarquesFabriquees { get; private set; }
+        // Vrai tant qu'il attend, préparé et éteint, dans la réserve de sa salle : il n'est pas encore entré.
+        public bool EnReserve { get; private set; }
+
+        // Le met en réserve, prêt à entrer sans rien fabriquer : le disque de sa marque est fabriqué caché, puis l'ennemi et
+        // sa zone s'éteignent. Éteints, ils ne sont ni une cible (`Cible.Toutes`) ni dans les recherches de la scène.
+        public void Reserver()
+        {
+            if (reglages != null) FabriquerLaMarque();
+            EnReserve = true;
+            if (Zone != null) Zone.gameObject.SetActive(false);
+            gameObject.SetActive(false);
+        }
+
+        // Le fait entrer depuis la réserve, comme un ennemi qu'on vient de fabriquer là : il s'allume avec sa zone, posée au
+        // sol de `auSol`, se tourne vers `regard` (dans le plan du sol ; sans regard, il garde le sien) et se pose frais, le
+        // milieu du corps à mi-hauteur au-dessus de `auSol`. Son corps à squelette, posé à la préparation, oublie le
+        // déplacement de la réserve à l'entrée.
+        public void Entrer(Vector3 auSol, Vector3 regard)
+        {
+            EnReserve = false;
+            gameObject.SetActive(true);
+            if (Zone != null)
+            {
+                Zone.transform.position = new Vector3(0, auSol.y, 0);
+                Zone.gameObject.SetActive(true);
+            }
+            regard.y = 0;
+            if (regard != Vector3.zero) transform.rotation = Quaternion.LookRotation(regard, Vector3.up);
+            Poser(auSol + Vector3.up * (reglages.hauteurDuCorps * MOITIE));
+            var gestes = GetComponent<GestesDeLEnnemi>();
+            if (gestes != null) gestes.OublierLeDeplacement();
+        }
 
         void Update()
         {
@@ -233,34 +273,49 @@ namespace Larsen
             Traverser(false);
         }
 
-        // Le disque plat de la marque, au sol sous sa place, posé à part comme sa zone pour ne pas descendre avec son corps.
+        // Le disque plat de la marque, au sol sous sa place, posé à part comme sa zone pour ne pas descendre avec son corps,
+        // et montré.
         void PoserLaMarque()
         {
             RetirerLaMarque();
-            if (matiereDeLaMarque == null || !(reglages.rayonDeLaMarque > 0) || !(reglages.hauteurDeLaZone > 0)) return;
-            var disque = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            disque.name = "Marque de la sortie " + reglages.type;
-            var collision = disque.GetComponent<Collider>();
+            if (!FabriquerLaMarque()) return;
+            float sol = depart.y - reglages.hauteurDuCorps * MOITIE;
+            disque.transform.position = new Vector3(transform.position.x, sol + reglages.hauteurDeLaZone * MOITIE, transform.position.z);
+            disque.gameObject.SetActive(true);
+            marque = disque;
+        }
+
+        // Fabrique une seule fois le disque de la marque, caché, sous le parent de l'ennemi, sans collision. Faux, rien de
+        // fabriqué, sans matière de la marque, sans rayon de la marque ou sans hauteur de la zone : il n'a pas de marque.
+        bool FabriquerLaMarque()
+        {
+            if (matiereDeLaMarque == null || !(reglages.rayonDeLaMarque > 0) || !(reglages.hauteurDeLaZone > 0)) return false;
+            if (disque != null) return true;
+            var objet = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            MarquesFabriquees++;
+            objet.name = "Marque de la sortie " + reglages.type;
+            var collision = objet.GetComponent<Collider>();
             if (collision != null)
             {
                 collision.enabled = false;
                 Detruire(collision);
             }
-            disque.transform.SetParent(transform.parent, false);
+            objet.transform.SetParent(transform.parent, false);
             // Un cylindre de base fait deux mètres de haut et un de large : son échelle le ramène au rayon de la marque, et
             // à la hauteur de la zone au-dessus du sol.
-            float sol = depart.y - reglages.hauteurDuCorps * MOITIE;
-            disque.transform.position = new Vector3(transform.position.x, sol + reglages.hauteurDeLaZone * MOITIE, transform.position.z);
-            disque.transform.localScale = new Vector3(reglages.rayonDeLaMarque + reglages.rayonDeLaMarque, reglages.hauteurDeLaZone * MOITIE, reglages.rayonDeLaMarque + reglages.rayonDeLaMarque);
-            marque = disque.GetComponent<Renderer>();
-            marque.sharedMaterial = matiereDeLaMarque;
-            marque.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            marque.receiveShadows = false;
+            objet.transform.localScale = new Vector3(reglages.rayonDeLaMarque + reglages.rayonDeLaMarque, reglages.hauteurDeLaZone * MOITIE, reglages.rayonDeLaMarque + reglages.rayonDeLaMarque);
+            disque = objet.GetComponent<Renderer>();
+            disque.sharedMaterial = matiereDeLaMarque;
+            disque.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            disque.receiveShadows = false;
+            objet.SetActive(false);
+            return true;
         }
 
+        // Cache la marque : son disque reste, éteint, pour la sortie suivante.
         void RetirerLaMarque()
         {
-            if (marque != null) Detruire(marque.gameObject);
+            if (disque != null) disque.gameObject.SetActive(false);
             marque = null;
         }
 
@@ -355,7 +410,9 @@ namespace Larsen
                 else DestroyImmediate(note);
             }
             note = null;
-            RetirerLaMarque();
+            if (disque != null) Detruire(disque.gameObject);
+            disque = null;
+            marque = null;
             if (Zone == null) return;
             if (Application.isPlaying) Destroy(Zone.gameObject);
             else DestroyImmediate(Zone.gameObject);
