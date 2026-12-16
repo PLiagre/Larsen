@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // La première salle de la run, celle des pillards (groupe « premiere-salle » : `-larsenScenario premiere-salle`), cinq
+    // La première salle de la run, celle des pillards (groupe « premiere-salle » : `-larsenScenario premiere-salle`), six
     // photos dans l'ordre de leur nom ; ce que l'une pose reste pour la suivante. La salle est celle que nomme la ligne
     // « premiere » du fichier de la run, chargée dans la salle de la scène, la run débranchée, comme le bandeau et le panneau
     // des commandes : la salle se joue seule, et ses vagues entrent par ses entrées, rien n'est fabriqué à la main. Un point
@@ -17,8 +17,8 @@ namespace Larsen.Captures
     //     enclos : un muret au moins sur chacun de ses quatre bords, aucun rendu des bords allumé hors des portes, le sol de la
     //     matière de l'enclos, au moins une pierre dressée et un feu. La caméra garde sa rotation de jeu et recule depuis le
     //     centre du sol, assez pour que les quatre coins du sol, le milieu du haut du muret du milieu de chaque bord, la base et
-    //     le haut de chaque pierre et chaque feu tiennent dans la photo. Le cadre de jeu de la caméra et le relevé du décor sont
-    //     gardés pour la suite.
+    //     le haut de chaque pierre et chaque feu tiennent dans la photo. Chaque tronçon des quatre bords a un haut rendu à
+    //     5 cm près de la hauteur de sa boîte. Le cadre de jeu de la caméra et le relevé du décor sont gardés pour la suite.
     //   - « a-marques » : la caméra reprend son cadre de jeu, et la première vague vient d'entrer, au milieu du temps de sa
     //     marque. Les pillards ne sont pas encore là : à chacune de leurs entrées du nord, une marque de la matière froide de
     //     la marque, jamais celle du danger, est posée sur la neige, et aucun corps ne se voit. La caméra recule depuis le milieu entre le cercle de départ et ces
@@ -32,6 +32,11 @@ namespace Larsen.Captures
     //     sa porte ouverte et son effacement fini. La porte est dans le muret du nord, au-delà du centre du sol, et aucun muret
     //     ne mord sur elle. Le décor est celui de « 0-avant-le-cercle », objet par objet : rien n'est reposé ni détruit. La
     //     caméra reprend le cadre de la première photo, pour que les deux se comparent à l'œil, et la porte s'y voit.
+    //   - « e-le-long-du-muret-sud » : le décor de la salle du départ est reposé s'il ne l'est plus, puis Brandr se tient à 1 m
+    //     de la face intérieure du bord sud, près du milieu, la caméra de jeu à son écart habituel. Deux pillards armés sont de
+    //     part et d'autre de lui, sur le sol jouable, leur coup annoncé et leur zone du danger au sol. La photo échoue si un
+    //     muret passe entre la caméra et le centre de Brandr, si un tronçon du bord sud a un haut rendu à plus de 5 cm de la
+    //     hauteur de sa boîte ou au-dessus d'elle, ou si le bord sud n'a aucun tronçon.
     // L'horloge audio est figée et le temps du jeu arrêté : la marque, la sortie, les vagues et les annonces, qui ne lisent que
     // l'horloge audio, ne dépendent pas de la cadence de la capture ; personne ne marche, aucun coup ne frappe, et chaque
     // photo est posée à l'instant du morceau qu'elle montre.
@@ -72,6 +77,15 @@ namespace Larsen.Captures
         // Un muret mord sur la porte quand leurs emprises au sol se recouvrent de plus que cet écart, en mètres : deux faces
         // qui se touchent ne se mordent pas.
         const float TOLERANCE_DU_RECOUVREMENT_M = 0.01f;
+        // Le corps du bord sud sous la racine des bords, et la distance entre Brandr et sa face intérieure, en mètres.
+        const string NOM_DU_CORPS_SUD = "Bord Sud";
+        const float DISTANCE_AU_BORD_SUD_M = 1f;
+        // Les pillards armés se posent à cette part de leur portée de déclenchement : ils frappent sans approcher.
+        const float PART_DE_LA_PORTEE_DES_PILLARDS = 0.8f;
+        // L'écart toléré, en mètres, entre le haut rendu d'un tronçon de muret (le haut de ses rendus au-dessus du sol) et la
+        // hauteur de sa boîte, et ce dont un tronçon du bord sud peut la dépasser.
+        const float TOLERANCE_DU_HAUT_DU_MURET_M = 0.05f;
+        const float DEPASSEMENT_DU_HAUT_DU_MURET_M = 0.001f;
         const string DOSSIER_DES_SALLES_DE_LA_RUN = "Assets/Larsen/Salles/Run/";
         const string EXTENSION_D_UNE_SALLE = ".txt";
 
@@ -118,6 +132,8 @@ namespace Larsen.Captures
             Exiger(poseur.RacineDesMurets != null, "l'enclos de la salle du départ ne pose pas de murets");
             foreach (BordDeLEnclos bord in Enum.GetValues(typeof(BordDeLEnclos)))
                 Exiger(poseur.Murets.Any(m => m.bord == bord), "aucun muret n'est posé sur le bord " + bord);
+            // Les quatre bords sont à leur hauteur : le haut rendu de chaque tronçon est celui de sa boîte.
+            ExigerLesHautsDesMurets(poseur.Murets, MarchandDeLaHalte.SolDe(Retrouver<ControleDeLaSalle>()), false);
             Exiger(poseur.bords != null, "le poseur du décor n'a pas de bords");
             foreach (Transform enfant in poseur.bords)
             {
@@ -500,6 +516,128 @@ namespace Larsen.Captures
             for (int i = 0; i < IMAGES_DE_POSE; i++)
                 yield return null;
             Exiger(DansLaPhoto(camera, porte.position, out var vu), "la porte est hors de la photo : " + vu);
+        }
+
+        [ScenarioDeCapture("premiere-salle", "e-le-long-du-muret-sud")]
+        internal static IEnumerator LeLongDuMuretSud(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var salle = Retrouver<ControleDeLaSalle>();
+            var horloge = Retrouver<HorlogeDuMorceau>();
+            var poseur = Retrouver<PoseurDuDecor>();
+            Exiger(source != null, "l'horloge figée manque : « e-le-long-du-muret-sud » se joue après « d-porte-ouverte »");
+            Exiger(salle.catalogue != null, "la salle n'a pas de catalogue des ennemis");
+            var pillard = salle.catalogue.Trouver(TYPE_DU_PILLARD);
+            Exiger(pillard != null, "le catalogue n'a pas de type " + TYPE_DU_PILLARD);
+            Exiger(salle.catalogue.matiereDuDanger != null, "le catalogue n'a pas de matière du danger");
+
+            // Le décor est celui de la salle du départ, enclos et murets posés : sinon il est reposé, et gardé quelle que soit
+            // la run.
+            Exiger(poseur.decor != null, "le poseur du décor n'a pas de décor des salles");
+            string depart = poseur.decor.salleDuDepart;
+            Exiger(!string.IsNullOrEmpty(depart), "le décor des salles ne nomme pas la salle du départ");
+            if (poseur.SalleEnCours != depart || poseur.EnclosPose == null || poseur.RacineDesMurets == null)
+            {
+                poseur.SalleImposee = depart;
+                poseur.Poser(depart);
+            }
+            Exiger(poseur.SalleEnCours == depart && poseur.EnclosPose != null && poseur.RacineDesMurets != null,
+                "le décor de la salle du départ, « " + depart + " », n'a pas d'enclos ni de murets");
+            var duSud = poseur.Murets.Where(m => m.bord == BordDeLEnclos.Sud).ToList();
+            Exiger(duSud.Count > 0, "aucun tronçon de muret n'est posé sur le bord sud : la photo ne prouverait rien");
+            var corpsSud = poseur.bords != null ? poseur.bords.Find(NOM_DU_CORPS_SUD) : null;
+            Exiger(corpsSud != null, "le poseur du décor n'a pas de bord « " + NOM_DU_CORPS_SUD + " »");
+            Exiger(PoseurDuDecor.BoiteDuCorps(corpsSud, out var boiteDuSud), "le bord « " + NOM_DU_CORPS_SUD + " » n'a ni boîte de collision ni maillage");
+
+            // Brandr se tient à `DISTANCE_AU_BORD_SUD_M` de la face intérieure du bord sud, près du milieu ; la caméra de jeu le
+            // suit à son écart habituel.
+            float niveauDuSol = MarchandDeLaHalte.SolDe(salle);
+            var place = new Vector3(boiteDuSud.center.x, controle.transform.position.y, boiteDuSud.max.z + DISTANCE_AU_BORD_SUD_M);
+            controle.Placer(place);
+            Physics.SyncTransforms();
+            camera.transform.SetPositionAndRotation(controle.transform.position + ecartDeJeu, rotationDeJeu);
+
+            // Deux pillards armés, de part et d'autre du héros, à une part de leur portée de déclenchement : ils frappent sans
+            // approcher, et leur zone couvre le héros.
+            float ecart = pillard.porteeDeDeclenchement * PART_DE_LA_PORTEE_DES_PILLARDS;
+            var pillards = new List<ControleDeLEnnemi>();
+            foreach (float cote in new[] { -1f, 1f })
+            {
+                var auSol = new Vector3(place.x + cote * ecart, niveauDuSol, place.z);
+                var ennemi = salle.catalogue.Fabriquer(pillard, auSol, controle, horloge, Vector3.right * -cote);
+                ennemi.Automate.Eveiller();
+                pillards.Add(ennemi);
+            }
+            Physics.SyncTransforms();
+            var vieDuHeros = controle.PointsDeVie;
+
+            // Juste avant un temps entier, ils décident : chacun annonce son coup, sans que le temps du jeu avance.
+            Poser(horloge, Math.Floor(TempsActuel(horloge)) + 1 - AVANT_LE_TEMPS);
+            yield return null;
+            Exiger(pillards.All(e => e.Automate.Etat == EtatDeLEnnemi.Annonce),
+                "les deux pillards n'annoncent pas leur coup : " + string.Join(", ", pillards.Select(e => e.Automate.Etat.ToString())));
+
+            // La photo se prend au milieu de l'annonce, un quart de temps avant la frappe la plus proche.
+            Poser(horloge, pillards.Min(e => e.Automate.Attaque.Frappe) - AVANT_LA_FRAPPE);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            Exiger(pillards.All(e => e.Automate.Etat == EtatDeLEnnemi.Annonce && e.CoupsResolus == 0), "un pillard n'est plus en annonce, ou son coup a frappé pendant la pose");
+            Exiger(controle.PointsDeVie == vieDuHeros, "le héros a perdu de la vie pendant la pose");
+            foreach (var ennemi in pillards)
+            {
+                Exiger(ennemi.Zone != null && ennemi.Zone.Visible, "la zone d'un pillard qui annonce ne se voit pas");
+                Exiger(ennemi.Zone.matiere == salle.catalogue.matiereDuDanger, "la zone d'un pillard qui annonce n'a pas la matière du danger");
+            }
+
+            // Les pillards restent sur le sol jouable : entre les extrémités du sol, et en deçà de la face intérieure du sud.
+            var sol = ScenarioAmbiance.RenduDuSol().bounds;
+            foreach (var ennemi in pillards)
+            {
+                var ici = ennemi.transform.position;
+                float rayon = ennemi.reglages.rayonDuCorps;
+                Exiger(ici.x - rayon >= sol.min.x && ici.x + rayon <= sol.max.x && ici.z - rayon >= boiteDuSud.max.z && ici.z + rayon <= sol.max.z,
+                    "un pillard sort du sol jouable : il est en x " + Metres(ici.x) + ", z " + Metres(ici.z));
+            }
+
+            // Le héros se voit, les pillards aussi.
+            var vus = new List<(string nom, Vector3 point)> { ("Brandr", controle.transform.position) };
+            for (int i = 0; i < pillards.Count; i++)
+                vus.Add(("le pillard " + i, pillards[i].transform.position));
+            foreach (var (nom, point) in vus)
+                Exiger(DansLaPhoto(camera, point, out var vu), nom + " est hors de la photo : " + vu);
+
+            // Aucun muret ne passe entre la caméra et le centre de Brandr.
+            var centre = controle.transform.TransformPoint(controle.Corps.center);
+            var versLeHeros = centre - camera.transform.position;
+            float longueur = versLeHeros.magnitude;
+            var rayon3d = new Ray(camera.transform.position, versLeHeros / longueur);
+            for (int i = 0; i < poseur.Murets.Count; i++)
+            {
+                var muret = poseur.Murets[i];
+                if (!HabilleurStudio.Bornes(muret.objet.gameObject, out var bornes)) continue;
+                Exiger(!(bornes.IntersectRay(rayon3d, out float distance) && distance < longueur),
+                    "le muret " + i + " du bord " + muret.bord + " passe entre la caméra et Brandr : il le cache à " + Metres(distance) + " m de la caméra");
+            }
+
+            // Les tronçons du bord sud ont le haut de leur boîte, sans la dépasser.
+            ExigerLesHautsDesMurets(duSud, niveauDuSol, true);
+        }
+
+        // Chaque tronçon de `troncons` a un haut rendu (le haut de ses rendus, au-dessus de `niveauDuSol`) à
+        // `TOLERANCE_DU_HAUT_DU_MURET_M` près de la hauteur de sa boîte ; `sansDepasser`, il ne la dépasse pas de plus de
+        // `DEPASSEMENT_DU_HAUT_DU_MURET_M`.
+        static void ExigerLesHautsDesMurets(IEnumerable<TronconDeMuret> troncons, float niveauDuSol, bool sansDepasser)
+        {
+            foreach (var muret in troncons)
+            {
+                Exiger(HabilleurStudio.Bornes(muret.objet.gameObject, out var bornes), "le tronçon " + muret.objet.name + " du bord " + muret.bord + " n'a aucun rendu");
+                float haut = bornes.max.y - niveauDuSol;
+                string dit = "le tronçon " + muret.objet.name + " du bord " + muret.bord + " a un haut rendu à " + Metres(haut)
+                    + " m, sa boîte dit " + Metres(muret.boite.y) + " m";
+                Exiger(Mathf.Abs(haut - muret.boite.y) <= TOLERANCE_DU_HAUT_DU_MURET_M, dit + " : l'écart dépasse " + TOLERANCE_DU_HAUT_DU_MURET_M.ToString("0.00", CultureInfo.InvariantCulture) + " m");
+                Exiger(!sansDepasser || haut <= muret.boite.y + DEPASSEMENT_DU_HAUT_DU_MURET_M, dit + " : il monte au-dessus de sa boîte");
+            }
         }
 
         // Le relevé du décor posé : la racine des places, celle des murets, chaque objet posé, chaque objet de muret, et la
