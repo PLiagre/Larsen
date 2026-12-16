@@ -14,7 +14,9 @@ namespace Larsen
 {
     // La mesure de la cadence d'images, prise sans écran sur le PC :
     //   Unity -batchmode -projectPath unity -executeMethod Larsen.MesureDeLaCadence.Mesurer -larsenReleve <fichier>
-    //         [-larsenAffichage <chemin d'un asset ReglagesDeLAffichage>]
+    //         [-larsenAffichage <chemin d'un asset ReglagesDeLAffichage>] [-larsenCorpsDuContact <dossier de Modeles/>]
+    // `-larsenCorpsDuContact` fait porter au type contact le corps d'un autre dossier, en mémoire, sans rien enregistrer :
+    // deux mesures prises l'une après l'autre comparent deux corps. Le relevé dit le corps de chaque type.
     // Sans `-quit` : la mesure entre en Play, et c'est elle qui rend la main.
     //   - Le nombre de corps se lit dans les douze fichiers de salle de la run : le plus grand nombre d'ennemis qu'une
     //     salle peut avoir en vie ensemble, plus le héros (`CorpsDeLaRun`).
@@ -81,6 +83,11 @@ namespace Larsen
         const string Actif = "Larsen.Cadence.Actif";
         const string Releve = "Larsen.Cadence.Releve";
         const string Affichage = "Larsen.Cadence.Affichage";
+        // Le dossier de Modeles/ que porte le type contact pendant la mesure, quand `-larsenCorpsDuContact` le dit.
+        const string CorpsDuContact = "Larsen.Cadence.CorpsDuContact";
+        const string TYPE_DU_CONTACT = "contact";
+        // Le corps que porte chaque type pendant la mesure, pour le relevé.
+        static List<string> corpsDesTypes = new List<string>();
         const string Corps = "Larsen.Cadence.Corps";
         const string Ennemis = "Larsen.Cadence.Ennemis";
         const string Sortie = "Larsen.Cadence.Sortie";
@@ -304,6 +311,10 @@ namespace Larsen
                 if (ennemis <= 0) throw new InvalidOperationException("aucun ennemi lu dans les salles de la run : la mesure ne prouverait rien");
                 SessionState.SetString(Releve, Path.GetFullPath(releve));
                 SessionState.SetString(Affichage, affichage);
+                string contact = Argument("-larsenCorpsDuContact");
+                if (contact != null && !AssetDatabase.IsValidFolder(ImportDesModeles.DOSSIER + "/" + contact))
+                    throw new DirectoryNotFoundException("aucun dossier de modèle « " + contact + " » pour le type contact");
+                SessionState.SetString(CorpsDuContact, contact ?? "");
                 SessionState.SetInt(Ennemis, ennemis);
                 SessionState.SetInt(Corps, ennemis + 1);
             }
@@ -441,6 +452,22 @@ namespace Larsen
             EditorApplication.ExitPlaymode();
         }
 
+        // Une copie en mémoire du catalogue `catalogue` dont le type contact porte le corps du dossier `dossier` de Modeles/,
+        // lu comme l'éditeur le lit pour le build : rien ne s'enregistre, la mesure compare deux corps sans toucher aux assets.
+        static CatalogueDesEnnemis AvecLeCorpsDuContact(CatalogueDesEnnemis catalogue, string dossier)
+        {
+            var corps = UnityEngine.Object.Instantiate(catalogue.corpsDesEnnemis);
+            var lu = CorpsDesEnnemisAuBuild.Lire(TYPE_DU_CONTACT, dossier);
+            var fautes = lu.Fautes();
+            if (fautes.Count > 0) throw new InvalidOperationException("le corps « " + dossier + " » ne joue pas : " + string.Join(" ; ", fautes));
+            int i = corps.types.FindIndex(t => t != null && t.type == TYPE_DU_CONTACT);
+            if (i < 0) throw new InvalidOperationException("les corps des ennemis n'ont pas de type « " + TYPE_DU_CONTACT + " » à remplacer");
+            corps.types[i] = lu;
+            var copie = UnityEngine.Object.Instantiate(catalogue);
+            copie.corpsDesEnnemis = corps;
+            return copie;
+        }
+
         // Pose `nombre` ennemis sur un arc autour du héros, du côté où la caméra regarde (les coups du héros les
         // repoussent loin de lui : vers le fond de l'image, qui en montre le plus), fabriqués par le catalogue de la salle
         // (le catalogue livré sans salle), des types qui mènent un corps à squelette, chacun à son tour. Ils ne visent
@@ -449,6 +476,9 @@ namespace Larsen
         {
             var catalogue = salle != null && salle.catalogue != null ? salle.catalogue : AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CATALOGUE_LIVRE);
             if (catalogue == null) throw new InvalidOperationException("aucun catalogue des ennemis : la mesure ne prouve rien");
+            string contact = SessionState.GetString(CorpsDuContact, "");
+            if (!string.IsNullOrEmpty(contact)) catalogue = AvecLeCorpsDuContact(catalogue, contact);
+            corpsDesTypes = (catalogue.corpsDesEnnemis?.types ?? new List<CorpsDesEnnemis.CorpsDUnType>()).Where(t => t != null).Select(t => t.type + " = " + t.nom).ToList();
             var types = TypesASquelette(catalogue);
             if (types.Count == 0) throw new InvalidOperationException("le catalogue des ennemis n'a aucun type à corps à squelette : la mesure ne prouve rien");
             var centre = heros.transform.position;
@@ -811,6 +841,7 @@ namespace Larsen
             {
                 "corps : " + (ennemisPoses.Count + 1) + " corps à contours, " + ennemisPoses.Count + " ennemis sur leurs corps à squelette (" + string.Join(", ", parType) + ") et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
                 ligneDuHeros,
+                "corps des ennemis : " + string.Join(", ", corpsDesTypes),
                 "décor : " + decorsPoses + " décors, " + feuxPoses + " feux et " + muretsPoses + " murets posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
                 "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
