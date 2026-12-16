@@ -545,6 +545,21 @@
       "outil": "synthese"
     },
     {
+      "id": "sfx-impact-lourd-lame",
+      "categorie": "son",
+      "slot": "sfx:impact_lourd",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-lourd-lame.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-lourd-lame_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-lourd-lame_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-impact-lourd-lame_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-impact-lourd-lame",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-lame-sifflement",
       "categorie": "son",
       "slot": "sfx:lame",
