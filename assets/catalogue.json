@@ -485,6 +485,21 @@
       "outil": "synthese"
     },
     {
+      "id": "sfx-ennemi-touche-pillard",
+      "categorie": "son",
+      "slot": "sfx:ennemi_touche",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ennemi-touche-pillard.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ennemi-touche-pillard_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ennemi-touche-pillard_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-ennemi-touche-pillard_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-ennemi-touche-pillard",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-geste-juste",
       "categorie": "son",
       "slot": "sfx:geste_juste",
