@@ -1,0 +1,54 @@
+{
+  "id": "sfx-ennemi-tombe",
+  "categorie": "son",
+  "slot": "sfx:ennemi_tombe",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.32,
+  "prompt": "Banque de 4 variations de SFX d'ennemi qui tombe et d'éclatement du pillard pour les guerriers morts abattus dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, sans futur ni aucune machine) pour le slot sfx:ennemi_tombe (sonDeLEnnemiTombe dans ReglagesDuHeros.asset, volume 0,9, hauteur 1,0, joué au plus une fois par image dans la famille Coups), remplaçant le repli temporaire sfx:impact à hauteur 0,6 lors de l'éclatement des dix pillards (UnEnnemiEclate, 0,10 à 0,25 s après le coup fatal avec 20 éclats glacés sur 0,40 s) et de la chute de l'archer de tertre et du porte-bouclier (UneCibleEstAbattue, à l'image du coup fatal). Effondrement sec, glacé, physique et conclusif d'une carcasse morte qui se brise puis s'abat dans la neige tassée, en trois temps enchaînés dans 0,32 s — strictement sans onde dent de scie (saw) ni carrée (square), sans sonorité de synthétiseur ni résonance métallique traînante : d'abord le bris cassant de givre et d'os gelés (bruit filtré passe-bas à 4 900 Hz, attaque 1,5 ms, déclin 68,0 ms, gain 0,78) appuyé d'un bref craquement sec d'os rompu à la rupture (triangle 530 -> 245 Hz, attaque 1,2 ms, déclin court 44,0 ms, gain mesuré 0,24 ; bande utile 470–550 Hz), suivi aussitôt du froissement granuleux de ferraille rouillée et de cuir raidi qui se disloquent (bruit filtré passe-bas à 2 100 Hz, attaque 3,5 ms, déclin 152,0 ms, gain 0,90), puis la chute lourde et étouffée du corps qui retombe dans la neige tassée, à l'attaque volontairement légèrement décalée pour dégager le bris initial et se superposer sans écrasement au coup fatal (triangle bas-médium 242 -> 94 Hz, attaque 11,0 ms, déclin 182,0 ms, gain 0,40 ; sinusoïde descendante 115 -> 42 Hz, attaque 14,0 ms, déclin 196,0 ms, gain 0,74, sans grondement sub-grave persistant). Durée nette de 0,32 s contenue sous dureeDesEclatsDeLEclatement (0,40 s) afin de rester lisible lors d'éliminations rapprochées ; WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur via audio_pipeline.py), normalisé à -1,5 dBFS (crête <= -0,5 dBFS, niveau > -60 dBFS) avec fondu cosinus anti-clic de 5 ms aux extrémités (amplitude de bord <= 0,02). Nettement distinct à l'oreille de sfx:impact et sfx:impact_lourd (morsures de lame franches et instantanées), de sfx:ennemi_touche (craquement plus bref de 0,17 s et plus haut-médium sur cible encore debout), de sfx:coup_recu (choc sourd instantané sur la maille de Brandr à 120 -> 44 Hz et 950 Hz) et de sfx:parade (acier clair résonant), lisible au-dessus de la musique folk nordique et metal comme sans musique, et à l'écart des fréquences fixes d'annonces ennemies (49 / 147 / 1 175 Hz boss, 82 Hz porte-bouclier, 110 Hz mortier, 220 Hz pillard, 392 Hz rôdeur, 880 Hz archer de tertre) comme du signal de geste juste (1 326 / 1 989 / 2 656 Hz). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen.",
+  "recette_audio": {
+    "duree_s": 0.32,
+    "graine": 344,
+    "couches": [
+      {
+        "forme": "noise",
+        "filtre_hz": 4900.0,
+        "gain": 0.78,
+        "attaque_ms": 1.5,
+        "declin_ms": 68.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 530.0,
+        "freq_fin": 245.0,
+        "gain": 0.24,
+        "attaque_ms": 1.2,
+        "declin_ms": 44.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 2100.0,
+        "gain": 0.9,
+        "attaque_ms": 3.5,
+        "declin_ms": 152.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 242.0,
+        "freq_fin": 94.0,
+        "gain": 0.4,
+        "attaque_ms": 11.0,
+        "declin_ms": 182.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 115.0,
+        "freq_fin": 42.0,
+        "gain": 0.74,
+        "attaque_ms": 14.0,
+        "declin_ms": 196.0
+      }
+    ]
+  }
+}
