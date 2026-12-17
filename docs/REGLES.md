@@ -2491,8 +2491,8 @@ place comme tout ennemi ; à qui le pose de l'éveiller. Un type inconnu est une
 erreur, et `Fautes` dit ce qui manque à un catalogue incomplet.
 
 **Dans l'arène.** La scène ne pose aucun ennemi : ils n'entrent que par les
-vagues de la salle (« Les salles »), fabriqués par le catalogue à leur entrée,
-éveillés, tournés vers le héros. Un ennemi se tourne vers le héros tant qu'il
+vagues de la salle (« Les salles »), préparés par le catalogue avant le combat
+et posés à leur entrée, éveillés, tournés vers le héros. Un ennemi se tourne vers le héros tant qu'il
 approche et au moment où il décide son attaque, puis garde ce regard pendant
 l'annonce. Sa zone est un objet à part, posé au sol, qui part avec lui. Tombé
 dans une salle, il n'y revient pas : la salle le retire. L'arène porte aussi la
@@ -4315,8 +4315,17 @@ corps à squelette que la run peut en mettre à l'écran :
   automate sur l'horloge audio, vers le héros, et leur corps suit son pas : ils
   marchent, annoncent et frappent, mais aucun de leurs coups n'est résolu, rien
   ne touche le héros. Les coups du héros les touchent comme en jeu ; un ennemi
-  tombé, son temps à terre passé, est reposé frais à sa place, et un ennemi
   repoussé au-delà de l'arc, sa glissade finie, y est ramené.
+- **Les ennemis entrent par vagues, comme dans une salle.** Avant la chauffe, la
+  mesure prépare 24 ennemis de chaque type à squelette (`CatalogueDesEnnemis.Preparer`,
+  comme une salle prépare ses vagues, « La salle en scène ») ; les dix ennemis
+  du début entrent eux aussi depuis cette réserve (`ControleDeLEnnemi.Entrer`).
+  Un ennemi tombé, son temps à terre passé, attend, couché ou éclaté, que les
+  tombés soient autant que la plus grande vague des salles de la run (4, lue
+  dans leurs fichiers : `PlusGrandeVague`) ; ils sont alors tous remplacés dans
+  la même image par des ennemis préparés de leur type, qui entrent à leur place,
+  tournés vers le héros, et sortent de la neige, marque comprise. Une réserve
+  vide fait échouer la mesure.
 - **Le héros joue ses gestes.** À chaque temps du morceau de la scène, lu sur
   son horloge audio, il presse une action par sa vraie commande, dans l'ordre
   attaque, spéciale, dash, parade, ultime (chargé à plein avant), en boucle :
@@ -4362,13 +4371,30 @@ corps à squelette que la run peut en mettre à l'écran :
   sa vitesse ») : un ralenti de fin de salle resté dans le réglage du projet
   (`ProjectSettings/TimeManager.asset`) faisait mesurer un combat au ralenti, et
   un test exige que ce réglage livré vaille 1.
+- **Le relevé des images longues.** Chaque image du relevé garde sa durée, ce
+  que le profileur (`ProfilerRecorder`) en relève (le temps du fil principal, de
+  la boucle du jeu et de chacun de ses sous-systèmes, des scripts du jeu, la
+  mémoire allouée), le pas de la mesure chronométré, et ses événements :
+  ramassage de mémoire, ennemi fabriqué, corps à squelette posé, marque
+  fabriquée, éclatement, texte de chiffre fabriqué, chiffre écrit, maillage
+  d'effet refait, action du héros acceptée. Le relevé est réservé avant la
+  chauffe et la mesure n'alloue rien à chaque image. `JugerLesImagesLongues`
+  dit chaque image au-delà de 1 / `imagesParSecondeAuMoins` seconde avec ses
+  causes, ou « cause inconnue » quand rien n'y est relevé, jamais rien ; un
+  relevé vide, ou un seuil qui n'est pas au-dessus de 0, est une faute. Le
+  rendu du moteur n'a pas de marqueur qui rende une valeur dans l'éditeur : il
+  est compté dans le temps hors de la boucle du jeu.
 - **Le relevé** dit le nombre de corps, le héros (« héros : brandr, lame
   tenue » : le dossier qu'il porte, et sa lame quand la main droite de son corps
   posé tient la pièce que le jeu lui pose, « son arme » quand le corps tient la
   sienne), le décor posé (ses décors, ses feux et
   le nom de sa salle), la neige (ses flocons vivants au début et à la fin), les
   chiffres des dégâts (écrits, montrés ensemble au plus), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
-  les gestes des ennemis, le seuil et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
+  les gestes des ennemis (dont les tombés remplacés et les vagues entrées), le
+  seuil, les images longues comptées par cause (dans les longues, puis dans
+  toutes), la durée moyenne et la plus longue des images de chaque cause, les
+  dix images les plus longues (au-delà du seuil ou non) avec leurs trois
+  sous-systèmes les plus lourds, ce que le profileur a relevé, et le verdict. La mesure sort 0 si le seuil est tenu, 1 s'il ne l'est
   pas, 2 si elle n'a pas pu commencer. `-larsenAffichage <chemin d'un asset>`
   la fait juger sur d'autres réglages de l'affichage : avec un seuil de
   10 000 images par seconde, elle échoue.
@@ -4379,27 +4405,38 @@ l'affichage de performance ouvert. Avec le décor du boss (dix décors et deux
 feux), neuf ennemis et 480 flocons, le PC tenait de 208 à 221 images par seconde
 en moyenne, la plus longue sous 15 ms, toutes sous 1/60 s.
 
-**La preuve ne tient pas aujourd'hui.** Le 14 décembre 2026, avec le décor de la
-première salle (12 décors, 3 feux, 34 murets), dix ennemis (4 pillards, 3
-archers, 3 porte-boucliers) et 480 flocons, la mesure sort 1, avec Brandr comme
-avec le corps d'essai. Six mesures dans la même session, le temps du jeu à sa
-vitesse, aucun autre Unity ouvert, les deux corps en alternance (le dossier que
-nomme `heros` changé entre deux mesures) ; les dix ennemis restent dans le champ
-à chacune :
+**L'état de la preuve.** Avec le décor de la première salle (12 décors, 3
+feux, ses murets), dix ennemis (4 pillards, 3 archers, 3 porte-boucliers) sur
+leurs corps de Meshy et 480 flocons, sur ce PC, aucun autre Unity ni Blender
+ouvert :
 
-| mesure | héros | images par seconde en moyenne | part des images sous 1/60 s | image la plus longue |
-|---|---|---|---|---|
-| 1 | Brandr | 129,8 | 98,7 % | 23,6 ms |
-| 2 | corps d'essai | 127,1 | 98 % | 29,4 ms |
-| 3 | Brandr | 127,6 | 98,4 % | 27,2 ms |
-| 4 | corps d'essai | 121,3 | 98,2 % | 24,1 ms |
-| 5 | Brandr | 121,1 | 97,5 % | 24,8 ms |
-| 6 | corps d'essai | 120,1 | 98,3 % | 28,1 ms |
-
-Ce n'est pas Brandr : le corps d'essai ne tient pas mieux. Son corps coûte
-presque rien de plus : son lecteur pose son squelette en 0,19 ms (le corps
-d'essai, 0,18 ms), et sa peau se calcule en 0,1 ms (0,04 ms). Ce qui coûte est
-à chercher dans la salle : le décor, les dix ennemis, la neige, les chiffres.
+- **Avant le lot, la preuve ne se mettait plus en défaut.** Un relevé
+  précédent, de 120 à 130 images par seconde et 97,5 à 98,7 % des images sous
+  1/60 s, avait été pris avec l'archer et le pillard sur leurs corps d'essai,
+  et sans doute sur une machine chargée : il ne se reproduit pas. Trois
+  mesures de master donnent 216, 215 et 215 images par seconde en moyenne, la
+  plus longue à 12,7, 11,2 et 13 ms, toutes les images sous 1/60 s.
+- **Le relevé « avant »**, la mesure instrumentée faisant entrer ses vagues de
+  4 comme le jeu, en les fabriquant en pleine salle : 220, 218 et 222 images
+  par seconde, la plus longue à 23,5, 13,7 et 14,4 ms, au plus une image sur
+  environ 2 200 au-delà de 1/60 s. Il désigne la fabrication d'une vague : une
+  image où des ennemis sont fabriqués dure 11,8 ms en moyenne (14 ms au plus),
+  contre 4,4 ms pour une image sans cause, avec 180 à 270 Ko alloués ; le
+  surcoût est dans les LateUpdate des scripts, là où leur corps à squelette se
+  pose. La seule image au-delà de 1/60 s des trois mesures est une vague
+  tombée avec un dash (23,5 ms). Aucun ramassage de mémoire n'a eu lieu, et le
+  texte d'un chiffre fabriqué (une image par mesure, 9,7 à 12,2 ms) n'a fait
+  aucune image longue.
+- **La cause retirée** : la salle prépare ses ennemis avant le combat, et une
+  vague n'en fabrique plus aucun (« La salle en scène ») ; dans la mesure,
+  aucune image ne porte plus de cause de fabrique. Trois mesures après :
+  179, 165 et 168 images par seconde, 99,4 à 99,9 % des images sous 1/60 s, la
+  plus longue entre 18,8 et 21,3 ms, verdict tenu.
+- **Ce qui reste à comprendre** : la moyenne est plus basse qu'avant (une image
+  sans cause passe de 4,4 à 5,5 ms en moyenne), et la cause de cet écart n'est
+  pas trouvée. La piste à vérifier : les 72 ennemis préparés de la réserve de
+  la mesure, éteints, qui s'ajoutent à la scène, quand la salle n'en prépare
+  que dix.
 
 ### Ses preuves
 
@@ -4446,12 +4483,19 @@ d'essai, 0,18 ms), et sa peau se calcule en 0,1 ms (0,04 ms). Ce qui coûte est
     pas le dossier nommé, ou un nom vide, n'a pas de ligne ; le corps et les
     réglages livrés donnent « héros : brandr, lame tenue ») ; un temps du jeu à
     0,3 refusé et nommé, à 1 accepté, et le réglage livré du projet
-    (`ProjectSettings/TimeManager.asset`, lu sur le disque) à 1 ;
+    (`ProjectSettings/TimeManager.asset`, lu sur le disque) à 1. Le jugement
+    des images longues : une image au-delà du seuil sans cause relevée est dite
+    « cause inconnue », une image tenue (la borne comprise) n'est pas listée,
+    deux causes d'une même image sont dites toutes les deux et chaque événement
+    relevé est une cause, un relevé vide ou un seuil de 0 échoue ; les causes se
+    comptent dans les images longues et dans toutes, et la durée des images de
+    chaque cause se lit. La plus grande vague de la run se lit dans les fichiers
+    des salles ;
   - pour le héros sur son squelette, ses preuves sont dans « Le héros sur son
     squelette ».
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la
-  mesure (`Larsen.MesureDeLaCadence.Mesurer`), avec les réglages livrés puis
-  avec un seuil de 10 000.
+  mesure (`Larsen.MesureDeLaCadence.Mesurer`), avec les réglages livrés, trois
+  fois de suite dans la même session, puis avec un seuil de 10 000.
 - La capture `-larsenScenario modele`, regardée à l'œil :
   - le témoin à côté du mannequin, vu par la caméra du jeu, à deux instants de
     sa marche : deux poses différentes, le même contour ;
@@ -7761,9 +7805,10 @@ combat atteint.
   l'anneau, s'efface à l'image où la salle se lance. Sans morceau qui joue,
   rien ne se lance.
 - **En combat, chaque vague entre sur le temps que sa donnée dit**, à l'image
-  qui voit ce temps atteint, jamais avant. Ses ennemis sont fabriqués par le
-  catalogue (« Les ennemis ») : chacun à l'entrée qu'il nomme, sinon à la
-  suivante à tour de rôle ; éveillé, tourné vers le héros. Le pillard y sort de
+  qui voit ce temps atteint, jamais avant. Ses ennemis sont ceux que la salle a
+  préparés (« La réserve », plus bas) : chacun entre comme un ennemi neuf à
+  l'entrée qu'il nomme, sinon à la suivante à tour de rôle ; éveillé, tourné
+  vers le héros. Le pillard y sort de
   la neige (« Les ennemis », « La sortie de la neige ») : sa marque, puis sa
   sortie, avant de se toucher et de marcher ; une vague partie par les ennemis
   restants s'annonce de même, par ses marques. Les entrées allumées restent
@@ -7771,6 +7816,19 @@ combat atteint.
   vague qui partagent une entrée s'écartent de `ecartALEntree`. Les types du
   fichier sont ceux du catalogue, ses entrées celles de la scène, par leur
   nom : le cœur refuse un nom que l'un ou l'autre ne connaît pas.
+- **La réserve : une vague ne fabrique rien.** Dès que son fichier est lu, et à
+  chaque remise (la relance), la salle prépare d'avance autant d'ennemis de
+  chaque type que ses vagues en font entrer (`CatalogueDesEnnemis.Preparer`) :
+  fabriqués, leur corps à squelette posé et le disque de leur marque fait, ils
+  attendent éteints sous la salle avec leur zone, ni cibles ni dans les
+  recherches de la scène. Une vague prend ses ennemis dans cette réserve : chacun
+  entre (`ControleDeLEnnemi.Entrer`) comme un ennemi qu'on vient de fabriquer,
+  à la même entrée, au même écart, tourné vers le héros, endurci, dans sa meute,
+  sort de la neige, et sa chute le retire comme avant ; s'il en manque, le
+  catalogue le fabrique. La marque est un disque fabriqué une fois et gardé
+  caché hors de la sortie. Une salle qui lit un autre fichier remplit sa réserve
+  pour ce fichier, en reprenant les préparés d'un même type ; la halte ne
+  prépare rien.
 - **Un ennemi tombé ne revient pas** : il ne compte plus parmi les restants à
   l'image où il tombe. Les vagues qui partent par les restants, la porte et le
   butin ne l'attendent donc pas d'une image. Son corps reste à terre, intouchable
@@ -8169,6 +8227,27 @@ dotnet run --project coeur/Larsen.Coeur.Releve -- salle [salle [carte]]
 
 Dans Unity, les tests EditMode `Larsen.Tests` :
 
+- `VagueSansFabriqueTests`, sur la salle du départ jouée aux mesures de la
+  première scène (`SalleLivreeEnEssai`) :
+  - rouge d'abord : de l'ouverture au nettoyage, chaque ennemi abattu dès sa
+    sortie de la neige et son corps actualisé à chaque image, aucun ennemi n'est
+    fabriqué (`CatalogueDesEnnemis.EnnemisFabriques`), aucun corps à squelette
+    posé (`GestesDeLEnnemi.CorpsPoses`) ni aucun disque de marque fabriqué
+    (`ControleDeLEnnemi.MarquesFabriquees`) ; avant la réserve, la salle en
+    fabriquait dix. L'essai ne prouve rien si toutes les vagues ne sont pas
+    parties, si un ennemi du fichier n'est pas entré, si un ennemi n'avait pas
+    son corps à sa sortie, ou si aucune marque ne s'est vue ;
+  - avant l'ouverture, la réserve tient autant d'ennemis préparés de chaque type
+    que les vagues en font entrer, éteints, avec leur zone éteinte, aucun n'étant
+    une cible ni dans les recherches de la scène, chacun avec son corps ;
+  - l'ennemi préparé qui entre avec une vague, sous la contrainte de vie du
+    fichier de run du jeu, est comparé, image après image jusqu'à la fin de sa
+    sortie, à un ennemi fabriqué neuf au même endroit, endurci et dans la même
+    meute : sa place, son regard, sa vie, son état, sa marque, son corps
+    physique, sa zone, son geste et la pose de son squelette ; il a quitté la
+    réserve, et sa chute le retire des vivants.
+  Les comptes d'ennemis de `SalleEnSceneTests`, `RelanceTests` et
+  `PillardEclateTests` ne comptent que les ennemis hors de la réserve.
 - `SalleEnSceneTests` joue une salle loin de l'arène, sur une horloge audio
   posée par le test, image par image, avec un fichier écrit par le test :
   - tant que le héros n'entre pas dans le cercle, sur 120 temps, rien n'entre ;
@@ -11918,10 +11997,11 @@ proportions, et posé au bas de cette boîte :
   fabriquée par le code, dans la palette du lieu : une butte de neige, un foyer
   de braise, une pierre. Les trois ont leur modèle au catalogue.
 - **`decor:muret`** habille les tronçons de muret de pierres sèches qui bordent
-  l'enclos d'une salle (« Le décor des salles »). Il a son modèle, ramené dans
-  la boîte du tronçon en gardant ses proportions : il y est donc plus bas et
-  plus fin qu'elle. Sans modèle, chaque tronçon est un pavé qui remplit sa
-  boîte, dans `Lieu/Muret.mat`.
+  l'enclos d'une salle (« Le décor des salles »). Il a son modèle, qui prend la
+  hauteur et l'épaisseur de la boîte du tronçon en gardant leurs proportions
+  entre elles, et se resserre ou s'allonge à la longueur du tronçon
+  (`HabilleurStudio.RamenerALaLongueur`). Sans modèle, chaque tronçon est un
+  pavé qui remplit sa boîte, dans `Lieu/Muret.mat`.
 
 **Le décor ne change jamais le jeu** : aucun modèle n'a de collision, et les
 portes, l'étal et le mannequin gardent leur corps d'origine. Une porte fermée
@@ -11981,7 +12061,8 @@ pierres sèches sur ses quatre bords, et un sol à elle. Le décor est lu dans
 - **L'enclos.** Une salle qui a un enclos (aujourd'hui la seule première salle)
   porte en plus des murets et la matière de son sol :
   - **les murets** : des tronçons de `decor:muret`, un muret de pierres sèches
-    (gabarit de 2 m de long, 0,5 m d'épaisseur et 0,6 m de haut à taille 1),
+    (gabarit de 2,6 m de long, 0,45 m d'épaisseur et 0,6 m de haut à taille 1,
+    les proportions du modèle de Meshy, 2,63 × 0,6 × 0,44 m),
     habillent les quatre bords du sol sur toute leur longueur, sauf devant les
     deux portes. L'enclos donne la taille des tronçons de chaque bord : 1 au sud
     et à l'ouest (0,6 m), 1,5 au nord et à l'est (0,9 m). Les tronçons ne sont
@@ -11991,18 +12072,21 @@ pierres sèches sur ses quatre bords, et un sol à elle. Le décor est lu dans
     `hauteurDUnMuretCoteCameraAuPlus` ; ailleurs, `hauteurDUnMuretAuPlus`.
     L'asset est refusé si une taille de bord fait passer ses murets au-dessus.
     La hauteur et l'épaisseur d'un tronçon (le gabarit fois la taille du bord)
-    sont celles de sa boîte ; le modèle, ramené dans cette boîte en gardant ses
-    proportions, est plus bas et plus fin. Sous Unity, les murets livrés de la
-    salle du départ mesurent 0,43 m au sud et à l'ouest, pour une boîte de
-    0,6 m, et 0,66 m au nord et 0,67 m à l'est, pour une boîte de 0,9 m : ils
-    restent sous les plafonds de hauteur.
+    sont celles de sa boîte ; le modèle en prend la hauteur et l'épaisseur, en
+    gardant leurs proportions entre elles, et se resserre ou s'allonge à la
+    longueur du tronçon. Sous Unity, les murets livrés de la salle du départ
+    montent à la hauteur de leur boîte, 0,6 m au sud et à l'ouest et 0,9 m au
+    nord et à l'est, à 5 cm près (le test le tient) : ils restent sous les
+    plafonds de hauteur. Les tronçons d'un bord n'ayant pas la longueur du
+    modèle, il s'y resserre : à 97 % au sud et à l'ouest, 87 % à l'est, 73 à
+    76 % au nord. C'est à revoir à la démo.
     Chaque corps des bords de la scène (« Bords », hors des portes) se découpe
-    le long de son grand axe en ⌈longueur ÷ (2 m × taille)⌉ tronçons égaux, qui
+    le long de son grand axe en ⌈longueur ÷ (2,6 m × taille)⌉ tronçons égaux, qui
     le couvrent bout à bout ; le bord (nord, est, sud, ouest) se lit d'après le
     pivot de la salle. Chaque tronçon est posé au sol, sa face intérieure sur
     celle du corps, et s'épaissit vers l'extérieur ; il prend le modèle du
-    catalogue dans sa boîte, ou sa forme simple. Aujourd'hui, 34 tronçons :
-    onze au sud, onze à l'ouest, sept à l'est, cinq au nord entre et autour
+    catalogue dans sa boîte, ou sa forme simple. Aujourd'hui, 27 tronçons :
+    huit au sud, huit à l'ouest, six à l'est, cinq au nord entre et autour
     des portes. Au-delà de `muretsAuPlus`, les suivants ne se posent pas et
     la salle se dit au journal
     (`DÉCOR : les murets dépassent muretsAuPlus, les suivants ne se posent pas : <nom>`).
@@ -12119,8 +12203,9 @@ ce tableau égal à l'asset.
     quatre clés du décor des salles ; sans modèle, chaque place montre sa forme
     simple, et les portes et le mannequin gardent la leur ;
   - rouge d'abord : avec un modèle non cubique sous `decor:muret`, chaque
-    tronçon de muret de la salle du départ porte ce modèle dans sa boîte,
-    tourné avec lui, posé au sol, sans forme simple dessous ni collision ; sans
+    tronçon de muret de la salle du départ porte ce modèle dans sa boîte, dont
+    il remplit la longueur et la hauteur, tourné avec lui, posé au sol, sans
+    forme simple dessous ni collision ; sans
     modèle, chaque tronçon montre sa forme simple dans sa boîte, dans
     `Lieu/Muret.mat`.
 - `EtalDuStudioTests` : le modèle de l'étal tient dans l'emprise du plateau,
@@ -12199,7 +12284,15 @@ ce tableau égal à l'asset.
     copie de celui de la scène sans `decor:muret`), donc en pavé qui remplit sa
     boîte, et sa hauteur rendue est mesurée avant que les contrôles soient
     jugés : sous la hauteur forgée, l'essai échoue (« l'essai ne prouve rien »).
-    Les murets livrés, eux, sont jugés avec le vrai catalogue de la scène.
+    Les murets livrés, eux, sont jugés avec le vrai catalogue de la scène ;
+  - sur la première scène du build, avec le vrai catalogue de la scène, chaque
+    muret de la salle du départ porte le modèle du catalogue et monte, sur
+    chaque bord, à 5 cm près de la hauteur que la donnée donne à ce bord (la
+    hauteur du gabarit fois la taille du bord) ; le gabarit livré a les
+    proportions du modèle à 5 % près (sa longueur et son épaisseur rapportées à
+    sa hauteur), et un gabarit aux mesures d'avant, 2 × 0,5 × 0,6 m, est vu ;
+    une donnée qui demande au sud des murets plus hauts de 0,3 m que ceux qui
+    sont posés est vue, au sud seulement.
 - `TraverseeDuLieuTests`, sur la scène d'essai de la run : la run part du cercle
   et va, par ses portes, jusqu'au pied de la porte du boss sans la passer. Dans
   chaque salle, le décor posé est celui du fichier chargé, ses places dans l'ordre
@@ -12231,11 +12324,17 @@ ce tableau égal à l'asset.
   flocons et leur couleur de départ.
 - La capture `-larsenScenario premiere-salle`, regardée à l'œil : « 0-avant-le-cercle »,
   la salle du départ avant le cercle, de trois quarts, ses murets sur les quatre
-  bords, ses pierres et ses feux dans l'image, les bords éteints et le sol de
-  l'enclos (elle échoue sinon) ; « a-marques », « b-mi-sortie » et
-  « c-a-plusieurs », le combat ; « d-porte-ouverte », la salle nettoyée, la
-  porte ouverte dans le muret nord, dans le cadre de la première photo, le décor
-  objet par objet le même qu'avant le cercle (elle échoue sinon).
+  bords, chaque tronçon à 5 cm près de la hauteur de sa boîte, ses pierres et
+  ses feux dans l'image, les bords éteints et le sol de l'enclos (elle échoue
+  sinon) ; « a-marques », « b-mi-sortie » et « c-a-plusieurs », le combat ;
+  « d-porte-ouverte », la salle nettoyée, la porte ouverte dans le muret nord,
+  dans le cadre de la première photo, le décor objet par objet le même qu'avant
+  le cercle (elle échoue sinon) ; « e-le-long-du-muret-sud », Brandr à 1 m de
+  la face intérieure du bord sud, près du milieu, deux pillards armés de part
+  et d'autre de lui, leur zone au sol, par la caméra du jeu : elle échoue si un
+  muret passe entre la caméra et le centre de Brandr, si un tronçon du sud
+  s'écarte de plus de 5 cm de la hauteur de sa boîte ou la dépasse, ou si le
+  bord sud n'a aucun tronçon.
 - La capture `-larsenScenario studio-butin`, regardée à l'œil :
   - « a-seuil » : le gilet de cuir brut sur le seuil, devant les portes, sur
     son socle gris de commun ;
