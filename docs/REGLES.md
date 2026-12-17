@@ -3746,8 +3746,10 @@ ennemis en salle (« Les ennemis sur leur squelette »).
   « Material_0 », et le `_BaseColor` d'une matière à texture est blanc : seul le
   ton peint se compare. Relevé : le pillard peint (0,30 ; 0,28 ; 0,26) avec sa
   seule matière ; Brandr, lame comprise, peint en moyenne (0,65 ; 0,64 ; 0,65), et
-  la matière de son corps (0,44 ; 0,39 ; 0,38) : les deux tons moyens sont
-  distincts. Le contrôle voit une matière au ton du danger, une matière au ton de
+  la matière de son corps (0,44 ; 0,39 ; 0,38) : les deux tons moyens s'écartent
+  de 0,35, 0,36 et 0,39 sur le rouge, le vert et le bleu, quand le contrôle
+  confond deux tons à 0,01 près. Le pillard ne peint pas non plus le ton de la
+  matière du corps de Brandr : de 0,11 à 0,13 d'écart par canal. Le contrôle voit une matière au ton du danger, une matière au ton de
   celles de Brandr, un pillard peint au ton de Brandr (sa texture retirée, le ton
   posé au ton que Brandr peint), et ne reproche pas à une matière le nom d'une
   matière du héros ; une texture peignant le danger ne s'essaie pas, sa moyenne se
