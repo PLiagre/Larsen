@@ -75,6 +75,12 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 9d1151c0a303922428c7994f61ca24c4, type: 3}
     - {fileID: 8300000, guid: a011155291130db47ab547501f53b003, type: 3}
     - {fileID: 8300000, guid: 9e91db17118380448acb679b8f4ea35a, type: 3}
+  - cle: ennemi_tombe
+    clips:
+    - {fileID: 8300000, guid: 8f659ba5cc551b846b7ba21a5b51c9b5, type: 3}
+    - {fileID: 8300000, guid: 28697165e8465c44e9a1bd1a49e51f12, type: 3}
+    - {fileID: 8300000, guid: d093859e2d5c16f459002f116b665d85, type: 3}
+    - {fileID: 8300000, guid: 89fa12a8cb72c2147a83698b134bb67e, type: 3}
   objets:
   - cle: objet:gilet-de-cuir-brut
     modele: {fileID: 919132149155446097, guid: 36340e640d8399e44960fb46b0d55839, type: 3}
