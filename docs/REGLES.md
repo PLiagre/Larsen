@@ -4429,14 +4429,18 @@ ouvert :
   aucune image longue.
 - **La cause retirée** : la salle prépare ses ennemis avant le combat, et une
   vague n'en fabrique plus aucun (« La salle en scène ») ; dans la mesure,
-  aucune image ne porte plus de cause de fabrique. Trois mesures après :
-  179, 165 et 168 images par seconde, 99,4 à 99,9 % des images sous 1/60 s, la
-  plus longue entre 18,8 et 21,3 ms, verdict tenu.
-- **Ce qui reste à comprendre** : la moyenne est plus basse qu'avant (une image
-  sans cause passe de 4,4 à 5,5 ms en moyenne), et la cause de cet écart n'est
-  pas trouvée. La piste à vérifier : les 72 ennemis préparés de la réserve de
-  la mesure, éteints, qui s'ajoutent à la scène, quand la salle n'en prépare
-  que dix.
+  aucune image ne porte plus de cause de fabrique. Trois mesures de suite dans
+  la même session, la machine libre : 212, 196 et 205 images par seconde,
+  99,8 à 99,9 % des images sous 1/60 s, la plus longue à 36,9, 17,2 et 18,2 ms,
+  verdict tenu ; avec un seuil de 10 000 images par seconde, la mesure échoue.
+- **Ce qui reste** : la moyenne est un peu plus basse que dans le relevé
+  « avant » (de 196 à 212 images par seconde contre 218 à 222 ; une série prise
+  plus tôt donnait même 165 à 179), et la cause de cet écart n'est pas trouvée.
+  La piste à vérifier : les 72 ennemis préparés de la réserve de la mesure,
+  éteints, qui s'ajoutent à la scène, quand la salle n'en prépare que dix. La
+  plus longue image des trois mesures (36,9 ms) est le premier chiffre des
+  dégâts écrit, son texte fabriqué : un à-coup possible au premier coup porté,
+  que le propriétaire dit ou non sentir, manette en main.
 
 ### Ses preuves
 

@@ -22,7 +22,8 @@ namespace Larsen
     //     chacun est haut et épais de la boîte de la clé fois cette taille, posé au sol, sa face intérieure sur celle du
     //     corps, épaissi vers l'extérieur. Chaque tronçon prend le modèle du catalogue dans sa boîte, ou sa forme simple,
     //     sans collision : le modèle prend la hauteur et l'épaisseur de la boîte, en gardant leurs proportions entre elles,
-    //     et se resserre ou s'allonge à la longueur du tronçon (`HabilleurStudio.RamenerALaLongueur`). Au plus `muretsAuPlus` tronçons se posent ; au-delà, une phrase le dit une fois au journal.
+    //     et se resserre ou s'allonge à la longueur du tronçon (`HabilleurStudio.RamenerALaLongueur`). Au plus
+    //     `muretsAuPlus` tronçons se posent ; au-delà, une phrase le dit une fois au journal.
     //   - Tant que l'enclos est posé, les rendus des bords (hors des portes) sont éteints et leurs corps restent : ils
     //     arrêtent le héros comme avant ; le rendu `sol` prend la matière du sol de l'enclos. Au retrait, les rendus
     //     éteints se rallument et le sol reprend sa matière.
