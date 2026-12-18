@@ -1,0 +1,54 @@
+{
+  "id": "sfx-coup-de-dash-lame",
+  "categorie": "son",
+  "slot": "sfx:coup_de_dash",
+  "fournisseur": "synthese",
+  "sortie": "unity/Assets/Larsen/Assets/son/combat",
+  "variations": 4,
+  "duree_s": 0.25,
+  "prompt": "Banque de 4 variations de SFX d'impact du coup de dash de Brandr dans le champ de tertres sous la neige (« Les Refusés », dark fantasy nordique, épique et sincère, sans futur ni aucune machine) pour le slot sfx:coup_de_dash, remplaçant le repli sfx:impact (hauteur 0,95) sur coupDeDash.impact dans ReglagesDuHeros.asset (20 dégâts, avancée 1,2 m, arrêt 0,06 s, secousse 0,10 m en 0,14 s, éclat 0,12 s, recul ×1,6, traînée droite de 0,4 à 1,7 m, chiffre doré ×1,25, joué à volume 0,9 et hauteur 1,0). Impact d'estoc tendu, sec et propulsif de la pointe d'acier forgé qui fend l'air gelé et perce d'un seul trait la maille rouillée, le cuir gelé et l'os d'un guerrier mort au sortir du dash — intermédiaire en poids et en durée entre les tailles courtes de sfx-impact-lame (0,22 s) et l'écrasement massif de sfx-impact-lourd-lame (0,30 s), sans boue sub-grave ni queue de cloche. Timbre 100 % organique, incisif et physique, strictement sans onde dent de scie (saw) ni carrée (square), sans sonorité de synthétiseur ni effet laser : impulsion tendue et rapide de tambour de guerre portant l'avancée et la secousse sans lourdeur sub-grave (sinusoïde 178 -> 58 Hz, attaque 0,9 ms, déclin 158,0 ms, gain 0,96), morsure nerveuse et centrée d'os et de bois gelé fendus sous la pointe (triangle 485 -> 265 Hz, attaque 0,8 ms, déclin 76,0 ms, gain 0,44 ; bande utile 401–504 Hz), brève attaque claire et tranchante de pointe d'acier forgé coupée net sans résonance de cloche (sinusoïde 1 630 -> 960 Hz, attaque 0,6 ms, déclin très court 28,0 ms, gain 0,28 ; bande utile 1 493–1 695 Hz), déchirure sèche de maille rouillée et de cuir gelé percés dans l'élan (bruit filtré passe-bas à 3 000 Hz, attaque 0,8 ms, déclin 66,0 ms, gain 0,58) et éclat vif de pointe d'acier et de givre projeté vers l'avant (bruit filtré passe-bas à 6 400 Hz, attaque 0,6 ms, déclin 24,0 ms, gain 0,28). Durée nette de 0,25 s calée sur l'arrêt (0,06 s), l'éclat (0,12 s) et la secousse (0,14 s), tenue sous coup + récupération (0,28 s) pour ne jamais empiéter sur le geste suivant ; WAV mono 48 000 Hz PCM 16 bits, 4 variations subtiles (±4 % de hauteur via audio_pipeline.py), normalisé à -1,5 dBFS (crête <= -0,5 dBFS, niveau > -60 dBFS) avec fondu cosinus anti-clic de 5 ms aux extrémités (amplitude de bord <= 0,02). Corps dense dès les 100 premières millisecondes afin que chaque variation, pondérée par 0,9 dans la famille Coups, tienne largement les 6 dB de marge sur la musique à pleines couches et reste d'au moins 6 dB au-dessus de coupDeDash.sifflement (sfx-lame-sifflement à volume 0,37) et de sonDeLEnnemiTouche (sfx-ennemi-touche-pillard à volume 0,6) dans MixageTests. Nettement distinct à l'oreille de sfx:impact (plus court et plus rond), sfx:impact_lourd (plus grave et écrasant), sfx:dash (souffle sans impact), sfx:lame (sifflement qui précède de 0,04 s), sfx:parade (acier long résonant 590 / 1 460 / 2 460 Hz), sfx:coup_recu (choc sourd sans tranchant), sfx:geste_juste (tintement pur 1 326 / 1 989 / 2 656 Hz), sfx:ennemi_touche et sfx:ennemi_tombe, indépendant de la musique folk nordique et metal et spectralement à l'écart des annonces ennemies (49 / 147 / 1 175 Hz boss, 82 Hz porte-bouclier, 110 Hz mortier, 220 Hz pillard, 392 Hz rôdeur, 880 Hz archer de tertre). Synthèse procédurale locale déterministe à 0 €, sans IA générative, licence proprietaire-larsen.",
+  "recette_audio": {
+    "duree_s": 0.25,
+    "graine": 346,
+    "couches": [
+      {
+        "forme": "sine",
+        "freq_debut": 178.0,
+        "freq_fin": 58.0,
+        "gain": 0.96,
+        "attaque_ms": 0.9,
+        "declin_ms": 158.0
+      },
+      {
+        "forme": "triangle",
+        "freq_debut": 485.0,
+        "freq_fin": 265.0,
+        "gain": 0.44,
+        "attaque_ms": 0.8,
+        "declin_ms": 76.0
+      },
+      {
+        "forme": "sine",
+        "freq_debut": 1630.0,
+        "freq_fin": 960.0,
+        "gain": 0.28,
+        "attaque_ms": 0.6,
+        "declin_ms": 28.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 3000.0,
+        "gain": 0.58,
+        "attaque_ms": 0.8,
+        "declin_ms": 66.0
+      },
+      {
+        "forme": "noise",
+        "filtre_hz": 6400.0,
+        "gain": 0.28,
+        "attaque_ms": 0.6,
+        "declin_ms": 24.0
+      }
+    ]
+  }
+}
