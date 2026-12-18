@@ -425,6 +425,21 @@
       "outil": "meshy"
     },
     {
+      "id": "sfx-coup-de-dash-lame",
+      "categorie": "son",
+      "slot": "sfx:coup_de_dash",
+      "integre": true,
+      "statut": "integre-en-attente-cto",
+      "fichiers": [
+        "unity/Assets/Larsen/Assets/son/combat/sfx-coup-de-dash-lame.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-coup-de-dash-lame_v2.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-coup-de-dash-lame_v3.wav",
+        "unity/Assets/Larsen/Assets/son/combat/sfx-coup-de-dash-lame_v4.wav"
+      ],
+      "recette": "assets/recettes/sfx-coup-de-dash-lame",
+      "outil": "synthese"
+    },
+    {
       "id": "sfx-coup-recu",
       "categorie": "son",
       "slot": "sfx:coup_recu",
