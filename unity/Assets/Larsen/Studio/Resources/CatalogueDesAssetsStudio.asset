@@ -122,3 +122,5 @@ MonoBehaviour:
     modele: {fileID: 919132149155446097, guid: 90e5602bfe9dc0946a6bf7a77a871927, type: 3}
   - cle: objet:croc-de-fonte
     modele: {fileID: 919132149155446097, guid: 7c37a45c8b48c1948bd9ba4d7f933c77, type: 3}
+  - cle: objet:peau-a-clous
+    modele: {fileID: 919132149155446097, guid: 9aab3db057b0eec44b7811ca35be6fff, type: 3}
