@@ -3198,14 +3198,14 @@ Le relevé se lit sur le PC :
 Il écrit, dans l'ordre :
 
 - une ligne par dossier de `Modeles/`, dans l'ordre de leur nom (« temoin :
-  accepté », « pillard-essai : accepté ») ;
+  accepté », « pillard : accepté ») ;
 - sous la ligne d'un dossier, ses notes « sans objet », une ligne chacune : une
   règle qui ne s'applique pas n'est pas un refus, mais le relevé la dit
   (« heros-essai, sans objet : « ultime » touche tout autour du héros : la
   direction de la lame au début de son coup est sans objet ») ;
 - une ligne de refus pour chaque dossier nommé qui manque : celui du héros (le
   champ `heros`) comme celui de chaque type d'ennemi (le champ `ennemis`), dans
-  l'ordre des réglages (« heros-essai : refusé, aucun dossier », « pillard-essai :
+  l'ordre des réglages (« heros-essai : refusé, aucun dossier », « pillard :
   refusé, aucun dossier »). Des réglages qui ne nomment pas le dossier du héros
   le disent aussi (« heros : refusé, les réglages des modèles (…) ne nomment pas
   son dossier ») ;
@@ -3517,14 +3517,43 @@ l'animation, avec la virgule ou le point pour les décimales :
 - `marche` dit les mètres parcourus en un cycle ;
 - `annonce` est le seul geste à repère : `coup <instant>`, un seul instant, celui
   où l'arme touche, ou, pour un tir, celui où le tir part. Aucun autre geste n'a
-  de repère.
+  de repère ;
+- `annonce` peut dire d'où part sa montée, `depuis <instant>`, comme l'élan d'un
+  coup du héros : une pose où l'arme est déjà levée. L'annonce joue alors
+  l'animation de ce départ à son repère, au lieu de son début. Le départ tombe
+  entre 0 et le repère, exclu (« l'annonce de « annonce » part de 0,95 s : il
+  faut entre 0 et l'instant de son coup (0,9 s) ») ; aucun autre geste n'a de
+  `depuis` (« « marche » n'a pas d'élan à caler, le calage lui donne
+  « depuis » »).
+
+**Le départ de l'annonce se mesure** (`MesureDuCalage`), sur le corps du
+dossier, comme le calage d'un personnage de Meshy (« Les gestes d'un héros ») :
+seulement si l'annonce, jouée de son début, irait au-delà de son plafond (le
+refus « l'annonce monte trop vite », plus bas). Parmi les images d'où elle joue
+jusqu'à son repère sous ce plafond, le départ est celle où la pointe de l'arme
+de la main droite est la plus haute, la plus tardive à égalité : une pose où
+l'arme est déjà levée, écrite au millième supérieur. La durée de l'annonce est
+celle des types qui portent le dossier, au tempo des combats ; la commande dit
+le type quand les réglages ne le nomment pas encore :
+
+```powershell
+& $unity -batchmode -quit -projectPath unity -executeMethod Larsen.MesureDuCalage.Mesurer -larsenModele pillard -larsenType contact -logFile $journal
+```
+
+Un calage d'ennemi déjà là n'est jamais réécrit : sa ligne `annonce` reçoit
+seulement son `depuis`, quand il lui en faut un et qu'elle n'en dit pas ;
+rejouée, la mesure n'écrit rien.
 
 Le champ `ennemis` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`
 nomme, pour chaque type d'ennemi du catalogue, le dossier qui porte son corps :
 
-- `contact` : `pillard-essai` ;
+- `contact` : `pillard`, le pillard de Meshy ;
 - `tireur` : `archer-essai` ;
 - `lourd` : `porte-bouclier-essai`.
+
+Le corps d'essai `pillard-essai` reste dans le dépôt comme banc du chemin (les
+copies et la marche coupée des preuves ci-dessous s'y jouent) : les réglages ne
+le nomment pas, et le build n'en emporte rien.
 
 Un type sans dossier nommé (le rôdeur, le mortier) n'en exige pas. Un type vide,
 un dossier vide ou un type nommé deux fois rend les réglages faux : le contrôle
@@ -3550,6 +3579,21 @@ dépôt » et de « Le squelette », comme celui du héros :
   son animation (0 à 1 s) ») ;
 - **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
   **une animation est immobile**, comme pour le héros ;
+- **l'annonce monte trop vite.** Pour chaque type qui porte le dossier, sa
+  montée joue l'animation de son départ (`depuis`, ou 0) à son repère pendant
+  la durée de son annonce : `tempsDAnnonce` temps du type (le catalogue des
+  ennemis livré), moins `avanceDuDepart` d'un temps pour un tir, au tempo le
+  plus rapide des morceaux où les ennemis des salles se battent (celui des
+  salles, `Musique/ReglagesDuTemps.asset`, et celui des Orgues : 120). Elle ne
+  va jamais à plus de `vitesseMaximaleDeLAnnonce` fois la vitesse de
+  l'animation (2,5 fois, « Les ennemis sur leur squelette ») ; au-delà, la
+  faute nomme le type, l'annonce et sa vitesse (« contact : « annonce » :
+  l'annonce joue l'animation de 0 s à 1,517 s en 0,5 s (1 temps au tempo 120),
+  à 3,03 fois sa vitesse, au-delà de 2,5 fois : un « depuis » plus tard la
+  ramène sous le plafond »). Un type que le catalogue ne connaît pas, une annonce
+  sans tempo ou un calage qui ne dit pas le coup sont des fautes : rien n'y
+  serait jugé. Aucun chiffre du combat ne bouge pour loger une animation : c'est
+  l'annonce qui choisit son départ ;
 - **l'arme n'est pas devant le corps** (ci-dessous).
 
 **L'arme devant le corps**, pour le héros comme pour l'ennemi. Au repère du coup
@@ -3565,7 +3609,9 @@ est derrière le corps »). Le héros y ajoute la lame sur la cible (« Le héro
 son squelette »). L'ultime touche tout autour : la règle de la part de disque y
 est sans objet, et le relevé le dit (« Le squelette »).
 
-Les trois corps d'essai sont fabriqués par leur recette Blender, sur le PC :
+Les trois corps d'essai (dont le banc du pillard) sont fabriqués par leur recette
+Blender, sur le PC ; le pillard de Meshy est livré tel que Meshy l'a rendu, avec sa
+provenance :
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python unity\Assets\Larsen\Modeles\pillard-essai\recette.py
@@ -3604,9 +3650,12 @@ formule (un logiciel libre) et sa date.
   bouclier au poing gauche.
 - **Deux matières**, les mêmes pour les trois, en linéaire : « OsPale » pour le corps
   (0,6 ; 0,62 ; 0,64) et « Fer » pour l'arme (0,16 ; 0,17 ; 0,2). Aucune n'a la
-  couleur du danger, ni le nom ou le ton d'une matière du héros.
+  couleur du danger, ni le ton peint d'une matière du héros.
 
-**Les durées** viennent des réglages livrés du jeu, lus dans leurs fichiers :
+**Les durées** des corps d'essai (le banc du pillard compris) viennent des réglages
+livrés du jeu, lus dans leurs fichiers ; le pillard de Meshy garde celles de ses
+animations (le tableau ci-dessous), et le jeu joue ses gestes sur les durées
+réelles de son type :
 
 - l'annonce dure `tempsDAnnonce` temps de son type (`Ennemis/`), au tempo du
   morceau du lieu (`Musique/ReglagesDuTemps.asset`, 120, un temps de 0,5 s) : 1 s
@@ -3625,29 +3674,32 @@ formule (un logiciel libre) et sa date.
   dernière pose se tient) n'ont aucun réglage : ce sont des chiffres de départ,
   à revoir manette en main.
 
-Tout est écrit à 60 images par seconde, arrondi à l'image. Le calage livré, que ce
-tableau garde égal aux trois `calage.txt` : pour chaque corps, si le geste boucle,
-ses mètres par cycle, l'instant du coup de l'annonce, sa durée en secondes et en
-images.
+Tout est écrit à 60 images par seconde, arrondi à l'image : c'est vrai des corps
+d'essai (`archer-essai`, `porte-bouclier-essai`, et le banc `pillard-essai`) ; le
+pillard de Meshy est à 30 images par seconde, et ses durées sont celles de ses
+animations. Le calage livré, que ce tableau garde égal aux trois `calage.txt` des
+dossiers nommés : pour chaque corps, si le geste boucle, ses mètres par cycle,
+l'instant du coup de l'annonce et celui d'où part sa montée (`depuis`), sa durée
+en secondes et en images.
 
-| geste | nom | `pillard-essai` | `archer-essai` | `porte-bouclier-essai` |
+| geste | nom | `pillard` | `archer-essai` | `porte-bouclier-essai` |
 |---|---|---|---|---|
-| repos | `repos` | boucle ; 2 s (120 images) | boucle ; 2 s (120 images) | boucle ; 2 s (120 images) |
-| marche | `marche` | boucle ; cycle 3,5 m ; 1 s (60 images) | boucle ; cycle 2,5 m ; 1 s (60 images) | boucle ; cycle 1,8 m ; 1 s (60 images) |
-| annonce | `annonce` | une fois ; coup 1 s ; 1 s (60 images) | une fois ; coup 0,75 s ; 1 s (60 images) | une fois ; coup 2 s ; 2 s (120 images) |
-| coup reçu | `coup-recu` | une fois ; 0,3 s (18 images) | une fois ; 0,3 s (18 images) | une fois ; 0,3 s (18 images) |
-| projection | `projection` | une fois ; 1,2 s (72 images) | une fois ; 1,2 s (72 images) | une fois ; 1,2 s (72 images) |
-| chute | `chute` | une fois ; 1 s (60 images) | une fois ; 1 s (60 images) | une fois ; 1 s (60 images) |
-| étourdi | `etourdi` | boucle ; 0,5 s (30 images) | boucle ; 0,5 s (30 images) | boucle ; 0,5 s (30 images) |
+| repos | `repos` | boucle ; 1,667 s (50 images) | boucle ; 2 s (120 images) | boucle ; 2 s (120 images) |
+| marche | `marche` | boucle ; cycle 2,033 m ; 5,5 s (165 images) | boucle ; cycle 2,5 m ; 1 s (60 images) | boucle ; cycle 1,8 m ; 1 s (60 images) |
+| annonce | `annonce` | une fois ; coup 1,517 s ; depuis 1,184 s ; 1,833 s (55 images) | une fois ; coup 0,75 s ; 1 s (60 images) | une fois ; coup 2 s ; 2 s (120 images) |
+| coup reçu | `coup-recu` | une fois ; 1,633 s (49 images) | une fois ; 0,3 s (18 images) | une fois ; 0,3 s (18 images) |
+| projection | `projection` | une fois ; 1,5 s (45 images) | une fois ; 1,2 s (72 images) | une fois ; 1,2 s (72 images) |
+| chute | `chute` | une fois ; 2,967 s (89 images) | une fois ; 1 s (60 images) | une fois ; 1 s (60 images) |
+| étourdi | `etourdi` | boucle ; 4,833 s (145 images) | boucle ; 0,5 s (30 images) | boucle ; 0,5 s (30 images) |
 
-Le relevé du contrôle (« Le squelette ») écrit une ligne par dossier, donc une
-pour chacun des trois (« pillard-essai : accepté »), et une ligne de refus par
-dossier nommé qui manque (« pillard-essai : refusé, aucun dossier »), avec la
-sortie 1.
+Le relevé du contrôle (« Le squelette ») écrit une ligne par dossier de
+`Modeles/`, dont une pour chacun des trois dossiers nommés (« pillard :
+accepté »), et une ligne de refus par dossier nommé qui manque (« pillard :
+refusé, aucun dossier »), avec la sortie 1.
 
 De `Modeles/`, le build emporte le dossier du héros et les trois dossiers
-nommés, entiers ; jamais le témoin. Ces corps mènent leurs ennemis en salle
-(« Les ennemis sur leur squelette »).
+nommés, entiers ; jamais le témoin, ni le banc du pillard. Ces corps mènent leurs
+ennemis en salle (« Les ennemis sur leur squelette »).
 
 **Ses preuves.** Dans les tests EditMode `Larsen.Tests` :
 
@@ -3655,23 +3707,53 @@ nommés, entiers ; jamais le témoin. Ces corps mènent leurs ennemis en salle
   est nommé ; une copie sans provenance est refusée ; un coup calé à 0,6 s, quand
   le bras est encore levé derrière le corps, est refusé, l'arme derrière le corps
   étant la seule faute ; la marche du pillard, entière, passe sous la marge du
-  saut, et coupée à mi-cycle, saute et est vue. Les trois corps sont acceptés ;
-  les réglages nomment contact → pillard-essai, tireur → archer-essai, lourd →
+  saut, et coupée à mi-cycle, saute et est vue (ces essais jouent le banc
+  `pillard-essai`, accepté comme un ennemi quand on le lui demande, que les
+  réglages ne nomment pas). Le pillard de Meshy et les deux corps d'essai nommés
+  sont acceptés, avec leurs sept gestes, leur calage et leur provenance ;
+  les réglages nomment contact → pillard, tireur → archer-essai, lourd →
   porte-bouclier-essai, et pas le rôdeur ni le mortier ; un type vide, un dossier
   vide ou un type nommé deux fois est dit ; un dossier nommé absent sort en refus.
   Chaque calage faux est vu, avec son message : un coup hors de son animation, un
   coup dit par un début et une fin ou pas dit, une boucle mal dite, des mètres de
   marche absents, un repère en trop, un geste que le calage ne dit pas ; un
-  calage d'ennemi jugé comme celui d'un héros est refusé. Le build emporte les
-  trois dossiers entiers, et un geste ou un corps qui en manque est vu, nommé ;
+  calage d'ennemi jugé comme celui d'un héros est refusé. Les corps des ennemis du
+  build portent les trois dossiers nommés, et le remplir de nouveau ne change
+  rien. Le build emporte les trois dossiers entiers et rien du banc du pillard
+  (un fichier du banc qui y entrerait est refusé), et un geste ou un corps qui en
+  manque est vu, nommé.
+  Une annonce `coup 1,517 ; depuis 0,9` se lit et se relit ; un `depuis` au
+  repère, après lui ou avant 0, et un `depuis` sur `marche` ou `chute`, sont
+  vus. La montée de 1,517 s sans départ, en un temps à 120, est refusée à
+  3,03 fois sa vitesse ; avec un départ, elle passe, jusqu'au plafond lui-même ;
+  un tir se juge sur sa montée raccourcie ; un calage absent ou vide, une
+  annonce sans tempo, sont des fautes. Chaque dossier d'ennemi nommé tient sa
+  montée ; celui du type contact, calé sans départ sur 1,517 s, est refusé, son
+  type nommé ; un type que le catalogue ne connaît pas est dit. Le calage livré
+  du pillard de Meshy, privé de son `depuis`, est refusé, l'annonce nommée et sa
+  vitesse dite ; la mesure, rejouée sur son corps, rend le `depuis` écrit, à une
+  image près ; à ce départ, la pointe de son arme est plus haute qu'au début de
+  l'animation et qu'au repère ;
 - `SilhouettesTests` : les trois corps, au repos, dessinés sur la grille de 5 cm,
   de face, de côté et d'en haut, ne se recouvrent pas au-delà de 60 %, aucune
-  paire ; le recouvrement relevé va de 18 à 31 %. Un pillard aux formes de
+  paire ; le recouvrement relevé va de 9 à 31 %. Un pillard aux formes de
   l'archer est vu confondu avec lui. Le plancher d'une silhouette non vide est le
   quart de celui des formes simples du catalogue : un corps maigre en couvre
-  moins. Chaque corps a la taille de son type, à 5 cm près. Aucune des matières
-  n'a la couleur du danger, ni le nom ou le ton de celles du héros, et le
-  contrôle voit le danger et ces matières quand on les lui donne ;
+  moins. Chaque corps a la taille de son type, à 5 cm près. Aucune matière d'un
+  des trois corps n'est de la famille du danger, ni par son ton ni par le ton que
+  sa texture peint, et aucune ne peint le ton d'une matière de Brandr (à 0,01
+  près) ; le nom ne compte pas, toutes les matières de Meshy s'appelant
+  « Material_0 », et le `_BaseColor` d'une matière à texture est blanc : seul le
+  ton peint se compare. Relevé : le pillard peint (0,30 ; 0,28 ; 0,26) avec sa
+  seule matière ; Brandr, lame comprise, peint en moyenne (0,65 ; 0,64 ; 0,65), et
+  la matière de son corps (0,44 ; 0,39 ; 0,38) : les deux tons moyens s'écartent
+  de 0,35, 0,36 et 0,39 sur le rouge, le vert et le bleu, quand le contrôle
+  confond deux tons à 0,01 près. Le pillard ne peint pas non plus le ton de la
+  matière du corps de Brandr : de 0,11 à 0,13 d'écart par canal. Le contrôle voit une matière au ton du danger, une matière au ton de
+  celles de Brandr, un pillard peint au ton de Brandr (sa texture retirée, le ton
+  posé au ton que Brandr peint), et ne reproche pas à une matière le nom d'une
+  matière du héros ; une texture peignant le danger ne s'essaie pas, sa moyenne se
+  lisant dans un fichier ;
 - la capture `-larsenScenario ennemis-essai`, regardée à l'œil, la caméra restant
   celle du jeu : les trois côte à côte au repos, de trois quarts, dans l'arène près
   du héros et du mannequin ; l'arme levée à la fin de l'annonce (0,75 s, 0,73 s,
@@ -4090,8 +4172,8 @@ PC :
   neuf lignes d'avant identiques, et l'intégration rejouée ne réécrit rien.
 - `SilhouettesTests` : aucune matière de Brandr ni de sa lame n'est de la famille
   du danger, ni par son ton, ni par le ton moyen que sa texture peint ; une
-  matière au ton du danger est vue. Les matières des ennemis ne reprennent ni le
-  nom ni le ton de celles du héros livré.
+  matière au ton du danger est vue. Les matières des trois corps ne peignent le
+  ton d'aucune matière du héros livré ; le nom ne compte pas.
 - `CorpsDuHerosAuBuild.Commande` sort 1 sans la lame en main (« le corps ne tient
   aucune arme dans sa main droite, et aucune pièce ne lui est posée »), 0 avec.
 
@@ -4136,8 +4218,9 @@ juge à la marge du pire passage fondu, pas à la marge livrée.
 
 ### Les ennemis sur leur squelette
 
-Le pillard (`contact`), l'archer (`tireur`) et le porte-bouclier (`lourd`)
-mènent leur corps d'essai par leurs sept gestes (« Les gestes d'un ennemi ») :
+Le pillard (`contact`) mène le corps livré par Meshy, l'archer (`tireur`) et le
+porte-bouclier (`lourd`) leur corps d'essai, chacun par ses sept gestes (« Les
+gestes d'un ennemi ») :
 l'automate mène, l'animation suit, comme pour le héros. Le rôdeur et le mortier,
 qui n'ont pas de dossier nommé, gardent leur habit et leurs poses (« Les
 corps »). Les fondus des ennemis vivent dans
@@ -4149,7 +4232,8 @@ main.
 |---|---|---|
 | fondu d'un ennemi vers un geste | `fonduDUnEnnemiVersUnGeste` | 0,1 s |
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
-| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,5 fois la référence |
+| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,7 fois la référence |
+| vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
 
 - **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
   l'automate, l'horloge du morceau et la distance que son corps a parcourue
@@ -4160,29 +4244,55 @@ main.
   30, 60 et 144 images par seconde. L'animation ne rend rien à l'automate.
 - **Le geste de chaque état.** En attente, `repos`, qui boucle ; en approche,
   `marche`, qui avance son cycle de la distance parcourue sur les mètres par
-  cycle du calage, sauf quand un coup le repousse ; en annonce et en
+  cycle du calage, sauf quand un coup le repousse (la vitesse à laquelle elle
+  joue, plus bas) ; en annonce et en
   récupération, `annonce` ; étourdi, `etourdi`, qui boucle depuis le début de
   l'étourdissement ; à terre après un coup fort, `projection`, joué jusqu'à
   l'instant où il se relève, debout à la fin ; tombé, `chute`, joué une fois,
   qui tient sa dernière pose.
-- **L'annonce se lit sur l'attaque.** L'animation reste à son début jusqu'au
-  temps du début de l'annonce, puis va de son début à son repère de coup (le
-  seul instant de son calage) jusqu'à l'échantillon du départ du coup : la
+- **L'annonce se lit sur l'attaque.** L'animation reste à son départ (le
+  `depuis` de son calage, ou son début sans lui) jusqu'au temps du début de
+  l'annonce, puis va de ce départ à son repère de coup (le seul instant de son
+  calage), en ligne droite, jusqu'à l'échantillon du départ du coup : la
   frappe, ou, pour l'archer, le départ du tir, `avanceDuDepart` plus tôt. À la
   première image qui a joué cet échantillon, l'animation est à son repère, à
   une image près : l'arme touche, ou la flèche part, quand la zone est pleine.
   Après le départ, le reste de l'animation se joue en `tempsDeDetente` temps du
   morceau, puis tient sa dernière pose jusqu'à la fin de la récupération. Le
-  repère du pillard et du porte-bouclier est à la fin de leur annonce : ils
-  n'ont rien à jouer après la frappe. Celui de l'archer est à 0,75 s : le reste
-  (la main qui part au carquois) se joue depuis le départ du tir.
-- **La chute tient dans le temps à terre.** Tué, le corps reste à terre jusqu'au
-  dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` (« Les
-  ennemis ») : au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa
-  vitesse, y tient en entier au tempo le plus rapide des morceaux où ces
-  ennemis se battent (120, celui du premier lieu) : 3 temps pour les trois types,
-  dont le corps reste ainsi entre 1 et 1,5 s. Avec 2 temps, le corps disparaissait
-  en pleine chute.
+  repère du porte-bouclier est à la fin de son annonce : il n'a rien à jouer
+  après la frappe. Celui de l'archer est à 0,75 s : le reste (la main qui part
+  au carquois) se joue depuis le départ du tir. Le pillard de Meshy monte de
+  son `depuis` (1,184 s, l'arme au plus haut) à son coup (1,517 s) en un temps
+  de 0,5 s, à 0,67 fois sa vitesse, puis joue le reste de son geste (0,316 s)
+  pendant sa détente.
+- **La marche joue à la vitesse du corps.** Elle avance son cycle de la distance
+  parcourue : à la vitesse d'approche de son type, elle joue à
+  `vitesseDApproche` × durée / cycle fois sa vitesse. L'archer et le
+  porte-bouclier d'essai, écrits pour leur vitesse, la jouent à 1 fois. Le
+  pillard de Meshy court à 5,5 m/s sur une marche lente de 5,5 s pour 2,033 m :
+  elle joue à 5,5 × 5,5 / 2,033 ≈ 14,9 fois sa vitesse, bien au-delà des
+  2,5 fois que la montée d'une annonce s'interdit. La vitesse du pillard ne
+  change pas pour elle : une course propre au pillard est une demande au
+  Studio. Les fondus prennent pour référence la marche telle qu'elle se joue
+  (« Sans saut de pose ») : une course livrée, jouée près de sa vitesse, se
+  remesure, et la marge des fondus avec elle. `EnchainementsDesEnnemisTests`
+  garde les vitesses de ce paragraphe égales à celles des corps livrés.
+- **La chute tient dans le temps à terre, ou s'éclate avant sa fin.** Le
+  catalogue livré dit si un type éclate en tombant (`eclateEnTombant`, « Les
+  ennemis »).
+  - Un type dont le corps reste à terre (l'archer, le porte-bouclier) y reste
+    jusqu'au dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` :
+    au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa vitesse, y
+    tient en entier au tempo le plus rapide des morceaux où ces ennemis se
+    battent (120, celui du premier lieu) : 3 temps, dont le corps reste ainsi
+    entre 1 et 1,5 s. Avec 2 temps, le corps disparaissait en pleine chute.
+  - Un type qui éclate en tombant (le pillard) disparaît à son éclatement, à la
+    fin de sa glissade ou de l'arrêt du coup : son `tempsDuCorpsATerre` ne compte
+    pas pour lui. Sa chute se joue à sa vitesse, sans être accélérée ni coupée,
+    jusqu'à l'éclatement, qui vient avant sa fin : son corps ne tient jamais sa
+    dernière pose. Le pillard de Meshy, dont la chute dure 2,967 s, éclate au
+    plus tard à 0,35 s de sa chute (un coup fort, après l'arrêt sur image le
+    plus long).
 - **Le coup reçu** (des points de vie qui baissent sans qu'il tombe) est une
   couche par-dessus le geste en cours, le temps de son animation : son poids
   monte en `fonduDUnEnnemiVersUnGeste` et redescend en
@@ -4208,6 +4318,17 @@ main.
   0,1 s vers un geste (la projection, depuis la fin de la marche). Un ennemi
   frappé est un ennemi qui vacille, pas un coup du joueur : un fondu plus lent
   n'y retarde aucune action.
+
+  La marge est mesurée sur les corps nommés, le pillard de Meshy compris, et
+  réglée sur leur pire passage fondu, arrondi au dixième supérieur : 1,7 fois.
+  Le pire est celui du pillard, de la fin de l'annonce, de la récupération ou
+  de l'étourdi vers la projection : un os y tourne de 41,6° en une image, pour
+  une référence de 25,88°, 1,61 fois. Les durées des fondus ne changent pas.
+  La référence d'un passage est celle des animations telles qu'il les joue : la
+  marche du pillard, jouée à 14,9 fois sa vitesse, tourne ses os de 43,84° d'une
+  image à la suivante. Lue à sa vitesse propre (5,69°), elle aurait fait passer
+  la fin de l'étourdi vers la marche pour un saut de 5 fois la référence, alors
+  que ce qui tourne là est la marche elle-même, pas le fondu.
 - **Le corps.** L'éditeur remplit `unity/Assets/Larsen/Modeles/CorpsDesEnnemis.asset`
   (`CorpsDesEnnemisAuBuild`) : pour chaque type que `ennemis` nomme, le nom du
   dossier, son corps, l'animation de chacun des sept gestes et son calage. L'asset
@@ -4247,21 +4368,30 @@ main.
   l'ennemi qui n'attaque pas donne un relevé vide, qui échoue. Une image où
   l'horloge ne bouge pas, hors de la marche et d'un changement d'état, ne change
   ni le geste ni la pose. Étourdi, il joue `etourdi`. Les types qui ont un corps
-  à squelette sont des types du catalogue. La chute de chacun tient dans son
-  temps à terre au tempo le plus rapide des deux lieux ; avec un temps de moins,
-  chaque chute serait coupée, et c'est vu.
+  à squelette sont des types du catalogue. La chute de chaque type dont le corps
+  reste à terre tient dans son temps à terre au tempo le plus rapide des deux
+  lieux ; avec un temps de moins, chaque chute serait coupée, et c'est vu. Chaque
+  type qui éclate en tombant, joué dans l'automate et tué par un coup puis par un
+  coup fort, après l'arrêt sur image le plus long, éclate avant la fin de sa
+  chute ; relu sans éclater, il tient sa dernière pose, et il est refusé. La
+  montée de l'annonce part du `depuis` du calage : à mi-annonce, l'animation est
+  à mi-chemin du départ au repère.
 - `EnchainementsDesEnnemisTests`, pour chacun des trois types : chaque état
   d'où l'automate peut partir (l'approche vers l'annonce ; l'approche,
   l'annonce et la récupération vers l'étourdi, la projection et la chute ;
   l'étourdi vers la projection et la chute ; à terre vers la chute), coupé au
   début, au milieu et à la fin, et la fin naturelle de l'annonce, de la
   récupération, de l'étourdi et de la projection : le plus grand tour d'un os en
-  une image tient sous la marge du fondu. Avec des fondus de 0 seconde, des
-  passages sont refusés, chacun nommé ; une liste de passages vide échoue.
-- `GestesSansEffetTests` : le même combat dans une salle du jeu, joué sans
-  gestes puis avec le héros et les ennemis à squelette, rend les mêmes
-  positions, les mêmes vies, les mêmes coups et le même récit ; les squelettes
-  des ennemis ont tourné et ont joué plusieurs gestes.
+  une image tient sous la marge du fondu, la marche lue au pas où la vitesse
+  d'approche la fait jouer. Avec des fondus de 0 seconde, des passages sont
+  refusés, chacun nommé ; une liste de passages vide échoue. La vitesse de la
+  marche de chaque type se lit sur son calage : 14,88 fois pour le pillard de
+  Meshy, 1 fois pour les deux corps d'essai.
+- `GestesSansEffetTests` : le même combat dans une salle du jeu, puis dans la
+  première salle de la run et ses pillards, joué sans gestes puis avec le héros
+  et les ennemis à squelette, rend les mêmes positions, les mêmes vies, les
+  mêmes coups et le même récit ; les squelettes des ennemis ont tourné et ont
+  joué plusieurs gestes.
 - `ModelesTests` : `CorpsDesEnnemis.asset` suit les dossiers nommés, et le
   remplir de nouveau ne change rien ; le build emporte les trois dossiers
   entiers.
@@ -4272,9 +4402,18 @@ La capture `-larsenScenario ennemis-animes`, regardée à l'œil : le pillard,
 l'archer et le porte-bouclier à la fin de leur annonce, l'arme armée juste avant
 le coup, leur zone presque pleine (l'archer, la corde tendue, juste avant son
 départ) ; l'archer dont le tir vient de
-partir, la main au carquois ; le porte-bouclier dont la hache est tombée ; le
-pillard projeté par un coup fort, puis étourdi ; un corps à terre ; une vague de
-six autour du héros, à divers moments de leur marche.
+partir, la main au carquois ; le porte-bouclier dont la hache est tombée, et le
+pillard dont le coup est abattu ; le pillard projeté par un coup fort, puis
+étourdi ; un corps à terre ; une vague de six autour du héros, à divers moments
+de leur marche ; quatre pillards en marche, chacun à un autre moment de son
+cycle. La fin d'annonce exige que l'animation soit dans la plage de sa montée,
+de son `depuis` à son repère. Le groupe « ennemis-essai » garde le banc
+`pillard-essai` pour le type contact, chargé par son dossier.
+
+La mesure de la cadence (« La cadence des modèles ») peut faire porter au type
+contact le corps d'un autre dossier, en mémoire, sans rien enregistrer
+(`-larsenCorpsDuContact <dossier>`) : le pillard de Meshy et le banc se
+mesurent l'un après l'autre, et le relevé dit le corps de chaque type.
 
 **Ce que le propriétaire essaie manette en main**, dans le build figé : entrer
 dans la première salle et laisser chaque type approcher et frapper, puis parer
@@ -4418,13 +4557,14 @@ d'essai, 0,18 ms), et sa peau se calcule en 0,1 ms (0,04 ms). Ce qui coûte est
     livrées ; à la vitesse du plus vif, le coup de dash, rien n'est refusé, et
     juste en dessous, lui seul l'est ; un élan raccourci sans départ est refusé
     et nommé, un départ plus tard le ramène sous le plafond ; un calage absent,
-    sans coup, ou des réglages absents ne prouvent rien. Pour les ennemis, les trois corps d'essai (pillard, archer, porte-bouclier) sont
-    acceptés comme dossiers d'ennemi, sept gestes et calage compris ; les
-    réglages nomment un dossier par type et le relevé refuse un dossier nommé
-    absent ; une copie du pillard sans son annonce ou sans provenance est
-    refusée ; un coup d'annonce calé quand l'arme est encore derrière le corps,
-    une marche coupée à mi-cycle et chaque calage d'ennemi faux sont vus ; le
-    build n'emporte aucun des trois dossiers (« Les gestes d'un ennemi ») ;
+    sans coup, ou des réglages absents ne prouvent rien. Pour les ennemis, le pillard de Meshy et les deux corps d'essai (archer,
+    porte-bouclier) sont acceptés comme dossiers d'ennemi, sept gestes et calage
+    compris ; les réglages nomment un dossier par type et le relevé refuse un
+    dossier nommé absent ; une copie du banc du pillard sans son annonce ou sans
+    provenance est refusée ; un coup d'annonce calé quand l'arme est encore
+    derrière le corps, une marche coupée à mi-cycle et chaque calage d'ennemi faux
+    sont vus ; le build emporte les trois dossiers nommés entiers et rien du banc
+    du pillard (« Les gestes d'un ennemi ») ;
   - `RenduAContoursTests` : le tableau du rendu, la couleur du danger,
     l'éclair. La photo d'une sphère en deux tons et un contour, qu'un rendu Lit
     ou un contour d'épaisseur nulle ne tiennent pas. La photo des deux boules

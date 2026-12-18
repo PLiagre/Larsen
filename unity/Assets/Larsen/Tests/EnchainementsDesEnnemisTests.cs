@@ -20,8 +20,9 @@ namespace Larsen.Tests
     // On lit la pose de l'image d'avant le passage, puis de chaque image jusqu'après la fin du plus long fondu. Le plus grand
     // tour d'un os en une image, avec les fondus des ennemis (`fonduDUnEnnemiVersUnGeste`, `fonduDUnEnnemiVersUneBoucle`),
     // tient sous `margeDuFonduDUnEnnemi` fois la référence, le plus grand écart entre deux images voisines
-    // des animations que le passage joue (`SautDePose.MesurerLePassage`). Avec des fondus de 0 seconde, des passages sont
-    // refusés, chacun nommé ; une liste de passages vide est refusée.
+    // des animations que le passage joue (`SautDePose.MesurerLePassage`), telles qu'il les joue : la marche, qui suit la
+    // distance parcourue, se lit au pas où la vitesse d'approche du type la fait avancer. Avec des fondus de 0 seconde, des
+    // passages sont refusés, chacun nommé ; une liste de passages vide est refusée.
     public class EnchainementsDesEnnemisTests
     {
         enum Etat { Approche, Annonce, Recuperation, Etourdi, ATerre }
@@ -63,12 +64,91 @@ namespace Larsen.Tests
                         var poses = ControleDesModeles.PosesDe(animateur, paire.Value, boucle, modeles.imagesParSecondeDeLaMesure);
                         parGeste[paire.Key] = SautDePose.PlusGrandEcartVoisin(poses);
                     }
+                    // La marche suit la distance parcourue : à la vitesse d'approche du type, elle avance son animation de
+                    // plus d'une image par image, et sa référence est l'écart de deux images voisines telle qu'elle se joue.
+                    // Cette référence large ne vaut que pour une marche jouée bien au-delà de sa vitesse : une course livrée
+                    // pour le type, jouée près de la sienne, se remesure, et la marge des fondus avec elle.
+                    var r = TroisEnnemisTests.ReglageLivre(type);
+                    try
+                    {
+                        var marche = duType.Animation(AnimationDeLEnnemi.MARCHE);
+                        float cycle = duType.Calage.gestes[AnimationDeLEnnemi.MARCHE].cycle;
+                        double vitesse = VitesseDeLaMarche(r.vitesseDApproche, cycle, marche.length);
+                        float jouee = SautDePose.PlusGrandEcartVoisin(PosesEnBoucle(animateur, marche, vitesse / modeles.imagesParSecondeDeLaMesure));
+                        TestContext.Out.WriteLine(type + " : la marche joue à " + vitesse.ToString("0.##", CultureInfo.InvariantCulture) + " fois sa vitesse à "
+                            + r.vitesseDApproche.ToString(CultureInfo.InvariantCulture) + " m/s ; son écart voisin tel qu'elle se joue est de "
+                            + jouee.ToString("0.##", CultureInfo.InvariantCulture) + "°");
+                        parGeste[AnimationDeLEnnemi.MARCHE] = Mathf.Max(parGeste[AnimationDeLEnnemi.MARCHE], jouee);
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(r);
+                    }
                     references[type] = parGeste;
                     TestContext.Out.WriteLine(type + " : " + string.Join(", ", parGeste.Select(p => p.Key + " " + p.Value.ToString("0.##", CultureInfo.InvariantCulture) + "°")));
                 }
                 finally
                 {
                     Object.DestroyImmediate(instance);
+                }
+            }
+        }
+
+        // La vitesse, en fois la sienne, à laquelle la marche (`duree` secondes pour `cycle` mètres) joue quand le corps avance
+        // de `metresParSeconde` : la distance parcourue fait avancer son cycle.
+        public static double VitesseDeLaMarche(float metresParSeconde, float cycle, float duree) =>
+            cycle > 0 && duree > 0 ? metresParSeconde / cycle * duree : 0;
+
+        // Les poses d'une boucle lue tous les `pas` secondes de son animation, sur un cycle entier et une image de plus.
+        static List<Quaternion[]> PosesEnBoucle(Animator animateur, AnimationClip clip, double pas)
+        {
+            var poses = new List<Quaternion[]>();
+            using (var lecteur = new LecteurDuModele(animateur, clip, true))
+            {
+                double duree = lecteur.Duree;
+                int images = pas > 0 ? (int)Math.Ceiling(duree / pas) + 1 : 1;
+                for (int k = 0; k <= images; k++)
+                {
+                    lecteur.Poser(duree > 0 ? (k * pas) % duree : 0);
+                    poses.Add(SautDePose.LirePose(animateur));
+                }
+            }
+            return poses;
+        }
+
+        // La vitesse de la marche que REGLES écrit pour chaque dossier nommé (« La marche joue à la vitesse du corps ») : le
+        // pillard de Meshy à 14,9 fois, les deux corps d'essai à 1 fois. Un corps ou une vitesse d'approche qui change la fait
+        // changer ici et dans REGLES.
+        static readonly Dictionary<string, double> VITESSES_DE_LA_MARCHE_ECRITES = new Dictionary<string, double>
+        {
+            { "pillard", 14.9 }, { "archer-essai", 1 }, { "porte-bouclier-essai", 1 },
+        };
+
+        // La vitesse de la marche de chaque type, à sa vitesse d'approche, se lit sur son calage livré, et c'est celle que
+        // REGLES écrit, au vingtième près : le pillard de Meshy la joue bien au-delà de sa vitesse, sans que la vitesse du
+        // pillard change.
+        [Test]
+        public void LaVitesseDeLaMarcheSeLitSurLeCalage()
+        {
+            Assert.That(VitesseDeLaMarche(5.5f, 2.033f, 5.5f), Is.EqualTo(14.88).Within(0.01));
+            Assert.That(VitesseDeLaMarche(3.5f, 3.5f, 1), Is.EqualTo(1).Within(1e-6));
+            Assert.That(VitesseDeLaMarche(5.5f, 0, 1), Is.EqualTo(0));
+            var corps = BancDeLEnnemi.CorpsLivres();
+            foreach (var type in GestesDesEnnemisTests.TypesASquelette())
+            {
+                var duType = corps.Trouver(type);
+                var r = TroisEnnemisTests.ReglageLivre(type);
+                try
+                {
+                    double vitesse = VitesseDeLaMarche(r.vitesseDApproche, duType.Calage.gestes[AnimationDeLEnnemi.MARCHE].cycle, duType.Animation(AnimationDeLEnnemi.MARCHE).length);
+                    Assert.That(vitesse, Is.GreaterThan(0), type + " : la vitesse de sa marche ne se lit pas");
+                    Assert.That(VITESSES_DE_LA_MARCHE_ECRITES.TryGetValue(duType.nom, out double ecrite), Is.True, type + " (" + duType.nom + ") : REGLES n'écrit pas la vitesse de sa marche");
+                    Assert.That(vitesse, Is.EqualTo(ecrite).Within(0.05), type + " (" + duType.nom + ") : sa marche joue à " + vitesse + " fois sa vitesse, REGLES écrit " + ecrite);
+                    TestContext.Out.WriteLine(type + " : à " + r.vitesseDApproche.ToString(CultureInfo.InvariantCulture) + " m/s, la marche joue à " + vitesse.ToString("0.##", CultureInfo.InvariantCulture) + " fois sa vitesse");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(r);
                 }
             }
         }

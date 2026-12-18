@@ -374,11 +374,12 @@ namespace Larsen.Tests
             BancDuHeros.ModelesLivres().ennemis.Where(e => e != null && !string.IsNullOrWhiteSpace(e.type)).Select(e => e.type).ToArray();
 
         // Ce qu'une annonce a montré sur le squelette : l'instant de l'animation `annonce` à l'image la plus proche du milieu
-        // de sa montée, à la dernière image avant le départ du coup et à la première qui l'a joué.
+        // de sa montée, à la dernière image avant le départ du coup et à la première qui l'a joué. Sa montée va de son départ
+        // (`Depart`, le « depuis » du calage, 0 sans lui) à son repère.
         public sealed class ReleveDuSquelette
         {
             public long Frappe;
-            public double InstantDuDebut, InstantDuDepart, Repere, Duree, Detente;
+            public double InstantDuDebut, InstantDuDepart, Depart, Repere, Duree, Detente;
             public double DistanceAuMilieu = double.MaxValue, InstantAuMilieu = double.NaN, AnimationAuMilieu = double.NaN;
             public double AnimationAvant = double.NaN;
             public double InstantApres = double.NaN, AnimationApres = double.NaN;
@@ -408,7 +409,9 @@ namespace Larsen.Tests
             }
 
             // Ce que l'animation avance en `image` secondes du morceau : pendant la montée, et pendant la détente.
-            public double UneImageDeMontee(double image) => image * Repere / Math.Max(InstantDuDepart - InstantDuDebut, 1e-9);
+            public double UneImageDeMontee(double image) => image * (Repere - Depart) / Math.Max(InstantDuDepart - InstantDuDebut, 1e-9);
+            // Le milieu de la montée, de son départ à son repère.
+            public double MilieuDeLaMontee => Depart + (Repere - Depart) / 2;
             public double UneImageDeDetente(double image) => Detente > 0 ? image * (Duree - Repere) / Detente : Duree - Repere;
         }
 
@@ -429,9 +432,9 @@ namespace Larsen.Tests
                 if (double.IsNaN(r.AnimationAuMilieu)) fautes.Add(nom + " : à mi-annonce, le corps ne joue pas l'annonce");
                 else
                 {
-                    double attendu = r.Repere * (r.InstantAuMilieu - r.InstantDuDebut) / (r.InstantDuDepart - r.InstantDuDebut);
-                    if (Math.Abs(r.AnimationAuMilieu - attendu) > r.UneImageDeMontee(image) + ARRONDI || Math.Abs(r.AnimationAuMilieu - r.Repere / 2) > r.UneImageDeMontee(image) + ARRONDI)
-                        fautes.Add(nom + " : à mi-annonce, l'animation est à " + r.AnimationAuMilieu + " s, la moitié de sa montée est à " + r.Repere / 2 + " s");
+                    double attendu = r.Depart + (r.Repere - r.Depart) * (r.InstantAuMilieu - r.InstantDuDebut) / (r.InstantDuDepart - r.InstantDuDebut);
+                    if (Math.Abs(r.AnimationAuMilieu - attendu) > r.UneImageDeMontee(image) + ARRONDI || Math.Abs(r.AnimationAuMilieu - r.MilieuDeLaMontee) > r.UneImageDeMontee(image) + ARRONDI)
+                        fautes.Add(nom + " : à mi-annonce, l'animation est à " + r.AnimationAuMilieu + " s, la moitié de sa montée est à " + r.MilieuDeLaMontee + " s");
                 }
                 if (!r.APartir)
                 {
@@ -494,6 +497,7 @@ namespace Larsen.Tests
                             Frappe = a.Frappe,
                             InstantDuDebut = a.InstantDuDebut,
                             InstantDuDepart = a.InstantDuDepart,
+                            Depart = animation.DepartDeLAnnonce,
                             Repere = animation.RepereDeLAnnonce,
                             Duree = duree,
                             Detente = PoseDuCorps.DureeDesTemps(horloge.Horloge.Carte, a.Frappe, g.tempsDeDetente),
@@ -509,6 +513,46 @@ namespace Larsen.Tests
             foreach (var type in TypesASquelette())
                 foreach (var cadence in CADENCES)
                     yield return new TestCaseData(type, cadence).SetName("Squelette_" + type + "_a_" + cadence + "ips");
+        }
+
+        // La montée de l'annonce part de son « depuis » : l'animation y reste jusqu'au début de l'annonce, va en ligne droite
+        // jusqu'au repère, qu'elle atteint à l'échantillon du départ du coup, puis joue sa détente. Sans départ, elle part du
+        // début de l'animation, comme avant ; un départ hors de 0 à repère est borné.
+        [Test]
+        public void LAnnonceMonteDeSonDepartASonRepere()
+        {
+            const double tempo = 120, depuis = 0.9, repere = 1.517, duree = 1.833, detente = 0.5;
+            var horloge = new Larsen.Coeur.Horloge(Larsen.Coeur.CarteDesTemps.ATempoConstant(tempo, 0), FREQUENCE);
+            Assert.That(AttaqueDeLEnnemi.Poser(horloge, 4, 5, 0, 0, FormeDeLaZone.Disque, Vector2.zero, Vector2.up, 1, 0, 0, out var a), Is.True);
+            Assert.That(a.InstantDuDepart - a.InstantDuDebut, Is.EqualTo(60 / tempo).Within(1e-9), "l'annonce d'essai ne dure pas un temps");
+            double milieu = (a.InstantDuDebut + a.InstantDuDepart) / 2;
+
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDebut - 0.2, depuis, repere, duree, detente), Is.EqualTo(depuis).Within(1e-9), "avant le début de l'annonce, le corps ne tient pas son départ");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDebut, depuis, repere, duree, detente), Is.EqualTo(depuis).Within(1e-9), "au début de l'annonce, le corps n'est pas à son départ");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, depuis, repere, duree, detente), Is.EqualTo((depuis + repere) / 2).Within(1e-9), "à mi-annonce, l'animation n'est pas à mi-chemin du départ au repère");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDepart, depuis, repere, duree, detente), Is.EqualTo(repere).Within(1e-9), "au départ du coup, l'animation n'est pas à son repère");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDepart + detente, depuis, repere, duree, detente), Is.EqualTo(duree).Within(1e-9), "après la détente, l'animation n'est pas à sa fin");
+
+            // Sans départ, la montée part du début de l'animation : la mi-annonce est à la moitié du repère.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, repere, duree, detente), Is.EqualTo(repere / 2).Within(1e-9));
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, 0, repere, duree, detente), Is.EqualTo(repere / 2).Within(1e-9));
+            // Le départ lu ne change rien d'autre : à mi-annonce, il fait toute la différence, et c'est vu.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, depuis, repere, duree, detente), Is.Not.EqualTo(repere / 2).Within(1e-3));
+            // Un départ après le repère est borné au repère : l'animation n'y recule pas.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, repere + 0.2, repere, duree, detente), Is.EqualTo(repere).Within(1e-9));
+        }
+
+        // Le départ de l'annonce se lit dans le calage du corps : son « depuis », ou 0 sans lui.
+        [Test]
+        public void LeDepartDeLAnnonceSeLitDansLeCalage()
+        {
+            var modeles = BancDuHeros.ModelesLivres();
+            var durees = new Dictionary<string, float> { { AnimationDeLEnnemi.ANNONCE, 1.833f } };
+            var avec = new AnimationDeLEnnemi(modeles, CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517 ; depuis 0,9"), durees, 1);
+            Assert.That(avec.DepartDeLAnnonce, Is.EqualTo(0.9).Within(1e-6));
+            Assert.That(avec.RepereDeLAnnonce, Is.EqualTo(1.517).Within(1e-6));
+            var sans = new AnimationDeLEnnemi(modeles, CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517"), durees, 1);
+            Assert.That(sans.DepartDeLAnnonce, Is.EqualTo(0));
         }
 
         // Les fautes de la chute des corps à squelette : tué, un ennemi reste à terre jusqu'au dernier temps atteint à
@@ -528,8 +572,66 @@ namespace Larsen.Tests
             return fautes;
         }
 
-        // Le corps tué d'un ennemi à squelette joue sa chute en entier avant de disparaître, au tempo des morceaux des deux
-        // lieux (le plus rapide) ; avec un temps à terre de moins, chaque chute serait coupée, et c'est vu.
+        // Les fautes de la chute des types qui éclatent en tombant : leur corps disparaît à l'éclatement, et sa chute ne doit
+        // jamais y tenir sa dernière pose. `instantALEclatement` est l'instant de l'animation `chute` à la dernière image où
+        // le corps se voit (le plus tardif des coups joués) ; -1 s'il n'a pas éclaté : son corps tiendrait sa dernière pose.
+        // Une liste vide est une faute : rien ne serait prouvé.
+        public static List<string> FautesDeLEclatement(IEnumerable<(string type, float chute, double instantALEclatement)> types)
+        {
+            var liste = types?.ToList();
+            if (liste == null || liste.Count == 0) return new List<string> { "aucun type qui éclate en tombant : le contrôle ne prouve rien" };
+            var fautes = new List<string>();
+            foreach (var (type, chute, instant) in liste)
+            {
+                if (instant < 0) fautes.Add(type + " : tué, il n'éclate pas : son corps tient la dernière pose de sa chute");
+                else if (instant >= chute - 1e-6) fautes.Add(type + " : à son éclatement, sa chute est à " + instant + " s, sa dernière pose à " + chute + " s : il la tient avant d'éclater");
+            }
+            return fautes;
+        }
+
+        // L'instant de l'animation `chute` à la dernière image où le corps du type du banc se voit : tué par un coup de force
+        // `force` dans le sens où il recule, après un arrêt sur image de `arret` secondes, joué à 60 images par seconde jusqu'à
+        // son éclatement ; -1 s'il n'éclate pas tant qu'il est tombé (il se relève sans avoir éclaté), ou dans les 10 s.
+        // Chaque image d'avant montre la chute, et c'est vérifié.
+        static double InstantALEclatement(BancDeLEnnemi banc, ForceDuCoup force, float arret)
+        {
+            const float image = 1f / 60;
+            banc.Recommencer();
+            banc.Image(image);
+            Assert.That(banc.Automate.Encaisser(banc.Automate.PointsDeVie, banc.horloge, banc.Echantillons, force, Vector2.down, 1, arret), Is.True, banc.type + " : le coup ne l'abat pas");
+            double derniere = double.NaN;
+            for (double joue = 0; joue < 10; joue += image)
+            {
+                banc.Image(image);
+                if (banc.Automate.Eclate) return derniere;
+                if (banc.Automate.Etat != EtatDeLEnnemi.Tombe) return -1;
+                Assert.That(banc.Animation.Geste, Is.EqualTo(AnimationDeLEnnemi.CHUTE), banc.type + " : tombé, son corps ne joue pas sa chute");
+                derniere = banc.Animation.Instant;
+            }
+            return -1;
+        }
+
+        // Le plus tardif des instants de la chute à l'éclatement, sur un coup et sur un coup fort, chacun après l'arrêt sur
+        // image le plus long que le héros donne (`arretSurImageMaximal`) ; -1 si l'un n'éclate pas.
+        static double InstantALEclatement(BancDeLEnnemi banc, float arretMaximal)
+        {
+            double plusTard = double.NegativeInfinity;
+            foreach (var force in new[] { ForceDuCoup.Coup, ForceDuCoup.CoupFort })
+            {
+                double instant = InstantALEclatement(banc, force, arretMaximal);
+                if (instant < 0) return -1;
+                plusTard = Math.Max(plusTard, instant);
+            }
+            return plusTard;
+        }
+
+        // La chute de chaque corps à squelette, telle que le joueur la voit. Le catalogue livré dit si le type éclate en
+        // tombant (`eclateEnTombant`) :
+        //   - un type dont le corps reste à terre joue sa chute en entier avant de disparaître, au tempo des morceaux des deux
+        //     lieux (le plus rapide) ; avec un temps à terre de moins, chaque chute serait coupée, et c'est vu ;
+        //   - un type qui éclate disparaît à l'éclatement, qui vient avant la fin de sa chute : joué dans l'automate, son
+        //     corps ne tient jamais sa dernière pose. Relu sans éclater, le même type n'éclate plus, et il est refusé.
+        // Aucun chiffre du combat ne bouge : chaque type est joué sur ses réglages livrés.
         [Test]
         public void LaChuteDUnCorpsASqueletteTientDansSonTempsATerre()
         {
@@ -541,17 +643,49 @@ namespace Larsen.Tests
                 Assert.That(corpsDuType, Is.Not.Null, "aucun corps livré pour « " + type + " »");
                 var duree = corpsDuType.Durees();
                 Assert.That(duree.ContainsKey(AnimationDeLEnnemi.CHUTE), Is.True, "le corps de « " + type + " » n'a pas de chute");
-                return (type, duree[AnimationDeLEnnemi.CHUTE], catalogue.Trouver(type).tempsDuCorpsATerre);
+                var r = catalogue.Trouver(type);
+                return (type, chute: duree[AnimationDeLEnnemi.CHUTE], tempsATerre: r.tempsDuCorpsATerre, eclate: r.eclateEnTombant);
             }).ToList();
             Assert.That(lignes, Is.Not.Empty, "aucun type à squelette : le contrôle ne prouve rien");
             var orgues = UnityEditor.AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(MorceauDesOrguesTests.CHEMIN);
             Assert.That(orgues, Is.Not.Null, "le morceau des Orgues n'est pas à " + MorceauDesOrguesTests.CHEMIN);
             double tempo = Math.Max(HorlogeDuMorceauTests.ReglagesLivres().tempo, orgues.tempo);
-            var fautes = FautesDeLaChute(lignes, tempo);
+
+            // Les corps qui restent à terre.
+            var aTerre = lignes.Where(l => !l.eclate).Select(l => (l.type, l.chute, l.tempsATerre)).ToList();
+            Assert.That(aTerre, Is.Not.Empty, "aucun type à squelette dont le corps reste à terre : la règle du temps à terre ne prouve rien");
+            var fautes = FautesDeLaChute(aTerre, tempo);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            var unDeMoins = aTerre.Select(l => (l.type, l.chute, l.tempsATerre - 1)).ToList();
+            Assert.That(FautesDeLaChute(unDeMoins, tempo), Has.Count.EqualTo(aTerre.Count), "avec un temps à terre de moins, une chute tient encore : le contrôle ne prouve rien");
+
+            // Les corps qui éclatent en tombant.
+            var eclatent = lignes.Where(l => l.eclate).ToList();
+            Assert.That(eclatent, Is.Not.Empty, "aucun type à squelette n'éclate en tombant : la règle de l'éclatement ne prouve rien");
+            var heros = UnityEditor.AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS);
+            Assert.That(heros, Is.Not.Null, "les réglages du héros ne sont pas à " + ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS);
+            float arret = heros.arretSurImageMaximal;
+            var releves = new List<(string type, float chute, double instantALEclatement)>();
+            foreach (var l in eclatent)
+                using (var banc = new BancDeLEnnemi(l.type, false))
+                {
+                    double instant = InstantALEclatement(banc, arret);
+                    TestContext.Out.WriteLine(l.type + " : à l'éclatement, sa chute est à " + instant + " s sur " + l.chute + " s");
+                    releves.Add((l.type, l.chute, instant));
+                }
+            fautes = FautesDeLEclatement(releves);
             Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
 
-            var unDeMoins = lignes.Select(l => (l.type, l.Item2, l.Item3 - 1)).ToList();
-            Assert.That(FautesDeLaChute(unDeMoins, tempo), Has.Count.EqualTo(lignes.Count), "avec un temps à terre de moins, une chute tient encore : le contrôle ne prouve rien");
+            // Relu sans éclater, le même type tient la dernière pose de sa chute, et c'est vu.
+            foreach (var l in eclatent)
+                using (var banc = new BancDeLEnnemi(l.type, false))
+                {
+                    banc.reglages.eclateEnTombant = false;
+                    var sansEclater = FautesDeLEclatement(new[] { (l.type, l.chute, InstantALEclatement(banc, arret)) });
+                    Assert.That(sansEclater, Has.Count.EqualTo(1).And.Some.Contains("n'éclate pas"), l.type + " qui n'éclate plus n'est pas refusé");
+                }
+            Assert.That(FautesDeLEclatement(null), Has.Count.EqualTo(1));
+            Assert.That(FautesDeLEclatement(new[] { ("essai", 1f, 1.0) }), Has.Count.EqualTo(1).And.Some.Contains("il la tient avant d'éclater"));
         }
 
         [Test]
@@ -580,7 +714,7 @@ namespace Larsen.Tests
             {
                 var enRetard = new ReleveDuSquelette
                 {
-                    Frappe = r.Frappe, InstantDuDebut = r.InstantDuDebut, InstantDuDepart = r.InstantDuDepart, Repere = r.Repere, Duree = r.Duree, Detente = r.Detente,
+                    Frappe = r.Frappe, InstantDuDebut = r.InstantDuDebut, InstantDuDepart = r.InstantDuDepart, Depart = r.Depart, Repere = r.Repere, Duree = r.Duree, Detente = r.Detente,
                     InstantAuMilieu = r.InstantAuMilieu, AnimationAuMilieu = r.AnimationAuMilieu, DistanceAuMilieu = r.DistanceAuMilieu,
                     InstantApres = r.InstantApres, AnimationApres = r.AnimationAvant, GesteApres = r.GesteApres,
                 };

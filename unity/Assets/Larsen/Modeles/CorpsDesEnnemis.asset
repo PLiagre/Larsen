@@ -14,24 +14,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   types:
   - type: contact
-    nom: pillard-essai
-    corps: {fileID: 919132149155446097, guid: f1608aee4f0bbed4899b7c95d9bcb682, type: 3}
+    nom: pillard
+    corps: {fileID: 919132149155446097, guid: 12e5a9a74942bdd44b707c4f1f48c307, type: 3}
     gestes:
     - geste: repos
-      animation: {fileID: -623603649343465320, guid: 2e77603c2641d1f4187a4c45332d6a92, type: 3}
+      animation: {fileID: -3964022487478357608, guid: 77358d0f779d4cf4fb1d528205bad1ab, type: 3}
     - geste: marche
-      animation: {fileID: -623603649343465320, guid: e9259d3de76e7ff4eb37a883dbc11458, type: 3}
+      animation: {fileID: -156747881637694349, guid: 1fc3b2b15c065174aa71a45696d528b4, type: 3}
     - geste: annonce
-      animation: {fileID: -623603649343465320, guid: 203c4cc99e4cf444eac320f1e7fb74a1, type: 3}
+      animation: {fileID: -1080172517415322108, guid: a81c4b8062d003842818da1e26113008, type: 3}
     - geste: coup-recu
-      animation: {fileID: -623603649343465320, guid: c828a041365967d4fb6d636604bd6fdb, type: 3}
+      animation: {fileID: 8970099879989002870, guid: bf9a8bab15127a249b10de4af576329c, type: 3}
     - geste: projection
-      animation: {fileID: -623603649343465320, guid: 57ebacb9b2aee474ca2164e8ffc3578c, type: 3}
+      animation: {fileID: -4873104560376752803, guid: 59898118f074aed499395378875c6c66, type: 3}
     - geste: chute
-      animation: {fileID: -623603649343465320, guid: bae816e9a0735414d98e34eaf5b9e140, type: 3}
+      animation: {fileID: 8273325049105940540, guid: 812ae84f5cf53ff489bb64e97a81ac67, type: 3}
     - geste: etourdi
-      animation: {fileID: -623603649343465320, guid: 61ed807df44e0284bae35a8e19b13169, type: 3}
-    calage: {fileID: 4900000, guid: 309a4e4b48271ca47b80993aa9a77daf, type: 3}
+      animation: {fileID: -6705800558546926945, guid: bba1c42265ca10e4e9246602e16af628, type: 3}
+    calage: {fileID: 4900000, guid: fa0049573f6778744a376a19e39db999, type: 3}
   - type: tireur
     nom: archer-essai
     corps: {fileID: 919132149155446097, guid: 1a4ecc231995f9446b71a8b053976bf2, type: 3}

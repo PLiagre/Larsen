@@ -33,6 +33,9 @@ namespace Larsen.Captures
         const string NOM_DE_LA_ZONE = "Zone du danger des guerriers d'essai";
         const string PREFIXE_DU_CORPS = "Guerrier d'essai ";
         const string TYPE_DE_LA_ZONE = "contact";
+        // Le banc du pillard : le corps d'essai du contact, chargé par son dossier, hors des réglages des modèles.
+        const string TYPE_DU_BANC = "contact";
+        const string DOSSIER_DU_BANC = "pillard-essai";
         const int IMAGES_DE_POSE = 6;
         // Le tour de la zone du danger se lit en ce nombre de points, à cette marge de l'image.
         const int POINTS_DU_TOUR = 24;
@@ -108,7 +111,9 @@ namespace Larsen.Captures
             for (int i = 0; i < TYPES.Length; i++)
             {
                 var type = TYPES[i];
-                string dossier = reglages.DossierDuType(type);
+                // Le contact porte le banc du pillard, que les réglages ne nomment plus : le pillard de Meshy a ses photos
+                // dans « ennemis-animes ».
+                string dossier = type == TYPE_DU_BANC ? DOSSIER_DU_BANC : reglages.DossierDuType(type);
                 if (string.IsNullOrWhiteSpace(dossier)) throw new InvalidOperationException("les réglages des modèles ne nomment aucun dossier pour le type « " + type + " »");
                 var enn = catalogue.Trouver(type);
                 if (enn == null) throw new InvalidOperationException("le catalogue ne connaît pas le type « " + type + " »");

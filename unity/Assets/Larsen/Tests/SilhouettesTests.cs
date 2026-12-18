@@ -436,23 +436,33 @@ namespace Larsen.Tests
             Mathf.Abs(a.r - b.r) <= TOLERANCE_DE_TON && Mathf.Abs(a.g - b.g) <= TOLERANCE_DE_TON
             && Mathf.Abs(a.b - b.b) <= TOLERANCE_DE_TON && Mathf.Abs(a.a - b.a) <= TOLERANCE_DE_TON;
 
-        // Ce que les matières d'un corps ont de faux : l'une de la famille du danger, ou la même que l'une de celles du héros
-        // (son nom, ou son ton à `TOLERANCE_DE_TON` près).
+        // Ce que les matières d'un corps ont de faux : l'une de la famille du danger (son ton, ou le ton qu'elle peint avec sa
+        // texture), ou la même que l'une de celles du héros. Deux matières ont le même ton quand elles peignent le même ton
+        // (`TonPeint`) à `TOLERANCE_DE_TON` près : le `_BaseColor` d'une matière à texture est blanc, il ne dit rien de ce qui se
+        // voit. Le nom ne compte pas, les matières importées d'un même outil portant toutes le même.
         static List<string> FautesDesMatieres(IEnumerable<Material> matieres, Color danger, IReadOnlyCollection<Material> duHeros)
         {
             var fautes = new List<string>();
+            var peintsDuHeros = duHeros.Select(h => TonPeint(h)).ToList();
             foreach (var matiere in matieres)
             {
                 var ton = TonDe(matiere);
-                if (CouleurDuDangerTests.DansLaFamilleDuDanger(ton, danger))
-                    fautes.Add("la matière « " + matiere.name + " » " + ton + " est de la famille du danger " + danger);
-                foreach (var h in duHeros)
-                {
-                    if (matiere.name == h.name) fautes.Add("la matière « " + matiere.name + " » a le nom d'une matière du héros");
-                    if (MemeTon(ton, TonDe(h))) fautes.Add("la matière « " + matiere.name + " » " + ton + " a le ton de la matière « " + h.name + " » du héros");
-                }
+                var peint = TonPeint(matiere);
+                if (CouleurDuDangerTests.DansLaFamilleDuDanger(ton, danger) || CouleurDuDangerTests.DansLaFamilleDuDanger(peint, danger))
+                    fautes.Add("la matière « " + matiere.name + " » (ton " + ton + ", peint " + peint + ") est de la famille du danger " + danger);
+                var pareil = peintsDuHeros.Where(h => MemeTon(peint, h)).Cast<Color?>().FirstOrDefault();
+                if (pareil != null)
+                    fautes.Add("la matière « " + matiere.name + " » (ton " + ton + ", peint " + peint + ") peint le ton d'une matière du héros (peint " + pareil + ")");
             }
             return fautes;
+        }
+
+        // Le ton moyen qu'un corps peint : la moyenne des tons peints de ses matières.
+        static Color TonMoyenPeint(IReadOnlyCollection<Material> matieres)
+        {
+            var peints = matieres.Select(TonPeint).ToList();
+            Assert.That(peints, Is.Not.Empty, "un corps sans matière n'a pas de ton moyen");
+            return new Color(peints.Average(c => c.r), peints.Average(c => c.g), peints.Average(c => c.b), peints.Average(c => c.a));
         }
 
         static List<Material> MatieresDe(string chemin)
@@ -548,7 +558,8 @@ namespace Larsen.Tests
             Assert.That(FautesDuDanger(new[] { duDanger }, danger), Has.Count.EqualTo(1), "une matière au ton du danger passe");
         }
 
-        // Aucune matière d'un corps à squelette n'a la couleur du danger, ni le nom ou le ton de celles du héros livré.
+        // Aucune matière d'un corps à squelette n'a la couleur du danger, ni un ton (le sien ou celui que sa texture peint) qui
+        // soit celui d'une matière du héros livré. Le nom ne compte pas : les matières de Meshy s'appellent toutes « Material_0 ».
         [Test]
         public void LesMatieresDesTroisCorpsNeSontNiLeDangerNiCellesDuHeros()
         {
@@ -561,34 +572,64 @@ namespace Larsen.Tests
             {
                 string dossier = DossierNomme(reglages, type);
                 var matieres = MatieresDe(CorpsDuDossier(dossier));
-                Assert.That(FautesDesMatieres(matieres, danger, duHeros), Is.Empty, type + " (" + dossier + ")");
+                foreach (var m in matieres)
+                    TestContext.WriteLine(type + " (" + dossier + ") « " + m.name + " » : ton " + TonDe(m) + ", peint " + TonPeint(m));
+                var fautes = FautesDesMatieres(matieres, danger, duHeros);
+                Assert.That(fautes, Is.Empty, type + " (" + dossier + ") : " + string.Join("\n", fautes));
             }
         }
 
-        // Le contrôle voit la couleur du danger, une matière du héros reprise sous un autre nom et une matière qui en porte le nom.
+        // Le ton moyen que peint le pillard n'est pas celui que peint Brandr : les deux ne se confondent pas à la couleur.
+        [Test]
+        public void LeTonMoyenDuPillardNEstPasCeluiDeBrandr()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            Assert.That(reglages, Is.Not.Null, "les réglages des modèles manquent");
+            var pillard = TonMoyenPeint(MatieresDe(CorpsDuDossier(DossierNomme(reglages, "contact"))));
+            var brandr = TonMoyenPeint(MatieresDuHeros());
+            TestContext.WriteLine("ton moyen peint du pillard : " + pillard + "\nton moyen peint de Brandr : " + brandr);
+            Assert.That(MemeTon(pillard, brandr), Is.False, "le pillard " + pillard + " peint le même ton moyen que Brandr " + brandr);
+        }
+
+        // Le contrôle voit la couleur du danger, une matière du héros reprise au même ton, un pillard peint au ton de Brandr, et
+        // ne reproche pas à une matière le nom d'une matière du héros.
         [Test]
         public void LeControleDesMatieresVoitLeDangerEtLesMatieresDuHeros()
         {
             var danger = CouleurDuDangerTests.CouleurDuDanger();
             Assert.That(CouleurDuDangerTests.DansLaFamilleDuDanger(danger, danger), Is.True);
             var duHeros = MatieresDuHeros();
-            Assert.That(duHeros, Has.Count.GreaterThanOrEqualTo(2), "le héros livré n'a pas deux matières : l'essai ne prouve rien");
+            Assert.That(duHeros, Is.Not.Empty, "le héros livré n'a aucune matière");
             var os = MatieresDe(CorpsDuDossier(ControleDesModeles.Reglages().DossierDuType("contact"))).First();
+            Assert.That(FautesDesMatieres(new[] { os }, danger, duHeros), Is.Empty, "la matière du pillard prise pour modèle est déjà fautive");
 
             var duDanger = Object.Instantiate(os);
             aDetruire.Add(duDanger);
+            duDanger.SetTexture("_BaseMap", null);
             duDanger.SetColor("_BaseColor", danger);
             Assert.That(FautesDesMatieres(new[] { duDanger }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("danger"));
 
             var memeTon = Object.Instantiate(os);
             aDetruire.Add(memeTon);
-            memeTon.SetColor("_BaseColor", TonDe(duHeros[0]) + new Color(0.005f, -0.005f, 0, 0));
-            Assert.That(FautesDesMatieres(new[] { memeTon }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("ton"));
+            memeTon.SetTexture("_BaseMap", null);
+            memeTon.SetColor("_BaseColor", TonPeint(duHeros[0]) + new Color(0.005f, -0.005f, 0, 0));
+            Assert.That(FautesDesMatieres(new[] { memeTon }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("du héros"));
 
+            // Un pillard sans texture, posé au ton que peint une matière de Brandr dont la texture change le ton.
+            var texturee = duHeros.FirstOrDefault(h => !MemeTon(TonDe(h), TonPeint(h)));
+            Assert.That(texturee, Is.Not.Null, "aucune matière du héros n'a de texture qui change son ton : l'essai ne prouve rien");
+            var peintAuTonDeBrandr = Object.Instantiate(os);
+            aDetruire.Add(peintAuTonDeBrandr);
+            peintAuTonDeBrandr.SetTexture("_BaseMap", null);
+            peintAuTonDeBrandr.SetColor("_BaseColor", TonPeint(texturee));
+            Assert.That(MemeTon(TonDe(peintAuTonDeBrandr), TonDe(texturee)), Is.False, "le ton posé est déjà celui de la matière : l'essai ne prouve rien");
+            Assert.That(FautesDesMatieres(new[] { peintAuTonDeBrandr }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("du héros"));
+
+            // Le nom ne compte plus : une matière qui porte le nom d'une matière du héros, d'un autre ton, n'est pas une faute.
             var memeNom = Object.Instantiate(os);
             aDetruire.Add(memeNom);
-            memeNom.name = duHeros[1].name;
-            Assert.That(FautesDesMatieres(new[] { memeNom }, danger, duHeros), Has.Count.EqualTo(1).And.Some.Contains("nom"));
+            memeNom.name = duHeros[0].name;
+            Assert.That(FautesDesMatieres(new[] { memeNom }, danger, duHeros), Is.Empty);
         }
     }
 }
