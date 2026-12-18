@@ -66,6 +66,8 @@ namespace Larsen.Tests
                     }
                     // La marche suit la distance parcourue : à la vitesse d'approche du type, elle avance son animation de
                     // plus d'une image par image, et sa référence est l'écart de deux images voisines telle qu'elle se joue.
+                    // Cette référence large ne vaut que pour une marche jouée bien au-delà de sa vitesse : une course livrée
+                    // pour le type, jouée près de la sienne, se remesure, et la marge des fondus avec elle.
                     var r = TroisEnnemisTests.ReglageLivre(type);
                     try
                     {
@@ -114,8 +116,17 @@ namespace Larsen.Tests
             return poses;
         }
 
-        // La vitesse de la marche de chaque type, à sa vitesse d'approche, se lit sur son calage livré : le pillard de Meshy
-        // la joue bien au-delà de sa vitesse, ce que le compte rendu dit, sans que la vitesse du pillard change.
+        // La vitesse de la marche que REGLES écrit pour chaque dossier nommé (« La marche joue à la vitesse du corps ») : le
+        // pillard de Meshy à 14,9 fois, les deux corps d'essai à 1 fois. Un corps ou une vitesse d'approche qui change la fait
+        // changer ici et dans REGLES.
+        static readonly Dictionary<string, double> VITESSES_DE_LA_MARCHE_ECRITES = new Dictionary<string, double>
+        {
+            { "pillard", 14.9 }, { "archer-essai", 1 }, { "porte-bouclier-essai", 1 },
+        };
+
+        // La vitesse de la marche de chaque type, à sa vitesse d'approche, se lit sur son calage livré, et c'est celle que
+        // REGLES écrit, au vingtième près : le pillard de Meshy la joue bien au-delà de sa vitesse, sans que la vitesse du
+        // pillard change.
         [Test]
         public void LaVitesseDeLaMarcheSeLitSurLeCalage()
         {
@@ -131,6 +142,8 @@ namespace Larsen.Tests
                 {
                     double vitesse = VitesseDeLaMarche(r.vitesseDApproche, duType.Calage.gestes[AnimationDeLEnnemi.MARCHE].cycle, duType.Animation(AnimationDeLEnnemi.MARCHE).length);
                     Assert.That(vitesse, Is.GreaterThan(0), type + " : la vitesse de sa marche ne se lit pas");
+                    Assert.That(VITESSES_DE_LA_MARCHE_ECRITES.TryGetValue(duType.nom, out double ecrite), Is.True, type + " (" + duType.nom + ") : REGLES n'écrit pas la vitesse de sa marche");
+                    Assert.That(vitesse, Is.EqualTo(ecrite).Within(0.05), type + " (" + duType.nom + ") : sa marche joue à " + vitesse + " fois sa vitesse, REGLES écrit " + ecrite);
                     TestContext.Out.WriteLine(type + " : à " + r.vitesseDApproche.ToString(CultureInfo.InvariantCulture) + " m/s, la marche joue à " + vitesse.ToString("0.##", CultureInfo.InvariantCulture) + " fois sa vitesse");
                 }
                 finally

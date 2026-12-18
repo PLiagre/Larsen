@@ -4273,7 +4273,10 @@ main.
   elle joue à 5,5 × 5,5 / 2,033 ≈ 14,9 fois sa vitesse, bien au-delà des
   2,5 fois que la montée d'une annonce s'interdit. La vitesse du pillard ne
   change pas pour elle : une course propre au pillard est une demande au
-  Studio.
+  Studio. Les fondus prennent pour référence la marche telle qu'elle se joue
+  (« Sans saut de pose ») : une course livrée, jouée près de sa vitesse, se
+  remesure, et la marge des fondus avec elle. `EnchainementsDesEnnemisTests`
+  garde les vitesses de ce paragraphe égales à celles des corps livrés.
 - **La chute tient dans le temps à terre, ou s'éclate avant sa fin.** Le
   catalogue livré dit si un type éclate en tombant (`eclateEnTombant`, « Les
   ennemis »).
