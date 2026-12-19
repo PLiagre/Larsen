@@ -3772,14 +3772,24 @@ Tout modèle passé par ce chemin reçoit le même rendu, le shader
   normales de `epaisseurDuContour` mètres, est peinte de `couleurDuContour`.
   0,03 m fait environ deux pixels à la caméra du jeu en 1600 × 900.
 - **Ni les tons ni le contour ne prennent la couleur du danger.**
+- **Un corps peut être éclairci.** Le ton (`_BaseColor` × sa texture) est mêlé à
+  `_TonDEclaircissement` pour la part `_Eclaircissement`, avant l'éclair et
+  l'ombre : les deux tons en aplat, l'ombre franche et le contour restent. Les
+  deux se posent sur l'instance par un bloc de propriétés, la matière n'est pas
+  touchée ; à une part de 0, le ton est celui de la matière. Leur valeur vient de
+  la ligne du type dans les réglages des modèles (« Les ennemis sur leur
+  squelette »).
 - **L'éclair du coup reçu se peint, texture comprise.** Le corps touché (le
   héros, un ennemi, le boss, le mannequin) pose `_Eclair` sur ses rendus le
   temps de son éclair (`Larsen.EclairDuCoup`), et l'en retire après. Le shader
-  mêle alors au ton, après la texture et avant l'ombre, `couleurDeLEclair` pour
-  `partDeLEclair` : un modèle texturé, dont la matière est blanche, s'éclaire
-  comme un modèle uni, et son côté à l'ombre garde `partDeLOmbre` de l'éclair.
-  Le ton de la matière n'est pas touché. Une matière qui ignore `_Eclair` (les
-  formes d'attente, en Lit) reçoit le même mélange dans son `_BaseColor`.
+  mêle alors au ton, après la texture et l'éclaircissement et avant l'ombre,
+  `couleurDeLEclair` pour `partDeLEclair` : un modèle texturé, dont la matière
+  est blanche, s'éclaire comme un modèle uni, un corps éclairci aussi, et son
+  côté à l'ombre garde `partDeLOmbre` de l'éclair. Le ton de la matière n'est
+  pas touché. Une matière qui ignore `_Eclair` (les formes d'attente, en Lit)
+  reçoit le même mélange dans son `_BaseColor`. L'éclair et l'éclaircissement
+  vivent dans le même bloc : poser ou retirer l'un garde l'autre, et un rendu qui
+  ne porte ni l'un ni l'autre n'a plus de bloc.
 - **L'éclair ne prend pas la couleur du danger** : `couleurDeLEclair` est lue
   par le contrôle de la couleur du danger, comme le contour.
 
@@ -4167,6 +4177,27 @@ main.
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
 | marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,61 fois la référence |
 | vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
+| plafond de la part d'éclaircissement d'un corps, au-dessus de 0 et au plus 1 | `partMaximaleDEclaircissement` | 0,6 |
+
+- **Le corps éclairci.** Chaque type reçoit, dans sa ligne de `ennemis`, un
+  éclaircissement de son corps : une part (`partDEclaircissement`), de 0 à
+  `partMaximaleDEclaircissement`, et un ton froid (`tonDEclaircissement`), un os
+  pâle ou un gris bleuté, vers lequel le ton de son corps est tiré dans cette part
+  (« Le rendu à contours »). Le corps posé le reçoit par un bloc de propriétés
+  sur chacun de ses rendus (`EclaircissementDuCorps`), sans dupliquer sa matière ;
+  la pièce qu'il tient garde son ton. L'éclair du coup reçu se peint par-dessus,
+  et l'éclaircissement reste quand l'éclair s'éteint. Une part négative ou
+  au-dessus du plafond est une faute des réglages, et un ton de la famille du
+  danger (jugé contre `Rendu/Danger.mat`, comme l'image : « La lisibilité du
+  danger ») une faute du contrôle des modèles : chacune fait sortir le contrôle
+  en 1 et échouer le build. Une part de 0 laisse le corps tel qu'il est livré.
+  Un test garde ce tableau égal à l'asset, ligne par ligne :
+
+  | type | corps | part de l'éclaircissement | ton de l'éclaircissement |
+  |---|---|---|---|
+  | `contact` | le pillard | 0 | (0,86 ; 0,84 ; 0,78) |
+  | `tireur` | l'archer | 0 | (0,7 ; 0,75 ; 0,82) |
+  | `lourd` | le porte-bouclier | 0 | (0,7 ; 0,75 ; 0,82) |
 
 - **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
   l'automate, l'horloge du morceau et la distance que son corps a parcourue
@@ -4347,6 +4378,14 @@ main.
   entiers.
 - `CadenceDesModelesTests` : les ennemis de la mesure de la cadence ont un corps
   à squelette, et leurs gestes se jugent comme ceux du héros.
+- L'éclaircissement : `AnimationDuModeleTests` garde son tableau égal à l'asset,
+  ligne par ligne, et voit une part négative, une part au-dessus du plafond, un
+  plafond hors de ]0 ; 1] et un ton de la famille du danger ; `GestesDesEnnemisTests`
+  voit chaque corps posé recevoir la part et le ton de son type, sur ses rendus et
+  jamais sur la lame, et l'éclair le laisser en place ; `ModelesTests` voit les
+  fautes des corps des ennemis, donc le build, échouer sur un ton du danger ou une
+  part au-delà du plafond ; `CouleurDuDangerTests` lit chaque ton dans le parcours
+  de l'écran ; `RenduAContoursTests` juge le mélange sur une photo.
 
 La capture `-larsenScenario ennemis-animes`, regardée à l'œil : le pillard,
 l'archer et le porte-bouclier à la fin de leur annonce, l'arme armée juste avant

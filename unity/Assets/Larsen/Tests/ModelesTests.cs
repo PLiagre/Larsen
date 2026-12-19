@@ -1814,6 +1814,38 @@ namespace Larsen.Tests
             Assert.That(CorpsDesEnnemisAuBuild.Fautes(corps, null), Has.Count.EqualTo(1));
         }
 
+        // Des réglages des modèles dont un type a un ton d'éclaircissement de la famille du danger, ou une part au-dessus de son
+        // plafond, font échouer les fautes des corps des ennemis, donc le build, la faute nommant le type ; les livrés passent.
+        [Test]
+        public void UnEclaircissementFautifFaitEchouerLesCorpsDesEnnemis()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<CorpsDesEnnemis>(CorpsDesEnnemisAuBuild.CHEMIN);
+            Assert.That(corps, Is.Not.Null, CorpsDesEnnemisAuBuild.CHEMIN + " ne se charge pas");
+            var livres = ControleDesModeles.Reglages();
+            Assert.That(CorpsDesEnnemisAuBuild.CodeDeSortie(CorpsDesEnnemisAuBuild.Fautes(corps, livres)), Is.EqualTo(0), string.Join("\n", CorpsDesEnnemisAuBuild.Fautes(corps, livres)));
+            Assert.That(ControleDesModeles.CouleurDuDanger(out var danger), Is.True, "la matière du danger ne se lit pas");
+            var faux = Object.Instantiate(livres);
+            try
+            {
+                var lourd = faux.DuType("lourd");
+                Assert.That(lourd, Is.Not.Null, "les réglages n'ont pas de type lourd");
+                lourd.tonDEclaircissement = danger;
+                var fautes = CorpsDesEnnemisAuBuild.Fautes(corps, faux);
+                Assert.That(fautes, Has.Count.EqualTo(1).And.Some.Contains("« lourd » : tonDEclaircissement"), string.Join("\n", fautes));
+                Assert.That(CorpsDesEnnemisAuBuild.CodeDeSortie(fautes), Is.EqualTo(1), "le build passe avec un ton du danger");
+
+                lourd.tonDEclaircissement = livres.DuType("lourd").tonDEclaircissement;
+                lourd.partDEclaircissement = faux.partMaximaleDEclaircissement + 0.1f;
+                fautes = CorpsDesEnnemisAuBuild.Fautes(corps, faux);
+                Assert.That(fautes, Has.Count.EqualTo(1).And.Some.Contains("« lourd » : partDEclaircissement"), string.Join("\n", fautes));
+                Assert.That(CorpsDesEnnemisAuBuild.CodeDeSortie(fautes), Is.EqualTo(1), "le build passe avec une part au-delà du plafond");
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
         // Remplir les corps des ennemis quand ils portent déjà les dossiers nommés ne réécrit rien : l'asset livré est celui
         // que l'outil rend.
         [Test]

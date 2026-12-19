@@ -603,6 +603,70 @@ namespace Larsen.Tests
             }
         }
 
+        // Chaque type à squelette, monté par le catalogue livré, pose sur son corps l'éclaircissement que les réglages des
+        // modèles donnent à son type, sur les rendus de son corps. Le pillard de Meshy, porté par le type contact avec des
+        // réglages dont la part du contact est forcée au plafond, éclaircit chaque rendu de son corps de cette part et de ce
+        // ton, et jamais la lame que sa main droite tient ; frappé, il porte l'éclair par-dessus, et l'éclair éteint lui laisse
+        // son éclaircissement.
+        [Test]
+        public void LeCorpsPoseRecoitLEclaircissementDeSonType()
+        {
+            foreach (var type in TypesASquelette())
+            {
+                Monter(type, false, squelette: true);
+                var duType = gestes.modeles.DuType(type);
+                Assert.That(duType, Is.Not.Null, "les réglages des modèles ne disent rien de « " + type + " »");
+                var e = gestes.CorpsPose.GetComponent<EclaircissementDuCorps>();
+                Assert.That(e, Is.Not.Null, "le corps posé de « " + type + " » n'a pas d'éclaircissement");
+                Assert.That(e.part, Is.EqualTo(duType.partDEclaircissement), type);
+                Assert.That(e.ton, Is.EqualTo(duType.tonDEclaircissement), type);
+                Assert.That(e.rendus, Is.Not.Empty, "l'éclaircissement de « " + type + " » n'a aucun rendu");
+                Assert.That(e.rendus.All(r => r.transform.IsChildOf(gestes.CorpsPose.transform)), Is.True, type);
+                aDetruire.Remove(ennemi.gameObject);
+                gestes.Liberer();
+                Object.DestroyImmediate(ennemi.gameObject);
+            }
+
+            Monter(TYPE_DU_PILLARD_DE_MESHY, false, squelette: true, dossierDuCorps: NOM_DU_PILLARD_DE_MESHY);
+            var copie = Object.Instantiate(gestes.modeles);
+            aDetruire.Add(copie);
+            var contact = copie.DuType(TYPE_DU_PILLARD_DE_MESHY);
+            contact.partDEclaircissement = copie.partMaximaleDEclaircissement;
+            Assert.That(copie.Fautes(), Is.Empty, string.Join("\n", copie.Fautes()));
+            gestes.modeles = copie;
+            gestes.Liberer();
+            gestes.Actualiser(0);
+            Assert.That(gestes.MeneUnSquelette, Is.True, "le pillard ne mène plus son squelette avec la part au plafond");
+
+            var lame = ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestes.CorpsPose));
+            Assert.That(lame, Is.Not.Null, "le pillard ne tient pas sa lame : l'essai ne prouve rien");
+            var rendusDeLaLame = lame.GetComponentsInChildren<Renderer>(true);
+            Assert.That(rendusDeLaLame, Is.Not.Empty, "la lame n'a pas de rendu : l'essai ne prouve rien");
+            var rendusDuCorps = gestes.CorpsPose.GetComponentsInChildren<Renderer>(true).Except(rendusDeLaLame).ToList();
+            Assert.That(rendusDuCorps, Is.Not.Empty);
+            foreach (var rendu in rendusDuCorps)
+                Assert.That(EclairDuCoup.LireLEclaircissement(rendu, null, out _), Is.EqualTo(contact.partDEclaircissement).Within(1e-6), "le rendu « " + rendu.name + " » du pillard n'est pas éclairci à sa part");
+            foreach (var rendu in rendusDeLaLame)
+                Assert.That(EclairDuCoup.LireLEclaircissement(rendu, null, out _), Is.Zero, "la lame « " + rendu.name + " » est éclaircie");
+
+            ennemi.Encaisser(reglages, 0.01f);
+            Assert.That(ennemi.Eclaire, Is.True, "le pillard frappé ne s'éclaire pas : l'essai ne prouve rien");
+            foreach (var rendu in rendusDuCorps)
+            {
+                Assert.That(EclairDuCoup.Porte(rendu), Is.True, "le rendu « " + rendu.name + " » frappé ne porte pas l'éclair");
+                Assert.That(EclairDuCoup.LireLEclaircissement(rendu, null, out _), Is.EqualTo(contact.partDEclaircissement).Within(1e-6), "l'éclair efface l'éclaircissement de « " + rendu.name + " »");
+            }
+            ennemi.Avancer(ennemi.reglages.dureeDeLEclair + 0.01f);
+            Assert.That(ennemi.Eclaire, Is.False, "l'éclair du pillard ne s'éteint pas : l'essai ne prouve rien");
+            foreach (var rendu in rendusDuCorps)
+            {
+                Assert.That(EclairDuCoup.Porte(rendu), Is.False, "l'éclair reste sur « " + rendu.name + " »");
+                Assert.That(EclairDuCoup.LireLEclaircissement(rendu, null, out _), Is.EqualTo(contact.partDEclaircissement).Within(1e-6), "l'éclair éteint emporte l'éclaircissement de « " + rendu.name + " »");
+            }
+            foreach (var rendu in rendusDeLaLame)
+                Assert.That(rendu.HasPropertyBlock(), Is.False, "l'éclair éteint, la lame « " + rendu.name + " » garde un bloc");
+        }
+
         // Les fautes de la chute des corps à squelette : tué, un ennemi reste à terre jusqu'au dernier temps atteint à
         // l'image du coup plus `tempsDuCorpsATerre` ; le coup peut tomber à la fin d'un temps, et son corps reste alors
         // `tempsDuCorpsATerre - 1` temps. Sa chute (l'animation `chute`, jouée à sa vitesse) doit y tenir en entier, au tempo

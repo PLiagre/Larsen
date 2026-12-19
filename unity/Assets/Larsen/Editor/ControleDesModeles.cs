@@ -53,8 +53,10 @@ namespace Larsen
     //   Unity -batchmode -projectPath unity -executeMethod Larsen.ControleDesModeles.Controler -larsenReleve <fichier>
     // écrit une ligne par dossier de `Modeles/` (et ses notes), une ligne de refus pour chaque dossier nommé qui manque
     // (celui du héros, ceux des ennemis, celui de la veilleuse), la ligne de la veilleuse (son dossier, son squelette
-    // humanoïde, son repos en boucle), puis celle du modèle actuel du héros passé par le contrôle d'un corps, et sort 0
-    // si tous les dossiers sont acceptés et que chaque dossier nommé est là, 1 sinon, 2 s'il n'a pas pu écrire.
+    // humanoïde, son repos en boucle), puis celle du modèle actuel du héros passé par le contrôle d'un corps, puis une ligne
+    // par faute des réglages des modèles (`FautesDesReglages` : leurs chiffres, et le ton d'éclaircissement de chaque type
+    // jugé hors de la famille du danger), et sort 0 si tous les dossiers sont acceptés, que chaque dossier nommé est là et
+    // que les réglages sont sans faute, 1 sinon, 2 s'il n'a pas pu écrire.
     public static class ControleDesModeles
     {
         public const string FICHIER_DE_PROVENANCE = "provenance.txt";
@@ -68,6 +70,8 @@ namespace Larsen
         // La lame que le Studio livre au héros, et celle d'essai qui la remplace d'ici là (`LameDEssai`).
         public const string SLOT_DE_LA_LAME = HabilleurStudio.CLE_LAME_DU_HEROS;
         public const string CHEMIN_DE_LA_LAME_D_ESSAI = ImportDesModeles.DOSSIER + "/LameDEssai.prefab";
+        // La matière des zones du danger : sa couleur définit la famille qu'aucun ton d'éclaircissement ne prend.
+        public const string CHEMIN_DE_LA_MATIERE_DU_DANGER = "Assets/Larsen/Rendu/Danger.mat";
         static readonly string[] CLES_DE_PROVENANCE = { "outil", "formule", "date" };
         static readonly Regex LIGNE_DE_PROVENANCE = new Regex(@"^\s*([^:#]+?)\s*:\s*(.*?)\s*$");
         static readonly Regex NOM_DE_GESTE = new Regex(@"^[a-z0-9][a-z0-9_-]*$");
@@ -304,6 +308,37 @@ namespace Larsen
 
         // Les réglages des modèles livrés ; nuls s'ils manquent.
         public static ReglagesDesModeles Reglages() => AssetDatabase.LoadAssetAtPath<ReglagesDesModeles>(CHEMIN_DES_REGLAGES);
+
+        // La couleur de la matière du danger livrée ; faux si la matière manque.
+        public static bool CouleurDuDanger(out Color danger)
+        {
+            var matiere = AssetDatabase.LoadAssetAtPath<Material>(CHEMIN_DE_LA_MATIERE_DU_DANGER);
+            danger = matiere != null && matiere.HasProperty("_BaseColor") ? matiere.GetColor("_BaseColor") : default;
+            return matiere != null && matiere.HasProperty("_BaseColor");
+        }
+
+        // Le ton d'éclaircissement de chaque type que les réglages nomment, jugé contre la couleur du danger `danger` : un ton
+        // qui se lit comme le danger (`LisibiliteDuLieu.DansLaFamilleDuDanger`) est une faute, son type nommé. Une fonction
+        // pure.
+        public static List<string> FautesDesTonsDEclaircissement(ReglagesDesModeles reglages, Color danger)
+        {
+            var fautes = new List<string>();
+            foreach (var e in reglages?.ennemis ?? new List<ReglagesDesModeles.DossierDUnType>())
+                if (e != null && LisibiliteDuLieu.DansLaFamilleDuDanger(e.tonDEclaircissement, danger))
+                    fautes.Add("ennemis : le type « " + e.type + " » : tonDEclaircissement : " + e.tonDEclaircissement + ", de la famille de la couleur du danger " + danger);
+            return fautes;
+        }
+
+        // Les fautes des réglages des modèles `reglages` : leurs chiffres (`ReglagesDesModeles.Fautes`) et les tons
+        // d'éclaircissement jugés contre la matière du danger livrée ; sans réglages ou sans cette matière, une faute le dit.
+        public static List<string> FautesDesReglages(ReglagesDesModeles reglages)
+        {
+            if (reglages == null) return new List<string> { "aucun réglage des modèles (" + CHEMIN_DES_REGLAGES + ")" };
+            var fautes = reglages.Fautes();
+            if (CouleurDuDanger(out var danger)) fautes.AddRange(FautesDesTonsDEclaircissement(reglages, danger));
+            else fautes.Add("la matière du danger (" + CHEMIN_DE_LA_MATIERE_DU_DANGER + ") manque : les tons d'éclaircissement ne se jugent pas");
+            return fautes;
+        }
 
         // Le nom du dossier que le héros portera ; nul si les réglages manquent.
         public static string NomDuHeros() => Reglages()?.heros;
@@ -796,8 +831,10 @@ namespace Larsen
             string ligneDeLaVeilleuse = LigneDeLaVeilleuse(veilleuse, verdicts.FirstOrDefault(v => v.nom == veilleuse));
             if (ligneDeLaVeilleuse != null) lignes.Add(ligneDeLaVeilleuse);
             lignes.Add(ControlerLeCorps(HEROS_ACTUEL).Ligne);
+            var fautesDesReglages = FautesDesReglages(reglages);
+            lignes.AddRange(fautesDesReglages.Select(f => "réglages des modèles : refusés, " + f));
             foreach (var ligne in lignes) Debug.Log("MODELES : " + ligne);
-            int code = dossiers.Count > 0 && absents.Count == 0 && verdicts.All(v => v.Accepte) ? 0 : 1;
+            int code = dossiers.Count > 0 && absents.Count == 0 && verdicts.All(v => v.Accepte) && fautesDesReglages.Count == 0 ? 0 : 1;
             if (dossiers.Count == 0) Debug.LogError("MODELES : aucun dossier dans " + ImportDesModeles.DOSSIER + " : le contrôle ne prouve rien");
             try
             {

@@ -20,6 +20,8 @@ namespace Larsen.Tests
     //   - le saut de la boucle tient sous sa marge, et la même boucle coupée à 60 % de sa durée est vue ;
     //   - les tableaux « Le saut de pose » et « Le héros sur son squelette » de docs/REGLES.md sont égaux à
     //     `ReglagesDesModeles.asset` ; un fondu nul, une marge du fondu sous 1 sont dits ;
+    //   - le tableau de l'éclaircissement des corps des ennemis est égal à l'asset, ligne par ligne ; une part négative, une
+    //     part au-dessus de son plafond, un plafond hors de ]0 ; 1] et un ton de la famille du danger sont dits ;
     //   - les réglages livrés sont valides et nomment le dossier du héros.
     // Et sur les neuf gestes du corps d'essai (`Modeles/heros-essai/`) :
     //   - chaque geste donne deux poses différentes à deux instants ; une animation immobile qui ne boucle pas est refusée ;
@@ -487,7 +489,7 @@ namespace Larsen.Tests
             Assert.That(ReglesDuHerosTests.Tableau(ennemis), Is.Not.Empty, "aucune ligne de tableau dans « Les ennemis sur leur squelette » : le contrôle ne prouve rien");
             var champs = ChampsChiffres(ReglagesLivres());
             Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle", "margeDuFonduDUnEnnemi",
-                "vitesseMaximaleDeLElan", "vitesseMaximaleDeLAnnonce", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme" }));
+                "vitesseMaximaleDeLElan", "vitesseMaximaleDeLAnnonce", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme", "partMaximaleDEclaircissement" }));
             var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, ennemis), champs);
             Assert.That(fautes, Is.Empty, "les tableaux de docs/REGLES.md disent autre chose que l'asset :\n" + string.Join("\n", fautes));
 
@@ -536,6 +538,135 @@ namespace Larsen.Tests
             var fautesDeLAnnonce = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, autreAnnonce), champs);
             Assert.That(fautesDeLAnnonce, Has.Count.EqualTo(1), string.Join("\n", fautesDeLAnnonce));
             Assert.That(fautesDeLAnnonce[0], Does.StartWith("vitesseMaximaleDeLAnnonce :"));
+
+            string autrePlafond = Changer(ennemis, "partMaximaleDEclaircissement", "| plafond de l'éclaircissement | `partMaximaleDEclaircissement` | 0,5 |");
+            Assert.That(autrePlafond, Is.Not.EqualTo(ennemis), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDuPlafond = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, autrePlafond), champs);
+            Assert.That(fautesDuPlafond, Has.Count.EqualTo(1), string.Join("\n", fautesDuPlafond));
+            Assert.That(fautesDuPlafond[0], Does.StartWith("partMaximaleDEclaircissement :"));
+        }
+
+        // ---- L'éclaircissement des corps des ennemis ----
+
+        // Le tableau de l'éclaircissement de « Les ennemis sur leur squelette » : chaque ligne dont la première colonne est un
+        // type entre backticks donne `<type>.partDEclaircissement` (troisième colonne) et `<type>.tonDEclaircissement`
+        // (quatrième). Un type écrit deux fois est refusé.
+        static Dictionary<string, string> TableauDeLEclaircissement(string texte)
+        {
+            var tableau = new Dictionary<string, string>();
+            foreach (var ligne in texte.Split('\n'))
+            {
+                string brute = ligne.Trim();
+                if (!brute.StartsWith("|")) continue;
+                var colonnes = brute.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                if (colonnes.Length < 4) continue;
+                string type = colonnes[0];
+                if (type.Length < 3 || !type.StartsWith("`") || !type.EndsWith("`")) continue;
+                type = type.Substring(1, type.Length - 2);
+                if (tableau.ContainsKey(type + ".partDEclaircissement")) throw new FormatException("le type `" + type + "` est écrit deux fois dans le tableau de l'éclaircissement");
+                tableau.Add(type + ".partDEclaircissement", colonnes[2]);
+                tableau.Add(type + ".tonDEclaircissement", colonnes[3]);
+            }
+            return tableau;
+        }
+
+        // L'éclaircissement de chaque type de l'asset, sous les noms du tableau : sa part, et son ton (trois composantes et
+        // son alpha).
+        static List<(string champ, float[] valeur, float alpha)> ChampsDeLEclaircissement(ReglagesDesModeles reglages) =>
+            reglages.ennemis.Where(e => e != null).SelectMany(e => new[]
+            {
+                (e.type + ".partDEclaircissement", new[] { e.partDEclaircissement }, 1f),
+                (e.type + ".tonDEclaircissement", new[] { e.tonDEclaircissement.r, e.tonDEclaircissement.g, e.tonDEclaircissement.b }, e.tonDEclaircissement.a),
+            }).ToList();
+
+        // Le tableau de l'éclaircissement est égal à l'asset, ligne par ligne : une part ou un ton changé, une ligne retirée
+        // sont vus et nommés.
+        [Test]
+        public void LeTableauDeLEclaircissementEstEgalALAsset()
+        {
+            var reglages = ReglagesLivres();
+            string ennemis = TexteDesEnnemis();
+            var tableau = TableauDeLEclaircissement(ennemis);
+            Assert.That(tableau, Is.Not.Empty, "aucune ligne au tableau de l'éclaircissement : le contrôle ne prouve rien");
+            var champs = ChampsDeLEclaircissement(reglages);
+            Assert.That(champs, Has.Count.EqualTo(2 * reglages.ennemis.Count), "un type des réglages n'a pas son éclaircissement");
+            var fautes = ReglesDeLAmbianceTests.Fautes(tableau, champs);
+            Assert.That(fautes, Is.Empty, "le tableau de l'éclaircissement dit autre chose que l'asset :\n" + string.Join("\n", fautes));
+
+            string Changer(string type, Func<string[], string> ligne) =>
+                string.Join("\n", ennemis.Split('\n').Select(l =>
+                {
+                    var c = l.Trim().Trim('|').Split('|').Select(x => x.Trim()).ToArray();
+                    return l.Trim().StartsWith("|") && c.Length >= 4 && c[0] == "`" + type + "`" ? ligne(c) : l;
+                }));
+            var contact = reglages.DuType("contact");
+            Assert.That(contact, Is.Not.Null, "les réglages n'ont pas de type contact");
+
+            string autrePart = Changer("contact", c => "| `contact` | " + c[1] + " | " + (contact.partDEclaircissement + 0.1f).ToString(CultureInfo.InvariantCulture).Replace('.', ',') + " | " + c[3] + " |");
+            Assert.That(autrePart, Is.Not.EqualTo(ennemis), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDeLaPart = ReglesDeLAmbianceTests.Fautes(TableauDeLEclaircissement(autrePart), champs);
+            Assert.That(fautesDeLaPart, Has.Count.EqualTo(1).And.Some.StartsWith("contact.partDEclaircissement :"), string.Join("\n", fautesDeLaPart));
+
+            string autreTon = Changer("contact", c => "| `contact` | " + c[1] + " | " + c[2] + " | (0,1 ; 0,2 ; 0,3) |");
+            var fautesDuTon = ReglesDeLAmbianceTests.Fautes(TableauDeLEclaircissement(autreTon), champs);
+            Assert.That(fautesDuTon, Has.Count.EqualTo(1).And.Some.StartsWith("contact.tonDEclaircissement :"), string.Join("\n", fautesDuTon));
+
+            string sansLigne = Changer("contact", c => "");
+            var fautesSansLigne = ReglesDeLAmbianceTests.Fautes(TableauDeLEclaircissement(sansLigne), champs);
+            Assert.That(fautesSansLigne, Has.Count.EqualTo(2), string.Join("\n", fautesSansLigne));
+        }
+
+        // Les bornes de l'éclaircissement : une part négative, une part au-dessus de son plafond, un plafond hors de ]0 ; 1]
+        // sont dits par les réglages, chacun nommé ; un ton de la famille du danger, tiré de sa matière, est dit par le
+        // contrôle des modèles et fait échouer les fautes du build. À 0 et au plafond, rien n'est refusé.
+        [Test]
+        public void UnEclaircissementHorsDeSesBornesEstDit()
+        {
+            var faux = Object.Instantiate(ReglagesLivres());
+            try
+            {
+                Assert.That(faux.Fautes(), Is.Empty, string.Join("\n", faux.Fautes()));
+                Assert.That(faux.partMaximaleDEclaircissement, Is.GreaterThan(0).And.LessThanOrEqualTo(1));
+                var contact = faux.DuType("contact");
+                Assert.That(contact, Is.Not.Null, "les réglages n'ont pas de type contact");
+
+                contact.partDEclaircissement = 0;
+                Assert.That(faux.Fautes(), Is.Empty, "une part de 0 est refusée");
+                contact.partDEclaircissement = faux.partMaximaleDEclaircissement;
+                Assert.That(faux.Fautes(), Is.Empty, "une part au plafond est refusée");
+
+                contact.partDEclaircissement = -0.1f;
+                var negative = faux.Fautes();
+                Assert.That(negative, Has.Count.EqualTo(1).And.Some.Contains("« contact » : partDEclaircissement"), string.Join("\n", negative));
+                contact.partDEclaircissement = faux.partMaximaleDEclaircissement + 0.01f;
+                var auDela = faux.Fautes();
+                Assert.That(auDela, Has.Count.EqualTo(1).And.Some.Contains("au-delà de partMaximaleDEclaircissement"), string.Join("\n", auDela));
+                contact.partDEclaircissement = 0;
+
+                foreach (float plafond in new[] { 0f, 1.1f })
+                {
+                    faux.partMaximaleDEclaircissement = plafond;
+                    var fautes = faux.Fautes();
+                    Assert.That(fautes, Has.Some.StartWith("partMaximaleDEclaircissement :"), "un plafond de " + plafond + " passe");
+                }
+                faux.partMaximaleDEclaircissement = 1;
+                Assert.That(faux.Fautes(), Is.Empty, "un plafond de 1 est refusé");
+                faux.partMaximaleDEclaircissement = ReglagesLivres().partMaximaleDEclaircissement;
+
+                Assert.That(ControleDesModeles.CouleurDuDanger(out var danger), Is.True, "la matière du danger ne se lit pas");
+                Assert.That(danger, Is.EqualTo(CouleurDuDangerTests.CouleurDuDanger()));
+                Assert.That(ControleDesModeles.FautesDesTonsDEclaircissement(ReglagesLivres(), danger), Is.Empty, "un ton livré est de la famille du danger");
+                Assert.That(ControleDesModeles.FautesDesReglages(ReglagesLivres()), Is.Empty, string.Join("\n", ControleDesModeles.FautesDesReglages(ReglagesLivres())));
+                contact.tonDEclaircissement = danger;
+                var tons = ControleDesModeles.FautesDesTonsDEclaircissement(faux, danger);
+                Assert.That(tons, Has.Count.EqualTo(1).And.Some.Contains("« contact » : tonDEclaircissement"), string.Join("\n", tons));
+                Assert.That(faux.Fautes(), Is.Empty, "le ton du danger est une faute du contrôle, pas des chiffres");
+                Assert.That(ControleDesModeles.FautesDesReglages(faux), Has.Some.Contains("tonDEclaircissement"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
         }
 
         // Une vitesse maximale de l'annonce d'un ennemi sous 1 est dite, par son champ ; à 1, elle tient.
