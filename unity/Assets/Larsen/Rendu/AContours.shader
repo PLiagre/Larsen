@@ -4,13 +4,19 @@
 //     de l'ombre. Rien d'autre ne le nuance : ni la couleur de la lumière, ni l'éclairage ambiant, ni un reflet.
 //   - Le contour est la coque du modèle, retournée et poussée le long des normales d'une épaisseur en mètres, peinte
 //     de la couleur du contour.
-//   - L'éclair d'un coup reçu se mêle au ton, après la texture et avant l'ombre : `_Eclair` à 1 (posé par un bloc de
-//     propriétés, `EclairDuCoup`) remplace la part de l'éclair du ton par la couleur de l'éclair. Il ne passe pas par
-//     `_BaseColor` : sur un modèle texturé, dont la matière est blanche, il se voit comme sur un modèle uni.
+//   - L'éclaircissement d'un corps tire le ton, texture comprise, vers `_TonDEclaircissement` pour la part
+//     `_Eclaircissement` (de 0 à 1), avant l'éclair et l'ombre : un corps à la texture sombre se détache du sol sans
+//     changer de matière. Les deux sont posés sur l'instance par un bloc de propriétés (`EclairDuCoup.Eclaircir`, que mène
+//     `EclaircissementDuCorps`) ; à 0, le ton est celui de la matière.
+//   - L'éclair d'un coup reçu se mêle au ton, après la texture et l'éclaircissement, et avant l'ombre : `_Eclair` à 1 (posé
+//     par un bloc de propriétés, `EclairDuCoup`) remplace la part de l'éclair du ton par la couleur de l'éclair. Il ne passe
+//     pas par `_BaseColor` : sur un modèle texturé, dont la matière est blanche, il se voit comme sur un modèle uni, et sur
+//     un corps éclairci il reste au-dessus.
 //   - Le seuil, la part de l'ombre, l'épaisseur et la couleur du contour, la couleur et la part de l'éclair sont des
 //     variables globales, posées par `RenduAContours` d'après `ReglagesDuRendu.asset` : aucun chiffre de réglage ne vit ici.
-//   - `_BaseColor` et `_Eclair` vivent dans le tampon de la matière (compatible avec le SRP Batcher) : un bloc de
-//     propriétés qui les change se peint.
+//     La part et le ton de l'éclaircissement viennent des réglages des modèles, par le bloc de l'instance.
+//   - `_BaseColor`, `_Eclair`, `_Eclaircissement` et `_TonDEclaircissement` vivent dans le tampon de la matière (compatible
+//     avec le SRP Batcher) : un bloc de propriétés qui les change se peint.
 Shader "Larsen/AContours"
 {
     Properties
@@ -18,6 +24,8 @@ Shader "Larsen/AContours"
         [MainTexture] _BaseMap("Ton (texture)", 2D) = "white" {}
         [MainColor] _BaseColor("Ton", Color) = (1, 1, 1, 1)
         [HideInInspector] _Eclair("Éclair du coup reçu", Range(0, 1)) = 0
+        [HideInInspector] _Eclaircissement("Part de l'éclaircissement du corps", Range(0, 1)) = 0
+        [HideInInspector] _TonDEclaircissement("Ton de l'éclaircissement du corps", Color) = (1, 1, 1, 1)
     }
 
     SubShader
@@ -36,6 +44,8 @@ Shader "Larsen/AContours"
             float4 _BaseMap_ST;
             half4 _BaseColor;
             half _Eclair;
+            half _Eclaircissement;
+            half4 _TonDEclaircissement;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -100,6 +110,7 @@ Shader "Larsen/AContours"
             {
                 UNITY_SETUP_INSTANCE_ID(entree);
                 half3 ton = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, entree.uv).rgb * _BaseColor.rgb;
+                ton = lerp(ton, _TonDEclaircissement.rgb, saturate(_Eclaircissement));
                 ton = lerp(ton, _LarsenCouleurDeLEclair.rgb, saturate(_Eclair) * _LarsenPartDeLEclair);
                 Light lumiere = GetMainLight(TransformWorldToShadowCoord(entree.positionWS));
                 float demiLambert = dot(normalize(entree.normalWS), lumiere.direction) * 0.5 + 0.5;

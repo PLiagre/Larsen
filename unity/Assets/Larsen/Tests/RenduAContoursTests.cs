@@ -21,7 +21,9 @@ namespace Larsen.Tests
     // nulle ; l'éclair du coup reçu (`_Eclair`) fait monter la clarté du corps, sur un modèle uni comme sur un modèle
     // texturé. Chaque jugement est une fonction pure, prouvée aussi sur un rendu qui n'en tient pas la promesse (le shader
     // d'erreur d'URP, qui ignore l'éclair). Le bloc de l'éclair (`EclairDuCoup`) suit la matière : `_Eclair` seul sur la
-    // matière à contours, `_Eclair` et le ton mêlé sur une matière Lit, rien une fois retiré.
+    // matière à contours, `_Eclair` et le ton mêlé sur une matière Lit, rien une fois retiré. L'éclaircissement d'un corps
+    // (`EclaircissementDuCorps`) tire le ton d'une texture sombre vers son ton en gardant les deux tons et le contour, ne
+    // change rien à une part de 0, et reste sous l'éclair, qui le laisse en place une fois retiré.
     public class RenduAContoursTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Rendu/Resources/ReglagesDuRendu.asset";
@@ -720,6 +722,202 @@ namespace Larsen.Tests
                 foreach (var sphere in spheres) Object.DestroyImmediate(sphere);
                 Object.DestroyImmediate(aContours);
                 Object.DestroyImmediate(lit);
+            }
+        }
+
+        // ---- L'éclaircissement d'un corps ----
+
+        // Une texture sombre, comme celle d'un corps livré qui se perd dans la neige de nuit, et l'os pâle vers lequel le
+        // corps est tiré ; la part essayée. Le ton sombre, son ombre et le contour restent à plus de la tolérance d'un pixel
+        // l'un de l'autre : plus sombre, l'ombre se confondrait avec le contour et la photo ne les compterait plus.
+        static readonly Color TON_SOMBRE = new Color(0.42f, 0.38f, 0.34f, 1f);
+        static readonly Color OS_PALE = new Color(0.86f, 0.84f, 0.78f, 1f);
+        const float PART_D_ECLAIRCISSEMENT = 0.5f;
+
+        // Une matière à contours blanche dont le ton est une texture unie de `ton`, lue comme une couleur (sRGB).
+        static Material MatiereTexturee(Color ton, out Texture2D texture)
+        {
+            texture = new Texture2D(4, 4, TextureFormat.RGBA32, false, false) { filterMode = FilterMode.Point };
+            texture.SetPixels(Enumerable.Repeat(ton, 16).ToArray());
+            texture.Apply();
+            var matiere = MatiereAContours(Color.white);
+            matiere.SetTexture("_BaseMap", texture);
+            return matiere;
+        }
+
+        // Une sphère de `matiere` passée à `essai`, puis détruite.
+        static void AvecUneSphere(Material matiere, Action<MeshRenderer> essai)
+        {
+            var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            try
+            {
+                var rendu = sphere.GetComponent<MeshRenderer>();
+                rendu.sharedMaterial = matiere;
+                essai(rendu);
+            }
+            finally
+            {
+                Object.DestroyImmediate(sphere);
+            }
+        }
+
+        // Le nombre de pixels de deux photos qui diffèrent de plus d'un octet sur un canal.
+        static int PixelsDifferents(Photo a, Photo b)
+        {
+            Assert.That(a.pixels.Length, Is.EqualTo(b.pixels.Length));
+            const float OCTET = 1.5f / 255f;
+            int n = 0;
+            for (int i = 0; i < a.pixels.Length; i++)
+                if (Mathf.Abs(a.pixels[i].r - b.pixels[i].r) > OCTET || Mathf.Abs(a.pixels[i].g - b.pixels[i].g) > OCTET || Mathf.Abs(a.pixels[i].b - b.pixels[i].b) > OCTET) n++;
+            return n;
+        }
+
+        // Les fautes de la photo `photo` face aux deux tons et au contour, le ton attendu étant `ton`, et de quoi les lire.
+        static string DeuxTons(Photo photo, Color ton, ReglagesDuRendu reglages, out List<string> fautes)
+        {
+            var compte = Compter(photo, ton, reglages.partDeLOmbre, reglages.couleurDuContour);
+            fautes = FautesDesDeuxTons(compte, photo.pixels.Length);
+            return string.Join("\n", fautes) + "\n(ton " + compte.ton + ", ombre " + compte.ombre + ", contour " + compte.contour + ", corps " + compte.corps + ")\n"
+                + Inconnues(photo, ton, reglages.partDeLOmbre, reglages.couleurDuContour);
+        }
+
+        // Une sphère à la texture sombre, éclaircie à la moitié vers un os pâle par le bloc de son instance : son ton devient
+        // le mélange de la texture et de l'os, plus clair, et elle garde ses deux tons en aplat, son ombre franche et son
+        // contour. Rouge d'abord : la sphère non éclaircie n'a pas ce ton, et c'est vu. La matière n'est pas touchée.
+        [Test]
+        public void LEclaircissementTireLeTonVersSonTonEnGardantSesDeuxTonsEtSonContour()
+        {
+            var reglages = ReglagesLivres();
+            var matiere = MatiereTexturee(TON_SOMBRE, out var texture);
+            try
+            {
+                var tonDAvant = matiere.GetColor(COULEUR);
+                Color attendu = EclairDuCoup.Meler(TON_SOMBRE, OS_PALE, PART_D_ECLAIRCISSEMENT);
+                AvecUneSphere(matiere, rendu =>
+                {
+                    var sombre = Photographier(rendu, reglages);
+                    string lu = DeuxTons(sombre, TON_SOMBRE, reglages, out var fautesSombres);
+                    Assert.That(fautesSombres, Is.Empty, "la sphère sombre n'est pas peinte de sa texture : l'essai ne prouve rien\n" + lu);
+                    DeuxTons(sombre, attendu, reglages, out var sombreCommeEclaircie);
+                    Assert.That(sombreCommeEclaircie, Is.Not.Empty, "la sphère non éclaircie passe pour éclaircie : le contrôle du ton ne prouve rien");
+
+                    var e = EclaircissementDuCorps.Poser(rendu.gameObject, PART_D_ECLAIRCISSEMENT, OS_PALE, new[] { rendu });
+                    Assert.That(e.rendus, Is.EqualTo(new Renderer[] { rendu }));
+                    Assert.That(rendu.HasPropertyBlock(), Is.True, "l'éclaircissement ne pose pas de bloc sur le rendu");
+                    var eclaircie = Photographier(rendu, reglages);
+                    lu = DeuxTons(eclaircie, attendu, reglages, out var fautes);
+                    Assert.That(fautes, Is.Empty, "la sphère éclaircie n'est pas en deux tons du mélange, avec son contour\n" + lu);
+
+                    float avant = sombre.Corps.Average(Clarte), apres = eclaircie.Corps.Average(Clarte);
+                    TestContext.Out.WriteLine("clarté moyenne du corps : " + avant.ToString("0.###") + " sombre, " + apres.ToString("0.###") + " éclairci à " + PART_D_ECLAIRCISSEMENT);
+                    Assert.That(apres - avant, Is.GreaterThan(MONTEE_DE_L_ECLAIR_MIN), "l'éclaircissement ne fait pas monter la clarté du corps");
+                    Assert.That(matiere.GetColor(COULEUR), Is.EqualTo(tonDAvant), "l'éclaircissement a touché la matière");
+                    Assert.That(rendu.sharedMaterial, Is.SameAs(matiere), "l'éclaircissement a changé la matière du rendu");
+                });
+            }
+            finally
+            {
+                Object.DestroyImmediate(matiere);
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        // À une part de 0, l'éclaircissement ne pose rien, et un bloc qui porte une part de 0 et un ton peint la même photo,
+        // à l'octet près, que pas de bloc du tout : le shader ne change le ton que pour une part au-dessus de 0. Ramené à 0,
+        // il ne laisse pas de bloc.
+        [Test]
+        public void UnEclaircissementNulNeChangeRien()
+        {
+            var reglages = ReglagesLivres();
+            var matiere = MatiereTexturee(TON_SOMBRE, out var texture);
+            try
+            {
+                AvecUneSphere(matiere, rendu =>
+                {
+                    var sansBloc = Photographier(rendu, reglages);
+                    EclaircissementDuCorps.Poser(rendu.gameObject, 0, OS_PALE, new[] { rendu });
+                    Assert.That(rendu.HasPropertyBlock(), Is.False, "un éclaircissement nul pose un bloc");
+                    Assert.That(PixelsDifferents(sansBloc, Photographier(rendu, reglages)), Is.Zero, "un éclaircissement nul change la photo");
+
+                    var forge = new MaterialPropertyBlock();
+                    forge.SetFloat(EclairDuCoup.ECLAIRCISSEMENT, 0);
+                    forge.SetVector(EclairDuCoup.TON_D_ECLAIRCISSEMENT, new Vector4(1, 1, 1, 1));
+                    rendu.SetPropertyBlock(forge);
+                    Assert.That(PixelsDifferents(sansBloc, Photographier(rendu, reglages)), Is.Zero, "le shader change le ton à une part de 0");
+                    Assert.That(EclairDuCoup.LireLEclaircissement(rendu, null, out _), Is.Zero);
+                    rendu.SetPropertyBlock(null);
+
+                    // Rouge d'abord : la comparaison voit un éclaircissement posé.
+                    var e = EclaircissementDuCorps.Poser(rendu.gameObject, PART_D_ECLAIRCISSEMENT, OS_PALE, new[] { rendu });
+                    Assert.That(PixelsDifferents(sansBloc, Photographier(rendu, reglages)), Is.GreaterThan(0), "la photo éclaircie est celle du corps sombre : la comparaison ne prouve rien");
+                    e.part = 0;
+                    e.Appliquer();
+                    Assert.That(rendu.HasPropertyBlock(), Is.False, "l'éclaircissement ramené à 0 laisse un bloc");
+                    Assert.That(PixelsDifferents(sansBloc, Photographier(rendu, reglages)), Is.Zero, "l'éclaircissement ramené à 0 change encore la photo");
+                });
+            }
+            finally
+            {
+                Object.DestroyImmediate(matiere);
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        // Le corps éclairci reçoit un coup : l'éclair se peint par-dessus l'éclaircissement et rend le corps plus clair
+        // encore ; retiré, l'éclaircissement reste, sa part et son ton intacts, et la photo redevient celle du corps éclairci.
+        // L'éclaircissement reposé pendant l'éclair le garde. La pièce que le corps tient, hors de la liste de ses rendus, n'est
+        // jamais éclaircie : frappée puis rendue, elle n'a plus de bloc, comme avant.
+        [Test]
+        public void LEclairResteAuDessusDeLEclaircissementEtLeLaisseEnPlace()
+        {
+            var reglages = ReglagesLivres();
+            var matiere = MatiereTexturee(TON_SOMBRE, out var texture);
+            var piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                AvecUneSphere(matiere, rendu =>
+                {
+                    piece.transform.SetParent(rendu.transform, false);
+                    var renduDeLaPiece = piece.GetComponent<MeshRenderer>();
+                    renduDeLaPiece.sharedMaterial = matiere;
+                    var e = EclaircissementDuCorps.Poser(rendu.gameObject, PART_D_ECLAIRCISSEMENT, OS_PALE, new[] { rendu });
+                    Assert.That(renduDeLaPiece.HasPropertyBlock(), Is.False, "la pièce tenue est éclaircie");
+                    float part = EclairDuCoup.LireLEclaircissement(rendu, null, out var ton);
+                    Assert.That(part, Is.EqualTo(PART_D_ECLAIRCISSEMENT).Within(1e-6));
+                    var eclaircie = Photographier(rendu, reglages);
+
+                    var travail = new MaterialPropertyBlock();
+                    EclairDuCoup.Peindre(rendu, true, travail);
+                    Assert.That(EclairDuCoup.Porte(rendu), Is.True, "le corps éclairci ne porte pas l'éclair");
+                    Assert.That(EclairDuCoup.LireLEclaircissement(rendu, null, out var tonSousLEclair), Is.EqualTo(part).Within(1e-6), "l'éclair efface la part de l'éclaircissement");
+                    Assert.That(tonSousLEclair, Is.EqualTo(ton), "l'éclair change le ton de l'éclaircissement");
+                    var eclairee = Photographier(rendu, reglages);
+                    var fautes = FautesDeLEclair(eclaircie, eclairee);
+                    TestContext.Out.WriteLine("clarté moyenne du corps : " + eclaircie.Corps.Average(Clarte).ToString("0.###") + " éclairci, " + eclairee.Corps.Average(Clarte).ToString("0.###") + " sous l'éclair");
+                    Assert.That(fautes, Is.Empty, "l'éclair ne se voit pas sur le corps éclairci :\n" + string.Join("\n", fautes));
+
+                    // L'éclaircissement reposé pendant l'éclair ne l'éteint pas.
+                    e.Appliquer();
+                    Assert.That(EclairDuCoup.Porte(rendu), Is.True, "l'éclaircissement reposé éteint l'éclair");
+
+                    EclairDuCoup.Peindre(rendu, false, travail);
+                    Assert.That(rendu.HasPropertyBlock(), Is.True, "l'éclair retiré emporte l'éclaircissement");
+                    Assert.That(EclairDuCoup.Porte(rendu), Is.False, "l'éclair retiré reste posé");
+                    Assert.That(EclairDuCoup.LireLEclaircissement(rendu, null, out var tonApres), Is.EqualTo(part).Within(1e-6), "l'éclair retiré change la part de l'éclaircissement");
+                    Assert.That(tonApres, Is.EqualTo(ton), "l'éclair retiré change le ton de l'éclaircissement");
+                    Assert.That(PixelsDifferents(eclaircie, Photographier(rendu, reglages)), Is.Zero, "l'éclair retiré, le corps n'est pas revenu à son éclaircissement");
+
+                    EclairDuCoup.Peindre(renduDeLaPiece, true, travail);
+                    Assert.That(EclairDuCoup.LireLEclaircissement(renduDeLaPiece, null, out _), Is.Zero, "l'éclair éclaircit la pièce tenue");
+                    EclairDuCoup.Peindre(renduDeLaPiece, false, travail);
+                    Assert.That(renduDeLaPiece.HasPropertyBlock(), Is.False, "l'éclair retiré, la pièce tenue garde un bloc");
+                });
+            }
+            finally
+            {
+                Object.DestroyImmediate(piece);
+                Object.DestroyImmediate(matiere);
+                Object.DestroyImmediate(texture);
             }
         }
     }
