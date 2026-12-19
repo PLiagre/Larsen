@@ -1,0 +1,15 @@
+{
+  "id": "objet-cape-de-suie",
+  "categorie": "3d",
+  "slot": "objet:cape-de-suie",
+  "classe": "objet",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 0.58,
+  "budget_triangles": 3000,
+  "resolution_texture": "2k",
+  "effet_joueur": true,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/objets/cape-de-suie",
+  "prompt": "Compact chunky dark-fantasy Nordic funerary wool cloak with a stout sculptural silhouette, nearly equal in height, width and depth. Heavy soot-blackened wool draped in broad deep folds over a low wide chiseled barrow-stone and forged-iron plinth. Wide thick frosted winter fur shoulder mantle topped by a heavy wool hood folded back in a thick collar crown. Fastened at the chest by a large hammered forged-iron ring brooch with a stout pin and two short worn charcoal leather straps. Empty standalone cloak, no head, no arms, no thin rags. Front-facing, solid, flat grounded base.",
+  "consigne_texture": "Cold northern matte colors only: soot-blackened charcoal wool, slate-grey fur dusted with blue-white frost, anthracite iron with pale frosted steel edges, charcoal leather, cold grey stone, dark ink lines. No green, no cyan, no teal, no red, no orange, no ember, no gold, no glow, no runes."
+}
