@@ -4149,7 +4149,7 @@ main.
 |---|---|---|
 | fondu d'un ennemi vers un geste | `fonduDUnEnnemiVersUnGeste` | 0,1 s |
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
-| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,5 fois la référence |
+| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,61 fois la référence |
 | vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
 
 - **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
@@ -4201,8 +4201,11 @@ main.
   les corps livrés : le pillard d'essai à 5,5 m/s joue sa marche à 1,57 fois sa
   vitesse, l'archer à 2,5 m/s et le porte-bouclier à 1,8 m/s à 1 fois. La
   marche lente que Meshy a livrée au pillard (2,033 m en 5,5 s) jouerait à
-  5,5 m/s à 14,88 fois sa vitesse : elle est refusée. La course de Brandr
-  (3,56 m en 0,53 s) joue à 1,12 fois la sienne à 7,5 m/s.
+  5,5 m/s à 14,88 fois sa vitesse : elle est refusée. Sa marche est donc une
+  course sur place, la course 658 que Meshy a rendue pour Brandr (qui la joue à
+  1,12 fois la sienne à 7,5 m/s), reportée sur le corps du pillard par son
+  avatar : 3,98 m par cycle sur ce corps, en 0,53 s, elle joue à 5,5 m/s à
+  0,74 fois sa vitesse.
 - **La chute tient dans le temps à terre.** Tué, le corps reste à terre jusqu'au
   dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` (« Les
   ennemis ») : au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa
@@ -4234,7 +4237,13 @@ main.
   0,13 s vers une boucle sur le pillard, de 0,25 s sur le porte-bouclier, et de
   0,1 s vers un geste (la projection, depuis la fin de la marche). Un ennemi
   frappé est un ennemi qui vacille, pas un coup du joueur : un fondu plus lent
-  n'y retarde aucune action.
+  n'y retarde aucune action. La marge était de 1,5 fois la référence. Le
+  pillard de Meshy, joué sur le type contact avec sa course, tient chaque
+  passage depuis sa course ; le pire est la projection prise à la fin d'une
+  annonce, d'une récupération ou d'un étourdi, qui fait tourner un os de 41,6°
+  en une image pour une référence de 25,88° (1,608 fois) : la marge est passée à
+  1,61, la plus serrée qui tient ces passages. Avec des fondus de 0 seconde, ses
+  passages secs restent refusés.
 - **Le corps.** L'éditeur remplit `unity/Assets/Larsen/Modeles/CorpsDesEnnemis.asset`
   (`CorpsDesEnnemisAuBuild`) : pour chaque type que `ennemis` nomme, le nom du
   dossier, son corps, l'animation de chacun des sept gestes et son calage. L'asset

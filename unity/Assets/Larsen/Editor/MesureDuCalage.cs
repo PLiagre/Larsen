@@ -588,25 +588,57 @@ namespace Larsen
             var annonce = MesurerLeDepartDeLAnnonce(dossier, calage, type, out string faute);
             if (annonce == null) return GARDE + " ; aucun départ mesuré pour « " + CalageDesGestes.GESTE_A_INSTANT + " » : " + faute;
             if (!annonce.depart) return GARDE + " ; « " + CalageDesGestes.GESTE_A_INSTANT + " » tient sous son plafond sans départ";
+            string remplace = RemplacerLaLigne(texte, CalageDesGestes.GESTE_A_INSTANT, Ligne(annonce));
+            if (remplace == null) return GARDE + " ; la ligne de « " + CalageDesGestes.GESTE_A_INSTANT + " » ne se retrouve pas dans le fichier";
+            File.WriteAllText(chemin, remplace, new System.Text.UTF8Encoding(false));
+            AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
+            return GARDE + " ; départ de « " + CalageDesGestes.GESTE_A_INSTANT + " » mesuré et ajouté : " + Ligne(annonce);
+        }
+
+        // Le texte de calage `texte` où la seule ligne du geste `geste` devient `nouvelle`, sa fin de ligne gardée ; nul si
+        // le geste n'y a pas exactement une ligne. Les commentaires et les autres lignes restent tels quels.
+        public static string RemplacerLaLigne(string texte, string geste, string nouvelle)
+        {
             var lignes = texte.Split('\n');
             int remplacees = 0;
             for (int i = 0; i < lignes.Length; i++)
             {
                 string ligne = lignes[i].TrimEnd('\r').Trim();
-                if (ligne.StartsWith("#") || ligne.IndexOf(':') < 0 || ligne.Substring(0, ligne.IndexOf(':')).Trim() != CalageDesGestes.GESTE_A_INSTANT) continue;
-                lignes[i] = Ligne(annonce) + (lignes[i].EndsWith("\r") ? "\r" : "");
+                if (ligne.StartsWith("#") || ligne.IndexOf(':') < 0 || ligne.Substring(0, ligne.IndexOf(':')).Trim() != geste) continue;
+                lignes[i] = nouvelle + (lignes[i].EndsWith("\r") ? "\r" : "");
                 remplacees++;
             }
-            if (remplacees != 1) return GARDE + " ; la ligne de « " + CalageDesGestes.GESTE_A_INSTANT + " » ne se retrouve pas dans le fichier";
-            File.WriteAllText(chemin, string.Join("\n", lignes), new System.Text.UTF8Encoding(false));
-            AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
-            return GARDE + " ; départ de « " + CalageDesGestes.GESTE_A_INSTANT + " » mesuré et ajouté : " + Ligne(annonce);
+            return remplacees == 1 ? string.Join("\n", lignes) : null;
         }
 
-        // La commande : `-executeMethod Larsen.MesureDuCalage.Mesurer -larsenModele <nom> [-larsenType <type>]` écrit le
-        // calage mesuré du dossier `Modeles/<nom>/` s'il n'en a pas, ou le complète (`EcrireLeCalage`), le dit au journal, et
-        // sort 0 s'il est là ensuite, 1 sinon. `-larsenType` dit le type d'ennemi que le dossier portera, quand les réglages
-        // des modèles ne le nomment pas encore.
+        // Remesure les gestes `gestes` du calage déjà là du dossier `dossier` : la ligne de chacun devient celle que la mesure
+        // rend sur son animation, toute autre ligne restant telle quelle (`type` : le type d'ennemi qui porte le dossier ; nul :
+        // ceux des réglages des modèles). Sert quand l'animation d'un geste est remplacée. Rend ce qui a été fait, en une
+        // phrase ; rien ne s'écrit si une mesure ou une ligne manque.
+        public static string RemesurerLesGestes(string dossier, IList<string> gestes, string type = null)
+        {
+            string chemin = dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
+            if (!File.Exists(chemin)) return "aucun calage à remesurer (" + CalageDesGestes.FICHIER_DE_CALAGE + ")";
+            if (gestes == null || gestes.Count == 0) return "aucun geste à remesurer";
+            var mesures = MesurerLesGestes(dossier, gestes, out _, out string faute, type);
+            if (mesures == null) return "rien de remesuré : " + faute;
+            string texte = File.ReadAllText(chemin);
+            foreach (var geste in gestes)
+            {
+                texte = RemplacerLaLigne(texte, geste, Ligne(mesures[geste]));
+                if (texte == null) return "rien de remesuré : la ligne de « " + geste + " » ne se retrouve pas dans le calage";
+            }
+            File.WriteAllText(chemin, texte, new System.Text.UTF8Encoding(false));
+            AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
+            return "remesuré : " + string.Join(" ; ", gestes.Select(g => Ligne(mesures[g])));
+        }
+
+        // La commande : `-executeMethod Larsen.MesureDuCalage.Mesurer -larsenModele <nom> [-larsenType <type>]
+        // [-larsenRemesurer <geste>[,<geste>…]]` écrit le calage mesuré du dossier `Modeles/<nom>/` s'il n'en a pas, ou le
+        // complète (`EcrireLeCalage`) ; avec `-larsenRemesurer`, remesure ces gestes dans le calage déjà là
+        // (`RemesurerLesGestes`). Elle le dit au journal, et sort 0 si le calage est là ensuite et que la remesure a tout
+        // écrit, 1 sinon. `-larsenType` dit le type d'ennemi que le dossier portera, quand les réglages des modèles ne le
+        // nomment pas encore.
         public static void Mesurer()
         {
             var arguments = Environment.GetCommandLineArgs();
@@ -614,6 +646,9 @@ namespace Larsen
             string nom = i >= 0 && i + 1 < arguments.Length ? arguments[i + 1] : null;
             int j = Array.IndexOf(arguments, "-larsenType");
             string type = j >= 0 && j + 1 < arguments.Length ? arguments[j + 1] : null;
+            int k = Array.IndexOf(arguments, "-larsenRemesurer");
+            var aRemesurer = k >= 0 && k + 1 < arguments.Length
+                ? arguments[k + 1].Split(',').Select(g => g.Trim()).Where(g => g.Length > 0).ToList() : null;
             if (string.IsNullOrWhiteSpace(nom))
             {
                 Debug.LogError("CALAGE : -larsenModele <nom> manque");
@@ -621,6 +656,15 @@ namespace Larsen
                 return;
             }
             string dossier = ImportDesModeles.DOSSIER + "/" + nom;
+            if (aRemesurer != null)
+            {
+                string remesure = RemesurerLesGestes(dossier, aRemesurer, type);
+                bool ecrit = remesure.StartsWith("remesuré");
+                if (ecrit) Debug.Log("CALAGE : " + nom + " : " + remesure);
+                else Debug.LogError("CALAGE : " + nom + " : " + remesure);
+                EditorApplication.Exit(ecrit ? 0 : 1);
+                return;
+            }
             string fait = EcrireLeCalage(dossier, type);
             bool la = File.Exists(dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE);
             if (la) Debug.Log("CALAGE : " + nom + " : " + fait);

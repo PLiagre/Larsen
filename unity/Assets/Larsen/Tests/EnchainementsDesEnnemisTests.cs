@@ -21,7 +21,8 @@ namespace Larsen.Tests
     // tour d'un os en une image, avec les fondus des ennemis (`fonduDUnEnnemiVersUnGeste`, `fonduDUnEnnemiVersUneBoucle`),
     // tient sous `margeDuFonduDUnEnnemi` fois la référence, le plus grand écart entre deux images voisines
     // des animations que le passage joue (`SautDePose.MesurerLePassage`). Avec des fondus de 0 seconde, des passages sont
-    // refusés, chacun nommé ; une liste de passages vide est refusée.
+    // refusés, chacun nommé ; une liste de passages vide est refusée. Le pillard de Meshy, que les réglages ne nomment pas
+    // encore, est joué de même, porté par le type contact.
     public class EnchainementsDesEnnemisTests
     {
         enum Etat { Approche, Annonce, Recuperation, Etourdi, ATerre }
@@ -38,8 +39,8 @@ namespace Larsen.Tests
 
         static readonly (string nom, float part)[] COUPES = { ("au début", 0), ("au milieu", 0.5f), ("à la fin", 1) };
 
-        // La référence de chaque geste de chaque type : le plus grand écart entre deux images voisines de son animation, lue
-        // à la cadence de la mesure.
+        // La référence de chaque geste de chaque corps, par le nom de son dossier : le plus grand écart entre deux images
+        // voisines de son animation, lue à la cadence de la mesure.
         static Dictionary<string, Dictionary<string, float>> references;
 
         [OneTimeSetUp]
@@ -52,24 +53,31 @@ namespace Larsen.Tests
             {
                 var duType = corps.Trouver(type);
                 Assert.That(duType, Is.Not.Null, "« " + type + " » n'a pas de corps livré");
-                var instance = Object.Instantiate(duType.corps);
-                try
+                LireLesReferences(duType, modeles);
+            }
+            LireLesReferences(CorpsDesEnnemisAuBuild.Lire(TYPE_DU_PILLARD_DE_MESHY, NOM_DU_PILLARD_DE_MESHY), modeles);
+        }
+
+        static void LireLesReferences(CorpsDesEnnemis.CorpsDUnType duCorps, ReglagesDesModeles modeles)
+        {
+            Assert.That(duCorps.Fautes(), Is.Empty, duCorps.nom + " :\n" + string.Join("\n", duCorps.Fautes()));
+            var instance = Object.Instantiate(duCorps.corps);
+            try
+            {
+                var animateur = instance.GetComponent<Animator>();
+                var parGeste = new Dictionary<string, float>();
+                foreach (var paire in duCorps.Animations())
                 {
-                    var animateur = instance.GetComponent<Animator>();
-                    var parGeste = new Dictionary<string, float>();
-                    foreach (var paire in duType.Animations())
-                    {
-                        bool boucle = CalageDesGestes.ENNEMI.Boucle(paire.Key);
-                        var poses = ControleDesModeles.PosesDe(animateur, paire.Value, boucle, modeles.imagesParSecondeDeLaMesure);
-                        parGeste[paire.Key] = SautDePose.PlusGrandEcartVoisin(poses);
-                    }
-                    references[type] = parGeste;
-                    TestContext.Out.WriteLine(type + " : " + string.Join(", ", parGeste.Select(p => p.Key + " " + p.Value.ToString("0.##", CultureInfo.InvariantCulture) + "°")));
+                    bool boucle = CalageDesGestes.ENNEMI.Boucle(paire.Key);
+                    var poses = ControleDesModeles.PosesDe(animateur, paire.Value, boucle, modeles.imagesParSecondeDeLaMesure);
+                    parGeste[paire.Key] = SautDePose.PlusGrandEcartVoisin(poses);
                 }
-                finally
-                {
-                    Object.DestroyImmediate(instance);
-                }
+                references[duCorps.nom] = parGeste;
+                TestContext.Out.WriteLine(duCorps.type + " (" + duCorps.nom + ") : " + string.Join(", ", parGeste.Select(p => p.Key + " " + p.Value.ToString("0.##", CultureInfo.InvariantCulture) + "°")));
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
             }
         }
 
@@ -318,7 +326,7 @@ namespace Larsen.Tests
                 poses.Add(banc.Pose());
             }
             Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
-            float reference = joues.Max(g => references[banc.type][g]);
+            float reference = joues.Max(g => references[banc.corps.nom][g]);
             return SautDePose.MesurerLePassage(poses, reference, banc.modeles.margeDuFonduDUnEnnemi);
         }
 
@@ -330,13 +338,15 @@ namespace Larsen.Tests
             return releves.SelectMany(r => r.mesure.fautes.Select(f => r.nom + " : " + f)).ToList();
         }
 
-        static List<(string nom, SautDePose.Mesure mesure)> JouerTout(string type, ReglagesDesModeles modeles)
+        // Chaque passage du type `type` sous les réglages des modèles `modeles`, sur son corps livré ou, avec
+        // `dossierDuCorps`, sur le corps de ce dossier ; les six passages les plus proches de la marge sont écrits.
+        static List<(string nom, SautDePose.Mesure mesure)> JouerTout(string type, ReglagesDesModeles modeles, string dossierDuCorps = null)
         {
             var releves = new List<(string nom, SautDePose.Mesure mesure)>();
-            using (var banc = new BancDeLEnnemi(type, true, modeles))
+            using (var banc = new BancDeLEnnemi(type, true, modeles, dossierDuCorps))
             {
                 foreach (var p in Passages(banc.reglages))
-                    releves.Add((type + ", " + p.nom, Jouer(banc, p)));
+                    releves.Add((type + " (" + banc.corps.nom + "), " + p.nom, Jouer(banc, p)));
             }
             foreach (var r in releves.OrderByDescending(r => r.mesure.reference > 0 ? r.mesure.saut / r.mesure.reference : 0).Take(6))
                 TestContext.Out.WriteLine(r.nom + " : saut " + r.mesure.saut.ToString("0.##", CultureInfo.InvariantCulture) + "°, référence "
@@ -389,6 +399,31 @@ namespace Larsen.Tests
                 Assert.That(fautes, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
                 var noms = releves.Select(r => r.nom).ToList();
                 Assert.That(fautes.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", fautes));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sec);
+            }
+        }
+
+        // Le pillard de Meshy, porté par le type contact qui le portera : chaque passage, de sa course comme de ses autres
+        // gestes, tient sous la marge livrée ; avec des fondus de 0 seconde, des passages sont refusés, chacun nommé.
+        [Test]
+        public void ChaquePassageDuPillardDeMeshyTientSousLaMargeDuFondu()
+        {
+            var releves = JouerTout(TYPE_DU_PILLARD_DE_MESHY, BancDuHeros.ModelesLivres(), NOM_DU_PILLARD_DE_MESHY);
+            var fautes = Fautes(releves);
+            Assert.That(fautes, Is.Empty, "des passages du pillard de Meshy sautent avec les fondus livrés :\n" + string.Join("\n", fautes));
+
+            var sec = Object.Instantiate(BancDuHeros.ModelesLivres());
+            try
+            {
+                sec.fonduDUnEnnemiVersUnGeste = 0;
+                sec.fonduDUnEnnemiVersUneBoucle = 0;
+                var secs = JouerTout(TYPE_DU_PILLARD_DE_MESHY, sec, NOM_DU_PILLARD_DE_MESHY);
+                var fautesSeches = Fautes(secs);
+                TestContext.Out.WriteLine(fautesSeches.Count + " passages secs du pillard de Meshy refusés sur " + secs.Count);
+                Assert.That(fautesSeches, Is.Not.Empty, "aucun passage sec du pillard n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
             }
             finally
             {
