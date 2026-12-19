@@ -39,8 +39,9 @@ namespace Larsen.Captures
         const double ECART_TOLERE_DU_MILIEU = 0.1;
         // s : une image de la photo, l'écart toléré entre l'instant joué et le repère.
         const double IMAGE_S = 1.0 / 60.0;
-        // s : le temps de `chute` que le corps a joué à la photo, après le fondu qui l'amène. En jeu, le pillard éclate au
-        // plus tard 0,35 s après le début de sa chute : la photo se prend avant, à un instant que le joueur voit. Au-delà
+        // s : le temps de `chute` que le corps a joué à la photo, après le fondu qui l'amène. En jeu, le pillard éclate à la
+        // fin de son arrêt sur image et de son recul, au plus tard 0,37 s après le début de sa chute : la photo se prend
+        // avant, à un instant que le joueur voit. Au-delà
         // de `PART_MAXIMALE_DU_DEBUT` de sa durée, ce n'est plus son début.
         const double DEBUT_DE_LA_CHUTE_S = 0.1;
         const double PART_MAXIMALE_DU_DEBUT = 0.5;

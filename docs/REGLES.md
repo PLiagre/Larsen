@@ -4206,13 +4206,23 @@ main.
   1,12 fois la sienne à 7,5 m/s), reportée sur le corps du pillard par son
   avatar : 3,98 m par cycle sur ce corps, en 0,53 s, elle joue à 5,5 m/s à
   0,74 fois sa vitesse.
-- **La chute tient dans le temps à terre.** Tué, le corps reste à terre jusqu'au
-  dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` (« Les
-  ennemis ») : au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa
-  vitesse, y tient en entier au tempo le plus rapide des morceaux où ces
-  ennemis se battent (120, celui du premier lieu) : 3 temps pour les trois types,
-  dont le corps reste ainsi entre 1 et 1,5 s. Avec 2 temps, le corps disparaissait
-  en pleine chute.
+- **La chute tient dans le temps à terre, ou s'éclate avant sa fin.** Le
+  catalogue livré dit si un type éclate en tombant (`eclateEnTombant`, « Les
+  ennemis »). La chute se joue toujours à sa vitesse, sans être accélérée.
+  - Un type dont le corps reste à terre (l'archer, le porte-bouclier) y reste
+    jusqu'au dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` :
+    au moins `tempsDuCorpsATerre - 1` temps. La chute y tient en entier au tempo
+    le plus rapide des morceaux où ces ennemis se battent (120, celui du premier
+    lieu) : 3 temps, dont le corps reste ainsi entre 1 et 1,5 s. Avec 2 temps, le
+    corps disparaissait en pleine chute.
+  - Un type qui éclate en tombant (le pillard) disparaît à son éclatement, à la
+    fin de sa glissade, ou de l'arrêt du coup quand rien ne le déplace : son
+    `tempsDuCorpsATerre` ne compte pas pour lui, et son corps ne tient jamais sa
+    dernière pose. L'éclatement vient au plus tard `arretSurImageMaximal` (0,12 s,
+    l'arrêt de l'ultime) plus `dureeDuCoupFort` (0,25 s) après le début de la
+    chute, à une image près, soit 0,37 s. La chute du pillard de Meshy
+    (`pillard@chute.fbx`) dure 2,967 s : elle n'est jamais coupée, et le pillard
+    éclate bien avant sa fin.
 - **Le coup reçu** (des points de vie qui baissent sans qu'il tombe) est une
   couche par-dessus le geste en cours, le temps de son animation : son poids
   monte en `fonduDUnEnnemiVersUnGeste` et redescend en
@@ -6881,7 +6891,11 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   ont avec le sol qui les entoure un rapport de contraste d'au moins
   `contrasteMinimalDesCorps`, mesuré comme celui d'une zone, par
   `LisibiliteDuLieu` (`unity/Assets/Larsen/Editor/`) : la luminance moyenne de
-  l'intérieur du corps contre celle d'un anneau de sol autour de lui.
+  l'intérieur du corps contre celle d'un anneau de sol autour de lui. Le pillard
+  de Meshy (`Modeles/pillard`) n'est pas encore en jeu : sur sa texture livrée,
+  son corps tient de 1,14 à 1,30 de contraste avec le sol au centre de la
+  première salle, sous le minimum (2). Il y entre avec la texture claire demandée
+  au Studio, et la même mesure le jugera.
 
 #### La mesure sur l'image
 
