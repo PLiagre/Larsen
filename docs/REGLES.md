@@ -6677,7 +6677,7 @@ l'oreille, en mode direct, dans la journée.
   - `ChaqueBanqueQueNommeUneLigneDImpactASesClips` : chaque ligne d'impact des
     réglages du héros joue sa banque, si elle a ses clips, sinon son repli, qui
     a les siens, et le relevé mesure chaque ligne sur ce qui joue ;
-  - `LeReleveLivreDitQueLesSifflementsAttendentLeStudio` : avec les réglages
+  - `UnCatalogueSansLesCinqBanquesFaitJouerLesReplisSansFaute` : avec les réglages
     livrés, le relevé imprime « attend le Studio, joue <repli> » pour chaque
     sifflement dont la banque `lame` est vide, sans faute ;
   - `UnSifflementMonteAuNiveauDeSonClaquementEstVu` : un sifflement monté au

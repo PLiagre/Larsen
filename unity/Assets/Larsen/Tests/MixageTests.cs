@@ -15,9 +15,13 @@ namespace Larsen.Tests
     //     (une ligne d'impact et la chute de l'ennemi à leur volume, un geste pressé à pleine échelle), dépasse de
     //     `margeDesCoupsSurLaMusique` la mesure la plus forte du morceau que jouent les salles, toutes couches ouvertes ; la
     //     crête de ce morceau tient sous `creteMaximaleDeLaMusique` ; chaque ligne d'impact joue, sa banque ou son repli ;
-    //   - chaque sifflement sonne au moins `ecartSousLeClaquement` sous le claquement de son coup, et s'imprime « attend le
-    //     Studio, joue dash » tant que `lame` manque ; l'ennemi touché, sans banque ni repli, s'imprime « attend le Studio,
-    //     muet », sans faute ;
+    //   - les cinq banques du combat (`lame`, `impact_lourd`, `coup_de_dash`, `ennemi_touche`, `ennemi_tombe`) jouent leurs
+    //     clips : aucun de leurs usages n'attend le Studio ni ne joue un repli, et le relevé n'imprime aucune ligne « attend le
+    //     Studio » ; chaque sifflement sonne au moins `ecartSousLeClaquement` sous le claquement de son coup, l'ennemi touché
+    //     aussi ;
+    //   - les replis restent dans la donnée : une copie du catalogue sans ces cinq banques fait jouer chaque sifflement sur
+    //     `dash`, imprimé « attend le Studio, joue dash », et l'ennemi touché, sans repli, « attend le Studio, muet », sans
+    //     faute ;
     //   - le contrôle sait échouer : une banque vide, un claquement sans banque ni repli, un sifflement monté au niveau de son
     //     claquement, la plus faible variation affaiblie de 12 dB, une musique montée au-dessus des coups et une crête trop
     //     haute sont vus, et le relevé sort alors 1 ;
@@ -82,20 +86,64 @@ namespace Larsen.Tests
         static Mixage.Releve Mesurer(CatalogueDesAssetsStudio catalogue = null, ReglagesDuMixage mixage = null, Mixage.MusiqueMesuree musique = null, ReglagesDuHeros heros = null) =>
             Mixage.Mesurer(musique ?? MusiqueLivree(), catalogue ?? CatalogueLivre(), heros ?? HerosLivre(), mixage ?? MixageLivre(), TroisEnnemisTests.CatalogueLivre());
 
-        // Les cinq banques que le Studio doit livrer pour le combat.
+        // Les cinq banques du combat, livrées par le Studio.
         static readonly string[] LES_CINQ_NEUVES =
         {
             HabilleurStudio.SON_LAME, HabilleurStudio.SON_IMPACT_LOURD, HabilleurStudio.SON_COUP_DE_DASH,
             HabilleurStudio.SON_ENNEMI_TOUCHE, HabilleurStudio.SON_ENNEMI_TOMBE,
         };
 
-        // Une copie du catalogue livré sans les cinq banques neuves : ce que le jeu joue tant que le Studio ne les a pas
-        // livrées, quel que soit le jour où il le fait.
-        CatalogueDesAssetsStudio CatalogueLivreSansLesCinq()
+        // Une copie du catalogue livré sans les cinq banques du combat : ce que le jeu joue d'un son qu'on refait, tant que le
+        // Studio n'a pas livré le nouveau.
+        CatalogueDesAssetsStudio CatalogueLivreSansLesCinq() => CatalogueLivreSans(LES_CINQ_NEUVES);
+
+        // Une copie du catalogue livré sans les banques `cles`.
+        CatalogueDesAssetsStudio CatalogueLivreSans(params string[] cles)
         {
             var copie = Poser(Object.Instantiate(CatalogueLivre()));
-            copie.sons.RemoveAll(s => LES_CINQ_NEUVES.Contains(s.cle));
+            copie.sons.RemoveAll(s => cles.Contains(s.cle));
             return copie;
+        }
+
+        // Ce que le relevé `releve` dit des cinq banques du combat qui n'est pas « elles jouent leurs clips » : un usage qui
+        // attend le Studio, qui joue un repli ou qui n'a aucun clip mesuré, une banque sans aucun usage mesuré, une ligne
+        // « attend le Studio » imprimée. Vide si chacune joue la sienne.
+        static List<string> CeQuiAttendLeStudio(Mixage.Releve releve)
+        {
+            var fautes = new List<string>();
+            foreach (var banque in LES_CINQ_NEUVES)
+            {
+                var sons = releve.Sons.Where(s => s.BanqueDeLaLigne == banque).ToList();
+                if (sons.Count == 0) fautes.Add("aucun son de la banque " + banque + " n'est mesuré");
+                foreach (var son in sons)
+                {
+                    if (son.Attente != null) fautes.Add(banque + " (" + son.Usage + ") " + son.Attente);
+                    else if (son.Banque != son.BanqueDeLaLigne) fautes.Add(banque + " (" + son.Usage + ") joue " + son.Banque);
+                    else if (son.ClipMesure == null) fautes.Add(banque + " (" + son.Usage + ") n'a aucun clip mesuré");
+                }
+            }
+            if (releve.Texte().Contains(Mixage.ATTEND_LE_STUDIO)) fautes.Add("le relevé imprime une ligne « " + Mixage.ATTEND_LE_STUDIO.Trim() + " »");
+            return fautes;
+        }
+
+        // Rouge d'abord : sans l'une des cinq banques, le même contrôle voit la banque qui attend le Studio ; avec le catalogue
+        // livré, aucune des cinq n'attend, chacune joue ses clips, et chacune a des sons mesurés.
+        [Test]
+        public void LesCinqBanquesDuCombatJouentLeursClipsSansAttendreLeStudio()
+        {
+            foreach (var banque in LES_CINQ_NEUVES)
+            {
+                var sans = CeQuiAttendLeStudio(Mesurer(CatalogueLivreSans(banque)));
+                Assert.That(sans, Is.Not.Empty, "sans la banque " + banque + ", le contrôle ne voit rien : il ne prouve rien");
+                Assert.That(sans.Any(f => f.Contains(banque)), Is.True, "sans la banque " + banque + ", le contrôle ne la nomme pas :\n" + string.Join("\n", sans));
+            }
+            var releve = Mesurer();
+            TestContext.WriteLine(releve.Texte());
+            Assert.That(CeQuiAttendLeStudio(releve), Is.Empty, "une banque du combat attend le Studio ou joue un repli");
+            foreach (var banque in LES_CINQ_NEUVES)
+                Assert.That(releve.Sons.Count(s => s.BanqueDeLaLigne == banque && s.ClipMesure != null), Is.GreaterThan(0), "aucun son de la banque " + banque + " n'est mesuré");
+            Assert.That(releve.Fautes, Is.Empty, "le mixage livré est refusé :\n" + string.Join("\n", releve.Fautes));
+            Assert.That(releve.Code, Is.EqualTo(Mixage.CODE_ACCEPTE));
         }
 
         // Une copie des réglages livrés du héros.
@@ -200,11 +248,12 @@ namespace Larsen.Tests
 
         // ------------------------------- le repli et l'écart sous le claquement
 
-        // Avec le catalogue livré, sans les cinq banques neuves : chaque sifflement s'imprime « attend le Studio, joue
-        // dash » et sonne sous son claquement de l'écart voulu ; le claquement lourd et le coup de dash jouent `impact` ;
-        // l'ennemi touché, sans repli, est « attend le Studio, muet », sans faute ; le relevé est accepté.
+        // Les replis restent dans la donnée, pour un son qu'on refait. Avec une copie du catalogue livré sans les cinq banques du
+        // combat : chaque sifflement s'imprime « attend le Studio, joue dash » et sonne sous son claquement de l'écart voulu ;
+        // le claquement lourd et le coup de dash jouent `impact` ; l'ennemi touché, sans repli, est « attend le Studio,
+        // muet », sans faute ; le relevé est accepté.
         [Test]
-        public void LeReleveLivreDitQueLesSifflementsAttendentLeStudio()
+        public void UnCatalogueSansLesCinqBanquesFaitJouerLesReplisSansFaute()
         {
             var mixage = MixageLivre();
             var releve = Mesurer(CatalogueLivreSansLesCinq());

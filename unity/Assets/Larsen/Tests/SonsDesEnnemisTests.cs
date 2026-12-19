@@ -17,8 +17,10 @@ namespace Larsen.Tests
     //   - Un pillard abattu ne fait partir le son de sa chute ni à l'image du coup ni pendant sa glissade : à l'image de son
     //     éclatement, une fois ; deux pillards abattus par le même coup, qui éclatent à la même image, n'en font partir
     //     qu'un. Un type qui n'éclate pas en tombant le fait partir à l'image du coup.
-    //   - Avec le catalogue livré sans les cinq banques neuves, la chute joue son repli (impact, à la hauteur du repli) et le
-    //     toucher, qui n'a pas de repli, reste muet et se dit une fois au journal.
+    //   - Avec le catalogue livré, tel quel, le pillard touché joue `ennemi_touche` et le pillard qui éclate `ennemi_tombe`,
+    //     chacun de sa banque, à la hauteur de sa ligne, sans repli et sans rien dire au journal.
+    //   - Avec une copie du catalogue livré sans les cinq banques du combat (un son qu'on refait), la chute joue son repli
+    //     (impact, à la hauteur du repli) et le toucher, qui n'a pas de repli, reste muet et se dit une fois au journal.
     public class SonsDesEnnemisTests
     {
         static readonly Vector3 AILLEURS = new Vector3(700, 0, 700);
@@ -80,13 +82,19 @@ namespace Larsen.Tests
             return catalogue;
         }
 
-        // Une copie du catalogue livré sans les cinq banques neuves : ce que le jeu joue tant que le Studio ne les a pas
-        // livrées.
-        CatalogueDesAssetsStudio CatalogueLivreSansLesCinq()
+        // Le catalogue du Studio tel qu'il est livré.
+        static CatalogueDesAssetsStudio CatalogueLivre()
         {
             var livre = Resources.Load<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.NOM_RESSOURCE);
             Assert.That(livre, Is.Not.Null, "le catalogue du Studio n'est pas livré");
-            var copie = Object.Instantiate(livre);
+            return livre;
+        }
+
+        // Une copie du catalogue livré sans les cinq banques du combat : ce que le jeu joue d'un son qu'on refait, tant que le
+        // Studio n'a pas livré le nouveau.
+        CatalogueDesAssetsStudio CatalogueLivreSansLesCinq()
+        {
+            var copie = Object.Instantiate(CatalogueLivre());
             aDetruire.Add(copie);
             copie.sons.RemoveAll(s => LES_CINQ_NEUVES.Contains(s.cle));
             Assert.That(copie.ClipsSon(HabilleurStudio.SON_IMPACT).Any(c => c != null), Is.True, "le catalogue livré n'a pas impact, le repli de l'ennemi qui tombe : le test ne prouve rien");
@@ -378,13 +386,64 @@ namespace Larsen.Tests
             Assert.That(Sons(HabilleurStudio.SON_ENNEMI_TOMBE), Is.EqualTo(1), "la chute de l'archer repart après le coup");
         }
 
-        // ------------------------------- le catalogue livré sans les cinq banques
+        // ------------------------------- le catalogue livré, tel quel
+
+        // Rouge d'abord : avec le catalogue livré, le pillard touché sans tomber joue `ennemi_touche` et ne dit rien au
+        // journal ; celui qu'un coup abat éclate en jouant `ennemi_tombe`, à la hauteur de sa banque et non de son repli, et
+        // aucun son parti n'est celui d'une autre banque que celle de sa ligne. Sans l'une des deux banques le même scénario
+        // échoue : c'est ce que prouve le test qui suit.
+        [Test]
+        public void AvecLeCatalogueLivreLePillardToucheCraqueEtLePillardAbattuEclate()
+        {
+            foreach (string banque in new[] { HabilleurStudio.SON_ENNEMI_TOUCHE, HabilleurStudio.SON_ENNEMI_TOMBE })
+                Assert.That(CatalogueLivre().ClipsSon(banque).Any(c => c != null), Is.True, "le catalogue livré n'a aucun clip pour " + banque + " : le test ne prouve rien");
+            PoserLeHerosEtLHabilleur(CatalogueLivre());
+
+            string phrase = HabilleurStudio.PhraseDuSonMuet(r.sonDeLEnnemiTouche);
+            int dites = 0;
+            Application.LogCallback compter = (message, pile, type) =>
+            {
+                if (type == LogType.Log && message.StartsWith(HabilleurStudio.PHRASE_BANQUE_VIDE)) dites++;
+            };
+            Application.logMessageReceived += compter;
+            try
+            {
+                float vie = 2 * r.suiteDeLAttaque.Sum(c => c.degats);
+                var survivant = PoserLEnnemi("contact", 0, reglages => reglages.pointsDeVie = Mathf.Max(reglages.pointsDeVie, vie));
+                JusquALaTouche(LeCoupPart, "le premier coup");
+                Assert.That(survivant.Touchable, Is.True, "le coup abat le pillard : le test ne prouve rien");
+                var touches = habilleur.SonsPartis.Where(s => s.banqueDeLaLigne == HabilleurStudio.SON_ENNEMI_TOUCHE).ToList();
+                Assert.That(touches, Has.Count.EqualTo(1), "le pillard touché ne fait pas partir `ennemi_touche`, une fois");
+                AssertLeSon(touches[0], r.sonDeLEnnemiTouche, HabilleurStudio.SON_ENNEMI_TOUCHE, r.SonBorne(r.sonDeLEnnemiTouche).hauteur, "le pillard touché");
+
+                JusquALaLiberte();
+                var tombant = PoserLEnnemi("contact", ECART_ANGULAIRE, AbattuParLePremierCoup);
+                Replacer();
+                JusquALaTouche(LeCoupPart, "le second coup");
+                Assert.That(tombant.Touchable, Is.False, "le second coup n'abat pas le pillard : le test ne prouve rien");
+                for (int i = 0; i < IMAGES_MAXIMALES && !tombant.Automate.Eclate; i++) UneImage();
+                Assert.That(tombant.Automate.Eclate, Is.True, "le pillard n'éclate pas : le test ne prouve rien");
+                var chutes = habilleur.SonsPartis.Where(s => s.banqueDeLaLigne == HabilleurStudio.SON_ENNEMI_TOMBE).ToList();
+                Assert.That(chutes, Has.Count.EqualTo(1), "le pillard qui éclate ne fait pas partir `ennemi_tombe`, une fois");
+                AssertLeSon(chutes[0], r.sonDeLEnnemiTombe, HabilleurStudio.SON_ENNEMI_TOMBE, r.SonBorne(r.sonDeLEnnemiTombe).hauteur, "le pillard qui éclate");
+                Assert.That(r.SonBorne(r.sonDeLEnnemiTombe).hauteur, Is.Not.EqualTo(r.SonBorne(r.sonDeLEnnemiTombe).hauteurDuRepli), "la banque et son repli sont à la même hauteur : le test ne distingue pas le repli");
+
+                Assert.That(habilleur.SonsPartis.All(s => s.cle == s.banqueDeLaLigne), Is.True, "un son joue un repli : " + string.Join(", ", habilleur.SonsPartis.Where(s => s.cle != s.banqueDeLaLigne).Select(s => s.banqueDeLaLigne + " -> " + s.cle)));
+                Assert.That(dites, Is.EqualTo(0), "le journal dit une banque vide : " + phrase);
+            }
+            finally
+            {
+                Application.logMessageReceived -= compter;
+            }
+        }
+
+        // ------------------------------- une copie du catalogue livré sans les cinq banques
 
         // Rouge d'abord : sans la banque `ennemi_touche`, qui n'a pas de repli, le pillard touché reste muet, et le journal le
         // dit une fois, quels que soient les coups. Sans la banque `ennemi_tombe`, la chute joue son repli : impact, à la
-        // hauteur du repli et au volume de la ligne.
+        // hauteur du repli et au volume de la ligne. Les replis restent dans la donnée pour un son qu'on refait.
         [Test]
-        public void AvecLeCatalogueLivreLaChuteJoueImpactEtLeToucherResteMuet()
+        public void SansLesCinqBanquesLaChuteJoueImpactEtLeToucherResteMuet()
         {
             Assert.That(r.sonDeLEnnemiTouche.ARepli, Is.False, "l'ennemi touché a un repli : le test ne prouve rien");
             Assert.That(r.sonDeLEnnemiTombe.repli, Is.EqualTo(HabilleurStudio.SON_IMPACT), "l'ennemi qui tombe ne se replie pas sur impact : le test ne prouve rien");

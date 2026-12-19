@@ -1277,14 +1277,74 @@ namespace Larsen.Tests
 
         // Le claquement de chaque coup de la suite, du coup de dash et de la spéciale, quand le catalogue a `impact_lourd` et
         // `coup_de_dash` : le troisième coup et la spéciale claquent de `impact_lourd`, le coup de dash de `coup_de_dash`, à
-        // la hauteur de leur ligne. Sans elles, ils jouent leur repli, `impact`, à la hauteur du repli : le son d'avant. Les
-        // deux premiers coups claquent de `impact`, comme avant.
+        // la hauteur de leur ligne. Sans elles, un catalogue d'essai les joue sur leur repli, `impact`, à la hauteur du repli :
+        // le repli reste dans la donnée pour un son qu'on refait. Les deux premiers coups claquent de `impact`.
         [Test]
         public void ChaqueCoupClaqueDeSaBanqueQuandElleEstLivreeSinonDeSonRepli([Values] bool livrees)
         {
             var mannequin = PoserLeHerosEtUnMannequin();
             if (livrees) PoserLHabilleur(HabilleurStudio.SON_IMPACT_LOURD, HabilleurStudio.SON_COUP_DE_DASH);
             else PoserLHabilleur();
+            var lignes = PorterChaqueCoup(mannequin);
+
+            // Les sons partis par les lignes d'impact, dans l'ordre : un claquement par coup.
+            var claquements = habilleur.SonsPartis.Where(s => s.banqueDeLaLigne != HabilleurStudio.SON_LAME).ToList();
+            Assert.That(claquements, Has.Count.EqualTo(lignes.Count), "chaque coup ne fait pas partir un claquement : " + string.Join(", ", claquements.Select(s => s.cle)));
+            for (int i = 0; i < lignes.Count; i++)
+            {
+                var ligne = lignes[i];
+                bool sienne = ligne.banque == HabilleurStudio.SON_IMPACT || livrees;
+                string qui = "le claquement " + (i + 1) + " (" + ligne.banque + ")";
+                Assert.That(claquements[i].banqueDeLaLigne, Is.EqualTo(ligne.banque), qui + " ne vient pas de sa ligne");
+                Assert.That(claquements[i].cle, Is.EqualTo(sienne ? ligne.banque : ligne.repli), qui + " ne joue pas " + (sienne ? "sa banque" : "son repli"));
+                Assert.That(claquements[i].hauteur, Is.EqualTo(sienne ? ligne.hauteur : ligne.hauteurDuRepli), qui + " n'est pas à la hauteur de ce qui joue");
+                Assert.That(claquements[i].volume, Is.EqualTo(ligne.volume), qui + " n'est pas au volume de sa ligne");
+            }
+        }
+
+        // Avec le catalogue du Studio tel qu'il est livré, chaque coup claque de sa banque à lui, à la hauteur de sa ligne et
+        // jamais de son repli : le troisième coup et la spéciale de `impact_lourd`, le coup de dash de `coup_de_dash`, les deux
+        // premiers coups de `impact`. Aucun son parti ne vient d'une banque autre que celle de sa ligne, le sifflement
+        // joue `lame` et non `dash`.
+        [Test]
+        public void ChaqueCoupClaqueDeSaBanqueDuCatalogueLivreSansAucunRepli()
+        {
+            var mannequin = PoserLeHerosEtUnMannequin();
+            var livre = Resources.Load<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.NOM_RESSOURCE);
+            Assert.That(livre, Is.Not.Null, "le catalogue du Studio n'est pas livré");
+            foreach (string banque in new[] { HabilleurStudio.SON_IMPACT, HabilleurStudio.SON_IMPACT_LOURD, HabilleurStudio.SON_COUP_DE_DASH, HabilleurStudio.SON_LAME })
+                Assert.That(livre.ClipsSon(banque).Any(c => c != null), Is.True, "le catalogue livré n'a aucun clip pour " + banque + " : le test ne prouve rien");
+            var hote = new GameObject("Habilleur du catalogue livré");
+            aDetruire.Add(hote);
+            habilleur = hote.AddComponent<HabilleurStudio>();
+            habilleur.catalogue = livre;
+            habilleur.Suivre(controle);
+            var lignes = PorterChaqueCoup(mannequin);
+
+            // Le dash pressé fait partir son propre son : le catalogue livré a sa banque, que le catalogue d'essai n'a pas.
+            var claquements = habilleur.SonsPartis.Where(s => s.banqueDeLaLigne != HabilleurStudio.SON_LAME && s.banqueDeLaLigne != HabilleurStudio.SON_DASH).ToList();
+            Assert.That(claquements, Has.Count.EqualTo(lignes.Count), "chaque coup ne fait pas partir un claquement : " + string.Join(", ", claquements.Select(s => s.cle)));
+            for (int i = 0; i < lignes.Count; i++)
+            {
+                var ligne = lignes[i];
+                string qui = "le claquement " + (i + 1) + " (" + ligne.banque + ")";
+                Assert.That(claquements[i].cle, Is.EqualTo(ligne.banque), qui + " ne joue pas sa banque");
+                Assert.That(claquements[i].hauteur, Is.EqualTo(ligne.hauteur), qui + " n'est pas à la hauteur de sa ligne");
+                Assert.That(claquements[i].volume, Is.EqualTo(ligne.volume), qui + " n'est pas au volume de sa ligne");
+            }
+            Assert.That(claquements.Select(s => s.cle), Is.EqualTo(new[]
+            {
+                HabilleurStudio.SON_IMPACT, HabilleurStudio.SON_IMPACT, HabilleurStudio.SON_IMPACT_LOURD, HabilleurStudio.SON_COUP_DE_DASH, HabilleurStudio.SON_IMPACT_LOURD,
+            }), "les coups ne claquent pas : impact, impact, impact_lourd, coup_de_dash, impact_lourd");
+            var sifflements = habilleur.SonsPartis.Where(s => s.banqueDeLaLigne == HabilleurStudio.SON_LAME).ToList();
+            Assert.That(sifflements, Is.Not.Empty, "aucun sifflement ne part : le test ne prouve rien");
+            Assert.That(habilleur.SonsPartis.All(s => s.cle == s.banqueDeLaLigne), Is.True, "un son joue un repli : " + string.Join(", ", habilleur.SonsPartis.Where(s => s.cle != s.banqueDeLaLigne).Select(s => s.banqueDeLaLigne + " -> " + s.cle)));
+        }
+
+        // Porte la suite entière, le coup de dash puis la spéciale sur `mannequin` ; rend la ligne d'impact de chacun, dans
+        // l'ordre. Le héros et l'habilleur sont déjà posés.
+        List<ImpactDUnCoup> PorterChaqueCoup(Mannequin mannequin)
+        {
             Assert.That(r.suiteDeLAttaque[2].impact.banque, Is.EqualTo(HabilleurStudio.SON_IMPACT_LOURD), "le troisième coup ne nomme pas impact_lourd");
             Assert.That(r.impactDeLaSpeciale.banque, Is.EqualTo(HabilleurStudio.SON_IMPACT_LOURD), "la spéciale ne nomme pas impact_lourd");
             Assert.That(r.coupDeDash.impact.banque, Is.EqualTo(HabilleurStudio.SON_COUP_DE_DASH), "le coup de dash ne nomme pas coup_de_dash");
@@ -1315,20 +1375,7 @@ namespace Larsen.Tests
             for (int i = 0; i < 1000 && impacts.Count == avant; i++) controle.Avancer(PAS);
             Assert.That(impacts, Has.Count.EqualTo(avant + 1), "la spéciale ne rend pas son impact");
             lignes.Add(r.impactDeLaSpeciale);
-
-            // Les sons partis par les lignes d'impact, dans l'ordre : un claquement par coup.
-            var claquements = habilleur.SonsPartis.Where(s => s.banqueDeLaLigne != HabilleurStudio.SON_LAME).ToList();
-            Assert.That(claquements, Has.Count.EqualTo(lignes.Count), "chaque coup ne fait pas partir un claquement : " + string.Join(", ", claquements.Select(s => s.cle)));
-            for (int i = 0; i < lignes.Count; i++)
-            {
-                var ligne = lignes[i];
-                bool sienne = ligne.banque == HabilleurStudio.SON_IMPACT || livrees;
-                string qui = "le claquement " + (i + 1) + " (" + ligne.banque + ")";
-                Assert.That(claquements[i].banqueDeLaLigne, Is.EqualTo(ligne.banque), qui + " ne vient pas de sa ligne");
-                Assert.That(claquements[i].cle, Is.EqualTo(sienne ? ligne.banque : ligne.repli), qui + " ne joue pas " + (sienne ? "sa banque" : "son repli"));
-                Assert.That(claquements[i].hauteur, Is.EqualTo(sienne ? ligne.hauteur : ligne.hauteurDuRepli), qui + " n'est pas à la hauteur de ce qui joue");
-                Assert.That(claquements[i].volume, Is.EqualTo(ligne.volume), qui + " n'est pas au volume de sa ligne");
-            }
+            return lignes;
         }
 
         [TestCase(CoupRendu.Bloque, IssueDuCoup.Bloque)]
