@@ -82,7 +82,8 @@ namespace Larsen
     //     comme le danger ;
     //   - l'écart de clarté du sol : la luminance moyenne des pixels du sol de la salle contre celle des pixels du champ de
     //     neige, chacun à plus de `MARGE_DU_SOL_PX` de ce qui n'est pas lui, au rapport de contraste ;
-    //   - `Fautes` juge un échantillon de mesures contre les minimums de l'ambiance.
+    //   - `Fautes` juge un échantillon de mesures contre les minimums de l'ambiance ; `FautesDuCorpsSousSaZone` juge un corps
+    //     contre le minimum des corps et contre sa zone, qui doit se voir mieux que lui.
     // Les distances sont en échiquier, en pixels. La prise de vue (`Photographier`) rend la photo, puis la scène en masques :
     // chaque rendu y porte un aplat du shader `Hidden/Larsen/Masque`, sans lumière, brume, post-traitement ni anticrénelage,
     // et tout ce qui n'est ni un maillage ni une cible (la neige, les traînées, les particules) est éteint. Tout est rendu
@@ -373,6 +374,26 @@ namespace Larsen
                         fautes.Add(m.Nom + " : le sol de la salle a un écart de clarté de " + Texte(m.contrasteDuSol) + " sur le champ, sous " + Texte(m.contrasteDuSolMinimal));
                 }
             }
+            return fautes;
+        }
+
+        // Ce qui manque à un corps pour se détacher du sol sans passer devant sa zone, une phrase par faute : la cible
+        // `corps` (un corps) ou `zone` (une zone) absente de la mesure ou sans contraste mesuré ; le corps sous
+        // `minimumDesCorps` ; un contraste du corps qui n'est pas sous celui de sa zone, qui doit rester ce qui se voit le
+        // mieux. Une fonction pure.
+        public static List<string> FautesDuCorpsSousSaZone(MesureDUnDecor mesure, string corps, string zone, float minimumDesCorps)
+        {
+            var fautes = new List<string>();
+            if (mesure == null) return new List<string> { "aucune mesure : le corps « " + corps + " » n'est pas jugé" };
+            var c = mesure.cibles.FirstOrDefault(x => x.nom == corps && x.genre == GenreDeCible.Corps);
+            var z = mesure.cibles.FirstOrDefault(x => x.nom == zone && x.genre == GenreDeCible.Zone);
+            if (c == null || !(c.contraste >= 0)) fautes.Add(mesure.Nom + " : le corps « " + corps + " » n'est pas mesuré");
+            if (z == null || !(z.contraste >= 0)) fautes.Add(mesure.Nom + " : la zone « " + zone + " » n'est pas mesurée");
+            if (fautes.Count > 0) return fautes;
+            if (!(c.contraste >= minimumDesCorps))
+                fautes.Add(mesure.Nom + " : « " + corps + " » a un contraste de " + Texte(c.contraste) + " sur le sol, sous " + Texte(minimumDesCorps));
+            if (!(c.contraste < z.contraste))
+                fautes.Add(mesure.Nom + " : « " + corps + " » a un contraste de " + Texte(c.contraste) + ", pas sous celui de sa zone « " + zone + " » (" + Texte(z.contraste) + ")");
             return fautes;
         }
 

@@ -7054,11 +7054,24 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   ont avec le sol qui les entoure un rapport de contraste d'au moins
   `contrasteMinimalDesCorps`, mesuré comme celui d'une zone, par
   `LisibiliteDuLieu` (`unity/Assets/Larsen/Editor/`) : la luminance moyenne de
-  l'intérieur du corps contre celle d'un anneau de sol autour de lui. Le pillard
-  de Meshy (`Modeles/pillard`) n'est pas encore en jeu : sur sa texture livrée,
-  son corps tient de 1,14 à 1,30 de contraste avec le sol au centre de la
-  première salle, sous le minimum (2). Il y entre avec la texture claire demandée
-  au Studio, et la même mesure le jugera.
+  l'intérieur du corps contre celle d'un anneau de sol autour de lui. Un corps ne
+  se voit jamais autant que la zone du danger posée à côté de lui : son contraste
+  reste sous celui de sa zone (`LisibiliteDuLieu.FautesDuCorpsSousSaZone`).
+- **Le pillard de Meshy entre éclairci.** Sur sa texture livrée, sombre, son
+  corps se perd dans la neige de nuit : au centre de la première salle, décor et
+  feux posés, il tient 1,69 de contraste au creux du battement et 1,33 au sommet,
+  sous le minimum (2), et il est refusé. Il est donc éclairci (« Les ennemis sur
+  leur squelette », « Le corps éclairci ») : son ton est tiré pour une part de
+  0,4 vers un os pâle (0,86 ; 0,84 ; 0,78). Il tient alors 4,00 au creux et 3,16
+  au sommet, sa zone 7,79 et 6,20 : la zone reste ce qui se voit le mieux. La
+  part livrée est la plus petite, par pas de 0,05, qui tient le minimum dans
+  chaque décor du lieu, au centre (« La mesure sur l'image ») : 0,15 suffisait à
+  la première salle (2,02 au sommet), dont le sol d'enclos est sombre, mais pas à
+  la neige plus claire des autres salles, de la halte et du boss, où le pillard
+  ne tenait que 1,32 à 1,66 ; à 0,4, le plus faible est 2,07, au boss sous sa
+  première teinte, et 0,38 n'y laissait que 2,01. Le jour où le Studio livre une
+  texture claire du pillard, la part repasse à 0 dans la donnée, et la même
+  mesure juge la texture.
 
 #### La mesure sur l'image
 
@@ -7106,15 +7119,16 @@ battement, neige et feux compris.
   famille du danger seulement.
 - **L'ambiance** est figée au plafond du battement (`amplitudeMaximale`) sur le lieu du
   décor (`AmbianceDeLArene.Figer`), et au boss sous chacune de ses quatre teintes.
-- **Aujourd'hui**, au centre, sous la caméra du jeu : les zones vont de 4,21 (le boss
-  au couplet) à 5,25 (la halte), et les corps de 2,27 (le héros, au boss au couplet) à
-  2,86 (le héros, à la halte). Le héros d'essai, un bleu-gris de luminance 0,23, est le
-  corps le plus proche du minimum ; les ennemis d'essai, gris clair, tiennent au-dessus
-  de 3,4. Aucun pixel de décor sur une cible, aucun pixel de la famille hors des zones.
+- **Aujourd'hui**, au centre, sous la caméra du jeu : les zones vont de 4,20 (le boss
+  au couplet) à 6,22 (la salle du départ), et le corps le plus faible de chaque décor
+  est le pillard de Meshy éclairci, de 2,07 (le boss au couplet) à 3,16 (la salle du
+  départ, sur le sol sombre de son enclos), 2,12 dans les autres salles et 2,61 à la
+  halte. Aucun pixel de décor sur une cible, aucun pixel de la famille hors des zones.
 - **La capture du lieu** mesure de la même façon chacune de ses quatorze photos, sous la
   vraie ambiance du jeu au premier temps d'une mesure : les zones y vont de 4,82 (les
-  salles) à 5,24 (le boss), les corps d'environ 2,5 (le héros, dans une salle) à 2,7
-  (le héros, au boss), à quelques centièmes près d'un passage à l'autre.
+  salles) à 6,60 (la salle du départ), les corps de 2,40 (le pillard, à la halte) à 3,94
+  (le héros, dans la salle du départ) ; dans les autres salles, le plus faible est le
+  héros, à 2,86. Ces chiffres bougent de quelques centièmes d'un passage à l'autre.
 - La mesure dans l'éditeur éteint les autres scènes ouvertes : celle du lanceur des
   tests porte sa propre lumière, qui n'est pas celle du jeu.
 
@@ -7330,7 +7344,13 @@ lieux en scène »).
     silhouette et un pixel vert hors des zones sont vus, un échantillon vide ou sans
     un décor attendu échoue ; l'écart de clarté d'un sol forgé sur un champ forgé est
     celui qu'on calcule à la main, et jugé, un écart sous son minimum, un sol de la
-    clarté du champ et une image sans champ sont vus. Sur la première scène, chaque décor de la donnée tient la
+    clarté du champ et une image sans champ sont vus ; un corps sous le minimum, un
+    corps qui se voit autant ou mieux que sa zone, un corps ou une zone non mesurés
+    sont vus (`FautesDuCorpsSousSaZone`). Au centre de la salle du départ, au creux
+    et au sommet du battement, le pillard de Meshy éclairci tient le minimum des
+    corps sous le contraste de sa zone ; monté par une copie en mémoire du catalogue
+    dont la part du contact est à 0, il est vu sous le minimum aux deux battements.
+    Sur la première scène, chaque décor de la donnée tient la
     règle, au centre et aux quatre coins ; rouge d'abord, un tertre forgé haut devant
     le héros, un feu forgé vert et une neige forgée opaque sont vus, chacun par sa
     faute ; le tertre forgé est posé sans modèle au catalogue, en butte qui monte
