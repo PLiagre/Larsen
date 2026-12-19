@@ -7,7 +7,8 @@ namespace Larsen
 {
     // Les corps à squelette que portent les ennemis du build : pour chaque type que nomme `ReglagesDesModeles.ennemis`, ce
     // que son dossier de Modeles/ donne au jeu. Le nom du dossier, son corps (`<nom>.fbx`, à squelette humanoïde), une
-    // animation par geste d'un ennemi (`<nom>@<geste>.fbx`) et son calage (`calage.txt`).
+    // animation par geste d'un ennemi (`<nom>@<geste>.fbx`), son calage (`calage.txt`), et la pièce que le corps tient dans
+    // sa main droite quand il n'y tient rien et que les réglages des modèles nomment une arme pour son type.
     //   - L'asset ne s'écrit pas à la main : l'éditeur le remplit depuis les dossiers nommés (`CorpsDesEnnemisAuBuild`),
     //     avant chaque build et après chaque import qui touche Modeles/. Changer le dossier d'un type change donc son corps
     //     dans le build, sans code.
@@ -32,6 +33,8 @@ namespace Larsen
             public List<CorpsDuHeros.Geste> gestes = new List<CorpsDuHeros.Geste>();
             [Tooltip("le calage des gestes, calage.txt")]
             public TextAsset calage;
+            [Tooltip("la pièce que le corps tient dans sa main droite quand il n'y tient rien, tenue comme les réglages des modèles le disent pour son type ; vide : aucune")]
+            public GameObject arme;
 
             // L'animation du geste `geste` ; nulle s'il n'en a pas.
             public AnimationClip Animation(string geste)

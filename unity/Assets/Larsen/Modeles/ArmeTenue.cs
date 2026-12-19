@@ -12,10 +12,24 @@ namespace Larsen
     //     corps. Une arme déjà tenue est remplacée.
     //   - `Pointe` rend le sommet de la pièce tenue le plus loin de la main, dans le repère de l'os : il suit l'os dans
     //     chaque pose.
-    // Tous les chiffres viennent des réglages des modèles (`ReglagesDesModeles`).
+    // Tous les chiffres viennent des réglages des modèles (`ReglagesDesModeles`) : ceux du héros, ou ceux du type d'ennemi
+    // qui tient la pièce (`ReglagesDesModeles.DossierDUnType`), portés par une `Tenue`.
     public static class ArmeTenue
     {
         public const string NOM = "Arme tenue";
+
+        // Comment une pièce se tient : sa longueur de la poignée à la pointe, en mètres du monde, la place de sa poignée et
+        // sa rotation dans le repère de l'os de la main droite.
+        public struct Tenue
+        {
+            public float longueur;
+            public Vector3 prise;
+            public Vector3 angle;
+        }
+
+        // La tenue de l'arme du héros, lue dans `reglages`.
+        public static Tenue DuHeros(ReglagesDesModeles reglages) =>
+            new Tenue { longueur = reglages.longueurDeLArme, prise = reglages.priseDeLArme, angle = reglages.angleDeLArme };
 
         // La pièce que tient l'os `main`, ou nulle.
         public static Transform PieceDe(Transform main) => main != null ? main.Find(NOM) : null;
@@ -27,12 +41,17 @@ namespace Larsen
             return animateur != null && animateur.isHuman ? animateur.GetBoneTransform(HumanBodyBones.RightHand) : null;
         }
 
-        // Pose la pièce `piece` dans la main droite du corps `corps`, d'après `reglages` ; rend l'arme posée, nulle si le
-        // corps n'a pas de main droite ou s'il manque la pièce ou les réglages.
-        public static GameObject Tenir(GameObject corps, GameObject piece, ReglagesDesModeles reglages)
+        // Pose la pièce `piece` dans la main droite du corps `corps`, tenue comme l'arme du héros d'après `reglages` ; rend
+        // l'arme posée, nulle si le corps n'a pas de main droite ou s'il manque la pièce ou les réglages.
+        public static GameObject Tenir(GameObject corps, GameObject piece, ReglagesDesModeles reglages) =>
+            reglages != null ? Tenir(corps, piece, DuHeros(reglages)) : null;
+
+        // Pose la pièce `piece` dans la main droite du corps `corps`, tenue selon `tenue` ; rend l'arme posée, nulle si le
+        // corps n'a pas de main droite ou s'il manque la pièce.
+        public static GameObject Tenir(GameObject corps, GameObject piece, Tenue tenue)
         {
             var main = MainDroite(corps);
-            if (main == null || piece == null || reglages == null) return null;
+            if (main == null || piece == null) return null;
             var ancienne = PieceDe(main);
             if (ancienne != null)
             {
@@ -54,11 +73,11 @@ namespace Larsen
             t.localScale = Vector3.one;
             float propre = LongueurPropre(arme);
             t.SetParent(main, false);
-            t.rotation = main.rotation * Quaternion.Euler(reglages.angleDeLArme);
-            t.position = main.position + main.rotation * reglages.priseDeLArme;
+            t.rotation = main.rotation * Quaternion.Euler(tenue.angle);
+            t.position = main.position + main.rotation * tenue.prise;
             var e = main.lossyScale;
             float echelleDeLaMain = (Mathf.Abs(e.x) + Mathf.Abs(e.y) + Mathf.Abs(e.z)) / 3f;
-            float voulue = propre > 0 ? reglages.longueurDeLArme / propre : 1f;
+            float voulue = propre > 0 ? tenue.longueur / propre : 1f;
             t.localScale = Vector3.one * (echelleDeLaMain > 0 ? voulue / echelleDeLaMain : voulue);
             return arme;
         }

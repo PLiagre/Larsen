@@ -32,12 +32,20 @@ namespace Larsen
     //     dit que la règle y est sans objet ;
     //   - pour le héros, si l'élan d'un coup, joué de son départ au début du coup avec les durées de `ReglagesDuHeros.asset`,
     //     va à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation (`CalageDesGestes.FautesDeLElan`) ;
+    //   - pour un ennemi, si la montée de son annonce, jouée de son départ (« depuis », ou le début de l'animation) à
+    //     l'instant de son coup en `tempsDAnnonce` temps de chaque type qui porte le dossier (le catalogue des ennemis
+    //     livré ; un dossier pas encore nommé se juge pour le type qu'on lui donne), au tempo le plus rapide des morceaux où il se bat (`TempoDesCombats`), va à plus de
+    //     `vitesseMaximaleDeLAnnonce` fois la vitesse de l'animation (`FautesDeLAnnonceDuDossier`) ;
+    //   - pour un ennemi, si sa marche, jouée à la vitesse d'approche de chaque type qui porte le dossier (ou de celui qu'on
+    //     lui donne), va à plus de `vitesseMaximaleDeLElan` fois la vitesse de son animation, lue à ses mètres par cycle
+    //     et à sa durée (`FautesDeLaMarcheDuDossier`) ;
     //   - pour le héros, si le plafond de la longueur de l'arme tenue dépasse la portée du premier coup de la suite ;
     //   - pour le héros, si un geste facultatif qu'il porte (`attaque-2`, `attaque-3`, `coup-de-dash`) est fautif : sa ligne
     //     de calage, son mouvement, l'élan de son coup, l'arme devant le corps et la lame dans la part de disque de son coup
     //     (`FautesDUnGesteFacultatif`), chaque faute le nommant. Un geste facultatif absent n'est pas une faute.
     // Un héros qui ne tient rien dans sa main droite se juge avec la pièce que le jeu lui pose (`ArmeAPoser`) : le modèle du
-    // catalogue du Studio sous `arme:lame-de-brandr`, ou la lame d'essai (`LameDEssai.prefab`).
+    // catalogue du Studio sous `arme:lame-de-brandr`, ou la lame d'essai (`LameDEssai.prefab`). Un ennemi de même, quand
+    // les réglages nomment une arme pour le type qui porte son dossier (`ArmeAPoserDUnEnnemi`), tenue comme ils le disent.
     // Le dossier que `ReglagesDesModeles.veilleuse` nomme porte le jeu de la veilleuse (`CalageDesGestes.VEILLEUSE`) : son
     // repos, qui boucle sans saut de pose, et son calage ; son jeu est exclusif, et tout autre geste est refusé, nommé.
     // Chaque contrôle est une fonction pure de ce qu'on lui donne (un texte, des noms, un modèle et sa description) : un
@@ -52,6 +60,9 @@ namespace Larsen
         public const string FICHIER_DE_PROVENANCE = "provenance.txt";
         public const string CHEMIN_DES_REGLAGES = ImportDesModeles.DOSSIER + "/ReglagesDesModeles.asset";
         public const string CHEMIN_DES_REGLAGES_DU_HEROS = "Assets/Larsen/Heros/ReglagesDuHeros.asset";
+        public const string CHEMIN_DU_CATALOGUE_DES_ENNEMIS = "Assets/Larsen/Ennemis/CatalogueDesEnnemis.asset";
+        public const string CHEMIN_DES_REGLAGES_DU_TEMPS = "Assets/Larsen/Musique/ReglagesDuTemps.asset";
+        public const string CHEMIN_DU_MORCEAU_DES_ORGUES = "Assets/Larsen/Musique/MorceauDesOrgues.asset";
         public const string HEROS_ACTUEL = "Assets/Larsen/Assets/3d/heros/heros-guerrier.fbx";
         public const string AUCUN_SQUELETTE = "aucun squelette";
         // La lame que le Studio livre au héros, et celle d'essai qui la remplace d'ici là (`LameDEssai`).
@@ -243,6 +254,22 @@ namespace Larsen
         // `PieceDuHeros` sinon.
         public static GameObject ArmeAPoser(GameObject modele) => modele == null || TientUneArme(modele) ? null : PieceDuHeros();
 
+        // La pièce que le jeu fait tenir à un type d'ennemi dont les réglages `duType` nomment une arme : le modèle que le
+        // catalogue du Studio range sous cette clé s'il y en a un, la lame d'essai sinon ; nulle si l'une et l'autre
+        // manquent.
+        public static GameObject PieceDUnEnnemi(ReglagesDesModeles.DossierDUnType duType)
+        {
+            if (duType == null || !duType.NommeUneArme) return null;
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            var duStudio = catalogue != null ? catalogue.ModeleObjet(duType.arme) : null;
+            return duStudio != null ? duStudio : AssetDatabase.LoadAssetAtPath<GameObject>(CHEMIN_DE_LA_LAME_D_ESSAI);
+        }
+
+        // La pièce à poser dans la main droite du corps `modele` d'un ennemi réglé par `duType` : nulle s'il y tient déjà son
+        // arme ou si son type ne nomme aucune arme, `PieceDUnEnnemi` sinon.
+        public static GameObject ArmeAPoserDUnEnnemi(GameObject modele, ReglagesDesModeles.DossierDUnType duType) =>
+            modele == null || duType == null || !duType.NommeUneArme || TientUneArme(modele) ? null : PieceDUnEnnemi(duType);
+
         // Ce qui manque à la main droite du corps `modele` d'un héros qui reçoit la pièce `arme` (nulle : aucune) : un corps
         // qui ne tient rien et ne reçoit rien est une faute.
         public static List<string> FautesDeLaMain(GameObject modele, GameObject arme)
@@ -391,8 +418,10 @@ namespace Larsen
             ControlerLeDossier(dossier, porteLesGestesDuHeros ? CalageDesGestes.HEROS : null);
 
         // Le verdict du dossier `dossier` ; `jeu` (nul : aucun) y exige ses gestes, leur calage, leur mouvement et l'arme
-        // devant le corps au repère du coup. Une raison qui tient à un fichier commence par son nom.
-        public static Verdict ControlerLeDossier(string dossier, CalageDesGestes.JeuDeGestes jeu)
+        // devant le corps au repère du coup. Une raison qui tient à un fichier commence par son nom. Pour un ennemi, `type`
+        // dit le type d'ennemi dont l'annonce se juge sur ce dossier (nul : ceux que les réglages des modèles lui donnent) :
+        // un dossier que les réglages ne nomment pas encore s'y juge pour le type qu'il portera.
+        public static Verdict ControlerLeDossier(string dossier, CalageDesGestes.JeuDeGestes jeu, string type = null)
         {
             string nom = Path.GetFileName(dossier.TrimEnd('/'));
             var verdict = new Verdict { nom = nom };
@@ -412,13 +441,14 @@ namespace Larsen
                     foreach (var faute in FautesDeLAvatarDUneAnimation(ImportDesModeles.AvatarDe(dossier + "/" + fichier), ImportDesModeles.AvatarDe(dossier + "/" + nom + ".fbx"), nom))
                         verdict.raisons.Add(fichier + " : " + faute);
             }
-            if (jeu != null) verdict.raisons.AddRange(FautesDesGestesDuJeu(dossier, nom, fichiers, jeu, verdict.notes));
+            if (jeu != null) verdict.raisons.AddRange(FautesDesGestesDuJeu(dossier, nom, fichiers, jeu, verdict.notes, type));
             return verdict;
         }
 
         // Les gestes du jeu `jeu` dans le dossier `dossier` : leurs fichiers, leur calage, leur mouvement, et l'arme au
-        // repère du coup ; ce qui est sans objet va dans `notes`.
-        static List<string> FautesDesGestesDuJeu(string dossier, string nom, List<string> fichiers, CalageDesGestes.JeuDeGestes jeu, List<string> notes)
+        // repère du coup ; ce qui est sans objet va dans `notes`. L'annonce d'un ennemi se juge pour le type `type` (nul :
+        // ceux des réglages des modèles).
+        static List<string> FautesDesGestesDuJeu(string dossier, string nom, List<string> fichiers, CalageDesGestes.JeuDeGestes jeu, List<string> notes, string type)
         {
             var fautes = FautesDesGestes(nom, fichiers, jeu);
             var clips = new Dictionary<string, AnimationClip>();
@@ -443,6 +473,22 @@ namespace Larsen
 
             var corps = AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
             var reglages = Reglages();
+            // La montée de l'annonce et la marche de chaque type qui porte ce dossier tiennent sous leur plafond, au tempo des
+            // combats et à la vitesse d'approche du type. Un dossier qu'aucun type ne porte, ni nommé ni donné, le dit dans
+            // ses notes : son annonce n'a aucune durée, sa marche aucune vitesse.
+            if (jeu == CalageDesGestes.ENNEMI && calage != null && reglages != null && reglages.Fautes().Count == 0)
+            {
+                if (TypesDuDossier(nom, reglages, type).Count == 0)
+                    notes.Add("la montée de « " + CalageDesGestes.GESTE_A_INSTANT + " » et la vitesse de « " + CalageDesGestes.GESTE_A_CYCLE_D_UN_ENNEMI
+                        + " » : aucun type d'ennemi ne porte ce dossier, elles ne se lisent pas");
+                else
+                {
+                    var catalogue = CatalogueDesEnnemisLivre();
+                    fautes.AddRange(FautesDeLAnnonceDuDossier(nom, calage, reglages, catalogue, TempoDesCombats(), type));
+                    durees.TryGetValue(CalageDesGestes.GESTE_A_CYCLE_D_UN_ENNEMI, out float marche);
+                    fautes.AddRange(FautesDeLaMarcheDuDossier(nom, calage, marche, reglages, catalogue, type));
+                }
+            }
             if (reglages == null || reglages.Fautes().Count > 0)
                 fautes.Add("les réglages des modèles (" + CHEMIN_DES_REGLAGES + ") manquent ou sont faux : le mouvement des gestes ne se mesure pas");
             else
@@ -454,14 +500,22 @@ namespace Larsen
             // L'élan de chaque coup, joué de son départ au début du coup avec les durées du héros, tient sous son plafond.
             if (heros != null && calage != null && reglages != null && reglages.Fautes().Count == 0)
                 fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, reglages.vitesseMaximaleDeLElan));
-            // Un héros qui ne tient rien dans sa main droite reçoit la pièce que le jeu lui pose, et se juge avec elle.
+            // Un héros qui ne tient rien dans sa main droite reçoit la pièce que le jeu lui pose, et se juge avec elle ; un
+            // ennemi de même, la pièce que les réglages nomment pour le type qui porte le dossier, tenue comme ils le disent.
             GameObject arme = null;
+            ArmeTenue.Tenue? tenue = null;
             if (jeu == CalageDesGestes.HEROS)
             {
                 arme = ArmeAPoser(corps);
                 fautes.AddRange(FautesDeLaLongueurDeLArme(reglages, heros));
             }
-            fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes, arme, reglages));
+            else if (jeu == CalageDesGestes.ENNEMI && reglages != null)
+            {
+                var duType = reglages.DuType(TypesDuDossier(nom, reglages, type).FirstOrDefault());
+                arme = ArmeAPoserDUnEnnemi(corps, duType);
+                if (arme != null) tenue = duType.Tenue;
+            }
+            fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes, arme, reglages, tenue));
             // Chaque geste facultatif présent se juge seul : fautif, il fait refuser le dossier, chaque faute le nomme.
             if (jeu == CalageDesGestes.HEROS)
                 foreach (var paire in FautesDesGestesFacultatifs(dossier, nom, fichiers, calage, corps, reglages, heros, arme))
@@ -529,6 +583,71 @@ namespace Larsen
             return fautes;
         }
 
+        // Le catalogue des ennemis livré ; nul s'il manque.
+        public static CatalogueDesEnnemis CatalogueDesEnnemisLivre() => AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CHEMIN_DU_CATALOGUE_DES_ENNEMIS);
+
+        // Le tempo le plus rapide des morceaux où les ennemis des salles se battent : celui des salles
+        // (`ReglagesDuTemps.asset`) et celui des Orgues ; NaN si l'un manque, l'annonce ne se juge alors pas.
+        public static double TempoDesCombats()
+        {
+            var salles = AssetDatabase.LoadAssetAtPath<ReglagesDuTemps>(CHEMIN_DES_REGLAGES_DU_TEMPS);
+            var orgues = AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(CHEMIN_DU_MORCEAU_DES_ORGUES);
+            if (salles == null || orgues == null) return double.NaN;
+            return Math.Max(salles.tempo, orgues.tempo);
+        }
+
+        // Les types d'ennemi qui portent le dossier `nom` : `type` s'il est donné, ceux que les réglages `reglages` lui
+        // donnent sinon, chacun une fois.
+        public static List<string> TypesDuDossier(string nom, ReglagesDesModeles reglages, string type = null)
+        {
+            if (!string.IsNullOrWhiteSpace(type)) return new List<string> { type };
+            return (reglages?.ennemis ?? new List<ReglagesDesModeles.DossierDUnType>())
+                .Where(e => e != null && e.dossier == nom && !string.IsNullOrWhiteSpace(e.type)).Select(e => e.type).Distinct().ToList();
+        }
+
+        // Ce que l'annonce du dossier `nom` a de faux pour chaque type d'ennemi qui le porte (`TypesDuDossier` : `type`, ou
+        // ceux que les réglages `reglages` lui donnent) : sa montée, de son départ à l'instant de son coup, en
+        // `tempsDAnnonce` temps du type (lu dans `catalogue`) au tempo `tempo`, ne va jamais à plus de
+        // `vitesseMaximaleDeLAnnonce` fois la vitesse de l'animation (`CalageDesGestes.FautesDeLAnnonce`). Chaque faute
+        // commence par le type ; un type que le catalogue ne connaît pas est une faute.
+        public static List<string> FautesDeLAnnonceDuDossier(string nom, CalageDesGestes.Calage calage, ReglagesDesModeles reglages, CatalogueDesEnnemis catalogue, double tempo, string type = null)
+        {
+            var fautes = new List<string>();
+            if (reglages == null) return fautes;
+            foreach (var t in TypesDuDossier(nom, reglages, type))
+            {
+                var r = catalogue != null ? catalogue.Trouver(t) : null;
+                if (r == null)
+                {
+                    fautes.Add(t + " : le catalogue des ennemis (" + CHEMIN_DU_CATALOGUE_DES_ENNEMIS + ") ne connaît pas ce type : son annonce ne se juge pas");
+                    continue;
+                }
+                fautes.AddRange(CalageDesGestes.FautesDeLAnnonce(calage, r.tempsDAnnonce, tempo, reglages.vitesseMaximaleDeLAnnonce, r.avanceDuDepart).Select(f => t + " : " + f));
+            }
+            return fautes;
+        }
+
+        // Ce que la marche du dossier `nom` (son animation de `duree` secondes) a de faux pour chaque type d'ennemi qui le
+        // porte (`TypesDuDossier`) : jouée à la vitesse d'approche du type (lue dans `catalogue`), elle ne va jamais à plus
+        // de `vitesseMaximaleDeLElan` fois la vitesse de son animation (`CalageDesGestes.FautesDeLaMarche`). Chaque faute
+        // commence par le type ; un type que le catalogue ne connaît pas est une faute.
+        public static List<string> FautesDeLaMarcheDuDossier(string nom, CalageDesGestes.Calage calage, float duree, ReglagesDesModeles reglages, CatalogueDesEnnemis catalogue, string type = null)
+        {
+            var fautes = new List<string>();
+            if (reglages == null) return fautes;
+            foreach (var t in TypesDuDossier(nom, reglages, type))
+            {
+                var r = catalogue != null ? catalogue.Trouver(t) : null;
+                if (r == null)
+                {
+                    fautes.Add(t + " : le catalogue des ennemis (" + CHEMIN_DU_CATALOGUE_DES_ENNEMIS + ") ne connaît pas ce type : sa marche ne se juge pas");
+                    continue;
+                }
+                fautes.AddRange(CalageDesGestes.FautesDeLaMarche(calage, duree, r.vitesseDApproche, reglages.vitesseMaximaleDeLElan).Select(f => t + " : " + f));
+            }
+            return fautes;
+        }
+
         // Le demi-angle de la part de disque que touche le coup du geste `geste` du héros, lu dans `r` ; nul pour l'ultime,
         // qui touche tout autour, et pour tout autre geste. Le geste d'attaque peut jouer chaque coup de la suite et le coup
         // de dash : sa lame doit tenir dans la part de chacun, la plus étroite. Un geste facultatif ne joue que son coup
@@ -553,10 +672,12 @@ namespace Larsen
         // dans la main droite) est devant le corps, au-delà du plan qui passe par le bassin, sur l'avant du modèle. Avec
         // `heros`, la lame du héros pointe aussi, au début du coup, dans la part de disque du coup (`DemiAngleDuCoup`) ; un
         // geste à coup sans part de disque (l'ultime) le dit dans `notes`. Un repère que le calage ne dit pas, ou une
-        // animation absente, est déjà une faute ailleurs : il n'est pas jugé ici. Avec `arme` et `modeles`, le corps tient
-        // cette pièce dans sa main droite (`ArmeTenue.Tenir`), et c'est elle qui est jugée.
+        // animation absente, est déjà une faute ailleurs : il n'est pas jugé ici. Avec `arme`, le corps tient cette pièce
+        // dans sa main droite (`ArmeTenue.Tenir`), tenue selon `tenue`, ou comme l'arme du héros selon `modeles`, et c'est
+        // elle qui est jugée.
         public static List<string> FautesDeLArme(GameObject modele, IDictionary<string, AnimationClip> clips, CalageDesGestes.Calage calage,
-            CalageDesGestes.JeuDeGestes jeu, ReglagesDuHeros heros, List<string> notes = null, GameObject arme = null, ReglagesDesModeles modeles = null)
+            CalageDesGestes.JeuDeGestes jeu, ReglagesDuHeros heros, List<string> notes = null, GameObject arme = null, ReglagesDesModeles modeles = null,
+            ArmeTenue.Tenue? tenue = null)
         {
             var fautes = new List<string>();
             if (modele == null || clips == null || calage == null || jeu == null) return fautes;
@@ -570,7 +691,8 @@ namespace Larsen
                 corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 var animateur = corps.GetComponent<Animator>();
                 if (animateur == null) return new List<string> { "le corps n'a pas d'Animator : l'arme au repère du coup ne se juge pas" };
-                if (arme != null && modeles != null) ArmeTenue.Tenir(corps, arme, modeles);
+                if (arme != null && tenue != null) ArmeTenue.Tenir(corps, arme, tenue.Value);
+                else if (arme != null && modeles != null) ArmeTenue.Tenir(corps, arme, modeles);
                 var main = animateur.GetBoneTransform(HumanBodyBones.RightHand);
                 var bassin = animateur.GetBoneTransform(HumanBodyBones.Hips);
                 if (main == null || bassin == null || !PointeDeLArme(corps, main, out var pointe))

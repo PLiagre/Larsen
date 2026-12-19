@@ -37,13 +37,14 @@ namespace Larsen.Tests
         public double Instant => horloge.Instant(Echantillons);
 
         // Le type `type` sur ses réglages livrés (copiés), les réglages des modèles livrés sauf `reglagesDesModeles` ; avec
-        // `avecLeCorps`, le corps livré de son type posé dans la scène et son lecteur.
-        public BancDeLEnnemi(string type, bool avecLeCorps, ReglagesDesModeles reglagesDesModeles = null)
+        // `avecLeCorps`, le corps livré de son type posé dans la scène et son lecteur. Avec `dossierDuCorps`, le type porte
+        // le corps de ce dossier de Modeles/, lu comme le build le lit, au lieu de son corps livré : rien ne s'enregistre.
+        public BancDeLEnnemi(string type, bool avecLeCorps, ReglagesDesModeles reglagesDesModeles = null, string dossierDuCorps = null)
         {
             this.type = type;
             reglages = TroisEnnemisTests.ReglageLivre(type);
             modeles = reglagesDesModeles != null ? reglagesDesModeles : BancDuHeros.ModelesLivres();
-            corps = CorpsLivres().Trouver(type);
+            corps = dossierDuCorps != null ? CorpsDesEnnemisAuBuild.Lire(type, dossierDuCorps) : CorpsLivres().Trouver(type);
             Assert.That(corps, Is.Not.Null, "les corps des ennemis livrés n'ont pas de corps pour « " + type + " »");
             Assert.That(corps.Fautes(), Is.Empty, string.Join("\n", corps.Fautes()));
             Assert.That(PosesDuCorpsTests.CorpsLivres().Trouver(type, out var gestes), Is.True, "les réglages des corps n'ont pas les gestes de « " + type + " »");

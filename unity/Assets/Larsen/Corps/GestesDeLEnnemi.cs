@@ -262,6 +262,10 @@ namespace Larsen
             t.localRotation = Quaternion.identity;
             t.localScale = Vector3.one * facteur;
             t.localPosition = pieds - Vector3.up * (bas * facteur);
+            // Un corps qui ne tient rien reçoit la pièce de son type dans la main droite, à la taille du corps déjà ramené :
+            // elle suit la main, ne touche rien, et se cache ou reçoit l'éclair du coup reçu comme les autres rendus.
+            var duType = modeles != null ? modeles.DuType(e.reglages.type) : null;
+            if (corpsDuType.arme != null && duType != null) ArmeTenue.Tenir(corpsPose, corpsDuType.arme, duType.Tenue);
             // Les bornes des rendus suivent la pose : un corps couché ou projeté n'est pas retranché de l'image sur les bornes
             // de sa pose de liaison.
             // Un ennemi dont la marque seule se voit encore garde son corps caché, lui aussi.

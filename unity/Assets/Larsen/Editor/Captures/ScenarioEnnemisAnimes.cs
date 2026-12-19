@@ -7,13 +7,14 @@ using E = Larsen.Captures.ScenarioEnnemisEncaissent;
 
 namespace Larsen.Captures
 {
-    // Les ennemis sur leur squelette (groupe « ennemis-animes » : `-larsenScenario ennemis-animes`), neuf photos dans
+    // Les ennemis sur leur squelette (groupe « ennemis-animes » : `-larsenScenario ennemis-animes`), onze photos dans
     // l'ordre de leur nom, vues sous l'angle de la caméra du jeu, les ennemis à droite du panneau des commandes. Chacune
     // range ce que la précédente a fabriqué et remet le héros où la première l'a trouvé :
     //   - « a-pillard-fin-d-annonce », « b-archer-fin-d-annonce », « c-porte-bouclier-fin-d-annonce » : l'ennemi, éveillé à
     //     portée du héros, annonce son coup ; l'horloge est à `PART_DE_LA_FIN` du chemin entre le début de l'annonce et le
     //     départ du coup (la frappe, ou, pour l'archer, le départ de son tir) : sa zone est presque pleine, son corps joue
-    //     `annonce` près de son repère, et rien n'est parti.
+    //     `annonce` dans la plage de sa montée (de son « depuis » à son repère), près du repère, et rien n'est parti.
+    //   - « a2-pillard-coup-abattu » : comme la hache du porte-bouclier plus bas, le coup du pillard abattu dans le vide.
     //   - « d-archer-tir-parti » : l'horloge est entre le départ du tir et la frappe : le tir est parti, le corps joue le
     //     reste de son annonce, la main au carquois, et aucun coup n'est résolu.
     //   - « e-porte-bouclier-hache-tombee » : le héros sort de la zone, l'horloge passe la frappe : le coup se résout dans
@@ -26,6 +27,7 @@ namespace Larsen.Captures
     //     (groupe « coup-porte »).
     //   - « i-vague-autour-du-heros » : deux ennemis de chacun des trois types, posés en arc hors de leur portée,
     //     marchent vers le héros, chacun d'une autre distance : chacun est à un autre moment de sa marche.
+    //   - « j-pillards-en-marche » : quatre pillards de même, la marche de leur corps telle que leur vitesse la joue.
     // Chaque photo exige que chaque ennemi mène son squelette, que son corps se voie, et qu'il joue le geste attendu. Le
     // temps du jeu est arrêté, l'horloge audio figée là où le scénario la pose (`ScenarioEnnemisEncaissent`) : un
     // déplacement se fait à la main, par pas de jeu, sans que le morceau avance.
@@ -41,7 +43,7 @@ namespace Larsen.Captures
         // La part du chemin entre le départ du tir et la frappe où se prend la photo du tir parti.
         const double PART_APRES_LE_DEPART = 0.8;
         // La part de la récupération, de l'étourdissement et du temps à terre où se prend la photo.
-        const double MILIEU = 0.5;
+        internal const double MILIEU = 0.5;
         // s : la chute est jouée en entier quand l'horloge a passé sa durée de cela.
         const double APRES_LA_CHUTE_S = 0.1;
         // m : le héros sort de la zone du porte-bouclier de cela au-delà de son bord.
@@ -54,11 +56,12 @@ namespace Larsen.Captures
         const int PAS_DE_MARCHE_MIN = 4;
         const int PAS_DE_MARCHE_EN_PLUS = 3;
         static readonly string[] VAGUE = { PILLARD, ARCHER, PORTE_BOUCLIER, PILLARD, ARCHER, PORTE_BOUCLIER };
+        static readonly string[] PILLARDS_EN_MARCHE = { PILLARD, PILLARD, PILLARD, PILLARD };
 
         // Où se tenait le héros quand la première photo a commencé.
         static Vector3? depart;
 
-        sealed class Scene
+        internal sealed class Scene
         {
             public CatalogueDesEnnemis catalogue;
             public ControleDuHeros controle;
@@ -67,7 +70,7 @@ namespace Larsen.Captures
         }
 
         // Range la photo d'avant, arrête le temps du jeu, remet le héros à sa place et fige l'horloge.
-        static Scene Commencer()
+        internal static Scene Commencer()
         {
             E.Ranger();
             Time.timeScale = 0f;
@@ -107,8 +110,10 @@ namespace Larsen.Captures
 
             ExigerLeGeste(ennemi, EtatDeLEnnemi.Annonce, AnimationDeLEnnemi.ANNONCE, nom);
             var animation = GestesDe(ennemi).Animation;
-            E.Exiger(animation.Instant >= animation.RepereDeLAnnonce * PART_DU_REPERE && animation.Instant <= animation.RepereDeLAnnonce,
-                nom + " n'est pas près du repère de son annonce : " + animation.Instant + " s pour un repère à " + animation.RepereDeLAnnonce + " s");
+            // Dans la plage de sa montée, de son départ à son repère, et à `PART_DU_REPERE` de cette montée au moins.
+            double depuis = animation.DepartDeLAnnonce;
+            E.Exiger(animation.Instant >= depuis + (animation.RepereDeLAnnonce - depuis) * PART_DU_REPERE && animation.Instant <= animation.RepereDeLAnnonce,
+                nom + " n'est pas près du repère de son annonce : " + animation.Instant + " s pour une montée de " + depuis + " s à " + animation.RepereDeLAnnonce + " s");
             E.Exiger(ennemi.Zone != null && ennemi.Zone.Visible, "la zone de " + nom + " ne se voit pas");
             E.Exiger(!ennemi.Automate.TirParti && ennemi.CoupsResolus == 0, "le coup de " + nom + " est parti avant la photo");
             VerifierLaPhoto(camera, s, ennemi, ZoneDe(ennemi));
@@ -137,12 +142,18 @@ namespace Larsen.Captures
             VerifierLaPhoto(camera, s, ennemi, ZoneDe(ennemi));
         }
 
+        [ScenarioDeCapture("ennemis-animes", "a2-pillard-coup-abattu")]
+        static IEnumerator PillardCoupAbattu(Camera camera) => CoupAbattu(camera, PILLARD, "le pillard");
+
         [ScenarioDeCapture("ennemis-animes", "e-porte-bouclier-hache-tombee")]
-        static IEnumerator PorteBouclierHacheTombee(Camera camera)
+        static IEnumerator PorteBouclierHacheTombee(Camera camera) => CoupAbattu(camera, PORTE_BOUCLIER, "le porte-bouclier");
+
+        // Le héros sort de la zone, l'horloge passe la frappe : le coup se résout dans le vide, l'ennemi récupère, et son
+        // corps a passé le repère de son annonce, l'arme abattue.
+        static IEnumerator CoupAbattu(Camera camera, string type, string nom)
         {
-            const string nom = "le porte-bouclier";
             var s = Commencer();
-            var ennemi = E.PoserAPortee(s.catalogue, PORTE_BOUCLIER, s.controle, s.horloge, E.DroiteDeLaCamera(camera));
+            var ennemi = E.PoserAPortee(s.catalogue, type, s.controle, s.horloge, E.DroiteDeLaCamera(camera));
             var pasDeLAnnonce = Annoncer(s, ennemi, nom);
             while (pasDeLAnnonce.MoveNext()) yield return pasDeLAnnonce.Current;
             var attaque = ennemi.Automate.Attaque;
@@ -257,18 +268,27 @@ namespace Larsen.Captures
         }
 
         [ScenarioDeCapture("ennemis-animes", "i-vague-autour-du-heros")]
-        static IEnumerator VagueAutourDuHeros(Camera camera)
+        static IEnumerator VagueAutourDuHeros(Camera camera) => Vague(camera, VAGUE);
+
+        // La marche des pillards : quatre, chacun à un autre moment de sa marche, qui court au pas que la vitesse
+        // d'approche du type lui donne.
+        [ScenarioDeCapture("ennemis-animes", "j-pillards-en-marche")]
+        static IEnumerator PillardsEnMarche(Camera camera) => Vague(camera, PILLARDS_EN_MARCHE);
+
+        // Les ennemis des types `types`, posés en arc hors de leur portée, marchent vers le héros, chacun d'une autre
+        // distance : deux ennemis d'un même type sont à deux moments différents de leur marche.
+        static IEnumerator Vague(Camera camera, string[] types)
         {
             var s = Commencer();
             s.temps.Aller(E.TEMPS_DE_LA_DECISION + MILIEU);
             var droite = E.DroiteDeLaCamera(camera);
             var ici = E.Horizontal(s.controle.transform.position);
             var vague = new List<ControleDeLEnnemi>();
-            for (int i = 0; i < VAGUE.Length; i++)
+            for (int i = 0; i < types.Length; i++)
             {
-                var reglages = s.catalogue.Trouver(VAGUE[i]);
-                E.Exiger(reglages != null, "le catalogue ne connaît pas le type « " + VAGUE[i] + " »");
-                float angle = -ARC_DE_LA_VAGUE_DEG / 2f + ARC_DE_LA_VAGUE_DEG * i / (VAGUE.Length - 1);
+                var reglages = s.catalogue.Trouver(types[i]);
+                E.Exiger(reglages != null, "le catalogue ne connaît pas le type « " + types[i] + " »");
+                float angle = -ARC_DE_LA_VAGUE_DEG / 2f + ARC_DE_LA_VAGUE_DEG * i / (types.Length - 1);
                 var direction = Quaternion.AngleAxis(angle, Vector3.up) * droite;
                 var auSol = ici + direction * (reglages.porteeDeDeclenchement + HORS_DE_PORTEE_M);
                 var ennemi = s.catalogue.Fabriquer(reglages, auSol, s.controle, s.horloge, -direction);
@@ -299,10 +319,10 @@ namespace Larsen.Captures
                 ExigerLeGeste(ennemi, EtatDeLEnnemi.Approche, AnimationDeLEnnemi.MARCHE, nom);
                 instants.Add(GestesDe(ennemi).Animation.Instant);
             }
-            foreach (var type in VAGUE.Distinct())
+            foreach (var type in types.Distinct())
             {
-                var deux = vague.Select((e, i) => (e, i)).Where(p => p.e.reglages.type == type).Select(p => instants[p.i]).ToArray();
-                E.Exiger(deux.Length == 2 && Math.Abs(deux[0] - deux[1]) > 0, "les deux « " + type + " » de la vague sont au même moment de leur marche : " + string.Join(", ", deux));
+                var duType = vague.Select((e, i) => (e, i)).Where(p => p.e.reglages.type == type).Select(p => instants[p.i]).ToArray();
+                E.Exiger(duType.Length >= 2 && duType.Distinct().Count() == duType.Length, "des « " + type + " » de la vague sont au même moment de leur marche : " + string.Join(", ", duType));
             }
             E.VerifierLeCadre(camera, s.controle, vague.SelectMany(CoinsDuCorps).ToArray(), new[] { s.controle.transform.position });
         }
@@ -311,7 +331,7 @@ namespace Larsen.Captures
         // (`Annoncer`, `Photographier`) se déroule dans le scénario, image après image.
 
         // L'ennemi décide son attaque au milieu du temps de la décision : il doit annoncer.
-        static IEnumerator Annoncer(Scene s, ControleDeLEnnemi ennemi, string nom)
+        internal static IEnumerator Annoncer(Scene s, ControleDeLEnnemi ennemi, string nom)
         {
             s.temps.Aller(E.TEMPS_DE_LA_DECISION + MILIEU);
             yield return null;
@@ -323,7 +343,7 @@ namespace Larsen.Captures
         static double TempsDuDepart(ControleDeLEnnemi ennemi) => ennemi.Automate.Attaque.Frappe - ennemi.reglages.avanceDuDepart;
 
         // Le temps du morceau, avec sa part, où tombe `instant` : entre les deux temps de la carte qui l'encadrent.
-        static double TempsDeLInstant(Scene s, double instant)
+        internal static double TempsDeLInstant(Scene s, double instant)
         {
             var carte = s.horloge.Horloge.Carte;
             long temps = carte.DernierTempsAtteint(instant);
@@ -334,7 +354,7 @@ namespace Larsen.Captures
 
         // Les bords de la zone de l'ennemi au sol, pour que la photo la montre avec lui ; aucun pour un tir, dont le trait
         // va de lui au héros.
-        static Vector3[] ZoneDe(ControleDeLEnnemi ennemi)
+        internal static Vector3[] ZoneDe(ControleDeLEnnemi ennemi)
         {
             var attaque = ennemi.Automate.Attaque;
             var centre = new Vector3(attaque.Centre.x, 0, attaque.Centre.y);
@@ -344,7 +364,7 @@ namespace Larsen.Captures
 
         // Laisse le corps prendre sa pose, cadre l'ennemi (les coins de son corps à droite du panneau des commandes), le
         // héros et les points `autour`, puis laisse les gestes se poser de nouveau.
-        static IEnumerator Photographier(Camera camera, Scene s, ControleDeLEnnemi ennemi, Vector3[] autour)
+        internal static IEnumerator Photographier(Camera camera, Scene s, ControleDeLEnnemi ennemi, Vector3[] autour)
         {
             for (int i = 0; i < E.IMAGES_DE_POSE; i++)
                 yield return null;
@@ -356,11 +376,11 @@ namespace Larsen.Captures
 
         // Le corps posé a des rendus allumés, et chaque coin de son enveloppe est à droite du panneau des commandes, dans
         // la photo, avec le héros et les points `autour`.
-        static void VerifierLaPhoto(Camera camera, Scene s, ControleDeLEnnemi ennemi, Vector3[] autour) =>
+        internal static void VerifierLaPhoto(Camera camera, Scene s, ControleDeLEnnemi ennemi, Vector3[] autour) =>
             E.VerifierLeCadre(camera, s.controle, CoinsDuCorps(ennemi), autour.Append(s.controle.transform.position).ToArray());
 
         // Les huit coins de l'enveloppe du corps posé de l'ennemi ; refusé s'il n'a aucun rendu allumé.
-        static Vector3[] CoinsDuCorps(ControleDeLEnnemi ennemi)
+        internal static Vector3[] CoinsDuCorps(ControleDeLEnnemi ennemi)
         {
             var b = ScenarioCorps.EnveloppeDeLEnnemi(GestesDe(ennemi));
             var coins = new List<Vector3>();
@@ -371,9 +391,9 @@ namespace Larsen.Captures
             return coins.ToArray();
         }
 
-        static GestesDeLEnnemi GestesDe(ControleDeLEnnemi ennemi) => E.GestesDe(ennemi);
+        internal static GestesDeLEnnemi GestesDe(ControleDeLEnnemi ennemi) => E.GestesDe(ennemi);
 
-        static void ExigerLeGeste(ControleDeLEnnemi ennemi, EtatDeLEnnemi etat, string geste, string nom)
+        internal static void ExigerLeGeste(ControleDeLEnnemi ennemi, EtatDeLEnnemi etat, string geste, string nom)
         {
             var gestes = GestesDe(ennemi);
             E.Exiger(gestes.MeneUnSquelette && gestes.Animation != null && gestes.CorpsPose != null, nom + " ne mène pas son squelette");

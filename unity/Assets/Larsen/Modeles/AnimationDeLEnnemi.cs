@@ -17,10 +17,11 @@ namespace Larsen
     //     récupération, `annonce` ; étourdi, `etourdi`, qui boucle depuis le début de l'étourdissement ; à terre après un
     //     coup fort, `projection`, joué de l'image où il y est jusqu'à l'instant où il se relève : il est debout à la fin ;
     //     tombé, `chute`, joué une fois depuis sa chute, qui tient sa dernière pose.
-    //   - L'annonce se lit sur l'attaque : l'animation reste à son début jusqu'au temps du début de l'annonce, puis va de
-    //     son début à son repère de coup (le seul instant du calage) jusqu'à l'échantillon du départ du coup, qui est celui
-    //     de la frappe sauf pour un tir. Après ce départ, le reste de l'animation se joue en `tempsDeDetente` temps du
-    //     morceau, puis tient sa dernière pose jusqu'à la fin de la récupération.
+    //   - L'annonce se lit sur l'attaque : l'animation reste à son départ (le « depuis » du calage, ou son début) jusqu'au
+    //     temps du début de l'annonce, puis va de ce départ à son repère de coup (le seul instant du calage), en ligne
+    //     droite, jusqu'à l'échantillon du départ du coup, qui est celui de la frappe sauf pour un tir. Après ce départ, le
+    //     reste de l'animation se joue en `tempsDeDetente` temps du morceau, puis tient sa dernière pose jusqu'à la fin de
+    //     la récupération. Le contrôle des modèles borne la vitesse de cette montée (`CalageDesGestes.FautesDeLAnnonce`).
     //   - Le coup reçu (ses points de vie qui baissent sans qu'il tombe) est une couche par-dessus, le temps de son
     //     animation : son poids monte en `fonduDUnEnnemiVersUnGeste` et redescend en `fonduDUnEnnemiVersUneBoucle`
     //     jusqu'à sa fin ; il ne change pas le geste en cours. Un coup reçu pendant un autre reprend du poids où l'autre
@@ -93,6 +94,9 @@ namespace Larsen
         public float PartDuCoupRecuRemplace { get; private set; }
         // L'instant du repère de coup de l'annonce, en secondes de son animation ; 0 si le calage ne le dit pas.
         public double RepereDeLAnnonce => calage.gestes.TryGetValue(ANNONCE, out var c) && c.repere != null ? Math.Max(0, c.debut) : 0;
+        // L'instant d'où part la montée de l'annonce, en secondes de son animation : son « depuis », borné entre 0 et le
+        // repère ; 0 si le calage ne le dit pas.
+        public double DepartDeLAnnonce => calage.gestes.TryGetValue(ANNONCE, out var c) && c.repere != null ? Math.Max(0, Math.Min(c.DepartDeLElan, RepereDeLAnnonce)) : 0;
 
         // Une image : l'automate `automate` a joué ; `horloge` (nulle sans morceau qui joue) a joué `echantillons` ; son corps a
         // parcouru `distance` mètres à l'horizontale.
@@ -202,20 +206,28 @@ namespace Larsen
                     if (horloge == null || double.IsNaN(maintenant)) return instant;
                     var a = automate.Attaque;
                     double detente = PoseDuCorps.DureeDesTemps(horloge.Carte, a.Frappe, tempsDeDetente);
-                    return InstantDeLAnnonce(a, maintenant, RepereDeLAnnonce, Duree(ANNONCE), detente);
+                    return InstantDeLAnnonce(a, maintenant, DepartDeLAnnonce, RepereDeLAnnonce, Duree(ANNONCE), detente);
                 }
                 default: return 0;
             }
         }
 
         // L'instant de l'animation `annonce` (de durée `duree`, son coup à `repere`) que l'attaque `attaque` tient à l'instant
-        // `maintenant` du morceau : son début jusqu'au début de l'annonce ; de son début au repère, en ligne droite, jusqu'au
-        // départ du coup ; puis le reste de l'animation en `detente` secondes du morceau, et sa fin.
-        public static double InstantDeLAnnonce(AttaqueDeLEnnemi attaque, double maintenant, double repere, double duree, double detente)
+        // `maintenant` du morceau, sa montée partant du début de l'animation.
+        public static double InstantDeLAnnonce(AttaqueDeLEnnemi attaque, double maintenant, double repere, double duree, double detente) =>
+            InstantDeLAnnonce(attaque, maintenant, 0, repere, duree, detente);
+
+        // L'instant de l'animation `annonce` (de durée `duree`, son coup à `repere`, sa montée partant de `depuis`) que
+        // l'attaque `attaque` tient à l'instant `maintenant` du morceau : `depuis` jusqu'au début de l'annonce ; de `depuis`
+        // au repère, en ligne droite, jusqu'au départ du coup ; puis le reste de l'animation en `detente` secondes du
+        // morceau, et sa fin.
+        public static double InstantDeLAnnonce(AttaqueDeLEnnemi attaque, double maintenant, double depuis, double repere, double duree, double detente)
         {
             double depart = attaque.InstantDuDepart;
-            if (maintenant <= attaque.InstantDuDebut) return 0;
-            if (maintenant < depart) return depart > attaque.InstantDuDebut ? repere * (maintenant - attaque.InstantDuDebut) / (depart - attaque.InstantDuDebut) : repere;
+            depuis = Math.Max(0, Math.Min(depuis, repere));
+            if (maintenant <= attaque.InstantDuDebut) return depuis;
+            if (maintenant < depart)
+                return depart > attaque.InstantDuDebut ? depuis + (repere - depuis) * (maintenant - attaque.InstantDuDebut) / (depart - attaque.InstantDuDebut) : repere;
             return repere + (duree - repere) * Part(maintenant - depart, detente);
         }
 

@@ -4165,7 +4165,8 @@ main.
 |---|---|---|
 | fondu d'un ennemi vers un geste | `fonduDUnEnnemiVersUnGeste` | 0,1 s |
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
-| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,5 fois la référence |
+| marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,61 fois la référence |
+| vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
 
 - **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
   l'automate, l'horloge du morceau et la distance que son corps a parcourue
@@ -4181,9 +4182,10 @@ main.
   l'étourdissement ; à terre après un coup fort, `projection`, joué jusqu'à
   l'instant où il se relève, debout à la fin ; tombé, `chute`, joué une fois,
   qui tient sa dernière pose.
-- **L'annonce se lit sur l'attaque.** L'animation reste à son début jusqu'au
-  temps du début de l'annonce, puis va de son début à son repère de coup (le
-  seul instant de son calage) jusqu'à l'échantillon du départ du coup : la
+- **L'annonce se lit sur l'attaque.** L'animation reste à son départ (le
+  `depuis` de son calage, ou son début sans lui) jusqu'au temps du début de
+  l'annonce, puis va de ce départ à son repère de coup (le seul instant de son
+  calage), en ligne droite, jusqu'à l'échantillon du départ du coup : la
   frappe, ou, pour l'archer, le départ du tir, `avanceDuDepart` plus tôt. À la
   première image qui a joué cet échantillon, l'animation est à son repère, à
   une image près : l'arme touche, ou la flèche part, quand la zone est pleine.
@@ -4192,13 +4194,69 @@ main.
   repère du pillard et du porte-bouclier est à la fin de leur annonce : ils
   n'ont rien à jouer après la frappe. Celui de l'archer est à 0,75 s : le reste
   (la main qui part au carquois) se joue depuis le départ du tir.
-- **La chute tient dans le temps à terre.** Tué, le corps reste à terre jusqu'au
-  dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` (« Les
-  ennemis ») : au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa
-  vitesse, y tient en entier au tempo le plus rapide des morceaux où ces
-  ennemis se battent (120, celui du premier lieu) : 3 temps pour les trois types,
-  dont le corps reste ainsi entre 1 et 1,5 s. Avec 2 temps, le corps disparaissait
-  en pleine chute.
+- **La montée de l'annonce a un plafond.** De son départ à son repère, pendant
+  sa durée (`tempsDAnnonce` temps avant la frappe, moins `avanceDuDepart` d'un
+  temps pour un tir, au tempo le plus rapide des morceaux où l'ennemi se bat),
+  elle ne joue jamais l'animation à plus de `vitesseMaximaleDeLAnnonce` fois sa
+  vitesse. Une annonce trop courte pour son animation part plus tard, d'une
+  pose où l'arme est déjà levée : la mesure du calage écrit ce `depuis` sur la
+  ligne de l'annonce, l'image où la pointe de l'arme est la plus haute parmi
+  celles d'où la montée tient sous le plafond. Le contrôle des modèles juge
+  l'annonce de chaque dossier d'ennemi pour chaque type qui le porte, avec le
+  catalogue des ennemis livré ; un dossier pas encore nommé se juge pour le type
+  qu'on lui donne. Le pillard de Meshy (`Modeles/pillard`, pour le type
+  contact) monte de 1,184 s (l'arme au plus haut) à son coup (1,517 s) en un
+  temps à 120, 0,5 s, à 0,67 fois sa vitesse ; sans son `depuis`, il jouerait
+  1,517 s en 0,5 s, à 3,03 fois sa vitesse, et il est refusé.
+- **La marche joue à la vitesse du corps.** La marche avance son cycle de la
+  distance parcourue : à la vitesse d'approche de son type (`vitesseDApproche`,
+  « Les ennemis »), elle joue son animation à la vitesse d'approche fois sa
+  durée sur ses mètres par cycle, et jamais à plus de `vitesseMaximaleDeLElan`
+  fois sa vitesse. Le contrôle des modèles la juge pour chaque type qui porte le
+  dossier, comme l'annonce ; une marche sans cycle au calage est refusée. Sur
+  les corps livrés : le pillard d'essai à 5,5 m/s joue sa marche à 1,57 fois sa
+  vitesse, l'archer à 2,5 m/s et le porte-bouclier à 1,8 m/s à 1 fois. La
+  marche lente que Meshy a livrée au pillard (2,033 m en 5,5 s) jouerait à
+  5,5 m/s à 14,88 fois sa vitesse : elle est refusée. Sa marche est donc une
+  course sur place, la course 658 que Meshy a rendue pour Brandr (qui la joue à
+  1,12 fois la sienne à 7,5 m/s), reportée sur le corps du pillard par son
+  avatar : 3,98 m par cycle sur ce corps, en 0,53 s, elle joue à 5,5 m/s à
+  0,74 fois sa vitesse.
+- **L'arme qu'un ennemi tient comme une pièce à part.** Un corps livré sans
+  arme dans sa main droite (le pillard de Meshy, un seul maillage) reçoit la
+  pièce que les réglages des modèles nomment pour son type (`ennemis` : `arme`,
+  la clé du catalogue du Studio), posée sur l'os de sa main droite comme celle
+  du héros (`ArmeTenue`) : sans collision, elle ne change aucune portée, et suit
+  chaque pose. Tant que le Studio n'a pas livré la pièce de cette clé, c'est la
+  lame d'essai. Un corps qui tient déjà son arme (les corps d'essai) n'en reçoit
+  pas, et un type qui ne nomme pas d'arme non plus. Le contrôle des modèles et
+  la mesure du calage jugent l'ennemi avec la pièce en main : au repère de son
+  coup, c'est la pointe de la lame qui doit être devant le corps, et le « depuis »
+  de l'annonce se lit sur elle. Le type contact nomme `arme:lame-du-pillard`,
+  longue de 0,6 m (`longueurDeLArme`), sa poignée à 0,09 m de la main le long
+  des doigts (`priseDeLArme`), tournée de -90° autour de l'axe x de l'os
+  (`angleDeLArme`). La lame du pillard, liée à son poing, prolonge l'axe de ses doigts : levée
+  au-dessus de sa tête pendant la montée de l'annonce, elle pointe sur le héros
+  à l'image où le disque est plein. Tenue, sa pointe est à 0,69 m de la main
+  (la main nue s'arrête à 0,25 m). Le « depuis » de l'annonce, remesuré sur
+  elle, reste à 1,184 s.
+- **La chute tient dans le temps à terre, ou s'éclate avant sa fin.** Le
+  catalogue livré dit si un type éclate en tombant (`eclateEnTombant`, « Les
+  ennemis »). La chute se joue toujours à sa vitesse, sans être accélérée.
+  - Un type dont le corps reste à terre (l'archer, le porte-bouclier) y reste
+    jusqu'au dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` :
+    au moins `tempsDuCorpsATerre - 1` temps. La chute y tient en entier au tempo
+    le plus rapide des morceaux où ces ennemis se battent (120, celui du premier
+    lieu) : 3 temps, dont le corps reste ainsi entre 1 et 1,5 s. Avec 2 temps, le
+    corps disparaissait en pleine chute.
+  - Un type qui éclate en tombant (le pillard) disparaît à son éclatement, à la
+    fin de sa glissade, ou de l'arrêt du coup quand rien ne le déplace : son
+    `tempsDuCorpsATerre` ne compte pas pour lui, et son corps ne tient jamais sa
+    dernière pose. L'éclatement vient au plus tard `arretSurImageMaximal` (0,12 s,
+    l'arrêt de l'ultime) plus `dureeDuCoupFort` (0,25 s) après le début de la
+    chute, à une image près, soit 0,37 s. La chute du pillard de Meshy
+    (`pillard@chute.fbx`) dure 2,967 s : elle n'est jamais coupée, et le pillard
+    éclate bien avant sa fin.
 - **Le coup reçu** (des points de vie qui baissent sans qu'il tombe) est une
   couche par-dessus le geste en cours, le temps de son animation : son poids
   monte en `fonduDUnEnnemiVersUnGeste` et redescend en
@@ -4223,7 +4281,13 @@ main.
   0,13 s vers une boucle sur le pillard, de 0,25 s sur le porte-bouclier, et de
   0,1 s vers un geste (la projection, depuis la fin de la marche). Un ennemi
   frappé est un ennemi qui vacille, pas un coup du joueur : un fondu plus lent
-  n'y retarde aucune action.
+  n'y retarde aucune action. La marge était de 1,5 fois la référence. Le
+  pillard de Meshy, joué sur le type contact avec sa course, tient chaque
+  passage depuis sa course ; le pire est la projection prise à la fin d'une
+  annonce, d'une récupération ou d'un étourdi, qui fait tourner un os de 41,6°
+  en une image pour une référence de 25,88° (1,608 fois) : la marge est passée à
+  1,61, la plus serrée qui tient ces passages. Avec des fondus de 0 seconde, ses
+  passages secs restent refusés.
 - **Le corps.** L'éditeur remplit `unity/Assets/Larsen/Modeles/CorpsDesEnnemis.asset`
   (`CorpsDesEnnemisAuBuild`) : pour chaque type que `ennemis` nomme, le nom du
   dossier, son corps, l'animation de chacun des sept gestes et son calage. L'asset
@@ -6914,7 +6978,11 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   ont avec le sol qui les entoure un rapport de contraste d'au moins
   `contrasteMinimalDesCorps`, mesuré comme celui d'une zone, par
   `LisibiliteDuLieu` (`unity/Assets/Larsen/Editor/`) : la luminance moyenne de
-  l'intérieur du corps contre celle d'un anneau de sol autour de lui.
+  l'intérieur du corps contre celle d'un anneau de sol autour de lui. Le pillard
+  de Meshy (`Modeles/pillard`) n'est pas encore en jeu : sur sa texture livrée,
+  son corps tient de 1,14 à 1,30 de contraste avec le sol au centre de la
+  première salle, sous le minimum (2). Il y entre avec la texture claire demandée
+  au Studio, et la même mesure le jugera.
 
 #### La mesure sur l'image
 

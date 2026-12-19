@@ -33,6 +33,9 @@ namespace Larsen.Tests
         // Les attaques relevées par cas, et le temps de jeu au-delà duquel un cas qui ne les a pas toutes échoue.
         public const int ATTAQUES = 3;
         public const double SECONDES_MAX = 60;
+        // Le pillard de Meshy : son dossier de Modeles/, et le type d'ennemi qui le portera.
+        public const string NOM_DU_PILLARD_DE_MESHY = "pillard";
+        public const string TYPE_DU_PILLARD_DE_MESHY = "contact";
         public const float ECARTE_M = 0.01f;
         // L'arrondi des flottants dans les comparaisons de parts et de débords.
         public const float ARRONDI = 1e-4f;
@@ -206,8 +209,10 @@ namespace Larsen.Tests
         }
 
         // L'ennemi du type `type`, fabriqué par le catalogue livré face au héros, à `distance` de lui (à portée de frappe si
-        // négative), éveillé si `eveiller`, habillé d'un modèle si `modele` ; ses gestes lisent les réglages livrés.
-        void Monter(string type, bool modele, float distance = -1, bool eveiller = true, bool squelette = false)
+        // négative), éveillé si `eveiller`, habillé d'un modèle si `modele` ; ses gestes lisent les réglages livrés. Avec
+        // `dossierDuCorps`, il porte le corps de ce dossier de Modeles/, lu comme le build le lit, au lieu du corps livré de
+        // son type : rien ne s'enregistre.
+        void Monter(string type, bool modele, float distance = -1, bool eveiller = true, bool squelette = false, string dossierDuCorps = null)
         {
             reglages = HerosTests.ReglageLivre();
             reglages.pointsDeVie = VIE_DU_HEROS;
@@ -244,6 +249,15 @@ namespace Larsen.Tests
             Assert.That(gestes, Is.Not.Null, "le catalogue ne pose pas les gestes de l'ennemi");
             corps = PosesDuCorpsTests.CorpsLivres();
             gestes.reglages = corps;
+            if (dossierDuCorps != null)
+            {
+                var lu = CorpsDesEnnemisAuBuild.Lire(type, dossierDuCorps);
+                Assert.That(lu.Fautes(), Is.Empty, "le corps « " + dossierDuCorps + " » ne joue pas :\n" + string.Join("\n", lu.Fautes()));
+                var porte = ScriptableObject.CreateInstance<CorpsDesEnnemis>();
+                porte.types = new List<CorpsDesEnnemis.CorpsDUnType> { lu };
+                aDetruire.Add(porte);
+                gestes.corps = porte;
+            }
             if (squelette)
             {
                 Assert.That(gestes.MeneUnSquelette, Is.True, type + " ne mène pas son corps à squelette : le test ne prouve rien");
@@ -374,11 +388,12 @@ namespace Larsen.Tests
             BancDuHeros.ModelesLivres().ennemis.Where(e => e != null && !string.IsNullOrWhiteSpace(e.type)).Select(e => e.type).ToArray();
 
         // Ce qu'une annonce a montré sur le squelette : l'instant de l'animation `annonce` à l'image la plus proche du milieu
-        // de sa montée, à la dernière image avant le départ du coup et à la première qui l'a joué.
+        // de sa montée, à la dernière image avant le départ du coup et à la première qui l'a joué. Sa montée va de son départ
+        // (`Depart`, le « depuis » du calage, 0 sans lui) à son repère.
         public sealed class ReleveDuSquelette
         {
             public long Frappe;
-            public double InstantDuDebut, InstantDuDepart, Repere, Duree, Detente;
+            public double InstantDuDebut, InstantDuDepart, Depart, Repere, Duree, Detente;
             public double DistanceAuMilieu = double.MaxValue, InstantAuMilieu = double.NaN, AnimationAuMilieu = double.NaN;
             public double AnimationAvant = double.NaN;
             public double InstantApres = double.NaN, AnimationApres = double.NaN;
@@ -408,7 +423,9 @@ namespace Larsen.Tests
             }
 
             // Ce que l'animation avance en `image` secondes du morceau : pendant la montée, et pendant la détente.
-            public double UneImageDeMontee(double image) => image * Repere / Math.Max(InstantDuDepart - InstantDuDebut, 1e-9);
+            public double UneImageDeMontee(double image) => image * (Repere - Depart) / Math.Max(InstantDuDepart - InstantDuDebut, 1e-9);
+            // Le milieu de la montée, de son départ à son repère.
+            public double MilieuDeLaMontee => Depart + (Repere - Depart) / 2;
             public double UneImageDeDetente(double image) => Detente > 0 ? image * (Duree - Repere) / Detente : Duree - Repere;
         }
 
@@ -429,9 +446,9 @@ namespace Larsen.Tests
                 if (double.IsNaN(r.AnimationAuMilieu)) fautes.Add(nom + " : à mi-annonce, le corps ne joue pas l'annonce");
                 else
                 {
-                    double attendu = r.Repere * (r.InstantAuMilieu - r.InstantDuDebut) / (r.InstantDuDepart - r.InstantDuDebut);
-                    if (Math.Abs(r.AnimationAuMilieu - attendu) > r.UneImageDeMontee(image) + ARRONDI || Math.Abs(r.AnimationAuMilieu - r.Repere / 2) > r.UneImageDeMontee(image) + ARRONDI)
-                        fautes.Add(nom + " : à mi-annonce, l'animation est à " + r.AnimationAuMilieu + " s, la moitié de sa montée est à " + r.Repere / 2 + " s");
+                    double attendu = r.Depart + (r.Repere - r.Depart) * (r.InstantAuMilieu - r.InstantDuDebut) / (r.InstantDuDepart - r.InstantDuDebut);
+                    if (Math.Abs(r.AnimationAuMilieu - attendu) > r.UneImageDeMontee(image) + ARRONDI || Math.Abs(r.AnimationAuMilieu - r.MilieuDeLaMontee) > r.UneImageDeMontee(image) + ARRONDI)
+                        fautes.Add(nom + " : à mi-annonce, l'animation est à " + r.AnimationAuMilieu + " s, la moitié de sa montée est à " + r.MilieuDeLaMontee + " s");
                 }
                 if (!r.APartir)
                 {
@@ -494,6 +511,7 @@ namespace Larsen.Tests
                             Frappe = a.Frappe,
                             InstantDuDebut = a.InstantDuDebut,
                             InstantDuDepart = a.InstantDuDepart,
+                            Depart = animation.DepartDeLAnnonce,
                             Repere = animation.RepereDeLAnnonce,
                             Duree = duree,
                             Detente = PoseDuCorps.DureeDesTemps(horloge.Horloge.Carte, a.Frappe, g.tempsDeDetente),
@@ -509,6 +527,80 @@ namespace Larsen.Tests
             foreach (var type in TypesASquelette())
                 foreach (var cadence in CADENCES)
                     yield return new TestCaseData(type, cadence).SetName("Squelette_" + type + "_a_" + cadence + "ips");
+        }
+
+        // La montée de l'annonce part de son « depuis » : l'animation y reste jusqu'au début de l'annonce, va en ligne droite
+        // jusqu'au repère, qu'elle atteint à l'échantillon du départ du coup, puis joue sa détente. Sans départ, elle part du
+        // début de l'animation, comme avant ; un départ hors de 0 à repère est borné.
+        [Test]
+        public void LAnnonceMonteDeSonDepartASonRepere()
+        {
+            const double tempo = 120, depuis = 0.9, repere = 1.517, duree = 1.833, detente = 0.5;
+            var horloge = new Larsen.Coeur.Horloge(Larsen.Coeur.CarteDesTemps.ATempoConstant(tempo, 0), FREQUENCE);
+            Assert.That(AttaqueDeLEnnemi.Poser(horloge, 4, 5, 0, 0, FormeDeLaZone.Disque, Vector2.zero, Vector2.up, 1, 0, 0, out var a), Is.True);
+            Assert.That(a.InstantDuDepart - a.InstantDuDebut, Is.EqualTo(60 / tempo).Within(1e-9), "l'annonce d'essai ne dure pas un temps");
+            double milieu = (a.InstantDuDebut + a.InstantDuDepart) / 2;
+
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDebut - 0.2, depuis, repere, duree, detente), Is.EqualTo(depuis).Within(1e-9), "avant le début de l'annonce, le corps ne tient pas son départ");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDebut, depuis, repere, duree, detente), Is.EqualTo(depuis).Within(1e-9), "au début de l'annonce, le corps n'est pas à son départ");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, depuis, repere, duree, detente), Is.EqualTo((depuis + repere) / 2).Within(1e-9), "à mi-annonce, l'animation n'est pas à mi-chemin du départ au repère");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDepart, depuis, repere, duree, detente), Is.EqualTo(repere).Within(1e-9), "au départ du coup, l'animation n'est pas à son repère");
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, a.InstantDuDepart + detente, depuis, repere, duree, detente), Is.EqualTo(duree).Within(1e-9), "après la détente, l'animation n'est pas à sa fin");
+
+            // Sans départ, la montée part du début de l'animation : la mi-annonce est à la moitié du repère.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, repere, duree, detente), Is.EqualTo(repere / 2).Within(1e-9));
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, 0, repere, duree, detente), Is.EqualTo(repere / 2).Within(1e-9));
+            // Le départ lu ne change rien d'autre : à mi-annonce, il fait toute la différence, et c'est vu.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, depuis, repere, duree, detente), Is.Not.EqualTo(repere / 2).Within(1e-3));
+            // Un départ après le repère est borné au repère : l'animation n'y recule pas.
+            Assert.That(AnimationDeLEnnemi.InstantDeLAnnonce(a, milieu, repere + 0.2, repere, duree, detente), Is.EqualTo(repere).Within(1e-9));
+        }
+
+        // Le départ de l'annonce se lit dans le calage du corps : son « depuis », ou 0 sans lui.
+        [Test]
+        public void LeDepartDeLAnnonceSeLitDansLeCalage()
+        {
+            var modeles = BancDuHeros.ModelesLivres();
+            var durees = new Dictionary<string, float> { { AnimationDeLEnnemi.ANNONCE, 1.833f } };
+            var avec = new AnimationDeLEnnemi(modeles, CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517 ; depuis 0,9"), durees, 1);
+            Assert.That(avec.DepartDeLAnnonce, Is.EqualTo(0.9).Within(1e-6));
+            Assert.That(avec.RepereDeLAnnonce, Is.EqualTo(1.517).Within(1e-6));
+            var sans = new AnimationDeLEnnemi(modeles, CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517"), durees, 1);
+            Assert.That(sans.DepartDeLAnnonce, Is.EqualTo(0));
+        }
+
+        // Le pillard de Meshy (`Modeles/pillard`), porté par le type contact, en jeu dans l'automate : son annonce monte de
+        // son « depuis » à son repère de coup, qu'elle atteint à la première image qui a joué le départ du coup, à une image
+        // près, à chaque cadence. Relevée comme si elle partait du début de l'animation, la même annonce est vue fausse à
+        // mi-annonce : le départ est bien joué.
+        [Test]
+        public void LAnnonceDuPillardDeMeshyEstASonRepereAuDepartDuCoup([ValueSource(nameof(CADENCES))] int cadence)
+        {
+            Monter(TYPE_DU_PILLARD_DE_MESHY, false, squelette: true, dossierDuCorps: NOM_DU_PILLARD_DE_MESHY);
+            Assert.That(gestes.CorpsDuType.nom, Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne porte pas le pillard de Meshy : le test ne prouve rien");
+            Assert.That(gestes.Animation.DepartDeLAnnonce, Is.GreaterThan(0), "le calage du pillard ne dit pas d'où part son annonce");
+            var lame = ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestes.CorpsPose));
+            Assert.That(lame, Is.Not.Null, "le corps posé du pillard ne tient pas la lame de son type dans sa main droite");
+            Assert.That(lame.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.True, "la lame du pillard ne se voit pas");
+            var releves = JouerLeSquelette(cadence, ATTAQUES, SECONDES_MAX);
+            var partis = releves.Where(r => r.APartir).ToList();
+            Assert.That(partis.Count, Is.GreaterThanOrEqualTo(ATTAQUES), "le pillard n'a pas frappé " + ATTAQUES + " fois");
+            var fautes = FautesDuSquelette(partis, DureeDUneImage(cadence));
+            Assert.That(fautes, Is.Empty, "le pillard à " + cadence + " images par seconde :\n" + string.Join("\n", fautes));
+            foreach (var r in partis)
+                TestContext.Out.WriteLine("frappe au temps " + r.Frappe + " : à mi-annonce " + r.AnimationAuMilieu + " s, au départ " + r.AnimationApres + " s, de " + r.Depart + " s à " + r.Repere + " s");
+
+            foreach (var r in partis)
+            {
+                var sansDepart = new ReleveDuSquelette
+                {
+                    Frappe = r.Frappe, InstantDuDebut = r.InstantDuDebut, InstantDuDepart = r.InstantDuDepart, Depart = 0, Repere = r.Repere, Duree = r.Duree, Detente = r.Detente,
+                    InstantAuMilieu = r.InstantAuMilieu, AnimationAuMilieu = r.AnimationAuMilieu, DistanceAuMilieu = r.DistanceAuMilieu,
+                    InstantApres = r.InstantApres, AnimationApres = r.AnimationApres, GesteApres = r.GesteApres,
+                };
+                Assert.That(FautesDuSquelette(new[] { sansDepart }, DureeDUneImage(cadence)), Has.Some.Contains("à mi-annonce"),
+                    "relevée sans son départ, l'annonce du pillard n'est pas vue fausse : le départ ne se voit pas");
+            }
         }
 
         // Les fautes de la chute des corps à squelette : tué, un ennemi reste à terre jusqu'au dernier temps atteint à
@@ -580,7 +672,7 @@ namespace Larsen.Tests
             {
                 var enRetard = new ReleveDuSquelette
                 {
-                    Frappe = r.Frappe, InstantDuDebut = r.InstantDuDebut, InstantDuDepart = r.InstantDuDepart, Repere = r.Repere, Duree = r.Duree, Detente = r.Detente,
+                    Frappe = r.Frappe, InstantDuDebut = r.InstantDuDebut, InstantDuDepart = r.InstantDuDepart, Depart = r.Depart, Repere = r.Repere, Duree = r.Duree, Detente = r.Detente,
                     InstantAuMilieu = r.InstantAuMilieu, AnimationAuMilieu = r.AnimationAuMilieu, DistanceAuMilieu = r.DistanceAuMilieu,
                     InstantApres = r.InstantApres, AnimationApres = r.AnimationAvant, GesteApres = r.GesteApres,
                 };

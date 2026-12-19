@@ -24,9 +24,16 @@ namespace Larsen
     //     par son début et sa fin, un « depuis » permis. Sans son animation, sa ligne de calage n'est pas jugée, et son coup
     //     joue `attaque` (`GesteDuCoup`).
     //   - Un coup dit par son début et sa fin peut dire d'où part son élan, « depuis <instant> » : l'élan joue l'animation
-    //     de cet instant jusqu'au début du coup, au lieu de son début. Il tombe entre 0 et le début du coup ; aucun autre
-    //     geste n'en a. `FautesDeLElan` juge l'élan que ce départ demande aux durées des réglages du héros : il n'est
-    //     jamais joué à plus de `vitesseMaximaleDeLElan` fois la vitesse de l'animation.
+    //     de cet instant jusqu'au début du coup, au lieu de son début. Il tombe entre 0 et le début du coup. `FautesDeLElan`
+    //     juge l'élan que ce départ demande aux durées des réglages du héros : il n'est jamais joué à plus de
+    //     `vitesseMaximaleDeLElan` fois la vitesse de l'animation.
+    //   - Le coup d'un seul instant (l'annonce d'un ennemi) peut dire de même d'où part son annonce, « depuis <instant> » :
+    //     l'annonce joue l'animation de cet instant jusqu'à son coup, au lieu de son début. Il tombe entre 0 et l'instant du
+    //     coup. `FautesDeLAnnonce` juge la montée que ce départ demande à la durée de l'annonce : elle n'est jamais jouée à
+    //     plus de `vitesseMaximaleDeLAnnonce` fois la vitesse de l'animation. Aucun autre geste n'a de « depuis ».
+    //   - La marche d'un ennemi avance son cycle de la distance que son corps parcourt : jouée à la vitesse d'approche de
+    //     son type, elle ne va jamais à plus de `vitesseMaximaleDeLElan` fois la vitesse de son animation, lue au calage
+    //     (ses mètres par cycle) et à sa durée (`FautesDeLaMarche`).
     // Lire et juger sont des fonctions pures d'un texte, des durées des animations et des réglages : aucune ne lit de
     // fichier.
     public static class CalageDesGestes
@@ -93,6 +100,9 @@ namespace Larsen
             // Vrai si le geste dit son coup par son début et sa fin, et peut dire d'où part son élan.
             public bool ACoup(string geste) => aCoup.Contains(geste) || facultatifs.Contains(geste);
             public bool EstFacultatif(string geste) => facultatifs.Contains(geste);
+            // Vrai si le geste peut dire d'où il part (« depuis ») : un coup par son début et sa fin, ou un coup d'un seul
+            // instant.
+            public bool PeutDireSonDepart(string geste) => ACoup(geste) || aInstant.Contains(geste);
             // Les gestes qui ont un instant de coup : le début du coup, ou l'instant seul.
             public IEnumerable<string> GestesAuRepereDuCoup => aCoup.Concat(aInstant);
         }
@@ -140,11 +150,12 @@ namespace Larsen
             public float fin = -1;
             // Le repère est un seul instant (`debut`), sans fin.
             public bool instant;
-            // L'instant d'où part l'élan, quand le calage le dit (`depart`) ; sinon l'élan part du début de l'animation.
+            // L'instant d'où part l'élan d'un coup, ou l'annonce d'un coup d'un seul instant, quand le calage le dit
+            // (`depart`) ; sinon il part du début de l'animation.
             public bool depart;
             public float depuis = -1;
 
-            // L'instant d'où l'élan part : `depuis` s'il est dit, 0 sinon.
+            // L'instant d'où l'élan, ou l'annonce, part : `depuis` s'il est dit, 0 sinon.
             public float DepartDeLElan => depart ? depuis : 0;
         }
 
@@ -253,7 +264,7 @@ namespace Larsen
                 fautes.Add("« " + nom + " » " + (doitBoucler ? "doit boucler" : "ne boucle pas") + ", le calage dit « " + (geste.boucle ? "boucle" : "une fois") + " »");
             if (nom == jeu.aCycle && !(geste.cycle > 0))
                 fautes.Add("le calage ne dit pas les mètres que « " + nom + " » parcourt en un cycle");
-            if (geste.depart && !jeu.ACoup(nom))
+            if (geste.depart && !jeu.PeutDireSonDepart(nom))
                 fautes.Add("« " + nom + " » n'a pas d'élan à caler, le calage lui donne « " + DEPUIS + " »");
             bool aInstant = jeu.aInstant.Contains(nom);
             string attendu = jeu.ACoup(nom) || aInstant ? COUP : nom == jeu.aGarde ? GARDE : null;
@@ -279,6 +290,8 @@ namespace Larsen
                 string quoi = "le coup de « " + nom + " » (" + Secondes(geste.debut) + ")";
                 if (borne && (geste.debut < -TOLERANCE_DU_REPERE_S || geste.debut > duree + TOLERANCE_DU_REPERE_S))
                     fautes.Add(quoi + " sort de son animation (0 à " + Secondes(duree) + ")");
+                if (geste.depart && !(geste.depuis >= -TOLERANCE_DU_REPERE_S && geste.depuis < geste.debut))
+                    fautes.Add("l'annonce de « " + nom + " » part de " + Secondes(geste.depuis) + " : il faut entre 0 et l'instant de son coup (" + Secondes(geste.debut) + ")");
                 return fautes;
             }
             string quoiEntier = (attendu == COUP ? "le coup" : "la garde") + " de « " + nom + " » (" + Secondes(geste.debut) + " à " + Secondes(geste.fin) + ")";
@@ -382,6 +395,62 @@ namespace Larsen
             }
             if (juges == 0) fautes.Add("le calage ne dit le coup d'aucun geste : l'élan des coups ne se juge pas");
             return fautes;
+        }
+
+        // La durée, en secondes du morceau, de la montée de l'annonce d'un ennemi au tempo `tempo` : de son début, `tempsDAnnonce`
+        // temps avant la frappe, jusqu'au départ du coup, `avanceDuDepart` (de 0 à 1) d'un temps avant la frappe pour un tir.
+        // NaN sans tempo ni temps d'annonce : rien ne se mesure.
+        public static double DureeDeLaMontee(int tempsDAnnonce, double tempo, float avanceDuDepart = 0)
+        {
+            if (!(tempo > 0) || tempsDAnnonce < 1) return double.NaN;
+            return (tempsDAnnonce - Math.Max(0, Math.Min(1, avanceDuDepart))) * 60.0 / tempo;
+        }
+
+        // Ce que l'annonce d'un ennemi a de faux, avec le calage `calage`, une annonce de `tempsDAnnonce` temps au tempo
+        // `tempo` (le plus rapide des morceaux où il se bat) et le départ de son coup `avanceDuDepart` d'un temps avant la
+        // frappe : jouée de son départ (`depuis`, ou le début de l'animation) jusqu'à l'instant de son coup, en la durée de
+        // la montée (`DureeDeLaMontee`), elle ne va jamais à plus de `vitesseMaximale` fois la vitesse de l'animation. La
+        // faute nomme l'annonce et dit sa vitesse. Un calage absent, un calage qui ne dit pas le coup de l'annonce, ou une
+        // annonce sans tempo ni temps, sont des fautes : rien n'y serait jugé.
+        public static List<string> FautesDeLAnnonce(Calage calage, int tempsDAnnonce, double tempo, float vitesseMaximale, float avanceDuDepart = 0)
+        {
+            if (calage == null) return new List<string> { "aucun calage : l'annonce ne se juge pas" };
+            double duree = DureeDeLaMontee(tempsDAnnonce, tempo, avanceDuDepart);
+            if (double.IsNaN(duree))
+                return new List<string> { "l'annonce de « " + GESTE_A_INSTANT + " » n'a ni tempo ni temps d'annonce (" + tempsDAnnonce + " temps au tempo " + tempo + ") : sa vitesse ne se juge pas" };
+            if (!calage.gestes.TryGetValue(GESTE_A_INSTANT, out var cale) || cale.repere != COUP || !cale.instant)
+                return new List<string> { "le calage ne dit pas l'instant du coup de « " + GESTE_A_INSTANT + " » : sa vitesse ne se juge pas" };
+            float vitesse = VitesseDeLElan(cale.DepartDeLElan, cale.debut, (float)duree);
+            if (!(vitesse <= vitesseMaximale * (1 + TOLERANCE_DE_LA_VITESSE)))
+                return new List<string> { "« " + GESTE_A_INSTANT + " » : l'annonce joue l'animation de " + Secondes(cale.DepartDeLElan) + " à " + Secondes(cale.debut)
+                    + " en " + Secondes((float)duree) + " (" + tempsDAnnonce + " temps au tempo " + tempo.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + "), à "
+                    + Fois(vitesse) + " sa vitesse, au-delà de " + Fois(vitesseMaximale) + " : un « " + DEPUIS + " » plus tard la ramène sous le plafond" };
+            return new List<string>();
+        }
+
+        // La vitesse, en fois la sienne, à laquelle une marche joue quand le corps avance de `metresParSeconde` : son
+        // animation parcourt `cycle` mètres en `duree` secondes, et la distance parcourue fait avancer son cycle. NaN sans
+        // cycle ni durée : rien ne se mesure.
+        public static double VitesseDeLaMarche(float metresParSeconde, float cycle, float duree) =>
+            cycle > 0 && duree > 0 ? Math.Max(0, metresParSeconde) * duree / cycle : double.NaN;
+
+        // Ce que la marche d'un ennemi a de faux, avec le calage `calage` (ses mètres par cycle), une animation de `duree`
+        // secondes et une vitesse d'approche de `vitesseDApproche` m/s : jouée à cette vitesse, elle ne va jamais à plus de
+        // `vitesseMaximale` fois la vitesse de son animation. La faute nomme la marche et dit sa vitesse. Un calage absent,
+        // une marche sans cycle au calage ou sans durée sont des fautes : rien n'y serait jugé.
+        public static List<string> FautesDeLaMarche(Calage calage, float duree, float vitesseDApproche, float vitesseMaximale)
+        {
+            string marche = GESTE_A_CYCLE_D_UN_ENNEMI;
+            if (calage == null) return new List<string> { "aucun calage : la vitesse de « " + marche + " » ne se juge pas" };
+            if (!calage.gestes.TryGetValue(marche, out var cale) || !(cale.cycle > 0))
+                return new List<string> { "le calage ne dit pas les mètres que « " + marche + " » parcourt en un cycle : sa vitesse ne se juge pas" };
+            if (!(duree > 0)) return new List<string> { "« " + marche + " » n'a pas de durée : sa vitesse ne se juge pas" };
+            double vitesse = VitesseDeLaMarche(vitesseDApproche, cale.cycle, duree);
+            if (!(vitesse <= vitesseMaximale * (1 + TOLERANCE_DE_LA_VITESSE)))
+                return new List<string> { "« " + marche + " » : à " + vitesseDApproche.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + " m/s, la marche joue ses "
+                    + cale.cycle.ToString("0.###", CultureInfo.InvariantCulture).Replace('.', ',') + " m en " + Secondes(duree) + " à " + Fois((float)vitesse)
+                    + " sa vitesse, au-delà de " + Fois(vitesseMaximale) + " : il lui faut une marche plus rapide, qui parcourt plus de mètres par seconde" };
+            return new List<string>();
         }
 
         static string Fois(float x) => float.IsInfinity(x) ? "une infinité de fois" : x.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + " fois";

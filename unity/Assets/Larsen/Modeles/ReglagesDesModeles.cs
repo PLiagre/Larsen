@@ -9,13 +9,17 @@ namespace Larsen
     // est lue pour la mesurer, le nom du dossier de Modeles/ que le héros porte, les fondus du héros sur son squelette
     // avec la marge de leur saut de pose, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
     // part (sa longueur, son plafond, sa prise et son angle sur l'os de la main droite), les fondus des ennemis sur le leur
-    // avec la marge de leur saut de pose, le dossier de Modeles/ que nomme chaque
-    // type d'ennemi du catalogue (un type absent de la liste n'en exige pas), et celui que la veilleuse de la halte porte.
+    // avec la marge de leur saut de pose et la vitesse maximale de leur annonce, le dossier de Modeles/ que nomme chaque
+    // type d'ennemi du catalogue (un type absent de la liste n'en exige pas) et l'arme que ce type tient comme une pièce à
+    // part, et celui que la veilleuse de la halte porte.
     // Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesModeles.asset`.
     [CreateAssetMenu(menuName = "Larsen/Réglages des modèles", fileName = "ReglagesDesModeles")]
     public sealed class ReglagesDesModeles : ScriptableObject
     {
-        // Un type d'ennemi du catalogue et le dossier de Modeles/ qui porte son corps et ses gestes.
+        // Un type d'ennemi du catalogue, le dossier de Modeles/ qui porte son corps et ses gestes, et l'arme que ce type tient
+        // comme une pièce à part quand son corps ne tient rien dans sa main droite : la clé de cette pièce au catalogue du
+        // Studio (la lame d'essai tant qu'elle n'y est pas), sa longueur, sa prise et son angle sur l'os de la main droite.
+        // Sans clé, le type ne reçoit aucune pièce.
         [Serializable]
         public sealed class DossierDUnType
         {
@@ -23,6 +27,20 @@ namespace Larsen
             public string type;
             [Tooltip("le nom du dossier de Modeles/ : il doit porter les sept gestes d'un ennemi et leur calage")]
             public string dossier;
+            [Tooltip("la clé, au catalogue du Studio, de l'arme que ce type tient quand son corps ne tient rien dans sa main droite (arme:…) ; la lame d'essai tant que le Studio ne l'a pas livrée ; vide : aucune pièce")]
+            public string arme;
+            [Tooltip("mètres : de la main à la pointe, la longueur de l'arme tenue, au-dessus de 0 quand une arme est nommée")]
+            public float longueurDeLArme;
+            [Tooltip("mètres : la place de la poignée de l'arme tenue dans le repère de l'os de la main droite")]
+            public Vector3 priseDeLArme;
+            [Tooltip("degrés : la rotation de l'arme tenue dans le repère de l'os de la main droite (angles d'Euler), sa lame suivant son axe avant")]
+            public Vector3 angleDeLArme;
+
+            // Vrai si ce type nomme une arme à tenir.
+            public bool NommeUneArme => !string.IsNullOrWhiteSpace(arme);
+
+            // La tenue de son arme.
+            public ArmeTenue.Tenue Tenue => new ArmeTenue.Tenue { longueur = longueurDeLArme, prise = priseDeLArme, angle = angleDeLArme };
         }
 
         [Tooltip("fois : entre la dernière et la première image d'une boucle, le plus grand écart d'un os ne dépasse pas cette marge fois le plus grand écart entre deux images voisines, au moins 1")]
@@ -45,6 +63,8 @@ namespace Larsen
         public float margeDuFonduDUnEnnemi;
         [Tooltip("fois : l'élan d'un coup du héros ne joue jamais son animation à plus de cette vitesse ; un élan plus court part plus tard dans l'animation, au moins 1")]
         public float vitesseMaximaleDeLElan;
+        [Tooltip("fois : la montée de l'annonce d'un ennemi, de son départ à l'instant de son coup, ne joue jamais son animation à plus de cette vitesse ; une annonce plus courte part plus tard dans l'animation, au moins 1")]
+        public float vitesseMaximaleDeLAnnonce;
         [Tooltip("mètres : de la main à la pointe, la longueur de l'arme que le héros tient comme une pièce à part, au-dessus de 0 et au plus longueurMaximaleDeLArme")]
         public float longueurDeLArme;
         [Tooltip("mètres : le plafond de longueurDeLArme, au-dessus de 0 ; jamais plus que la portée du premier coup de la suite")]
@@ -60,6 +80,9 @@ namespace Larsen
 
         // Le dossier que nomme le type `type` ; nul s'il n'en nomme pas.
         public string DossierDuType(string type) => ennemis?.FirstOrDefault(e => e != null && e.type == type)?.dossier;
+
+        // Ce que les réglages disent du type `type` ; nul s'ils n'en disent rien.
+        public DossierDUnType DuType(string type) => ennemis?.FirstOrDefault(e => e != null && e.type == type);
 
         // Vrai si `dossier` est nommé pour un type d'ennemi.
         public bool EstLeDossierDUnEnnemi(string dossier) =>
@@ -79,6 +102,7 @@ namespace Larsen
             if (!(fonduDUnEnnemiVersUneBoucle > 0)) fautes.Add("fonduDUnEnnemiVersUneBoucle : " + fonduDUnEnnemiVersUneBoucle + " s, il faut plus de 0");
             if (!(margeDuFonduDUnEnnemi >= 1)) fautes.Add("margeDuFonduDUnEnnemi : " + margeDuFonduDUnEnnemi + ", il faut au moins 1");
             if (!(vitesseMaximaleDeLElan >= 1)) fautes.Add("vitesseMaximaleDeLElan : " + vitesseMaximaleDeLElan + ", il faut au moins 1");
+            if (!(vitesseMaximaleDeLAnnonce >= 1)) fautes.Add("vitesseMaximaleDeLAnnonce : " + vitesseMaximaleDeLAnnonce + ", il faut au moins 1");
             if (!(longueurMaximaleDeLArme > 0)) fautes.Add("longueurMaximaleDeLArme : " + longueurMaximaleDeLArme + " m, il faut plus de 0");
             if (!(longueurDeLArme > 0)) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, il faut plus de 0");
             else if (longueurDeLArme > longueurMaximaleDeLArme) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, au-delà de longueurMaximaleDeLArme (" + longueurMaximaleDeLArme + " m)");
@@ -90,6 +114,10 @@ namespace Larsen
                 if (e == null || string.IsNullOrWhiteSpace(e.type)) fautes.Add("ennemis : un dossier sans type d'ennemi");
                 else if (!types.Add(e.type)) fautes.Add("ennemis : le type « " + e.type + " » est nommé deux fois");
                 if (e != null && string.IsNullOrWhiteSpace(e.dossier)) fautes.Add("ennemis : le type « " + e.type + " » ne nomme pas de dossier de Modeles/");
+                if (e == null || !e.NommeUneArme) continue;
+                if (!(e.longueurDeLArme > 0)) fautes.Add("ennemis : le type « " + e.type + " » : longueurDeLArme : " + e.longueurDeLArme + " m, il faut plus de 0");
+                if (!EstFini(e.priseDeLArme)) fautes.Add("ennemis : le type « " + e.type + " » : priseDeLArme : " + e.priseDeLArme + ", il faut une place finie");
+                if (!EstFini(e.angleDeLArme)) fautes.Add("ennemis : le type « " + e.type + " » : angleDeLArme : " + e.angleDeLArme + ", il faut des angles finis");
             }
             if (string.IsNullOrWhiteSpace(veilleuse)) fautes.Add("veilleuse : « " + veilleuse + " », il faut le nom d'un dossier de Modeles/");
             else if (veilleuse == heros || EstLeDossierDUnEnnemi(veilleuse)) fautes.Add("veilleuse : « " + veilleuse + " » est déjà le dossier du héros ou d'un ennemi");

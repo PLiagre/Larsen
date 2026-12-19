@@ -32,10 +32,10 @@ ModelImporter:
     clipAnimations:
     - serializedVersion: 16
       name: marche
-      takeName: Slow_Orc_Walk_inplace
-      internalID: -156747881637694349
+      takeName: run_fast_2_inplace
+      internalID: 8364299004462335238
       firstFrame: 0
-      lastFrame: 165
+      lastFrame: 16
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

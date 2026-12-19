@@ -487,7 +487,7 @@ namespace Larsen.Tests
             Assert.That(ReglesDuHerosTests.Tableau(ennemis), Is.Not.Empty, "aucune ligne de tableau dans « Les ennemis sur leur squelette » : le contrôle ne prouve rien");
             var champs = ChampsChiffres(ReglagesLivres());
             Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle", "margeDuFonduDUnEnnemi",
-                "vitesseMaximaleDeLElan", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme" }));
+                "vitesseMaximaleDeLElan", "vitesseMaximaleDeLAnnonce", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme" }));
             var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, ennemis), champs);
             Assert.That(fautes, Is.Empty, "les tableaux de docs/REGLES.md disent autre chose que l'asset :\n" + string.Join("\n", fautes));
 
@@ -530,6 +530,33 @@ namespace Larsen.Tests
             var fautesDesEnnemis = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, autresEnnemis), champs);
             Assert.That(fautesDesEnnemis, Has.Count.EqualTo(1), string.Join("\n", fautesDesEnnemis));
             Assert.That(fautesDesEnnemis[0], Does.StartWith("fonduDUnEnnemiVersUneBoucle :"));
+
+            string autreAnnonce = Changer(ennemis, "vitesseMaximaleDeLAnnonce", "| vitesse maximale de l'annonce | `vitesseMaximaleDeLAnnonce` | 3 fois sa vitesse |");
+            Assert.That(autreAnnonce, Is.Not.EqualTo(ennemis), "le texte n'a pas changé : l'essai ne prouve rien");
+            var fautesDeLAnnonce = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, autreAnnonce), champs);
+            Assert.That(fautesDeLAnnonce, Has.Count.EqualTo(1), string.Join("\n", fautesDeLAnnonce));
+            Assert.That(fautesDeLAnnonce[0], Does.StartWith("vitesseMaximaleDeLAnnonce :"));
+        }
+
+        // Une vitesse maximale de l'annonce d'un ennemi sous 1 est dite, par son champ ; à 1, elle tient.
+        [Test]
+        public void UneVitesseDeLAnnonceSousUnEstDite()
+        {
+            var faux = Object.Instantiate(ReglagesLivres());
+            try
+            {
+                Assert.That(faux.Fautes(), Is.Empty, string.Join("\n", faux.Fautes()));
+                faux.vitesseMaximaleDeLAnnonce = 0.9f;
+                var fautes = faux.Fautes();
+                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.StartWith("vitesseMaximaleDeLAnnonce :"));
+                faux.vitesseMaximaleDeLAnnonce = 1;
+                Assert.That(faux.Fautes(), Is.Empty, string.Join("\n", faux.Fautes()));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
         }
 
         // Un fondu nul ou négatif, une marge du fondu sous 1 sont dits, chacun par son champ.
