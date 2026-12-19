@@ -283,7 +283,7 @@ MonoBehaviour:
     hauteurDuRepli: 1.1
   sonDeLEnnemiTouche:
     banque: ennemi_touche
-    volume: 0.6
+    volume: 0.38
     hauteur: 1
     repli:
     hauteurDuRepli: 0

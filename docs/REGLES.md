@@ -1146,7 +1146,7 @@ l'ennemi qui tombe sont dits à « Les ennemis ».
 | le sifflement du troisième coup (`suiteDeLAttaque[2].sifflement`) | 0,42 | 0,85 | `lame` | `dash` à 1,2 |
 | le sifflement du coup de dash (`coupDeDash.sifflement`) | 0,37 | 1,15 | `lame` | `dash` à 1,7 |
 | le sifflement de la spéciale (`sifflementDeLaSpeciale`) | 0,42 | 0,8 | `lame` | `dash` à 1,1 |
-| l'ennemi touché (`sonDeLEnnemiTouche`) | 0,6 | 1 | `ennemi_touche` | sans repli |
+| l'ennemi touché (`sonDeLEnnemiTouche`) | 0,38 | 1 | `ennemi_touche` | sans repli |
 | l'ennemi qui tombe (`sonDeLEnnemiTombe`) | 0,9 | 1 | `ennemi_tombe` | `impact` à 0,6 |
 
 `SonsDesCoupsTests` le prouve : chaque ligne de son livrée est réglée, et une
@@ -4577,7 +4577,7 @@ résolution arrive trop tard : le coup est déjà parti.
 
 **L'ennemi touché.** Le coup du héros le blesse de ses dégâts, bonus du temps
 compris, et l'éclaire en blanc pendant `dureeDeLEclair`. Encore debout, il fait
-partir `sonDeLEnnemiTouche` (banque `ennemi_touche`, volume 0,6, sans repli : il
+partir `sonDeLEnnemiTouche` (banque `ennemi_touche`, volume 0,38, sans repli : il
 reste muet tant que le Studio ne l'a pas livrée), une fois par coup quel que
 soit le nombre d'ennemis touchés ; le mannequin et le boss n'en font pas partir.
 À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus et le
