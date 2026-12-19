@@ -120,11 +120,16 @@ namespace Larsen
         // Vrai tant qu'il attend, préparé et éteint, dans la réserve de sa salle : il n'est pas encore entré.
         public bool EnReserve { get; private set; }
 
-        // Le met en réserve, prêt à entrer sans rien fabriquer : le disque de sa marque est fabriqué caché, puis l'ennemi et
-        // sa zone s'éteignent. Éteints, ils ne sont ni une cible (`Cible.Toutes`) ni dans les recherches de la scène.
+        // Le met en réserve, prêt à entrer sans rien fabriquer : le disque de sa marque est fabriqué caché, et sa note, puis
+        // l'ennemi et sa zone s'éteignent. Éteints, ils ne sont ni une cible (`Cible.Toutes`) ni dans les recherches de la
+        // scène.
         public void Reserver()
         {
-            if (reglages != null) FabriquerLaMarque();
+            if (reglages != null)
+            {
+                FabriquerLaMarque();
+                FabriquerLaNote();
+            }
             EnReserve = true;
             if (Zone != null) Zone.gameObject.SetActive(false);
             gameObject.SetActive(false);
@@ -385,21 +390,28 @@ namespace Larsen
             tirVu = tir;
         }
 
-        // Fait entendre la note de ce type, fabriquée une fois à la fréquence de la sortie audio. Sans morceau qui joue,
-        // ou hors du jeu lancé, elle se compte sans s'entendre. Sa source est rangée dans les coups dès la première note.
+        // Fait entendre la note de ce type (`FabriquerLaNote`). Sans morceau qui joue, ou hors du jeu lancé, elle se compte
+        // sans s'entendre. Sa source est rangée dans les coups dès la première note.
         void Sonner()
         {
             SonsJoues++;
             if (voix == null) voix = SourceDuMixage.Ranger(gameObject, FamilleDuSon.Coups);
-            if (!Application.isPlaying || horloge == null || horloge.Horloge == null || !(reglages.dureeDuSon > 0)) return;
-            if (note == null)
-            {
-                int frequence = horloge.Horloge.Frequence;
-                var donnees = SonDeReussite.Fabriquer(reglages.RecetteDuSon(), frequence);
-                note = AudioClip.Create("Note de l'ennemi " + reglages.type, donnees.Length, 1, frequence, false);
-                note.SetData(donnees, 0);
-            }
+            if (horloge == null || horloge.Horloge == null || !FabriquerLaNote()) return;
             voix.PlayOneShot(note);
+        }
+
+        // Fabrique une seule fois la note de ce type, à la fréquence de la sortie du morceau, celle de la sortie audio tant
+        // que le morceau ne joue pas : à la mise en réserve, sa première annonce en combat ne synthétise rien. Faux, sans
+        // note, hors du jeu lancé ou sans durée du son.
+        bool FabriquerLaNote()
+        {
+            if (note != null) return true;
+            if (!Application.isPlaying || reglages == null || !(reglages.dureeDuSon > 0)) return false;
+            int frequence = horloge != null && horloge.Horloge != null ? horloge.Horloge.Frequence : AudioSettings.outputSampleRate;
+            var donnees = SonDeReussite.Fabriquer(reglages.RecetteDuSon(), frequence);
+            note = AudioClip.Create("Note de l'ennemi " + reglages.type, donnees.Length, 1, frequence, false);
+            note.SetData(donnees, 0);
+            return true;
         }
 
         void OnDestroy()

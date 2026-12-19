@@ -35,12 +35,14 @@ namespace Larsen
     //   - Les ennemis jouent leurs gestes : à chaque image, la mesure mène leur automate sur l'horloge audio, vers le héros,
     //     et leur corps suit son pas. Ils marchent, annoncent et frappent, mais aucun de leurs coups n'est résolu : rien ne
     //     touche le héros. Les coups du héros les touchent comme en jeu ; un ennemi tombé, son temps à terre passé, est
-    //     retiré, et un ennemi de son type entre à sa place et sort de la neige (`SortirDeLaNeige`, sa marque comprise),
+    //     retiré, puis rentre frais à sa place et sort de la neige (`SortirDeLaNeige`, sa marque comprise),
     //     comme la salle retire ses tombés et fait entrer ses vagues : les tombés attendent, couchés ou éclatés, d'être
     //     autant que la plus grande vague des salles de la run (`PlusGrandeVague`), puis toute la vague entre dans la même
-    //     image. Comme une salle, la mesure a préparé ses ennemis avant la chauffe (`CatalogueDesEnnemis.Preparer`,
-    //     `RESERVE_PAR_TYPE` de chaque type) : une vague ne fabrique rien. La mesure habille leur sortie après chaque pas. Un ennemi repoussé au-delà de l'arc, sa glissade finie, y est ramené. La mesure échoue si un ennemi ne
-    //     mène pas son squelette ou sort du champ.
+    //     image. Comme une salle, la mesure prépare ses ennemis avant la chauffe (`CatalogueDesEnnemis.Preparer`), et un tombé
+    //     rentre par le chemin d'un ennemi préparé (`Reserver`, puis `Entrer`) : une vague ne fabrique rien, et la scène n'a
+    //     pas plus d'ennemis que celle du jeu. La mesure habille leur sortie après chaque pas. Un ennemi repoussé au-delà
+    //     de l'arc, sa glissade finie, y est ramené. La mesure échoue si un ennemi ne mène pas son squelette ou sort du
+    //     champ.
     //   - Le héros joue ses gestes pendant la mesure, par ses vraies commandes (`Commander`) : à chaque temps du morceau
     //     de la scène, lu sur son horloge audio, une action, dans l'ordre attaque, spéciale, dash, parade, ultime (la
     //     jauge de l'ultime se charge à plein avant sa pression). Une action refusée ne fait rien. Il reste où il est,
@@ -493,7 +495,7 @@ namespace Larsen
         static readonly HashSet<string> gestesVus = new HashSet<string>();
         static int pressionsTentees, pressionsAcceptees, imageDeLaSortie = -1;
         // Les ennemis posés, leurs places de départ et leurs gestes ; les gestes vus à leurs lecteurs pendant le relevé, les
-        // ennemis tombés remplacés par un préparé, et la première image où un ennemi est sorti du champ (-1 : jamais).
+        // ennemis tombés rentrés par la réserve, et la première image où un ennemi est sorti du champ (-1 : jamais).
         static readonly List<ControleDeLEnnemi> ennemisPoses = new List<ControleDeLEnnemi>();
         static readonly List<GestesDeLEnnemi> gestesDesEnnemis = new List<GestesDeLEnnemi>();
         static readonly List<Vector3> placesDesEnnemis = new List<Vector3>();
@@ -522,15 +524,8 @@ namespace Larsen
         static int floconsAuDebut, floconsALaFin;
         // La ligne du relevé qui dit le héros de la scène, lue à sa préparation.
         static string ligneDuHeros;
-        // Le catalogue qui fabrique les ennemis de la mesure, et ceux qui remplacent les tombés. Les tombés dont le temps à
-        // terre est passé attendent leur vague (`enAttente`, `attente`) ; elle entre quand ils sont `tailleDeLaVague`, la
-        // plus grande vague de la run, et `vaguesEntrees` les compte.
-        static CatalogueDesEnnemis catalogueDeLaMesure;
-        // Les ennemis préparés avant la chauffe pour remplacer les tombés, par type, comme une salle prépare ses vagues ;
-        // `RESERVE_PAR_TYPE` de chaque type à squelette, plus qu'une mesure n'en remplace (une trentaine de tombés sur trois
-        // types en dix secondes).
-        const int RESERVE_PAR_TYPE = 24;
-        static readonly Dictionary<string, Stack<ControleDeLEnnemi>> reserveDeLaMesure = new Dictionary<string, Stack<ControleDeLEnnemi>>();
+        // Les tombés dont le temps à terre est passé attendent leur vague (`enAttente`, `attente`) ; elle entre quand ils sont
+        // `tailleDeLaVague`, la plus grande vague de la run, et `vaguesEntrees` les compte.
         static bool[] enAttente;
         static int attente, tailleDeLaVague, vaguesEntrees;
 
@@ -637,8 +632,6 @@ namespace Larsen
             rendueParLaMesure = false;
             debutDeLaChauffe = debutDeLaMesure = derniereImage = -1;
             durees.Clear();
-            catalogueDeLaMesure = null;
-            reserveDeLaMesure.Clear();
             enAttente = null;
             attente = tailleDeLaVague = vaguesEntrees = 0;
             images.Clear();
@@ -912,7 +905,6 @@ namespace Larsen
             if (catalogue == null) throw new InvalidOperationException("aucun catalogue des ennemis : la mesure ne prouve rien");
             var types = TypesASquelette(catalogue);
             if (types.Count == 0) throw new InvalidOperationException("le catalogue des ennemis n'a aucun type à corps à squelette : la mesure ne prouve rien");
-            catalogueDeLaMesure = catalogue;
             enAttente = new bool[nombre];
             tailleDeLaVague = Math.Max(1, SessionState.GetInt(Vague, 1));
             var centre = heros.transform.position;
@@ -933,12 +925,6 @@ namespace Larsen
                 ennemisPoses.Add(ennemi);
                 gestesDesEnnemis.Add(gestes);
                 placesDesEnnemis.Add(ennemi.transform.position);
-            }
-            foreach (var type in types)
-            {
-                var prepares = new Stack<ControleDeLEnnemi>();
-                for (int i = 0; i < RESERVE_PAR_TYPE; i++) prepares.Push(catalogue.Preparer(type, centre, null, morceau));
-                reserveDeLaMesure[type] = prepares;
             }
         }
 
@@ -969,7 +955,7 @@ namespace Larsen
 
         // Les ennemis jouent : leur automate fait son pas sur l'horloge audio, vers le héros, sans qu'aucun coup soit résolu,
         // et leur corps suit, sa sortie de la neige habillée comme en jeu. Un ennemi tombé, son temps à terre passé, attend
-        // sa vague ; quand `tailleDeLaVague` tombés attendent, ils sont tous remplacés dans la même image par des neufs qui
+        // sa vague ; quand `tailleDeLaVague` tombés attendent, ils rentrent tous dans la même image, frais, et
         // sortent de la neige (`Remplacer`), comme une vague de la salle entre d'un coup. Pendant le relevé, les gestes de
         // leurs lecteurs et la sortie du champ se notent ; les éclatements se comptent dans l'image à venir.
         static void LesEnnemisJouent(float dt, bool releve)
@@ -1040,27 +1026,21 @@ namespace Larsen
             vaguesEntrees++;
         }
 
-        // Remplace l'ennemi tombé `i` comme la salle le fait : il est retiré, sa zone avec lui, et un ennemi de son type,
-        // préparé avant la chauffe (`CatalogueDesEnnemis.Preparer`), entre à sa place, tourné vers le héros, et sort de la
-        // neige, sans que rien soit fabriqué. Une réserve vide, ou un ennemi entré sans squelette, ne prouve rien.
+        // Fait rentrer l'ennemi tombé `i` comme un ennemi préparé de son type entre dans une salle : remis en réserve, éteint
+        // avec sa zone (`ControleDeLEnnemi.Reserver`), il entre à sa place, tourné vers le héros, se pose frais et sort de la
+        // neige, sans que rien soit fabriqué ni détruit. La scène de la mesure garde ainsi ses seuls ennemis posés, autant
+        // qu'une salle en prépare. Un ennemi rentré sans squelette ne prouve rien.
         static ControleDeLEnnemi Remplacer(int i)
         {
-            var ancien = ennemisPoses[i];
+            var ennemi = ennemisPoses[i];
             var place = PlaceDe(i);
-            if (!reserveDeLaMesure.TryGetValue(ancien.reglages.type, out var prepares) || prepares.Count == 0)
-                throw new InvalidOperationException("la réserve de la mesure n'a plus de « " + ancien.reglages.type + " » préparé : la mesure ne joue plus les vagues du jeu");
-            var nouveau = prepares.Pop();
-            nouveau.Entrer(place, Horizontal(heros.transform.position) - place);
-            nouveau.name = ancien.name;
-            var gestes = nouveau.GetComponent<GestesDeLEnnemi>();
-            if (gestes == null || !gestes.MeneUnSquelette) throw new InvalidOperationException(nouveau.name + ", entré de la réserve, ne mène pas de squelette : la mesure ne prouve rien");
-            ennemisEclates.Remove(ancien);
-            if (ancien.Zone != null) UnityEngine.Object.Destroy(ancien.Zone.gameObject);
-            UnityEngine.Object.Destroy(ancien.gameObject);
-            nouveau.SortirDeLaNeige();
-            ennemisPoses[i] = nouveau;
-            gestesDesEnnemis[i] = gestes;
-            return nouveau;
+            ennemisEclates.Remove(ennemi);
+            ennemi.Reserver();
+            ennemi.Entrer(place, Horizontal(heros.transform.position) - place);
+            var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
+            if (gestes == null || !gestes.MeneUnSquelette) throw new InvalidOperationException(ennemi.name + ", rentré de la réserve, ne mène pas de squelette : la mesure ne prouve rien");
+            ennemi.SortirDeLaNeige();
+            return ennemi;
         }
 
         // La place de l'ennemi `i` : celle où il a été posé, déplacée avec le héros.
@@ -1370,7 +1350,7 @@ namespace Larsen
                 "décor : " + decorsPoses + " décors, " + feuxPoses + " feux et " + muretsPoses + " murets posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
                 "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",
                 "gestes du héros : " + joues.Count + " gestes distincts joués (" + string.Join(", ", joues) + "), " + pressionsAcceptees + " pressions acceptées sur " + pressionsTentees + " tentées, une par temps du morceau",
-                "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis tombés remplacés par un préparé sorti de la neige, en " + vaguesEntrees + " vagues de " + tailleDeLaVague + " (la plus grande vague de la run), " + ennemisRamenes + " ramenés à leur place après une glissade",
+                "gestes des ennemis : " + jouesParLesEnnemis.Count + " gestes distincts joués (" + string.Join(", ", jouesParLesEnnemis) + "), " + ennemisReposes + " ennemis tombés rentrés par la réserve et sortis de la neige, en " + vaguesEntrees + " vagues de " + tailleDeLaVague + " (la plus grande vague de la run), " + ennemisRamenes + " ramenés à leur place après une glissade",
                 "éclats : " + eclatsEmis + " éclats émis, " + eclatsVivantsAuPlus + " vivants ensemble au plus (sur " + heros.Eclats.Capacite + " de réserve), " + eclatements + " ennemis éclatés",
                 "chiffres des dégâts : " + chiffresEcrits + " chiffres écrits par les coups du héros, " + chiffresMontresAuPlus + " montrés ensemble au plus, affichés de force sans toucher au jugement",
                 "durée : " + Secondes(duree) + " de mesure, après " + Secondes(CHAUFFE_S) + " de chauffe, sans synchronisation verticale ni plafond, en " + Capture.LARGEUR + " × " + Capture.HAUTEUR,

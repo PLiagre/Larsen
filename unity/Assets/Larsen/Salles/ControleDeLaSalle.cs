@@ -46,7 +46,7 @@ namespace Larsen
     //   - La run la fait jouer salle après salle, sans recharger la scène : `AvantDOuvrir` lui fait charger sa première
     //     salle quand le héros entre dans le cercle ; `Charger` lui fait lire un autre fichier ; `Lancer` l'ouvre sans
     //     cercle, sur le temps qui suit le dernier lu (`LireLeTemps` le lit à l'image même) ; `OuvrirLaHalte` en fait une
-    //     salle sans ennemi aux portes ouvertes.
+    //     salle sans ennemi aux portes ouvertes, sa réserve vidée.
     //   - Les contraintes de la run (`Contraintes`) : le délai de chaque vague sauf la première est pressé par leur facteur
     //     de délai, calculé par le cœur, et chaque ennemi entre endurci de leur facteur de vie. Sans run, rien ne change.
     // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
@@ -336,8 +336,8 @@ namespace Larsen
             RemplirLaReserve();
         }
 
-        // La remise, sans toucher à la réserve : la salle qui lit un autre fichier ou devient une halte la remplit ensuite
-        // pour ce qu'elle jouera.
+        // La remise, sans toucher à la réserve : la salle qui lit un autre fichier la remplit ensuite pour ce qu'elle jouera,
+        // celle qui devient une halte la vide.
         void RemettreLaSalle()
         {
             Fin.Lever();
@@ -430,10 +430,12 @@ namespace Larsen
         }
 
         // Fait de la salle une halte : remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses `portes` premières
-        // portes ouvertes. La franchir sort de la salle, comme d'une salle nettoyée.
+        // portes ouvertes. Elle ne garde aucun ennemi préparé : la salle chargée après elle remplit la réserve. La franchir
+        // sort de la salle, comme d'une salle nettoyée.
         public void OuvrirLaHalte(int portes)
         {
             RemettreLaSalle();
+            ViderLaReserve();
             EnHalte = true;
             Etat = EtatDeLaSalle.Nettoyee;
             OuvrirLesPortes(portes);
@@ -571,6 +573,14 @@ namespace Larsen
                 if (ennemi != null) return ennemi;
             }
             return null;
+        }
+
+        // Retire tous les ennemis préparés de la réserve.
+        void ViderLaReserve()
+        {
+            foreach (var prepares in reserve.Values)
+                foreach (var ennemi in prepares) RetirerDeLaReserve(ennemi);
+            reserve.Clear();
         }
 
         static void RetirerDeLaReserve(ControleDeLEnnemi ennemi)

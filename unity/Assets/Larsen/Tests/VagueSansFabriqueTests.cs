@@ -16,7 +16,7 @@ namespace Larsen.Tests
     //     les vagues ne sont pas parties, si un ennemi du fichier n'est pas entré, si un ennemi n'avait pas son corps quand
     //     il est sorti de la neige, ou si aucun n'a montré sa marque.
     //   - Avant l'ouverture, la réserve tient autant d'ennemis préparés de chaque type que les vagues en font entrer,
-    //     éteints, chacun avec son corps à squelette.
+    //     éteints, chacun avec son corps à squelette. Une halte la vide.
     //   - L'ennemi préparé qui entre est celui qu'on vient de fabriquer au même endroit, à la même image, endurci, dans la
     //     même meute et sorti de la neige, jusqu'à la fin de sa sortie.
     public class VagueSansFabriqueTests
@@ -120,6 +120,24 @@ namespace Larsen.Tests
                 }
                 Assert.That(Object.FindObjectsByType<ControleDeLEnnemi>(FindObjectsSortMode.None).Where(e => e.transform.IsChildOf(salle.transform)), Is.Empty,
                     "un ennemi préparé se trouve dans les recherches de la scène");
+            }
+        }
+
+        // Une halte ne garde aucun ennemi préparé : la réserve de la salle d'avant est vidée à son ouverture, ses ennemis
+        // retirés de la scène.
+        [Test]
+        public void LaHalteVideLaReserve()
+        {
+            using (var essai = new SalleLivreeEnEssai(TexteDeLaSalleDuDepart(), SalleEnSceneTests.ReglagesLivres(), AILLEURS))
+            {
+                var salle = essai.Salle;
+                essai.Image(TEMPS_DE_L_ENTREE);
+                var types = salle.Donnees.Vagues.SelectMany(v => v.Ennemis).Select(d => d.Type).Distinct().ToList();
+                Assert.That(types.Sum(salle.EnnemisEnReserve), Is.GreaterThan(0), "la réserve est vide avant la halte : l'essai ne prouve rien");
+                salle.OuvrirLaHalte(1);
+                foreach (var type in types)
+                    Assert.That(salle.EnnemisEnReserve(type), Is.Zero, "la halte garde des « " + type + " » préparés");
+                Assert.That(salle.GetComponentsInChildren<ControleDeLEnnemi>(true), Is.Empty, "un ennemi préparé reste sous la halte");
             }
         }
 

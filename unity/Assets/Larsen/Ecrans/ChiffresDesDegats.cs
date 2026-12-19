@@ -193,8 +193,10 @@ namespace Larsen
     //     salle de la scène, plus le panneau des commandes entier quand il se montre et la carte du butin quand elle se
     //     montre). Sinon il va à la place libre la plus proche, à `deplacementMaximalDuChiffre` au plus ; sinon il ne
     //     s'écrit pas à cette image.
-    //   - Sa toile est fabriquée au premier chiffre, par script, jamais posée dans la scène ; elle passe sous la pause et ne
-    //     reçoit aucune entrée. Un texte par chiffre vivant, au plus `chiffresMaximaux`, avec son contour sombre.
+    //   - Sa toile et ses `chiffresMaximaux` textes, chacun avec son contour sombre, sont fabriqués d'avance avec le héros
+    //     (`Preparer`), par script, jamais posés dans la scène, et les glyphes des chiffres demandés à chaque taille qu'un coup
+    //     peut prendre : écrire un chiffre en combat ne fabrique rien. La toile passe sous la pause et ne reçoit aucune
+    //     entrée. Le texte de rang i écrit le chiffre vivant de rang i.
     //   - Les préférences du joueur qui cachent les chiffres les effacent à l'image suivante ; le héros n'en pose plus.
     // Après la caméra du héros et les zones des ennemis, qui se posent dans leur LateUpdate à l'ordre par défaut.
     [DefaultExecutionOrder(1)]
@@ -202,6 +204,8 @@ namespace Larsen
     {
         // Sous la pause et l'écran de mort, comme les repères au bord.
         const int ORDRE_DE_LA_TOILE = 0;
+        // Les caractères qu'un chiffre peut écrire : les dégâts portés, et le signe d'un coup reçu.
+        const string CARACTERES_DES_CHIFFRES = "0123456789−";
         static readonly float MOITIE = new Rect(0, 0, 1, 1).center.x;
 
         public ControleDuHeros heros;
@@ -383,6 +387,34 @@ namespace Larsen
         {
             var rect = ChiffresALEcran.RectangleALEcran(camera, largeur, hauteur, boite);
             if (rect.HasValue) obstacles.Add(rect.Value);
+        }
+
+        // Fabrique d'avance la toile et ses `chiffresMaximaux` textes, et demande à la police les glyphes des chiffres à chaque
+        // taille qu'un coup peut prendre : le premier chiffre écrit en combat ne fabrique ni texte ni glyphe. Rien ne se
+        // refabrique à un second appel.
+        public void Preparer()
+        {
+            Fabriquer();
+            var r = heros.reglages;
+            var texte = TexteDeRang(Mathf.Max(1, r.chiffresMaximaux) - 1);
+            foreach (int taille in TaillesDesChiffres(r))
+                texte.font.RequestCharactersInTexture(CARACTERES_DES_CHIFFRES, taille, FontStyle.Bold);
+        }
+
+        // Les tailles en points qu'un chiffre peut prendre, sans doublon : celle d'un coup reçu (échelle 1), puis celles de
+        // chaque coup de la suite, du coup de dash, de la spéciale et de l'ultime, chacune sous ses plafonds.
+        public static List<int> TaillesDesChiffres(ReglagesDuHeros r)
+        {
+            var echelles = new List<float> { 1, r.echelleDuChiffreDeLaSpeciale, r.echelleDuChiffreDeLUltime, r.coupDeDash.echelleDuChiffre };
+            if (r.suiteDeLAttaque != null)
+                foreach (var coup in r.suiteDeLAttaque) echelles.Add(coup.echelleDuChiffre);
+            var tailles = new List<int>();
+            foreach (float echelle in echelles)
+            {
+                int taille = Mathf.RoundToInt(r.TailleDuChiffre * r.EchelleDuChiffreBornee(echelle));
+                if (taille > 0 && !tailles.Contains(taille)) tailles.Add(taille);
+            }
+            return tailles;
         }
 
         // Fabrique la toile une seule fois, dans la scène du héros.

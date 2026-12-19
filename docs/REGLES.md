@@ -4317,15 +4317,16 @@ corps à squelette que la run peut en mettre à l'écran :
   ne touche le héros. Les coups du héros les touchent comme en jeu ; un ennemi
   repoussé au-delà de l'arc, sa glissade finie, y est ramené.
 - **Les ennemis entrent par vagues, comme dans une salle.** Avant la chauffe, la
-  mesure prépare 24 ennemis de chaque type à squelette (`CatalogueDesEnnemis.Preparer`,
-  comme une salle prépare ses vagues, « La salle en scène ») ; les dix ennemis
-  du début entrent eux aussi depuis cette réserve (`ControleDeLEnnemi.Entrer`).
-  Un ennemi tombé, son temps à terre passé, attend, couché ou éclaté, que les
-  tombés soient autant que la plus grande vague des salles de la run (4, lue
-  dans leurs fichiers : `PlusGrandeVague`) ; ils sont alors tous remplacés dans
-  la même image par des ennemis préparés de leur type, qui entrent à leur place,
-  tournés vers le héros, et sortent de la neige, marque comprise. Une réserve
-  vide fait échouer la mesure.
+  mesure prépare ses dix ennemis (`CatalogueDesEnnemis.Preparer`, comme une
+  salle prépare ses vagues, « La salle en scène »), qui entrent depuis la
+  réserve (`ControleDeLEnnemi.Entrer`). Un ennemi tombé, son temps à terre
+  passé, attend, couché ou éclaté, que les tombés soient autant que la plus
+  grande vague des salles de la run (4, lue dans leurs fichiers :
+  `PlusGrandeVague`) ; ils rentrent alors tous dans la même image par le chemin
+  d'un ennemi préparé (`Reserver`, puis `Entrer`) : frais, à leur place,
+  tournés vers le héros, ils sortent de la neige, marque comprise. Rien n'est
+  fabriqué ni détruit, et la scène n'a jamais plus d'ennemis que les dix d'une
+  salle. Un ennemi rentré sans squelette fait échouer la mesure.
 - **Le héros joue ses gestes.** À chaque temps du morceau de la scène, lu sur
   son horloge audio, il presse une action par sa vraie commande, dans l'ordre
   attaque, spéciale, dash, parade, ultime (chargé à plein avant), en boucle :
@@ -4390,7 +4391,7 @@ corps à squelette que la run peut en mettre à l'écran :
   sienne), le décor posé (ses décors, ses feux et
   le nom de sa salle), la neige (ses flocons vivants au début et à la fin), les
   chiffres des dégâts (écrits, montrés ensemble au plus), la durée, les images, la part tenue, les gestes que le héros a joués (leurs noms, les pressions acceptées), les corps et
-  les gestes des ennemis (dont les tombés remplacés et les vagues entrées), le
+  les gestes des ennemis (dont les tombés rentrés par la réserve et les vagues entrées), le
   seuil, les images longues comptées par cause (dans les longues, puis dans
   toutes), la durée moyenne et la plus longue des images de chaque cause, les
   dix images les plus longues (au-delà du seuil ou non) avec leurs trois
@@ -4427,20 +4428,31 @@ ouvert :
   tombée avec un dash (23,5 ms). Aucun ramassage de mémoire n'a eu lieu, et le
   texte d'un chiffre fabriqué (une image par mesure, 9,7 à 12,2 ms) n'a fait
   aucune image longue.
-- **La cause retirée** : la salle prépare ses ennemis avant le combat, et une
-  vague n'en fabrique plus aucun (« La salle en scène ») ; dans la mesure,
-  aucune image ne porte plus de cause de fabrique. Trois mesures de suite dans
-  la même session, la machine libre : 212, 196 et 205 images par seconde,
-  99,8 à 99,9 % des images sous 1/60 s, la plus longue à 36,9, 17,2 et 18,2 ms,
+- **Les causes retirées** : la salle prépare ses ennemis avant le combat, et
+  une vague n'en fabrique plus aucun (« La salle en scène ») ; la note d'un
+  ennemi se synthétise à sa mise en réserve, plus à sa première annonce. Le
+  héros fabrique à son éveil la toile de ses chiffres et ses
+  `chiffresMaximaux` textes, et demande les glyphes des chiffres à chaque
+  taille d'un coup (« Les chiffres des dégâts ») : une première série de
+  mesures, où les ennemis seuls étaient préparés, montrait encore le premier
+  chiffre écrit, son texte fabriqué, à 36,9 ms. Dans la mesure, un tombé rentre
+  par le chemin d'un ennemi préparé, et la scène garde ses dix ennemis, autant
+  que la salle en prépare : la série d'avant ajoutait 72 préparés éteints,
+  et tournait de 196 à 212 images par seconde.
+- **Le relevé « après »**, trois mesures de suite dans la même session, la
+  machine libre : 224, 228 et 218 images par seconde en moyenne, la plus
+  longue à 20,6, 9,4 et 13,3 ms, 99,9, 100 et 100 % des images sous 1/60 s,
   verdict tenu ; avec un seuil de 10 000 images par seconde, la mesure échoue.
-- **Ce qui reste** : la moyenne est un peu plus basse que dans le relevé
-  « avant » (de 196 à 212 images par seconde contre 218 à 222 ; une série prise
-  plus tôt donnait même 165 à 179), et la cause de cet écart n'est pas trouvée.
-  La piste à vérifier : les 72 ennemis préparés de la réserve de la mesure,
-  éteints, qui s'ajoutent à la scène, quand la salle n'en prépare que dix. La
-  plus longue image des trois mesures (36,9 ms) est le premier chiffre des
-  dégâts écrit, son texte fabriqué : un à-coup possible au premier coup porté,
-  que le propriétaire dit ou non sentir, manette en main.
+  Aucune image ne porte plus de cause de fabrique : ni ennemi, ni corps, ni
+  marque, ni texte de chiffre.
+- **Ce qui reste** : deux images d'une seule des trois mesures passent 1/60 s
+  (20,6 et 16,9 ms), chacune à un chiffre écrit, donc à un coup qui touche ;
+  la plus longue l'est dans les Update des scripts du jeu (16,3 ms), sans rien
+  fabriquer. La première image où un chiffre s'écrit alloue encore 131 Ko, sans
+  passer 1/60 s. La run charge sa première salle à l'image où le héros entre
+  dans le cercle (`Charger`) : sa réserve se remplit dans cette image, avant
+  que la première vague entre ; les salles suivantes se préparent au plus noir
+  du passage (`Charger` puis `Lancer`).
 
 ### Ses preuves
 
@@ -7232,14 +7244,16 @@ proche, à `deplacementMaximalDuChiffre` (80 pixels) au plus ; s'il n'y en a pas
 il ne s'écrit pas à cette image, et vit sans se voir. Un chiffre loin hors de
 l'écran ne s'écrit pas non plus.
 
-**La toile.** Elle est fabriquée au premier chiffre, par script, dans la scène du
-héros, jamais posée dans la scène ; elle passe sous la pause et ne reçoit aucune
-entrée. Le héros relevé efface ses chiffres.
+**La toile.** Elle est fabriquée à l'éveil du héros, par script, dans sa scène,
+jamais posée dans la scène, avec ses `chiffresMaximaux` textes, et les glyphes
+des chiffres sont demandés à la police à chaque taille qu'un coup peut prendre :
+écrire un chiffre en combat ne fabrique ni texte ni glyphe. Elle passe sous la
+pause et ne reçoit aucune entrée. Le héros relevé efface ses chiffres.
 
 **Le réglage de la pause.** « Chiffres des dégâts » (affichés au départ, « Le
 jugement du temps ») : ◄ les cache, ► les affiche, valider les bascule, et le choix
 s'enregistre dans `temps.json` sous `chiffresCaches`. Cachés, aucun chiffre n'est
-fabriqué, et ceux qui vivent s'effacent à l'image suivante.
+posé, et ceux qui vivent s'effacent à l'image suivante.
 
 Les chiffres vivent dans `ReglagesDuHeros.asset`, sous l'en-tête « Les chiffres
 des dégâts » (leur tableau est celui des réglages du héros, avec leurs plafonds),
@@ -7268,13 +7282,17 @@ et le banc de réglage en montre trois : la durée, la montée, la taille.
     disparu après ; il monte en ligne droite et s'efface sur la seconde moitié ;
     le décalage de côté et le plus ancien qui cède sa place ; la place voulue, la
     plus proche à 80 pixels au plus, ou aucune ;
-  - cachés dans les préférences, aucun chiffre n'est fabriqué, et ceux qui vivent
-    s'effacent ; la toile, fabriquée au premier chiffre, sous la pause, sans
-    entrée ; un chiffre libre s'écrit au point projeté au-dessus de la tête ;
+  - cachés dans les préférences, aucun chiffre n'est posé, et ceux qui vivent
+    s'effacent ; la toile, fabriquée avec le héros avant tout coup, sous la pause,
+    sans entrée ; un chiffre libre s'écrit au point projeté au-dessus de la tête ;
+  - préparés, les 24 textes sont là avant tout coup, et les glyphes des chiffres
+    à chaque taille d'un coup (celles de la suite, du dash, de la spéciale, de
+    l'ultime et d'un coup reçu) ; écrire 25 chiffres ne fabrique aucun texte
+    (rouge d'abord : sans préparation, aucun texte n'est là) ;
   - cachés par la ligne « Chiffres des dégâts » de la pause elle-même (et non en
     écrivant la préférence), ni le coup porté sur le mannequin ni le coup reçu ne
-    fabriquent de chiffre ; la même ligne remise sur « affichés », le même coup en
-    fabrique (la preuve sait échouer).
+    posent de chiffre ; la même ligne remise sur « affichés », le même coup en
+    pose un (la preuve sait échouer).
 - `MannequinTests` : le nom avant le premier coup, tu au premier coup, rien
   au-delà ; ce que le mannequin retient de chaque coup et la charge de l'ultime
   lisent le même jugement ; son chiffre dit les dégâts reçus.
@@ -7823,16 +7841,18 @@ combat atteint.
 - **La réserve : une vague ne fabrique rien.** Dès que son fichier est lu, et à
   chaque remise (la relance), la salle prépare d'avance autant d'ennemis de
   chaque type que ses vagues en font entrer (`CatalogueDesEnnemis.Preparer`) :
-  fabriqués, leur corps à squelette posé et le disque de leur marque fait, ils
-  attendent éteints sous la salle avec leur zone, ni cibles ni dans les
+  fabriqués, leur corps à squelette posé, le disque de leur marque et leur note
+  faits, ils attendent éteints sous la salle avec leur zone, ni cibles ni dans les
   recherches de la scène. Une vague prend ses ennemis dans cette réserve : chacun
   entre (`ControleDeLEnnemi.Entrer`) comme un ennemi qu'on vient de fabriquer,
   à la même entrée, au même écart, tourné vers le héros, endurci, dans sa meute,
   sort de la neige, et sa chute le retire comme avant ; s'il en manque, le
   catalogue le fabrique. La marque est un disque fabriqué une fois et gardé
   caché hors de la sortie. Une salle qui lit un autre fichier remplit sa réserve
-  pour ce fichier, en reprenant les préparés d'un même type ; la halte ne
-  prépare rien.
+  pour ce fichier, en reprenant les préparés d'un même type : la première salle
+  de la run, à l'image où le héros entre dans le cercle, les suivantes au plus
+  noir du passage (`Charger`, puis `Lancer`). La halte ne prépare rien et vide
+  la réserve de la salle d'avant.
 - **Un ennemi tombé ne revient pas** : il ne compte plus parmi les restants à
   l'image où il tombe. Les vagues qui partent par les restants, la porte et le
   butin ne l'attendent donc pas d'une image. Son corps reste à terre, intouchable
@@ -8244,6 +8264,8 @@ Dans Unity, les tests EditMode `Larsen.Tests` :
   - avant l'ouverture, la réserve tient autant d'ennemis préparés de chaque type
     que les vagues en font entrer, éteints, avec leur zone éteinte, aucun n'étant
     une cible ni dans les recherches de la scène, chacun avec son corps ;
+  - la halte ouverte, la réserve est vide et aucun préparé ne reste sous la
+    salle ;
   - l'ennemi préparé qui entre avec une vague, sous la contrainte de vie du
     fichier de run du jeu, est comparé, image après image jusqu'à la fin de sa
     sortie, à un ennemi fabriqué neuf au même endroit, endurci et dans la même

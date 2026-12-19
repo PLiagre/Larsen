@@ -165,7 +165,7 @@ namespace Larsen.Captures
             var jauge = Retrouver<JaugeDeVie>();
             var reglages = controle.reglages;
             var pillard = ReglagesDuPillard(salle);
-            if (controle.ChiffresFabriques == null) throw new InvalidOperationException("« a-trois-coups-sur-le-mannequin » n'a posé aucun chiffre : « b-coup-recu-sur-le-heros » se joue après lui");
+            if (controle.ChiffresFabriques == null || controle.ChiffresFabriques.Chiffres.Poses == 0) throw new InvalidOperationException("« a-trois-coups-sur-le-mannequin » n'a posé aucun chiffre : « b-coup-recu-sur-le-heros » se joue après lui");
             if (controle.PointsDeVie != reglages.pointsDeVie) throw new InvalidOperationException("le héros a déjà perdu de la vie : " + controle.PointsDeVie);
 
             // Les chiffres du scénario d'avant s'effacent, et le pictogramme allumé par son dernier coup, que le temps figé
