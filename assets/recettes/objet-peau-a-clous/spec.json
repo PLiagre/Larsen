@@ -1,0 +1,15 @@
+{
+  "id": "objet-peau-a-clous",
+  "categorie": "3d",
+  "slot": "objet:peau-a-clous",
+  "classe": "objet",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 0.55,
+  "budget_triangles": 3000,
+  "resolution_texture": "2k",
+  "effet_joueur": true,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/objets/peau-a-clous",
+  "prompt": "Compact chunky dark-fantasy Nordic sleeveless cuirass with a stout sculptural silhouette, nearly equal in height, width and depth. Thick taut boiled-hide torso armor crowned by a massive sculpted winter fur collar around the neckline. Bold rows of oversized blunt pyramidal hammered iron studs and broad flat rivets across the chest and squared shoulders, cinched by heavy leather straps and a thick forged-iron buckle. Seated firmly on a low wide chiseled barrow-stone base. Standalone empty armor, no head, no arms, no dangling cloth. Front-facing, solid, flat grounded base.",
+  "consigne_texture": "Cold northern matte colors only: charcoal-slate boiled hide, frosted snow-grey fur collar, blackened leather straps, dark forged-iron studs with pale cold steel edges, slate-grey stone base, dark ink lines. No green, no cyan, no teal, no red, no orange, no ember, no gold, no glow, no runes."
+}
