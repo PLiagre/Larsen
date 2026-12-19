@@ -1086,10 +1086,11 @@ coup, de la banque du Studio de sa ligne, à son volume et à sa hauteur (1, la
 hauteur enregistrée). Tant que cette banque n'a aucun clip, la ligne joue son
 repli, à son volume et à la hauteur du repli ; une ligne « sans repli » dont la
 banque est vide reste muette, et le journal le dit une fois. Le troisième coup
-et la spéciale claquent de `impact_lourd`, le coup de dash de `coup_de_dash` ;
-tant que le Studio ne les a pas livrées, ils jouent le claquement d'aujourd'hui,
-`impact`, à leur hauteur d'avant. Le volume de la ligne multiplie le niveau des
-coups, et chaque son de coup passe au-dessus de la musique (« Le mixage »).
+et la spéciale claquent de `impact_lourd`, le coup de dash de `coup_de_dash` :
+le Studio les a livrées, et aucun ne joue plus son repli, `impact`, qui reste
+dans la donnée pour un son qu'on refait. Le volume de la ligne multiplie le
+niveau des coups, et chaque son de coup passe au-dessus de la musique (« Le
+mixage »).
 
 Chaque ligne dit aussi sa force (`force`), que le coup porte jusqu'à l'ennemi
 qu'il touche, avec son sens : au sol, du héros vers l'ennemi, à l'image du
@@ -1146,8 +1147,14 @@ l'ennemi qui tombe sont dits à « Les ennemis ».
 | le sifflement du troisième coup (`suiteDeLAttaque[2].sifflement`) | 0,42 | 0,85 | `lame` | `dash` à 1,2 |
 | le sifflement du coup de dash (`coupDeDash.sifflement`) | 0,37 | 1,15 | `lame` | `dash` à 1,7 |
 | le sifflement de la spéciale (`sifflementDeLaSpeciale`) | 0,42 | 0,8 | `lame` | `dash` à 1,1 |
-| l'ennemi touché (`sonDeLEnnemiTouche`) | 0,6 | 1 | `ennemi_touche` | sans repli |
+| l'ennemi touché (`sonDeLEnnemiTouche`) | 0,38 | 1 | `ennemi_touche` | sans repli |
 | l'ennemi qui tombe (`sonDeLEnnemiTombe`) | 0,9 | 1 | `ennemi_tombe` | `impact` à 0,6 |
+
+Les cinq banques du combat (`lame`, `impact_lourd`, `coup_de_dash`,
+`ennemi_touche`, `ennemi_tombe`) sont livrées par le Studio : chaque ligne
+ci-dessus joue sa banque, aucune ne joue son repli. Leurs volumes sont réglés sur
+les clips livrés, au relevé du mixage (« Le mixage », « Les sons du combat
+mesurés ») ; les replis restent dans la donnée, pour un son qu'on refait.
 
 `SonsDesCoupsTests` le prouve : chaque ligne de son livrée est réglée, et une
 ligne non réglée est une faute nommée, que le héros dit ; chaque coup de la
@@ -1161,7 +1168,11 @@ hauteur au-delà du plafond est ramené ; le champ `sifflementsDEmpruntMuets` fa
 taire le sifflement d'emprunt ; le tableau ci-dessus est égal à l'asset, et une
 case changée est vue. Pour les claquements, `ImpactsTests.ChaqueCoupClaqueDeSaBanqueQuandElleEstLivreeSinonDeSonRepli`
 et `ImpactsTests.UnRepliFauxDansLeTableauEstVu` prouvent qu'une ligne d'impact
-joue sa banque ou son repli, et qu'un repli faux dans « Les impacts » est vu.
+joue sa banque ou son repli, et qu'un repli faux dans « Les impacts » est vu ;
+`ImpactsTests.ChaqueCoupClaqueDeSaBanqueDuCatalogueLivreSansAucunRepli` prouve
+qu'avec le catalogue livré chaque coup claque de sa banque, le troisième coup et la
+spéciale de `impact_lourd`, le coup de dash de `coup_de_dash`, et qu'aucun son
+parti ne joue un repli.
 
 **Ce que le propriétaire essaie manette en main**, d'un trait, dans le build
 figé, cinq minutes (une sensation ne se prouve pas par une commande) :
@@ -2420,7 +2431,8 @@ dans le build figé (une sensation ne se prouve pas par une commande) :
   salle retire son corps à l'image suivante. Il compte tombé à l'image du coup,
   comme avant : ni la vague suivante ni la porte ne l'attendent.
   **Sa chute se fait entendre** : `sonDeLEnnemiTombe` (banque `ennemi_tombe`,
-  volume 0,9, repli `impact` à 0,6, « Les sons des coups ») part une fois par
+  livrée, volume 0,9 ; repli `impact` à 0,6 pour un son qu'on refait, « Les sons
+  des coups ») part une fois par
   image, à l'image de l'éclatement pour un type qui éclate, à l'image du coup
   pour un autre ; deux pillards qui éclatent à la même image n'en font partir
   qu'un. Un type réglé « non » reste couché comme suit. Il
@@ -2709,15 +2721,19 @@ Les cinq types, dans les tests EditMode `Larsen.Tests` :
   recule de cette part fois son recul ; une part réglée au-delà du plafond
   arrive ramenée. `ImpactsTests.ChaqueCoupClaqueDeSaBanqueQuandElleEstLivreeSinonDeSonRepli` :
   chaque ligne d'impact joue sa banque livrée, sinon son repli ;
-  `ImpactsTests.UnRepliFauxDansLeTableauEstVu` : un repli changé dans le tableau
-  « Les impacts » est vu.
+  `ImpactsTests.ChaqueCoupClaqueDeSaBanqueDuCatalogueLivreSansAucunRepli` : avec
+  le catalogue livré, chaque coup claque de sa banque et aucun son ne joue un
+  repli ; `ImpactsTests.UnRepliFauxDansLeTableauEstVu` : un repli changé dans le
+  tableau « Les impacts » est vu.
 - `SonsDesEnnemisTests` : un pillard touché sans tomber fait partir
   `ennemi_touche` une fois ; un coup qui en touche trois n'en fait partir qu'un ;
   le mannequin n'en fait jamais partir ; un pillard abattu fait partir la chute à
   l'image de son éclatement, une fois ; deux pillards qui éclatent à la même image
   n'en font partir qu'une ; l'archer, qui n'éclate pas, la fait partir à l'image du
-  coup ; avec le catalogue livré, la chute joue `impact` à 0,6, et le toucher reste
-  muet et se dit une fois au journal.
+  coup ; avec le catalogue livré, le pillard touché joue `ennemi_touche` et celui
+  qui éclate `ennemi_tombe`, sans repli et sans rien dire au journal ; avec une
+  copie du catalogue sans les cinq banques du combat, la chute joue `impact` à 0,6,
+  et le toucher reste muet et se dit une fois au journal.
 - `ReglesDuHerosTests` : les cinq colonnes du tableau ci-dessus, chacune
   contre son asset ; une colonne lue pour un autre type est vue (le tireur pour
   le lourd, le rôdeur pour le contact, le mortier pour le lourd).
@@ -4623,8 +4639,8 @@ résolution arrive trop tard : le coup est déjà parti.
 
 **L'ennemi touché.** Le coup du héros le blesse de ses dégâts, bonus du temps
 compris, et l'éclaire en blanc pendant `dureeDeLEclair`. Encore debout, il fait
-partir `sonDeLEnnemiTouche` (banque `ennemi_touche`, volume 0,6, sans repli : il
-reste muet tant que le Studio ne l'a pas livrée), une fois par coup quel que
+partir `sonDeLEnnemiTouche` (banque `ennemi_touche`, livrée, volume 0,38, sans
+repli : il reste muet si cette banque est vidée), une fois par coup quel que
 soit le nombre d'ennemis touchés ; le mannequin et le boss n'en font pas partir.
 À zéro, il tombe : son corps disparaît, le coup du héros ne le touche plus et le
 héros passe à travers ; sa chute se fait entendre, à son éclatement pour un type
@@ -6646,12 +6662,20 @@ pas livré les leurs. Le relevé les imprime « non jugée ».
 
 **Un geste ne sonne qu'une fois** : l'ultime n'a que sa banque (« Le héros »).
 
-**Une banque vide se mesure sur son repli.** Le relevé mesure chaque usage sur
-la banque qui joue vraiment : la sienne, ou, tant qu'elle n'a aucun clip, son
-repli. Une banque vide qui a un repli s'imprime « attend le Studio, joue
-<repli> », sans faute. Une banque vide sans repli s'imprime « attend le Studio,
-muet » : c'est une faute pour un son jugé sur la musique, pas pour un
-sifflement ni pour l'ennemi touché.
+**Les cinq banques du combat jouent leurs clips.** Le Studio a livré `lame`,
+`impact_lourd`, `coup_de_dash`, `ennemi_touche` et `ennemi_tombe` : le relevé
+livré n'imprime aucune ligne « attend le Studio », et aucun de leurs usages ne
+joue un repli. Leur volume et leur hauteur, dans `ReglagesDuHeros.asset`, sont
+réglés sur ces clips (« Les sons du combat mesurés »). Aucune règle du mixage
+n'a changé : seul le volume de l'ennemi touché a baissé, de 0,6 à 0,38, parce
+que ses variations sonnaient à moins de 6 dB de leur claquement.
+
+**Une banque vide se mesure sur son repli.** Les replis restent dans la donnée,
+pour un son qu'on refait. Le relevé mesure chaque usage sur la banque qui joue
+vraiment : la sienne, ou, tant qu'elle n'a aucun clip, son repli. Une banque vide
+qui a un repli s'imprime « attend le Studio, joue <repli> », sans faute. Une
+banque vide sans repli s'imprime « attend le Studio, muet » : c'est une faute
+pour un son jugé sur la musique, pas pour un sifflement ni pour l'ennemi touché.
 
 **Le relevé**, une commande d'éditeur sur le PC.
 
@@ -6697,6 +6721,42 @@ l'oreille, en mode direct, dans la journée.
 | écart sous le claquement | `ecartSousLeClaquement` | 6 dB : un sifflement et l'ennemi touché sonnent au moins de tant sous le claquement de leur coup |
 | durée du niveau d'un son | `dureeDuNiveau` | 0,1 s |
 
+### Les sons du combat mesurés
+
+Le relevé livré (`Larsen.Mixage.Relever`, sortie 0), sur la synthèse des salles
+(le morceau du lieu n'est pas déposé) : sa crête est 0,395, pour 0,5 au plus ; sa
+mesure la plus forte est la première, à -24,93 dB. Chaque ligne donne la plus
+faible et la plus forte des quatre variations de la banque, à son volume. La
+marge est celle du niveau sur la mesure la plus forte, 6 dB au moins ; l'écart est
+celui du niveau sous la plus faible variation du claquement de son coup, 6 dB au
+moins. Ces chiffres sont relevés, non gardés par un test : le relevé les rejoue.
+
+| banque | son | volume | niveau | marge sur la musique, ou écart sous le claquement |
+|---|---|---|---|---|
+| `impact` | le premier coup (`suiteDeLAttaque[0].impact`) | 0,8 | -17,78 à -16,52 dB | marge 7,15 à 8,41 dB |
+| `impact` | le deuxième coup (`suiteDeLAttaque[1].impact`) | 0,8 | -17,78 à -16,52 dB | marge 7,15 à 8,41 dB |
+| `impact_lourd` | le troisième coup (`suiteDeLAttaque[2].impact`) | 1 | -14,97 à -12,98 dB | marge 9,96 à 11,95 dB |
+| `coup_de_dash` | le coup de dash (`coupDeDash.impact`) | 0,9 | -14,49 à -12,88 dB | marge 10,44 à 12,05 dB |
+| `impact_lourd` | la spéciale (`impactDeLaSpeciale`) | 1 | -14,97 à -12,98 dB | marge 9,96 à 11,95 dB |
+| `ennemi_tombe` | la chute (`sonDeLEnnemiTombe`) | 0,9 | -15,75 à -13,75 dB | marge 9,18 à 11,18 dB |
+| `lame` | le sifflement du premier coup (`suiteDeLAttaque[0].sifflement`) | 0,33 | -27,63 à -25,87 dB | écart 8,09 à 9,85 dB |
+| `lame` | le sifflement du deuxième coup (`suiteDeLAttaque[1].sifflement`) | 0,33 | -27,63 à -25,87 dB | écart 8,09 à 9,85 dB |
+| `lame` | le sifflement du troisième coup (`suiteDeLAttaque[2].sifflement`) | 0,42 | -25,53 à -23,78 dB | écart 8,81 à 10,57 dB |
+| `lame` | le sifflement du coup de dash (`coupDeDash.sifflement`) | 0,37 | -26,63 à -24,88 dB | écart 10,38 à 12,14 dB |
+| `lame` | le sifflement de la spéciale (`sifflementDeLaSpeciale`) | 0,42 | -25,53 à -23,78 dB | écart 8,81 à 10,57 dB |
+| `ennemi_touche` | l'ennemi touché (`sonDeLEnnemiTouche`) | 0,38 | -26,32 à -24,41 dB | écart 6,63 à 8,54 dB, sous le premier coup |
+
+- Le troisième coup et la spéciale claquent plus lourd que les deux premiers
+  coups : leur variation la plus faible, -14,97 dB, est 1,55 dB au-dessus de la
+  plus forte des deux premiers, -16,52 dB.
+- Ce qui a changé dans les réglages : le volume de `sonDeLEnnemiTouche`, de 0,6
+  à 0,38. À 0,6, ses variations sonnaient de 2,66 à 4,57 dB sous le premier coup,
+  et le relevé sortait 1. Aucune autre ligne n'a bougé : ni volume, ni hauteur, ni
+  repli.
+- Les gestes pressés (dash, parade, ultime, geste juste), à pleine échelle, ont
+  de 7,74 à 15,43 dB de marge : aucun n'est plus bas que le claquement le plus
+  faible des coups.
+
 ### Ses preuves
 
 - `dotnet test coeur/Larsen.Coeur.sln --filter NiveauxDuSon` : le niveau d'un
@@ -6723,9 +6783,15 @@ l'oreille, en mode direct, dans la journée.
   - `ChaqueBanqueQueNommeUneLigneDImpactASesClips` : chaque ligne d'impact des
     réglages du héros joue sa banque, si elle a ses clips, sinon son repli, qui
     a les siens, et le relevé mesure chaque ligne sur ce qui joue ;
-  - `LeReleveLivreDitQueLesSifflementsAttendentLeStudio` : avec les réglages
-    livrés, le relevé imprime « attend le Studio, joue <repli> » pour chaque
-    sifflement dont la banque `lame` est vide, sans faute ;
+  - `LesCinqBanquesDuCombatJouentLeursClipsSansAttendreLeStudio` : avec le
+    catalogue livré, aucun usage des cinq banques du combat n'attend le Studio ni
+    ne joue un repli, chacune a ses sons mesurés, et le relevé n'imprime aucune
+    ligne « attend le Studio » ; rouge d'abord, un catalogue copié sans l'une des
+    cinq banques la fait voir et la nomme ;
+  - `UnCatalogueSansLesCinqBanquesFaitJouerLesReplisSansFaute` : une copie du
+    catalogue sans les cinq banques du combat imprime « attend le Studio, joue
+    <repli> » pour chaque sifflement, sans faute : les replis restent dans la
+    donnée ;
   - `UnSifflementMonteAuNiveauDeSonClaquementEstVu` : un sifflement monté au
     niveau de son claquement passe sous l'écart voulu, est vu, et le relevé sort
     1 ;
@@ -6770,9 +6836,12 @@ premières salles, les yeux sur le combat.
   ne se confond avec aucun autre.
 - Son coup placé sur le temps fait son éclat et son seul son du temps, avec le
   sifflement de son coup.
-- Il martèle l'attaque dans le vide, puis sur le mannequin, et dit si le
-  sifflement d'emprunt gêne (`sifflementsDEmpruntMuets` le rend muet). À pleines
+- Il martèle l'attaque dans le vide, puis sur le mannequin : un sifflement par
+  coup qui part, celui de la lame, puis le claquement ; le troisième coup claque
+  plus lourd que les deux premiers, et le coup de dash a son estoc. À pleines
   couches, le claquement reste au-dessus du sifflement et du morceau.
+- Dans le cercle, chaque pillard touché craque, et celui qu'il abat éclate à
+  l'image où il éclate. Il pare, il prend un coup : chacun a son son.
 - Il joue sur son morceau s'il est déposé ; sinon sur la synthèse, et l'étape
   attend son morceau.
 - Il lit le relevé.
