@@ -1484,6 +1484,71 @@ namespace Larsen.Tests
             Assert.That(sansType.notes, Has.Some.Contains("aucun type d'ennemi ne porte ce dossier"), "sans type, la montée de l'annonce est sautée sans être dite");
         }
 
+        // Le type contact nomme sa lame : le pillard de Meshy, les mains vides, la reçoit (la lame d'essai tant que le Studio
+        // n'a pas livré `arme:lame-du-pillard`) ; le pillard d'essai, qui tient la sienne, n'en reçoit pas ; un type qui ne
+        // nomme pas d'arme n'en reçoit pas. Une arme nommée sans longueur est une faute.
+        [Test]
+        public void LeContactTientLaLameQueSesReglagesNomment()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            var contact = reglages.DuType(TYPE_DU_PILLARD);
+            Assert.That(contact, Is.Not.Null);
+            Assert.That(contact.NommeUneArme, Is.True, "le type contact ne nomme pas d'arme");
+            Assert.That(contact.longueurDeLArme, Is.GreaterThan(0));
+
+            var piece = ControleDesModeles.PieceDUnEnnemi(contact);
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            var duStudio = catalogue != null ? catalogue.ModeleObjet(contact.arme) : null;
+            Assert.That(piece, Is.SameAs(duStudio != null ? duStudio : AssetDatabase.LoadAssetAtPath<GameObject>(ControleDesModeles.CHEMIN_DE_LA_LAME_D_ESSAI)));
+            Assert.That(piece, Is.Not.Null, "ni la lame du Studio ni la lame d'essai ne se chargent");
+
+            Assert.That(CorpsDesEnnemisAuBuild.Lire(TYPE_DU_PILLARD, NOM_DU_PILLARD_DE_MESHY).arme, Is.SameAs(piece), "le pillard de Meshy, les mains vides, ne reçoit pas la lame de son type");
+            Assert.That(CorpsDesEnnemisAuBuild.Lire(TYPE_DU_PILLARD, NOM_DU_PILLARD).arme, Is.Null, "le pillard d'essai, qui tient sa lame, en reçoit une autre");
+            var sansArme = reglages.ennemis.First(e => e != null && !e.NommeUneArme);
+            Assert.That(ControleDesModeles.ArmeAPoserDUnEnnemi(AssetDatabase.LoadAssetAtPath<GameObject>(DOSSIER_DU_PILLARD_DE_MESHY + "/" + NOM_DU_PILLARD_DE_MESHY + ".fbx"), sansArme), Is.Null,
+                "un type qui ne nomme pas d'arme en reçoit une");
+
+            var faux = Object.Instantiate(reglages);
+            try
+            {
+                faux.DuType(TYPE_DU_PILLARD).longueurDeLArme = 0;
+                Assert.That(faux.Fautes(), Has.Count.EqualTo(1).And.Some.Contains("longueurDeLArme"), string.Join("\n", faux.Fautes()));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
+        // Tenue sur le corps du pillard de Meshy comme les réglages du contact le disent, la lame suit l'os de sa main droite,
+        // sa pointe à sa longueur de la main ; contrôlé sans elle, son dossier jugerait la main nue, plus courte qu'elle.
+        [Test]
+        public void LePillardDeMeshyTientSaLameASaLongueur()
+        {
+            var contact = ControleDesModeles.Reglages().DuType(TYPE_DU_PILLARD);
+            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(DOSSIER_DU_PILLARD_DE_MESHY + "/" + NOM_DU_PILLARD_DE_MESHY + ".fbx");
+            Assert.That(ControleDesModeles.TientUneArme(modele), Is.False, "le pillard de Meshy tient déjà une arme : la pièce ne prouve rien");
+            var corps = Object.Instantiate(modele);
+            try
+            {
+                corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var main = ArmeTenue.MainDroite(corps);
+                Assert.That(ControleDesModeles.PointeDeLArme(corps, main, out var nue), Is.True);
+                float mainNue = Vector3.Distance(main.TransformPoint(nue), main.position);
+                Assert.That(ArmeTenue.Tenir(corps, ControleDesModeles.PieceDUnEnnemi(contact), contact.Tenue), Is.Not.Null);
+                Assert.That(ArmeTenue.PieceDe(main), Is.Not.Null, "la main droite du pillard ne tient pas la pièce");
+                Assert.That(ArmeTenue.Pointe(main, out var pointe), Is.True);
+                float lame = Vector3.Distance(main.TransformPoint(pointe), main.position);
+                TestContext.Out.WriteLine("pointe de la lame à " + lame + " m de la main, main nue à " + mainNue + " m");
+                Assert.That(lame, Is.GreaterThan(mainNue), "la lame ne dépasse pas la main nue");
+                Assert.That(lame, Is.EqualTo(contact.longueurDeLArme).Within(contact.longueurDeLArme * 0.25f), "la lame n'est pas à sa longueur");
+            }
+            finally
+            {
+                Object.DestroyImmediate(corps);
+            }
+        }
+
         // La mesure, rejouée sur le corps et l'annonce du pillard, rend le départ écrit dans son calage, à une image près ; et
         // à ce départ, la pointe de son arme est plus haute qu'au début de l'animation et qu'au repère du coup.
         [Test]

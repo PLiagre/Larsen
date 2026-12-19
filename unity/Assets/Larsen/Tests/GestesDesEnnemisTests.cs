@@ -579,6 +579,9 @@ namespace Larsen.Tests
             Monter(TYPE_DU_PILLARD_DE_MESHY, false, squelette: true, dossierDuCorps: NOM_DU_PILLARD_DE_MESHY);
             Assert.That(gestes.CorpsDuType.nom, Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne porte pas le pillard de Meshy : le test ne prouve rien");
             Assert.That(gestes.Animation.DepartDeLAnnonce, Is.GreaterThan(0), "le calage du pillard ne dit pas d'où part son annonce");
+            var lame = ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestes.CorpsPose));
+            Assert.That(lame, Is.Not.Null, "le corps posé du pillard ne tient pas la lame de son type dans sa main droite");
+            Assert.That(lame.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.True, "la lame du pillard ne se voit pas");
             var releves = JouerLeSquelette(cadence, ATTAQUES, SECONDES_MAX);
             var partis = releves.Where(r => r.APartir).ToList();
             Assert.That(partis.Count, Is.GreaterThanOrEqualTo(ATTAQUES), "le pillard n'a pas frappé " + ATTAQUES + " fois");

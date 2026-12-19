@@ -30,8 +30,20 @@ MonoBehaviour:
   ennemis:
   - type: contact
     dossier: pillard-essai
+    arme: arme:lame-du-pillard
+    longueurDeLArme: 0.6
+    priseDeLArme: {x: 0, y: 0.09, z: 0}
+    angleDeLArme: {x: -90, y: 0, z: 0}
   - type: tireur
     dossier: archer-essai
+    arme:
+    longueurDeLArme: 0
+    priseDeLArme: {x: 0, y: 0, z: 0}
+    angleDeLArme: {x: 0, y: 0, z: 0}
   - type: lourd
     dossier: porte-bouclier-essai
+    arme:
+    longueurDeLArme: 0
+    priseDeLArme: {x: 0, y: 0, z: 0}
+    angleDeLArme: {x: 0, y: 0, z: 0}
   veilleuse: veilleuse-essai

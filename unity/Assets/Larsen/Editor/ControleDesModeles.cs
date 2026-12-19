@@ -44,7 +44,8 @@ namespace Larsen
     //     de calage, son mouvement, l'élan de son coup, l'arme devant le corps et la lame dans la part de disque de son coup
     //     (`FautesDUnGesteFacultatif`), chaque faute le nommant. Un geste facultatif absent n'est pas une faute.
     // Un héros qui ne tient rien dans sa main droite se juge avec la pièce que le jeu lui pose (`ArmeAPoser`) : le modèle du
-    // catalogue du Studio sous `arme:lame-de-brandr`, ou la lame d'essai (`LameDEssai.prefab`).
+    // catalogue du Studio sous `arme:lame-de-brandr`, ou la lame d'essai (`LameDEssai.prefab`). Un ennemi de même, quand
+    // les réglages nomment une arme pour le type qui porte son dossier (`ArmeAPoserDUnEnnemi`), tenue comme ils le disent.
     // Le dossier que `ReglagesDesModeles.veilleuse` nomme porte le jeu de la veilleuse (`CalageDesGestes.VEILLEUSE`) : son
     // repos, qui boucle sans saut de pose, et son calage ; son jeu est exclusif, et tout autre geste est refusé, nommé.
     // Chaque contrôle est une fonction pure de ce qu'on lui donne (un texte, des noms, un modèle et sa description) : un
@@ -252,6 +253,22 @@ namespace Larsen
         // La pièce à poser dans la main droite du corps `modele` d'un héros : nulle s'il y tient déjà son arme,
         // `PieceDuHeros` sinon.
         public static GameObject ArmeAPoser(GameObject modele) => modele == null || TientUneArme(modele) ? null : PieceDuHeros();
+
+        // La pièce que le jeu fait tenir à un type d'ennemi dont les réglages `duType` nomment une arme : le modèle que le
+        // catalogue du Studio range sous cette clé s'il y en a un, la lame d'essai sinon ; nulle si l'une et l'autre
+        // manquent.
+        public static GameObject PieceDUnEnnemi(ReglagesDesModeles.DossierDUnType duType)
+        {
+            if (duType == null || !duType.NommeUneArme) return null;
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesAssetsStudio>(CatalogueDesAssetsStudio.CHEMIN_ASSET);
+            var duStudio = catalogue != null ? catalogue.ModeleObjet(duType.arme) : null;
+            return duStudio != null ? duStudio : AssetDatabase.LoadAssetAtPath<GameObject>(CHEMIN_DE_LA_LAME_D_ESSAI);
+        }
+
+        // La pièce à poser dans la main droite du corps `modele` d'un ennemi réglé par `duType` : nulle s'il y tient déjà son
+        // arme ou si son type ne nomme aucune arme, `PieceDUnEnnemi` sinon.
+        public static GameObject ArmeAPoserDUnEnnemi(GameObject modele, ReglagesDesModeles.DossierDUnType duType) =>
+            modele == null || duType == null || !duType.NommeUneArme || TientUneArme(modele) ? null : PieceDUnEnnemi(duType);
 
         // Ce qui manque à la main droite du corps `modele` d'un héros qui reçoit la pièce `arme` (nulle : aucune) : un corps
         // qui ne tient rien et ne reçoit rien est une faute.
@@ -483,14 +500,22 @@ namespace Larsen
             // L'élan de chaque coup, joué de son départ au début du coup avec les durées du héros, tient sous son plafond.
             if (heros != null && calage != null && reglages != null && reglages.Fautes().Count == 0)
                 fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, reglages.vitesseMaximaleDeLElan));
-            // Un héros qui ne tient rien dans sa main droite reçoit la pièce que le jeu lui pose, et se juge avec elle.
+            // Un héros qui ne tient rien dans sa main droite reçoit la pièce que le jeu lui pose, et se juge avec elle ; un
+            // ennemi de même, la pièce que les réglages nomment pour le type qui porte le dossier, tenue comme ils le disent.
             GameObject arme = null;
+            ArmeTenue.Tenue? tenue = null;
             if (jeu == CalageDesGestes.HEROS)
             {
                 arme = ArmeAPoser(corps);
                 fautes.AddRange(FautesDeLaLongueurDeLArme(reglages, heros));
             }
-            fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes, arme, reglages));
+            else if (jeu == CalageDesGestes.ENNEMI && reglages != null)
+            {
+                var duType = reglages.DuType(TypesDuDossier(nom, reglages, type).FirstOrDefault());
+                arme = ArmeAPoserDUnEnnemi(corps, duType);
+                if (arme != null) tenue = duType.Tenue;
+            }
+            fautes.AddRange(FautesDeLArme(corps, clips, calage, jeu, heros, notes, arme, reglages, tenue));
             // Chaque geste facultatif présent se juge seul : fautif, il fait refuser le dossier, chaque faute le nomme.
             if (jeu == CalageDesGestes.HEROS)
                 foreach (var paire in FautesDesGestesFacultatifs(dossier, nom, fichiers, calage, corps, reglages, heros, arme))
@@ -647,10 +672,12 @@ namespace Larsen
         // dans la main droite) est devant le corps, au-delà du plan qui passe par le bassin, sur l'avant du modèle. Avec
         // `heros`, la lame du héros pointe aussi, au début du coup, dans la part de disque du coup (`DemiAngleDuCoup`) ; un
         // geste à coup sans part de disque (l'ultime) le dit dans `notes`. Un repère que le calage ne dit pas, ou une
-        // animation absente, est déjà une faute ailleurs : il n'est pas jugé ici. Avec `arme` et `modeles`, le corps tient
-        // cette pièce dans sa main droite (`ArmeTenue.Tenir`), et c'est elle qui est jugée.
+        // animation absente, est déjà une faute ailleurs : il n'est pas jugé ici. Avec `arme`, le corps tient cette pièce
+        // dans sa main droite (`ArmeTenue.Tenir`), tenue selon `tenue`, ou comme l'arme du héros selon `modeles`, et c'est
+        // elle qui est jugée.
         public static List<string> FautesDeLArme(GameObject modele, IDictionary<string, AnimationClip> clips, CalageDesGestes.Calage calage,
-            CalageDesGestes.JeuDeGestes jeu, ReglagesDuHeros heros, List<string> notes = null, GameObject arme = null, ReglagesDesModeles modeles = null)
+            CalageDesGestes.JeuDeGestes jeu, ReglagesDuHeros heros, List<string> notes = null, GameObject arme = null, ReglagesDesModeles modeles = null,
+            ArmeTenue.Tenue? tenue = null)
         {
             var fautes = new List<string>();
             if (modele == null || clips == null || calage == null || jeu == null) return fautes;
@@ -664,7 +691,8 @@ namespace Larsen
                 corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 var animateur = corps.GetComponent<Animator>();
                 if (animateur == null) return new List<string> { "le corps n'a pas d'Animator : l'arme au repère du coup ne se juge pas" };
-                if (arme != null && modeles != null) ArmeTenue.Tenir(corps, arme, modeles);
+                if (arme != null && tenue != null) ArmeTenue.Tenir(corps, arme, tenue.Value);
+                else if (arme != null && modeles != null) ArmeTenue.Tenir(corps, arme, modeles);
                 var main = animateur.GetBoneTransform(HumanBodyBones.RightHand);
                 var bassin = animateur.GetBoneTransform(HumanBodyBones.Hips);
                 if (main == null || bassin == null || !PointeDeLArme(corps, main, out var pointe))

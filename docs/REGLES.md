@@ -4222,6 +4222,24 @@ main.
   1,12 fois la sienne à 7,5 m/s), reportée sur le corps du pillard par son
   avatar : 3,98 m par cycle sur ce corps, en 0,53 s, elle joue à 5,5 m/s à
   0,74 fois sa vitesse.
+- **L'arme qu'un ennemi tient comme une pièce à part.** Un corps livré sans
+  arme dans sa main droite (le pillard de Meshy, un seul maillage) reçoit la
+  pièce que les réglages des modèles nomment pour son type (`ennemis` : `arme`,
+  la clé du catalogue du Studio), posée sur l'os de sa main droite comme celle
+  du héros (`ArmeTenue`) : sans collision, elle ne change aucune portée, et suit
+  chaque pose. Tant que le Studio n'a pas livré la pièce de cette clé, c'est la
+  lame d'essai. Un corps qui tient déjà son arme (les corps d'essai) n'en reçoit
+  pas, et un type qui ne nomme pas d'arme non plus. Le contrôle des modèles et
+  la mesure du calage jugent l'ennemi avec la pièce en main : au repère de son
+  coup, c'est la pointe de la lame qui doit être devant le corps, et le « depuis »
+  de l'annonce se lit sur elle. Le type contact nomme `arme:lame-du-pillard`,
+  longue de 0,6 m (`longueurDeLArme`), sa poignée à 0,09 m de la main le long
+  des doigts (`priseDeLArme`), tournée de -90° autour de l'axe x de l'os
+  (`angleDeLArme`). La lame du pillard, liée à son poing, prolonge l'axe de ses doigts : levée
+  au-dessus de sa tête pendant la montée de l'annonce, elle pointe sur le héros
+  à l'image où le disque est plein. Tenue, sa pointe est à 0,69 m de la main
+  (la main nue s'arrête à 0,25 m). Le « depuis » de l'annonce, remesuré sur
+  elle, reste à 1,184 s.
 - **La chute tient dans le temps à terre, ou s'éclate avant sa fin.** Le
   catalogue livré dit si un type éclate en tombant (`eclateEnTombant`, « Les
   ennemis »). La chute se joue toujours à sa vitesse, sans être accélérée.

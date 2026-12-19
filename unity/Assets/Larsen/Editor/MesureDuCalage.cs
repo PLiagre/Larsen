@@ -263,9 +263,20 @@ namespace Larsen
         // donnent sinon.
         static List<string> TypesDuDossier(string nom, string type) => ControleDesModeles.TypesDuDossier(nom, ControleDesModeles.Reglages(), type);
 
+        // Pose dans la main droite du corps `corps` (une copie de `modele`, du dossier `nom`) la pièce que les réglages
+        // `modeles` font tenir au premier type qui porte le dossier (`type` ; nul : ceux des réglages), tenue comme ils le
+        // disent : la pointe de l'arme se lit alors sur elle, comme le jeu la montre.
+        static void TenirLaPieceDUnEnnemi(GameObject corps, GameObject modele, string nom, string type, ReglagesDesModeles modeles)
+        {
+            var duType = modeles?.DuType(TypesDuDossier(nom, type).FirstOrDefault());
+            var piece = ControleDesModeles.ArmeAPoserDUnEnnemi(modele, duType);
+            if (piece != null) ArmeTenue.Tenir(corps, piece, duType.Tenue);
+        }
+
         // La lecture du geste `geste` du dossier `dossier` (« Assets/Larsen/Modeles/<nom> ») sur son corps posé à l'origine, à
-        // la cadence de la mesure ; nulle, la raison dans `faute`, si le corps, l'animation ou les réglages manquent.
-        public static Lecture LireLeGeste(string dossier, string geste, out string faute)
+        // la cadence de la mesure, tenant la pièce que les réglages font tenir au type qui le porte (`type` ; nul : celui des
+        // réglages des modèles) ; nulle, la raison dans `faute`, si le corps, l'animation ou les réglages manquent.
+        public static Lecture LireLeGeste(string dossier, string geste, out string faute, string type = null)
         {
             faute = null;
             string nom = Path.GetFileName(dossier.TrimEnd('/'));
@@ -280,6 +291,7 @@ namespace Larsen
             try
             {
                 corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                TenirLaPieceDUnEnnemi(corps, modele, nom, type, modeles);
                 return Lire(corps, clip, CalageDesGestes.ENNEMI.Boucle(geste), modeles.imagesParSecondeDeLaMesure);
             }
             catch (InvalidOperationException e)
@@ -307,7 +319,7 @@ namespace Larsen
             }
             double montee = MonteeDesTypes(TypesDuDossier(nom, type), out faute);
             if (double.IsNaN(montee)) return null;
-            var lecture = LireLeGeste(dossier, CalageDesGestes.GESTE_A_INSTANT, out faute);
+            var lecture = LireLeGeste(dossier, CalageDesGestes.GESTE_A_INSTANT, out faute, type);
             if (lecture == null) return null;
             var annonce = new CalageDesGestes.CalageDUnGeste { geste = lu.geste, boucle = lu.boucle, repere = lu.repere, debut = lu.debut, instant = true };
             PoserLeDepartDeLAnnonce(annonce, lecture, montee, ControleDesModeles.Reglages().vitesseMaximaleDeLAnnonce);
@@ -498,6 +510,7 @@ namespace Larsen
                 // Le corps d'un héros qui ne tient rien dans sa main droite y reçoit la pièce que le jeu lui pose : la pointe
                 // du coup se lit sur elle.
                 if (jeu == CalageDesGestes.HEROS) ArmeTenue.Tenir(corps, ControleDesModeles.ArmeAPoser(modele), modeles);
+                else if (jeu == CalageDesGestes.ENNEMI) TenirLaPieceDUnEnnemi(corps, modele, nom, type, modeles);
                 var gestes = new Dictionary<string, CalageDesGestes.CalageDUnGeste>();
                 foreach (var geste in liste)
                 {

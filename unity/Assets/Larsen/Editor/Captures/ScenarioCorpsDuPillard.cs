@@ -22,8 +22,8 @@ namespace Larsen.Captures
     //   - « e-renverse » : un coup fort le met à terre : son corps joue `projection`.
     //   - « f-debut-de-chute » : un coup l'abat : son corps joue le début de `chute`, avant la fin de sa glissade, donc avant
     //     qu'il éclate.
-    // Chaque photo exige que le corps posé soit celui du dossier « pillard », qu'il mène son squelette, que son corps se
-    // voie, et qu'il joue le geste attendu. Le temps du jeu est arrêté, l'horloge audio figée là où le scénario la pose :
+    // Chaque photo exige que le corps posé soit celui du dossier « pillard », qu'il mène son squelette, que son corps et la
+    // lame de sa main droite se voient, et qu'il joue le geste attendu. Le temps du jeu est arrêté, l'horloge audio figée là où le scénario la pose :
     // un déplacement se fait à la main, par pas de jeu, sans que le morceau avance.
     static class ScenarioCorpsDuPillard
     {
@@ -91,6 +91,8 @@ namespace Larsen.Captures
             E.Exiger(gestes.CorpsDuType != null && gestes.CorpsDuType.nom == DOSSIER_DU_CORPS,
                 "le pillard ne porte pas le corps du dossier « " + DOSSIER_DU_CORPS + " » : " + (gestes.CorpsDuType != null ? gestes.CorpsDuType.nom : "aucun corps"));
             E.Exiger(gestes.CorpsPose != null && gestes.CorpsPose.GetComponentsInChildren<Renderer>().Any(r => r.enabled), "le corps du pillard ne se voit pas");
+            var lame = ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestes.CorpsPose));
+            E.Exiger(lame != null && lame.GetComponentsInChildren<Renderer>().Any(r => r.enabled), "le pillard ne tient pas sa lame dans sa main droite, ou elle ne se voit pas");
         }
 
         [ScenarioDeCapture(GROUPE, "a-court")]

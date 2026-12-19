@@ -9,8 +9,9 @@ using UnityEngine;
 namespace Larsen
 {
     // Remplit `Modeles/CorpsDesEnnemis.asset` depuis les dossiers de Modeles/ que nomme `ReglagesDesModeles.ennemis`, un
-    // corps par type : le nom du dossier, son corps `<nom>.fbx`, l'animation de chaque geste d'un ennemi `<nom>@<geste>.fbx`
-    // et son calage `calage.txt`. L'asset n'est jamais écrit à la main, et il n'est réécrit que s'il diffère de ce que les
+    // corps par type : le nom du dossier, son corps `<nom>.fbx`, l'animation de chaque geste d'un ennemi `<nom>@<geste>.fbx`,
+    // son calage `calage.txt`, et la pièce que son type tient quand le corps ne tient rien dans sa main droite
+    // (`ControleDesModeles.ArmeAPoserDUnEnnemi`). L'asset n'est jamais écrit à la main, et il n'est réécrit que s'il diffère de ce que les
     // dossiers donnent.
     //   - Avant chaque build : un corps d'ennemi fautif (un geste ou un calage qui manque, un calage faux, un corps sans
     //     squelette humanoïde) fait échouer le build, avec ses fautes.
@@ -23,7 +24,8 @@ namespace Larsen
     {
         public const string CHEMIN = ImportDesModeles.DOSSIER + "/CorpsDesEnnemis.asset";
 
-        // Le corps d'un type tel que son dossier `nom` le donne, lu dans la base d'assets.
+        // Le corps d'un type tel que son dossier `nom` le donne, lu dans la base d'assets, avec la pièce que les réglages des
+        // modèles livrés font tenir à ce type (`ControleDesModeles.ArmeAPoserDUnEnnemi`).
         public static CorpsDesEnnemis.CorpsDUnType Lire(string type, string nom)
         {
             var corps = new CorpsDesEnnemis.CorpsDUnType
@@ -33,6 +35,7 @@ namespace Larsen
                 corps = AssetDatabase.LoadAssetAtPath<GameObject>(CorpsDuHerosAuBuild.CheminDuCorps(nom)),
                 calage = AssetDatabase.LoadAssetAtPath<TextAsset>(CorpsDuHerosAuBuild.CheminDuCalage(nom)),
             };
+            corps.arme = ControleDesModeles.ArmeAPoserDUnEnnemi(corps.corps, ControleDesModeles.Reglages()?.DuType(type));
             foreach (var geste in CalageDesGestes.GESTES_D_UN_ENNEMI)
             {
                 var animation = ControleDesModeles.AnimationDe(CorpsDuHerosAuBuild.CheminDuGeste(nom, geste));
@@ -74,6 +77,8 @@ namespace Larsen
                 foreach (var geste in CalageDesGestes.GESTES_D_UN_ENNEMI)
                     Comparer(ecarts, e.type + " : « " + geste + " »", t.Animation(geste), CorpsDuHerosAuBuild.CheminDuGeste(e.dossier, geste));
                 Comparer(ecarts, e.type + " : le calage", t.calage, CorpsDuHerosAuBuild.CheminDuCalage(e.dossier));
+                var arme = ControleDesModeles.ArmeAPoserDUnEnnemi(AssetDatabase.LoadAssetAtPath<GameObject>(CorpsDuHerosAuBuild.CheminDuCorps(e.dossier)), e);
+                Comparer(ecarts, e.type + " : l'arme tenue", t.arme, arme != null ? AssetDatabase.GetAssetPath(arme) : null);
             }
             return ecarts;
         }
@@ -85,7 +90,7 @@ namespace Larsen
         }
 
         static bool Pareil(CorpsDesEnnemis.CorpsDUnType a, CorpsDesEnnemis.CorpsDUnType b) =>
-            a != null && b != null && a.type == b.type && a.nom == b.nom && a.corps == b.corps && a.calage == b.calage
+            a != null && b != null && a.type == b.type && a.nom == b.nom && a.corps == b.corps && a.calage == b.calage && a.arme == b.arme
             && a.gestes != null && a.gestes.Select(g => (g.geste, g.animation)).SequenceEqual(b.gestes.Select(g => (g.geste, g.animation)));
 
         // Ce qui empêche les corps de jouer : les réglages sans dossier, les écarts de l'asset aux dossiers, puis ses
