@@ -4408,8 +4408,10 @@ main.
   remplir de nouveau ne change rien ; le build emporte les trois dossiers
   entiers (le pillard de Meshy, l'archer et le porte-bouclier d'essai), et rien du
   pillard d'essai.
-- `CadenceDesModelesTests` : les ennemis de la mesure de la cadence ont un corps
-  à squelette, et leurs gestes se jugent comme ceux du héros.
+- `CadenceDesModelesTests` : les types qui ont un corps à squelette sont ceux du
+  catalogue livré, les gestes des ennemis de la mesure de la cadence se jugent
+  comme ceux du héros, et ses ennemis sont ceux que fait entrer la salle dont le
+  décor est posé.
 - L'éclaircissement : `AnimationDuModeleTests` garde son tableau égal à l'asset,
   ligne par ligne, et voit une part négative, une part au-dessus du plafond, un
   plafond hors de ]0 ; 1] et un ton de la famille du danger ; `GestesDesEnnemisTests`
@@ -4426,6 +4428,17 @@ départ) ; l'archer dont le tir vient de
 partir, la main au carquois ; le porte-bouclier dont la hache est tombée ; le
 pillard projeté par un coup fort, puis étourdi ; un corps à terre ; une vague de
 six autour du héros, à divers moments de leur marche.
+
+La capture `-larsenScenario corps-du-pillard`, regardée à l'œil, montre le
+pillard de Meshy tel que le catalogue livré le donne au type contact, éclairci :
+« a-court » (sa course, à 0,74 fois sa vitesse), « b-mi-annonce », « c-frappe »
+(au repère de son coup), « d-touche » (la couche du coup reçu, et l'éclair blanc
+posé par-dessus son éclaircissement), « e-renverse » et « f-debut-de-chute ».
+Chaque photo échoue si le contact ne porte pas le dossier `pillard`, si un rendu
+de son corps n'a pas la part et le ton d'éclaircissement livrés, si la lame en a
+un, ou si « d-touche » n'a pas l'éclair sur chaque rendu de son corps. La photo
+« a-serie-1-salle-1 » du groupe « lieu » échoue si un pillard posé ne porte pas
+le corps de Meshy que les réglages nomment.
 
 **Ce que le propriétaire essaie manette en main**, dans le build figé : entrer
 dans la première salle et laisser chaque type approcher et frapper, puis parer
@@ -4450,13 +4463,18 @@ corps à squelette que la run peut en mettre à l'écran :
   (`apres`) peut partir tous les ennemis d'avant encore en vie : elle s'y
   ajoute. Une vague qui ne part que par `restants` part quand il en reste au
   plus ce nombre. Aujourd'hui, chaque vague de la run a `apres` : la salle la
-  plus chargée en met 9, et la mesure pose 10 corps : le héros et 9 ennemis.
+  plus chargée, la première salle et ses dix pillards, en met 10, et la mesure
+  pose 11 corps : le héros et 10 ennemis.
 - **La scène.** La première scène du build s'ouvre en jeu, sans
   synchronisation verticale ni plafond d'images. Le héros de la scène est l'un
   des corps, sur son squelette, mené par son lecteur à fondus (« Le héros sur
   son squelette ») ; les autres sont des ennemis du jeu, fabriqués par le
-  catalogue des ennemis de la salle, chacun à son tour d'un des types qui mènent
-  un corps à squelette, posés sur un arc à 4,5 m du héros, du côté où la caméra
+  catalogue des ennemis de la salle, chacun à son tour des types que fait entrer
+  la salle dont le décor est posé (`TypesDeLaSalle`, lus dans son fichier, un par
+  ennemi, ceux qui mènent un corps à squelette ; aujourd'hui la première salle,
+  donc des pillards de Meshy) : une salle sans aucun de ces types fait échouer la
+  mesure, « la salle … ne fait entrer aucun type à corps à squelette ». Ils sont
+  posés sur un arc à 4,5 m du héros, du côté où la caméra
   voit le sol le plus loin (de 40° de sa droite à 40° de sa gauche ; de 30°, le
   dernier des dix ennemis, repoussé par un coup, sortait de l'image), tous dans
   son champ, leur place suivant le héros que ses dashs déplacent, sur leur vrai corps et leur vrai lecteur (« Les ennemis
@@ -4536,7 +4554,10 @@ corps à squelette que la run peut en mettre à l'écran :
   relevé vide, ou un seuil qui n'est pas au-dessus de 0, est une faute. Le
   rendu du moteur n'a pas de marqueur qui rende une valeur dans l'éditeur : il
   est compté dans le temps hors de la boucle du jeu.
-- **Le relevé** dit le nombre de corps, le héros (« héros : brandr, lame
+- **Le relevé** dit le nombre de corps, les ennemis fabriqués (leur nombre par
+  type, le dossier que porte chaque type et la salle dont ils viennent :
+  « ennemis fabriqués : 10 × contact (pillard), d'après serie-1-salle-1 »), le
+  corps de chaque type, le héros (« héros : brandr, lame
   tenue » : le dossier qu'il porte, et sa lame quand la main droite de son corps
   posé tient la pièce que le jeu lui pose, « son arme » quand le corps tient la
   sienne), le décor posé (ses décors, ses feux et
@@ -4560,7 +4581,9 @@ en moyenne, la plus longue sous 15 ms, toutes sous 1/60 s.
 **L'état de la preuve.** Avec le décor de la première salle (12 décors, 3
 feux, ses murets), dix ennemis (4 pillards, 3 archers, 3 porte-boucliers) sur
 leurs corps de Meshy et 480 flocons, sur ce PC, aucun autre Unity ni Blender
-ouvert :
+ouvert. La mesure se joue maintenant sur les pillards de Meshy de la première
+salle, et son relevé est celui de la preuve de l'étape ; les chiffres qui suivent
+sont ceux d'avant, pris avec les trois types à tour de rôle :
 
 - **Avant le lot, la preuve ne se mettait plus en défaut.** Un relevé
   précédent, de 120 à 130 images par seconde et 97,5 à 98,7 % des images sous
@@ -4659,7 +4682,13 @@ ouvert :
     relevé est une cause, un relevé vide ou un seuil de 0 échoue ; les causes se
     comptent dans les images longues et dans toutes, et la durée des images de
     chaque cause se lit. La plus grande vague de la run se lit dans les fichiers
-    des salles ;
+    des salles. Les ennemis de la mesure sont ceux que fait entrer la salle dont
+    le décor est posé : les types de la première salle, lus dans son fichier et
+    le catalogue livrés, sont dix pillards (`contact`) ; une salle forgée rend
+    ses types dans l'ordre de son fichier, sans ceux qui n'ont pas de corps à
+    squelette ; une salle sans aucun de ces types (un rodeur seul) est refusée,
+    et celle qui en a un ne l'est pas ; la ligne « ennemis fabriqués » dit leur
+    nombre, leur dossier et leur salle ;
   - pour le héros sur son squelette, ses preuves sont dans « Le héros sur son
     squelette ».
 - Le relevé du contrôle (`Larsen.ControleDesModeles.Controler`) et celui de la

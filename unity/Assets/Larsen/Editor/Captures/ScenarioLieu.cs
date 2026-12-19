@@ -14,7 +14,8 @@ namespace Larsen.Captures
     // décor posé au-delà, le héros et un ennemi de chaque type que la run fait entrer, chacun à mi-annonce avec sa zone
     // (`CiblesDuLieu`), au sommet du battement : l'horloge est pile sur le premier temps d'une mesure, neige et feux compris.
     //   - « a-serie-1-salle-1 » à « l-serie-3-salle-4 » : la run part du cercle, puis la salle charge (`Charger`) chacun des
-    //     douze fichiers de la run ; le héros se tient hors du cercle, la salle attend et aucune vague n'entre.
+    //     douze fichiers de la run ; le héros se tient hors du cercle, la salle attend et aucune vague n'entre. Dans la
+    //     première, chaque pillard posé porte le corps de Meshy que les réglages des modèles nomment, jamais un corps d'essai.
     //   - « m-halte » : la relance clôt la run, qui repart du cercle et est menée jusqu'à sa halte, salles nettoyées et portes
     //     prises : l'étal, son feu et la veilleuse sont là. Aucun combat ne s'y joue : les ennemis et leurs zones se posent à
     //     l'écart de l'étal, de son feu et de la veilleuse, qui se tiennent sur le sol.
@@ -119,6 +120,27 @@ namespace Larsen.Captures
             if (!s.horloge.Commence) throw new InvalidOperationException("le morceau n'a pas commencé");
 
             foreach (var image in SalleDeLaRun(camera, nom)) yield return null;
+            ExigerLePillardDeMeshy(s);
+        }
+
+        // Dans la première salle, chaque ennemi posé du type contact porte le corps que les réglages des modèles nomment pour
+        // lui, celui de Meshy, jamais un corps d'essai ; et il en faut au moins un.
+        static void ExigerLePillardDeMeshy(ScenarioAmbiance.Scene s)
+        {
+            const string CONTACT = "contact";
+            var modeles = s.salle.catalogue != null ? s.salle.catalogue.modeles : null;
+            string nomme = modeles != null ? modeles.DossierDuType(CONTACT) : null;
+            if (string.IsNullOrEmpty(nomme) || nomme.EndsWith("-essai", StringComparison.Ordinal))
+                throw new InvalidOperationException("les réglages des modèles donnent au contact le dossier « " + nomme + " », pas le pillard de Meshy");
+            var pillards = cibles.Ennemis.Where(e => e != null && e.reglages.type == CONTACT).ToList();
+            if (pillards.Count == 0) throw new InvalidOperationException("aucun pillard n'est posé dans la première salle");
+            foreach (var pillard in pillards)
+            {
+                var gestes = pillard.GetComponent<GestesDeLEnnemi>();
+                string porte = gestes != null && gestes.CorpsDuType != null ? gestes.CorpsDuType.nom : null;
+                if (porte != nomme || gestes.CorpsPose == null)
+                    throw new InvalidOperationException("le pillard posé porte « " + (porte ?? "aucun corps") + " », pas le corps de Meshy « " + nomme + " »");
+            }
         }
 
         // La run partie du cercle (une fois), la salle charge le fichier `nom` de la run, le héros hors du cercle : elle
