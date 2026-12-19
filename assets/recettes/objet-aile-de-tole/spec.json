@@ -1,0 +1,15 @@
+{
+  "id": "objet-aile-de-tole",
+  "categorie": "3d",
+  "slot": "objet:aile-de-tole",
+  "classe": "objet",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 0.55,
+  "budget_triangles": 3000,
+  "resolution_texture": "2k",
+  "effet_joueur": true,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/objets/aile-de-tole",
+  "prompt": "Compact chunky dark-fantasy Nordic funerary talisman with a stout sculptural silhouette, nearly equal in height, width and depth. A stylized northern raptor wing hand-forged from thick overlapping beveled feather blades of hammered dark iron and frosted steel, riveted and curving upward as a solid mass. Base clamped by a thick riveted iron collar tied with a short knotted charcoal leather strap to a sturdy iron hanging ring tucked tight against it. Firmly set in a low massive chiseled barrow-stone cradle with frosted edges. Front-facing, solid, flat grounded base.",
+  "consigne_texture": "Cold northern matte palette only: anthracite forged iron, pale frosted blue-grey steel edges, subtle cold glacier-blue bevel wash, slate-grey barrow stone, charcoal leather, white frost dust, dark ink lines. No green, no teal, no cyan, no red, no orange, no ember, no gold, no glow, no runes."
+}
