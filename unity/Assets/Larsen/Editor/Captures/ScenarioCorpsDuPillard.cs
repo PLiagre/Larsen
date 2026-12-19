@@ -19,7 +19,8 @@ namespace Larsen.Captures
     //     `annonce` au milieu de sa montée, de son « depuis » à son repère ; la zone se voit, et rien n'est parti.
     //   - « c-frappe » : l'horloge est à l'instant du départ du coup : le corps joue `annonce` à son repère, à une image près.
     //   - « d-touche » : un coup, qui ne l'abat pas, touche le pillard en annonce : la couche du coup reçu pèse sur son corps.
-    //   - « e-renverse » : un coup fort le met à terre : son corps joue `projection`.
+    //   - « e-renverse » : un coup fort le met à terre : son corps joue `projection`, à l'instant de son temps à terre où
+    //     son bassin est le plus bas, avant qu'il se relève ; le journal dit cette hauteur et celle du bassin debout.
     //   - « f-debut-de-chute » : un coup l'abat : son corps joue le début de `chute`, avant la fin de sa glissade, donc avant
     //     qu'il éclate.
     // Chaque photo exige que le corps posé soit celui du dossier « pillard », qu'il mène son squelette, que son corps et la
@@ -44,6 +45,10 @@ namespace Larsen.Captures
         // avant, à un instant que le joueur voit. Au-delà
         // de `PART_MAXIMALE_DU_DEBUT` de sa durée, ce n'est plus son début.
         const double DEBUT_DE_LA_CHUTE_S = 0.1;
+        // La photo du pillard renversé se prend à l'instant de son temps à terre, du coup fort au relever, où son bassin est
+        // le plus bas, cherché en ce nombre de parts ; `PART_DU_TEMPS_A_TERRE` si aucune n'est lue.
+        const int ECHANTILLONS_DU_TEMPS_A_TERRE = 20;
+        const double PART_DU_TEMPS_A_TERRE = 0.25;
         const double PART_MAXIMALE_DU_DEBUT = 0.5;
 
         // Le catalogue livré dont le type `contact` porte le corps du dossier « pillard », copié en mémoire.
@@ -241,8 +246,29 @@ namespace Larsen.Captures
             yield return null;
             E.Glisser(ennemi, depuis, sens, ennemi.reglages.distanceDuCoupFort, nom);
             double coup = s.temps.Instant;
+            double relever = ennemi.Automate.InstantDuRelever;
             E.Exiger(ennemi.Automate.Etat == EtatDeLEnnemi.ATerre, nom + " n'est pas à terre après le coup fort : " + ennemi.Automate.Etat);
-            s.temps.Aller(A.TempsDeLInstant(s, coup + (ennemi.Automate.InstantDuRelever - coup) * A.MILIEU));
+            // L'instant du temps à terre où son bassin est le plus bas : le corps renversé, avant qu'il se relève.
+            var bassin = A.GestesDe(ennemi).CorpsPose.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+            float debout = bassin.position.y - ennemi.transform.position.y;
+            double auPlusBas = PART_DU_TEMPS_A_TERRE;
+            float plusBas = float.MaxValue;
+            for (int i = 1; i < ECHANTILLONS_DU_TEMPS_A_TERRE; i++)
+            {
+                double part = (double)i / ECHANTILLONS_DU_TEMPS_A_TERRE;
+                s.temps.Aller(A.TempsDeLInstant(s, coup + (relever - coup) * part));
+                yield return null;
+                yield return null;
+                float hauteur = bassin.position.y - ennemi.transform.position.y;
+                if (hauteur < plusBas)
+                {
+                    plusBas = hauteur;
+                    auPlusBas = part;
+                }
+            }
+            Debug.Log(PREFIXE + "le bassin du pillard renversé est au plus bas à " + plusBas.ToString("0.##", CultureInfo.InvariantCulture) + " m du sol, à "
+                + auPlusBas.ToString("0.##", CultureInfo.InvariantCulture) + " de son temps à terre ; debout, à " + debout.ToString("0.##", CultureInfo.InvariantCulture) + " m");
+            s.temps.Aller(A.TempsDeLInstant(s, coup + (relever - coup) * auPlusBas));
             var pasDeLaPhoto = A.Photographier(camera, s, ennemi, new[] { depuis });
             while (pasDeLaPhoto.MoveNext()) yield return pasDeLaPhoto.Current;
 
