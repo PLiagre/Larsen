@@ -31,6 +31,9 @@ namespace Larsen
     //     l'annonce joue l'animation de cet instant jusqu'à son coup, au lieu de son début. Il tombe entre 0 et l'instant du
     //     coup. `FautesDeLAnnonce` juge la montée que ce départ demande à la durée de l'annonce : elle n'est jamais jouée à
     //     plus de `vitesseMaximaleDeLAnnonce` fois la vitesse de l'animation. Aucun autre geste n'a de « depuis ».
+    //   - La marche d'un ennemi avance son cycle de la distance que son corps parcourt : jouée à la vitesse d'approche de
+    //     son type, elle ne va jamais à plus de `vitesseMaximaleDeLElan` fois la vitesse de son animation, lue au calage
+    //     (ses mètres par cycle) et à sa durée (`FautesDeLaMarche`).
     // Lire et juger sont des fonctions pures d'un texte, des durées des animations et des réglages : aucune ne lit de
     // fichier.
     public static class CalageDesGestes
@@ -422,6 +425,31 @@ namespace Larsen
                 return new List<string> { "« " + GESTE_A_INSTANT + " » : l'annonce joue l'animation de " + Secondes(cale.DepartDeLElan) + " à " + Secondes(cale.debut)
                     + " en " + Secondes((float)duree) + " (" + tempsDAnnonce + " temps au tempo " + tempo.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + "), à "
                     + Fois(vitesse) + " sa vitesse, au-delà de " + Fois(vitesseMaximale) + " : un « " + DEPUIS + " » plus tard la ramène sous le plafond" };
+            return new List<string>();
+        }
+
+        // La vitesse, en fois la sienne, à laquelle une marche joue quand le corps avance de `metresParSeconde` : son
+        // animation parcourt `cycle` mètres en `duree` secondes, et la distance parcourue fait avancer son cycle. NaN sans
+        // cycle ni durée : rien ne se mesure.
+        public static double VitesseDeLaMarche(float metresParSeconde, float cycle, float duree) =>
+            cycle > 0 && duree > 0 ? Math.Max(0, metresParSeconde) * duree / cycle : double.NaN;
+
+        // Ce que la marche d'un ennemi a de faux, avec le calage `calage` (ses mètres par cycle), une animation de `duree`
+        // secondes et une vitesse d'approche de `vitesseDApproche` m/s : jouée à cette vitesse, elle ne va jamais à plus de
+        // `vitesseMaximale` fois la vitesse de son animation. La faute nomme la marche et dit sa vitesse. Un calage absent,
+        // une marche sans cycle au calage ou sans durée sont des fautes : rien n'y serait jugé.
+        public static List<string> FautesDeLaMarche(Calage calage, float duree, float vitesseDApproche, float vitesseMaximale)
+        {
+            string marche = GESTE_A_CYCLE_D_UN_ENNEMI;
+            if (calage == null) return new List<string> { "aucun calage : la vitesse de « " + marche + " » ne se juge pas" };
+            if (!calage.gestes.TryGetValue(marche, out var cale) || !(cale.cycle > 0))
+                return new List<string> { "le calage ne dit pas les mètres que « " + marche + " » parcourt en un cycle : sa vitesse ne se juge pas" };
+            if (!(duree > 0)) return new List<string> { "« " + marche + " » n'a pas de durée : sa vitesse ne se juge pas" };
+            double vitesse = VitesseDeLaMarche(vitesseDApproche, cale.cycle, duree);
+            if (!(vitesse <= vitesseMaximale * (1 + TOLERANCE_DE_LA_VITESSE)))
+                return new List<string> { "« " + marche + " » : à " + vitesseDApproche.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + " m/s, la marche joue ses "
+                    + cale.cycle.ToString("0.###", CultureInfo.InvariantCulture).Replace('.', ',') + " m en " + Secondes(duree) + " à " + Fois((float)vitesse)
+                    + " sa vitesse, au-delà de " + Fois(vitesseMaximale) + " : il lui faut une marche plus rapide, qui parcourt plus de mètres par seconde" };
             return new List<string>();
         }
 

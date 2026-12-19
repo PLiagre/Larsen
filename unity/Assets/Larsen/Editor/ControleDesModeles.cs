@@ -36,6 +36,9 @@ namespace Larsen
     //     l'instant de son coup en `tempsDAnnonce` temps de chaque type qui porte le dossier (le catalogue des ennemis
     //     livré ; un dossier pas encore nommé se juge pour le type qu'on lui donne), au tempo le plus rapide des morceaux où il se bat (`TempoDesCombats`), va à plus de
     //     `vitesseMaximaleDeLAnnonce` fois la vitesse de l'animation (`FautesDeLAnnonceDuDossier`) ;
+    //   - pour un ennemi, si sa marche, jouée à la vitesse d'approche de chaque type qui porte le dossier (ou de celui qu'on
+    //     lui donne), va à plus de `vitesseMaximaleDeLElan` fois la vitesse de son animation, lue à ses mètres par cycle
+    //     et à sa durée (`FautesDeLaMarcheDuDossier`) ;
     //   - pour le héros, si le plafond de la longueur de l'arme tenue dépasse la portée du premier coup de la suite ;
     //   - pour le héros, si un geste facultatif qu'il porte (`attaque-2`, `attaque-3`, `coup-de-dash`) est fautif : sa ligne
     //     de calage, son mouvement, l'élan de son coup, l'arme devant le corps et la lame dans la part de disque de son coup
@@ -453,14 +456,21 @@ namespace Larsen
 
             var corps = AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
             var reglages = Reglages();
-            // La montée de l'annonce de chaque type qui porte ce dossier tient sous son plafond, au tempo des combats. Un
-            // dossier qu'aucun type ne porte, ni nommé ni donné, le dit dans ses notes : son annonce n'a aucune durée.
+            // La montée de l'annonce et la marche de chaque type qui porte ce dossier tiennent sous leur plafond, au tempo des
+            // combats et à la vitesse d'approche du type. Un dossier qu'aucun type ne porte, ni nommé ni donné, le dit dans
+            // ses notes : son annonce n'a aucune durée, sa marche aucune vitesse.
             if (jeu == CalageDesGestes.ENNEMI && calage != null && reglages != null && reglages.Fautes().Count == 0)
             {
                 if (TypesDuDossier(nom, reglages, type).Count == 0)
-                    notes.Add("la montée de « " + CalageDesGestes.GESTE_A_INSTANT + " » : aucun type d'ennemi ne porte ce dossier, sa durée ne se lit pas");
+                    notes.Add("la montée de « " + CalageDesGestes.GESTE_A_INSTANT + " » et la vitesse de « " + CalageDesGestes.GESTE_A_CYCLE_D_UN_ENNEMI
+                        + " » : aucun type d'ennemi ne porte ce dossier, elles ne se lisent pas");
                 else
-                    fautes.AddRange(FautesDeLAnnonceDuDossier(nom, calage, reglages, CatalogueDesEnnemisLivre(), TempoDesCombats(), type));
+                {
+                    var catalogue = CatalogueDesEnnemisLivre();
+                    fautes.AddRange(FautesDeLAnnonceDuDossier(nom, calage, reglages, catalogue, TempoDesCombats(), type));
+                    durees.TryGetValue(CalageDesGestes.GESTE_A_CYCLE_D_UN_ENNEMI, out float marche);
+                    fautes.AddRange(FautesDeLaMarcheDuDossier(nom, calage, marche, reglages, catalogue, type));
+                }
             }
             if (reglages == null || reglages.Fautes().Count > 0)
                 fautes.Add("les réglages des modèles (" + CHEMIN_DES_REGLAGES + ") manquent ou sont faux : le mouvement des gestes ne se mesure pas");
@@ -588,6 +598,27 @@ namespace Larsen
                     continue;
                 }
                 fautes.AddRange(CalageDesGestes.FautesDeLAnnonce(calage, r.tempsDAnnonce, tempo, reglages.vitesseMaximaleDeLAnnonce, r.avanceDuDepart).Select(f => t + " : " + f));
+            }
+            return fautes;
+        }
+
+        // Ce que la marche du dossier `nom` (son animation de `duree` secondes) a de faux pour chaque type d'ennemi qui le
+        // porte (`TypesDuDossier`) : jouée à la vitesse d'approche du type (lue dans `catalogue`), elle ne va jamais à plus
+        // de `vitesseMaximaleDeLElan` fois la vitesse de son animation (`CalageDesGestes.FautesDeLaMarche`). Chaque faute
+        // commence par le type ; un type que le catalogue ne connaît pas est une faute.
+        public static List<string> FautesDeLaMarcheDuDossier(string nom, CalageDesGestes.Calage calage, float duree, ReglagesDesModeles reglages, CatalogueDesEnnemis catalogue, string type = null)
+        {
+            var fautes = new List<string>();
+            if (reglages == null) return fautes;
+            foreach (var t in TypesDuDossier(nom, reglages, type))
+            {
+                var r = catalogue != null ? catalogue.Trouver(t) : null;
+                if (r == null)
+                {
+                    fautes.Add(t + " : le catalogue des ennemis (" + CHEMIN_DU_CATALOGUE_DES_ENNEMIS + ") ne connaît pas ce type : sa marche ne se juge pas");
+                    continue;
+                }
+                fautes.AddRange(CalageDesGestes.FautesDeLaMarche(calage, duree, r.vitesseDApproche, reglages.vitesseMaximaleDeLElan).Select(f => t + " : " + f));
             }
             return fautes;
         }

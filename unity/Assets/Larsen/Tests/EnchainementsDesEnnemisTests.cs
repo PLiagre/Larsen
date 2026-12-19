@@ -73,6 +73,82 @@ namespace Larsen.Tests
             }
         }
 
+        // Le pillard de Meshy : son dossier de Modeles/, et le type d'ennemi qui le portera.
+        const string NOM_DU_PILLARD_DE_MESHY = "pillard";
+        const string TYPE_DU_PILLARD_DE_MESHY = "contact";
+
+        static string Nombre(double x) => x.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
+
+        // La marche d'un ennemi avance son cycle de la distance que son corps parcourt : sa vitesse, en fois la sienne, se
+        // lit sur son calage (ses mètres par cycle) et sa durée, à la vitesse d'approche de son type, et elle ne va jamais
+        // au-delà de `vitesseMaximaleDeLElan`. Chaque type en jeu tient sur son corps livré, et le pillard de Meshy, jugé
+        // pour le type contact qui le portera. La marche lente (2,033 m en 5,5 s) jouée à 5,5 m/s va à 14,88 fois sa
+        // vitesse, et elle est refusée, comme une marche sans cycle au calage.
+        [Test]
+        public void LaVitesseDeLaMarcheSeLitSurLeCalage()
+        {
+            var modeles = BancDuHeros.ModelesLivres();
+            float plafond = modeles.vitesseMaximaleDeLElan;
+            Assert.That(plafond, Is.GreaterThanOrEqualTo(1));
+
+            // La règle, sur des chiffres posés.
+            var lente = CalageDesGestes.LireLeCalage("marche : boucle ; cycle 2,033 m");
+            Assert.That(CalageDesGestes.VitesseDeLaMarche(5.5f, 2.033f, 5.5f), Is.EqualTo(14.88).Within(0.01));
+            var fautes = CalageDesGestes.FautesDeLaMarche(lente, 5.5f, 5.5f, 2.5f);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("« marche » : à 5,5 m/s, la marche joue ses 2,033 m en 5,5 s à 14,88 fois sa vitesse, au-delà de 2,5 fois"));
+            // Au plafond, elle passe ; un peu au-delà, elle le dépasse ; plus lente, elle tient.
+            Assert.That(CalageDesGestes.FautesDeLaMarche(lente, 2.033f * 2.5f / 5.5f, 5.5f, 2.5f), Is.Empty);
+            Assert.That(CalageDesGestes.FautesDeLaMarche(lente, 2.033f * 2.6f / 5.5f, 5.5f, 2.5f), Has.Count.EqualTo(1));
+            Assert.That(CalageDesGestes.FautesDeLaMarche(lente, 5.5f, 2.033f / 5.5f, 2.5f), Is.Empty);
+            // Rien à juger est une faute.
+            Assert.That(CalageDesGestes.FautesDeLaMarche(CalageDesGestes.LireLeCalage("marche : boucle"), 5.5f, 5.5f, 2.5f),
+                Is.EqualTo(new[] { "le calage ne dit pas les mètres que « marche » parcourt en un cycle : sa vitesse ne se juge pas" }));
+            Assert.That(CalageDesGestes.FautesDeLaMarche(null, 5.5f, 5.5f, 2.5f), Has.Count.EqualTo(1));
+            Assert.That(CalageDesGestes.FautesDeLaMarche(lente, 0, 5.5f, 2.5f), Has.Count.EqualTo(1).And.Some.Contains("n'a pas de durée"));
+            Assert.That(CalageDesGestes.VitesseDeLaMarche(5.5f, 0, 1), Is.NaN);
+
+            // Chaque type en jeu, sur son corps livré, à sa vitesse d'approche livrée.
+            var catalogue = ControleDesModeles.CatalogueDesEnnemisLivre();
+            Assert.That(catalogue, Is.Not.Null, "le catalogue des ennemis n'est pas à " + ControleDesModeles.CHEMIN_DU_CATALOGUE_DES_ENNEMIS);
+            var corps = BancDeLEnnemi.CorpsLivres();
+            var types = GestesDesEnnemisTests.TypesASquelette();
+            Assert.That(types, Is.Not.Empty, "aucun type d'ennemi ne mène un squelette : le contrôle ne prouve rien");
+            foreach (var type in types)
+            {
+                var duType = corps.Trouver(type);
+                var r = catalogue.Trouver(type);
+                Assert.That(duType, Is.Not.Null, type + " n'a pas de corps livré");
+                Assert.That(r, Is.Not.Null, type + " n'est pas un type du catalogue");
+                var marche = duType.Animation(AnimationDeLEnnemi.MARCHE);
+                Assert.That(marche, Is.Not.Null, type + " n'a pas de marche");
+                double vitesse = CalageDesGestes.VitesseDeLaMarche(r.vitesseDApproche, duType.Calage.gestes[AnimationDeLEnnemi.MARCHE].cycle, marche.length);
+                TestContext.Out.WriteLine(type + " (" + duType.nom + ") : à " + Nombre(r.vitesseDApproche) + " m/s, la marche joue à " + Nombre(vitesse) + " fois sa vitesse");
+                var duTypeFautes = CalageDesGestes.FautesDeLaMarche(duType.Calage, marche.length, r.vitesseDApproche, plafond);
+                Assert.That(duTypeFautes, Is.Empty, type + " (" + duType.nom + ") :\n" + string.Join("\n", duTypeFautes));
+            }
+
+            // La course de Brandr, telle que le héros la joue à sa vitesse : un repère pour une course humanoïde.
+            string heros = ControleDesModeles.NomDuHeros();
+            var calageDuHeros = CalageDesGestes.LireLeCalage(System.IO.File.ReadAllText(ImportDesModeles.DOSSIER + "/" + heros + "/" + CalageDesGestes.FICHIER_DE_CALAGE));
+            var course = ControleDesModeles.AnimationDe(ImportDesModeles.DOSSIER + "/" + heros + "/" + heros + "@" + CalageDesGestes.GESTE_A_CYCLE + ".fbx");
+            var reglagesDuHeros = UnityEditor.AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS);
+            if (course != null && reglagesDuHeros != null && calageDuHeros.gestes.TryGetValue(CalageDesGestes.GESTE_A_CYCLE, out var cycleDuHeros))
+                TestContext.Out.WriteLine(heros + " : à " + Nombre(reglagesDuHeros.vitesseDeMarche) + " m/s, sa course (" + Nombre(cycleDuHeros.cycle) + " m en " + Nombre(course.length)
+                    + " s) joue à " + Nombre(CalageDesGestes.VitesseDeLaMarche(reglagesDuHeros.vitesseDeMarche, cycleDuHeros.cycle, course.length)) + " fois sa vitesse");
+
+            // Le pillard de Meshy, que les réglages ne nomment pas encore, jugé pour le type contact.
+            string dossier = ImportDesModeles.DOSSIER + "/" + NOM_DU_PILLARD_DE_MESHY;
+            var calageDuPillard = CalageDesGestes.LireLeCalage(System.IO.File.ReadAllText(dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE));
+            var marcheDuPillard = ControleDesModeles.AnimationDe(dossier + "/" + NOM_DU_PILLARD_DE_MESHY + "@" + AnimationDeLEnnemi.MARCHE + ".fbx");
+            Assert.That(marcheDuPillard, Is.Not.Null, "le pillard de Meshy n'a pas de marche");
+            var contact = catalogue.Trouver(TYPE_DU_PILLARD_DE_MESHY);
+            TestContext.Out.WriteLine(NOM_DU_PILLARD_DE_MESHY + " : à " + Nombre(contact.vitesseDApproche) + " m/s, sa marche joue à "
+                + Nombre(CalageDesGestes.VitesseDeLaMarche(contact.vitesseDApproche, calageDuPillard.gestes[AnimationDeLEnnemi.MARCHE].cycle, marcheDuPillard.length)) + " fois sa vitesse");
+            var duPillard = ControleDesModeles.FautesDeLaMarcheDuDossier(NOM_DU_PILLARD_DE_MESHY, calageDuPillard, marcheDuPillard.length, modeles, catalogue, TYPE_DU_PILLARD_DE_MESHY);
+            Assert.That(duPillard, Is.Empty, "le pillard de Meshy :\n" + string.Join("\n", duPillard));
+        }
+
         // Le type met-il à terre sur un coup fort : sinon il n'a pas de projection.
         static bool SeCouche(ReglagesDeLEnnemi r) => !r.resteDeboutAuCoupFort;
 

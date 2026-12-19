@@ -4192,6 +4192,17 @@ main.
   contact) monte de 1,184 s (l'arme au plus haut) à son coup (1,517 s) en un
   temps à 120, 0,5 s, à 0,67 fois sa vitesse ; sans son `depuis`, il jouerait
   1,517 s en 0,5 s, à 3,03 fois sa vitesse, et il est refusé.
+- **La marche joue à la vitesse du corps.** La marche avance son cycle de la
+  distance parcourue : à la vitesse d'approche de son type (`vitesseDApproche`,
+  « Les ennemis »), elle joue son animation à la vitesse d'approche fois sa
+  durée sur ses mètres par cycle, et jamais à plus de `vitesseMaximaleDeLElan`
+  fois sa vitesse. Le contrôle des modèles la juge pour chaque type qui porte le
+  dossier, comme l'annonce ; une marche sans cycle au calage est refusée. Sur
+  les corps livrés : le pillard d'essai à 5,5 m/s joue sa marche à 1,57 fois sa
+  vitesse, l'archer à 2,5 m/s et le porte-bouclier à 1,8 m/s à 1 fois. La
+  marche lente que Meshy a livrée au pillard (2,033 m en 5,5 s) jouerait à
+  5,5 m/s à 14,88 fois sa vitesse : elle est refusée. La course de Brandr
+  (3,56 m en 0,53 s) joue à 1,12 fois la sienne à 7,5 m/s.
 - **La chute tient dans le temps à terre.** Tué, le corps reste à terre jusqu'au
   dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` (« Les
   ennemis ») : au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa
