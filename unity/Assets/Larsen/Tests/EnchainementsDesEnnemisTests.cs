@@ -55,7 +55,6 @@ namespace Larsen.Tests
                 Assert.That(duType, Is.Not.Null, "« " + type + " » n'a pas de corps livré");
                 LireLesReferences(duType, modeles);
             }
-            LireLesReferences(CorpsDesEnnemisAuBuild.Lire(TYPE_DU_PILLARD_DE_MESHY, NOM_DU_PILLARD_DE_MESHY), modeles);
         }
 
         static void LireLesReferences(CorpsDesEnnemis.CorpsDUnType duCorps, ReglagesDesModeles modeles)
@@ -81,7 +80,7 @@ namespace Larsen.Tests
             }
         }
 
-        // Le pillard de Meshy : son dossier de Modeles/, et le type d'ennemi qui le portera.
+        // Le pillard de Meshy : son dossier de Modeles/, et le type d'ennemi qui le porte.
         const string NOM_DU_PILLARD_DE_MESHY = "pillard";
         const string TYPE_DU_PILLARD_DE_MESHY = "contact";
 
@@ -89,8 +88,8 @@ namespace Larsen.Tests
 
         // La marche d'un ennemi avance son cycle de la distance que son corps parcourt : sa vitesse, en fois la sienne, se
         // lit sur son calage (ses mètres par cycle) et sa durée, à la vitesse d'approche de son type, et elle ne va jamais
-        // au-delà de `vitesseMaximaleDeLElan`. Chaque type en jeu tient sur son corps livré, et le pillard de Meshy, jugé
-        // pour le type contact qui le portera. La marche lente (2,033 m en 5,5 s) jouée à 5,5 m/s va à 14,88 fois sa
+        // au-delà de `vitesseMaximaleDeLElan`. Chaque type en jeu tient sur son corps livré, le contact sur le pillard de
+        // Meshy, que ses dossiers nommés lui donnent. La marche lente (2,033 m en 5,5 s) jouée à 5,5 m/s va à 14,88 fois sa
         // vitesse, et elle est refusée, comme une marche sans cycle au calage.
         [Test]
         public void LaVitesseDeLaMarcheSeLitSurLeCalage()
@@ -145,15 +144,15 @@ namespace Larsen.Tests
                 TestContext.Out.WriteLine(heros + " : à " + Nombre(reglagesDuHeros.vitesseDeMarche) + " m/s, sa course (" + Nombre(cycleDuHeros.cycle) + " m en " + Nombre(course.length)
                     + " s) joue à " + Nombre(CalageDesGestes.VitesseDeLaMarche(reglagesDuHeros.vitesseDeMarche, cycleDuHeros.cycle, course.length)) + " fois sa vitesse");
 
-            // Le pillard de Meshy, que les réglages ne nomment pas encore, jugé pour le type contact.
+            // Le pillard de Meshy est le corps livré du type contact : la boucle ci-dessus l'a jugé, et le contrôle des
+            // modèles, qui juge un dossier nommé pour son type sans qu'on le lui dise, rend le même verdict.
+            Assert.That(corps.Trouver(TYPE_DU_PILLARD_DE_MESHY).nom, Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne porte pas le pillard de Meshy : le test ne prouve rien");
+            Assert.That(types, Does.Contain(TYPE_DU_PILLARD_DE_MESHY), "le contact ne mène pas son squelette : le pillard de Meshy n'est pas jugé");
             string dossier = ImportDesModeles.DOSSIER + "/" + NOM_DU_PILLARD_DE_MESHY;
             var calageDuPillard = CalageDesGestes.LireLeCalage(System.IO.File.ReadAllText(dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE));
             var marcheDuPillard = ControleDesModeles.AnimationDe(dossier + "/" + NOM_DU_PILLARD_DE_MESHY + "@" + AnimationDeLEnnemi.MARCHE + ".fbx");
             Assert.That(marcheDuPillard, Is.Not.Null, "le pillard de Meshy n'a pas de marche");
-            var contact = catalogue.Trouver(TYPE_DU_PILLARD_DE_MESHY);
-            TestContext.Out.WriteLine(NOM_DU_PILLARD_DE_MESHY + " : à " + Nombre(contact.vitesseDApproche) + " m/s, sa marche joue à "
-                + Nombre(CalageDesGestes.VitesseDeLaMarche(contact.vitesseDApproche, calageDuPillard.gestes[AnimationDeLEnnemi.MARCHE].cycle, marcheDuPillard.length)) + " fois sa vitesse");
-            var duPillard = ControleDesModeles.FautesDeLaMarcheDuDossier(NOM_DU_PILLARD_DE_MESHY, calageDuPillard, marcheDuPillard.length, modeles, catalogue, TYPE_DU_PILLARD_DE_MESHY);
+            var duPillard = ControleDesModeles.FautesDeLaMarcheDuDossier(NOM_DU_PILLARD_DE_MESHY, calageDuPillard, marcheDuPillard.length, modeles, catalogue);
             Assert.That(duPillard, Is.Empty, "le pillard de Meshy :\n" + string.Join("\n", duPillard));
         }
 
@@ -406,29 +405,14 @@ namespace Larsen.Tests
             }
         }
 
-        // Le pillard de Meshy, porté par le type contact qui le portera : chaque passage, de sa course comme de ses autres
-        // gestes, tient sous la marge livrée ; avec des fondus de 0 seconde, des passages sont refusés, chacun nommé.
+        // Le type contact joue ses passages sur le pillard de Meshy, son corps livré : chaque passage, de sa course comme de
+        // ses autres gestes, tient sous la marge livrée (`ChaquePassageTientSousLaMargeDuFondu`), et avec des fondus de
+        // 0 seconde, des passages sont refusés, chacun nommé (`UnPassageSecEstVu`). Le banc le prend bien pour corps.
         [Test]
-        public void ChaquePassageDuPillardDeMeshyTientSousLaMargeDuFondu()
+        public void LesPassagesDuContactSeJouentSurLePillardDeMeshy()
         {
-            var releves = JouerTout(TYPE_DU_PILLARD_DE_MESHY, BancDuHeros.ModelesLivres(), NOM_DU_PILLARD_DE_MESHY);
-            var fautes = Fautes(releves);
-            Assert.That(fautes, Is.Empty, "des passages du pillard de Meshy sautent avec les fondus livrés :\n" + string.Join("\n", fautes));
-
-            var sec = Object.Instantiate(BancDuHeros.ModelesLivres());
-            try
-            {
-                sec.fonduDUnEnnemiVersUnGeste = 0;
-                sec.fonduDUnEnnemiVersUneBoucle = 0;
-                var secs = JouerTout(TYPE_DU_PILLARD_DE_MESHY, sec, NOM_DU_PILLARD_DE_MESHY);
-                var fautesSeches = Fautes(secs);
-                TestContext.Out.WriteLine(fautesSeches.Count + " passages secs du pillard de Meshy refusés sur " + secs.Count);
-                Assert.That(fautesSeches, Is.Not.Empty, "aucun passage sec du pillard n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
-            }
-            finally
-            {
-                Object.DestroyImmediate(sec);
-            }
+            using (var banc = new BancDeLEnnemi(TYPE_DU_PILLARD_DE_MESHY, true, BancDuHeros.ModelesLivres()))
+                Assert.That(banc.corps.nom, Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne joue pas ses passages sur le pillard de Meshy");
         }
 
         [Test]

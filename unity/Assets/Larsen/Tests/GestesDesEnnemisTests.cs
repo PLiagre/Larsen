@@ -33,7 +33,7 @@ namespace Larsen.Tests
         // Les attaques relevées par cas, et le temps de jeu au-delà duquel un cas qui ne les a pas toutes échoue.
         public const int ATTAQUES = 3;
         public const double SECONDES_MAX = 60;
-        // Le pillard de Meshy : son dossier de Modeles/, et le type d'ennemi qui le portera.
+        // Le pillard de Meshy : son dossier de Modeles/, et le type d'ennemi qui le porte.
         public const string NOM_DU_PILLARD_DE_MESHY = "pillard";
         public const string TYPE_DU_PILLARD_DE_MESHY = "contact";
         public const float ECARTE_M = 0.01f;
@@ -569,14 +569,14 @@ namespace Larsen.Tests
             Assert.That(sans.DepartDeLAnnonce, Is.EqualTo(0));
         }
 
-        // Le pillard de Meshy (`Modeles/pillard`), porté par le type contact, en jeu dans l'automate : son annonce monte de
+        // Le pillard de Meshy (`Modeles/pillard`), le corps livré du type contact, en jeu dans l'automate : son annonce monte de
         // son « depuis » à son repère de coup, qu'elle atteint à la première image qui a joué le départ du coup, à une image
         // près, à chaque cadence. Relevée comme si elle partait du début de l'animation, la même annonce est vue fausse à
         // mi-annonce : le départ est bien joué.
         [Test]
         public void LAnnonceDuPillardDeMeshyEstASonRepereAuDepartDuCoup([ValueSource(nameof(CADENCES))] int cadence)
         {
-            Monter(TYPE_DU_PILLARD_DE_MESHY, false, squelette: true, dossierDuCorps: NOM_DU_PILLARD_DE_MESHY);
+            Monter(TYPE_DU_PILLARD_DE_MESHY, false, squelette: true);
             Assert.That(gestes.CorpsDuType.nom, Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne porte pas le pillard de Meshy : le test ne prouve rien");
             Assert.That(gestes.Animation.DepartDeLAnnonce, Is.GreaterThan(0), "le calage du pillard ne dit pas d'où part son annonce");
             var lame = ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestes.CorpsPose));
@@ -627,7 +627,7 @@ namespace Larsen.Tests
                 Object.DestroyImmediate(ennemi.gameObject);
             }
 
-            Monter(TYPE_DU_PILLARD_DE_MESHY, false, squelette: true, dossierDuCorps: NOM_DU_PILLARD_DE_MESHY);
+            Monter(TYPE_DU_PILLARD_DE_MESHY, false, squelette: true);
             var copie = Object.Instantiate(gestes.modeles);
             aDetruire.Add(copie);
             var contact = copie.DuType(TYPE_DU_PILLARD_DE_MESHY);
@@ -684,22 +684,54 @@ namespace Larsen.Tests
             return fautes;
         }
 
-        // Le corps tué d'un ennemi à squelette joue sa chute en entier avant de disparaître, au tempo des morceaux des deux
-        // lieux (le plus rapide) ; avec un temps à terre de moins, chaque chute serait coupée, et c'est vu.
+        // Les fautes de la chute des corps qui éclatent en tombant : l'éclatement vient au plus tard `eclatement` secondes
+        // après le début de la chute (l'arrêt sur image le plus long et la glissade du coup fort) ; une chute qui ne dure pas
+        // plus laisserait le corps tenir sa dernière pose avant d'éclater. Une ligne par type fautif.
+        public static List<string> FautesDeLaChuteQuiEclate(IEnumerable<(string type, float chute, float eclatement)> types)
+        {
+            var fautes = new List<string>();
+            foreach (var (type, chute, eclatement) in types)
+                if (!(chute > eclatement))
+                    fautes.Add(type + " : sa chute dure " + chute + " s, et il peut n'éclater que " + eclatement + " s après son début : il tiendrait sa dernière pose");
+            return fautes;
+        }
+
+        // Le corps tué d'un ennemi à squelette qui reste à terre joue sa chute en entier avant de disparaître, au tempo des
+        // morceaux des deux lieux (le plus rapide) ; avec un temps à terre de moins, chaque chute serait coupée, et c'est vu.
+        // Celui d'un type qui éclate en tombant (le pillard) disparaît à son éclatement, avant la fin de sa chute : son temps
+        // à terre ne compte pas, et une chute plus courte que l'instant de son éclatement est vue.
         [Test]
         public void LaChuteDUnCorpsASqueletteTientDansSonTempsATerre()
         {
             var catalogue = TroisEnnemisTests.CatalogueLivre();
             var corps = BancDeLEnnemi.CorpsLivres();
-            var lignes = TypesASquelette().Select(type =>
+            float DureeDeLaChute(string type)
             {
                 var corpsDuType = corps.Trouver(type);
                 Assert.That(corpsDuType, Is.Not.Null, "aucun corps livré pour « " + type + " »");
                 var duree = corpsDuType.Durees();
                 Assert.That(duree.ContainsKey(AnimationDeLEnnemi.CHUTE), Is.True, "le corps de « " + type + " » n'a pas de chute");
-                return (type, duree[AnimationDeLEnnemi.CHUTE], catalogue.Trouver(type).tempsDuCorpsATerre);
-            }).ToList();
-            Assert.That(lignes, Is.Not.Empty, "aucun type à squelette : le contrôle ne prouve rien");
+                return duree[AnimationDeLEnnemi.CHUTE];
+            }
+            var types = TypesASquelette();
+            Assert.That(types, Is.Not.Empty, "aucun type à squelette : le contrôle ne prouve rien");
+
+            // Un type qui éclate en tombant disparaît à son éclatement : son temps à terre ne compte pas pour lui, et sa chute
+            // doit durer plus que l'instant où il éclate au plus tard, pour qu'il ne tienne jamais sa dernière pose.
+            var heros = UnityEditor.AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(HerosTests.CHEMIN_DU_REGLAGE);
+            Assert.That(heros, Is.Not.Null, "les réglages du héros ne sont pas à " + HerosTests.CHEMIN_DU_REGLAGE);
+            var eclatent = types.Where(t => catalogue.Trouver(t).eclateEnTombant)
+                .Select(t => (type: t, chute: DureeDeLaChute(t), eclatement: heros.arretSurImageMaximal + catalogue.Trouver(t).dureeDuCoupFort)).ToList();
+            Assert.That(eclatent, Is.Not.Empty, "aucun type à squelette n'éclate en tombant : le contrôle de l'éclatement ne prouve rien");
+            var fautesDeLEclatement = FautesDeLaChuteQuiEclate(eclatent);
+            Assert.That(fautesDeLEclatement, Is.Empty, string.Join("\n", fautesDeLEclatement));
+            foreach (var e in eclatent)
+                Assert.That(FautesDeLaChuteQuiEclate(new[] { (e.type, e.eclatement * 0.9f, e.eclatement) }), Has.Count.EqualTo(1),
+                    e.type + " : une chute plus courte que l'instant de l'éclatement passe : le contrôle ne prouve rien");
+
+            var lignes = types.Where(t => !catalogue.Trouver(t).eclateEnTombant)
+                .Select(type => (type, DureeDeLaChute(type), catalogue.Trouver(type).tempsDuCorpsATerre)).ToList();
+            Assert.That(lignes, Is.Not.Empty, "aucun type à squelette ne reste à terre : le contrôle du temps à terre ne prouve rien");
             var orgues = UnityEditor.AssetDatabase.LoadAssetAtPath<ReglagesDuMorceauEnSections>(MorceauDesOrguesTests.CHEMIN);
             Assert.That(orgues, Is.Not.Null, "le morceau des Orgues n'est pas à " + MorceauDesOrguesTests.CHEMIN);
             double tempo = Math.Max(HorlogeDuMorceauTests.ReglagesLivres().tempo, orgues.tempo);

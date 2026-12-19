@@ -379,7 +379,7 @@ namespace Larsen.Tests
         {
             string nom = ControleDesModeles.NomDuHeros();
             var ennemis = DossiersDesEnnemis();
-            Assert.That(ennemis, Is.EquivalentTo(new[] { NOM_DU_PILLARD, ARCHER, PORTE_BOUCLIER }), "les réglages des modèles ne nomment pas les trois corps d'essai d'ennemi");
+            Assert.That(ennemis, Is.EquivalentTo(new[] { NOM_DU_PILLARD_DE_MESHY, ARCHER, PORTE_BOUCLIER }), "les réglages des modèles ne nomment pas le pillard de Meshy, l'archer et le porte-bouclier d'essai");
             string veilleuse = ControleDesModeles.Reglages().veilleuse;
             string arme = ArmeTenueDuBuild();
             var dependances = DependancesDuBuild();
@@ -409,7 +409,7 @@ namespace Larsen.Tests
             var avecLeTemoin = dependances.Append(CORPS_DU_TEMOIN).ToList();
             Assert.That(FautesDesDependances(avecLeTemoin, nom, ennemis, veilleuse, arme), Has.Count.EqualTo(1).And.Some.Contains(CORPS_DU_TEMOIN));
             Assert.That(FautesDesDependances(dependances.Append(HEROS_ACTUEL), nom, ennemis, veilleuse, arme), Has.Count.EqualTo(1).And.Some.Contains("sans squelette"));
-            Assert.That(FautesDesDependances(dependances, nom, new string[0], veilleuse, arme), Has.Some.Contains(NOM_DU_PILLARD), "un dossier d'ennemi qui entre sans être nommé passe");
+            Assert.That(FautesDesDependances(dependances, nom, new string[0], veilleuse, arme), Has.Some.Contains(DOSSIER_DU_PILLARD_DE_MESHY + "/"), "un dossier d'ennemi qui entre sans être nommé passe");
 
             // Le build emporte la veilleuse de la halte entière : son corps, son repos et son calage, et l'asset qui la porte.
             string repos = CorpsDuHerosAuBuild.CheminDuGeste(veilleuse, CalageDesGestes.REPOS);
@@ -1367,8 +1367,9 @@ namespace Larsen.Tests
 
         // Le contrôle juge l'annonce de chaque dossier d'ennemi nommé avec le catalogue livré et le tempo des combats : chaque
         // dossier livré tient ; le dossier du type contact, calé sans départ sur 1,517 s, est refusé, la faute nommant son
-        // type, l'annonce et sa vitesse ; un type que le catalogue ne connaît pas est dit. Un dossier que les réglages ne
-        // nomment pas se juge pour le type qu'on lui donne, et pour aucun sans lui.
+        // type, l'annonce et sa vitesse ; un type que le catalogue ne connaît pas est dit. Le dossier que les réglages
+        // nomment pour le contact se juge pour lui sans qu'on le dise ; un dossier qu'ils ne nomment pas (le pillard
+        // d'essai) se juge pour le type qu'on lui donne, et pour aucun sans lui.
         [Test]
         public void LeControleJugeLAnnonceDeChaqueDossierDEnnemi()
         {
@@ -1400,12 +1401,16 @@ namespace Larsen.Tests
             Assert.That(refuse[0], Does.StartWith("contact : « annonce » : l'annonce joue l'animation de 0 s à 1,517 s"));
             Assert.That(refuse[0], Does.Contain(" fois sa vitesse, au-delà de "));
 
-            // Le pillard de Meshy, que les réglages ne nomment pas encore : jugé pour le type donné, rien sans lui.
-            Assert.That(reglages.EstLeDossierDUnEnnemi(NOM_DU_PILLARD_DE_MESHY), Is.False, "les réglages nomment déjà le pillard de Meshy : cet essai ne prouve plus rien");
-            Assert.That(ControleDesModeles.TypesDuDossier(NOM_DU_PILLARD_DE_MESHY, reglages), Is.Empty);
-            Assert.That(ControleDesModeles.TypesDuDossier(NOM_DU_PILLARD_DE_MESHY, reglages, TYPE_DU_PILLARD), Is.EqualTo(new[] { TYPE_DU_PILLARD }));
-            Assert.That(ControleDesModeles.FautesDeLAnnonceDuDossier(NOM_DU_PILLARD_DE_MESHY, sansDepart, reglages, catalogue, tempo), Is.Empty);
-            var donne = ControleDesModeles.FautesDeLAnnonceDuDossier(NOM_DU_PILLARD_DE_MESHY, sansDepart, reglages, catalogue, tempo, TYPE_DU_PILLARD);
+            // Le pillard de Meshy, que les réglages nomment pour le contact, est jugé pour ce type sans qu'on le lui donne.
+            Assert.That(contact, Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne mène pas le pillard de Meshy : l'essai ne prouve rien");
+            Assert.That(ControleDesModeles.TypesDuDossier(NOM_DU_PILLARD_DE_MESHY, reglages), Is.EqualTo(new[] { TYPE_DU_PILLARD }));
+
+            // Le pillard d'essai, que les réglages ne nomment plus : jugé pour le type donné, rien sans lui.
+            Assert.That(reglages.EstLeDossierDUnEnnemi(NOM_DU_PILLARD_D_ESSAI), Is.False, "les réglages nomment le pillard d'essai : cet essai ne prouve plus rien");
+            Assert.That(ControleDesModeles.TypesDuDossier(NOM_DU_PILLARD_D_ESSAI, reglages), Is.Empty);
+            Assert.That(ControleDesModeles.TypesDuDossier(NOM_DU_PILLARD_D_ESSAI, reglages, TYPE_DU_PILLARD), Is.EqualTo(new[] { TYPE_DU_PILLARD }));
+            Assert.That(ControleDesModeles.FautesDeLAnnonceDuDossier(NOM_DU_PILLARD_D_ESSAI, sansDepart, reglages, catalogue, tempo), Is.Empty);
+            var donne = ControleDesModeles.FautesDeLAnnonceDuDossier(NOM_DU_PILLARD_D_ESSAI, sansDepart, reglages, catalogue, tempo, TYPE_DU_PILLARD);
             Assert.That(donne, Has.Count.EqualTo(1).And.Some.StartsWith("contact : « annonce » : l'annonce joue l'animation de 0 s à 1,517 s"), string.Join("\n", donne));
 
             var vide = ScriptableObject.CreateInstance<CatalogueDesEnnemis>();
@@ -1422,8 +1427,8 @@ namespace Larsen.Tests
 
         // ---- Le pillard de Meshy et le départ de son annonce ----
 
-        // Le pillard de Meshy : son nom, son dossier, et le type d'ennemi qu'il portera, celui des ennemis de contact. Les
-        // réglages ne le nomment pas encore : chaque contrôle lui donne son type.
+        // Le pillard de Meshy : son nom, son dossier, et le type d'ennemi qui le porte, celui des ennemis de contact, que les
+        // réglages lui donnent ; ceux de ses contrôles qui lui donnent son type le jugent comme le contrôle livré.
         const string NOM_DU_PILLARD_DE_MESHY = "pillard";
         const string DOSSIER_DU_PILLARD_DE_MESHY = ImportDesModeles.DOSSIER + "/" + NOM_DU_PILLARD_DE_MESHY;
         const string TYPE_DU_PILLARD = "contact";
@@ -1472,7 +1477,9 @@ namespace Larsen.Tests
 
         // Le pillard de Meshy, contrôlé comme un ennemi pour le type contact, est accepté : ses sept gestes, son calage avec
         // le départ de son annonce jugé sous son plafond, leur mouvement, l'arme de sa main droite devant le corps au repère
-        // du coup. Sans type donné, sa montée n'est pas jugée, et le verdict le dit.
+        // du coup. Les réglages le nomment pour le contact : sans type donné, il est jugé pour lui, et sa montée est jugée
+        // aussi. Le pillard d'essai, que les réglages ne nomment plus, est jugé pour le type qu'on lui donne ; sans type,
+        // sa montée n'est pas jugée, et le verdict le dit.
         [Test]
         public void LePillardDeMeshyEstAccepteCommeUnEnnemi()
         {
@@ -1481,12 +1488,20 @@ namespace Larsen.Tests
             Assert.That(verdict.notes, Has.None.Contains("aucun type d'ennemi ne porte ce dossier"), string.Join("\n", verdict.notes));
 
             var sansType = ControleDesModeles.ControlerLeDossier(DOSSIER_DU_PILLARD_DE_MESHY, CalageDesGestes.ENNEMI);
-            Assert.That(sansType.notes, Has.Some.Contains("aucun type d'ennemi ne porte ce dossier"), "sans type, la montée de l'annonce est sautée sans être dite");
+            Assert.That(sansType.raisons, Is.Empty, sansType.Ligne + "\n" + string.Join("\n", sansType.raisons));
+            Assert.That(sansType.notes, Has.None.Contains("aucun type d'ennemi ne porte ce dossier"), "les réglages nomment le pillard de Meshy : sa montée se juge sans type donné");
+
+            var essai = ControleDesModeles.ControlerLeDossier(DOSSIER_DU_PILLARD_D_ESSAI, CalageDesGestes.ENNEMI, TYPE_DU_PILLARD);
+            Assert.That(essai.raisons, Is.Empty, essai.Ligne + "\n" + string.Join("\n", essai.raisons));
+            Assert.That(essai.notes, Has.None.Contains("aucun type d'ennemi ne porte ce dossier"), string.Join("\n", essai.notes));
+            var essaiSansType = ControleDesModeles.ControlerLeDossier(DOSSIER_DU_PILLARD_D_ESSAI, CalageDesGestes.ENNEMI);
+            Assert.That(essaiSansType.notes, Has.Some.Contains("aucun type d'ennemi ne porte ce dossier"), "sans type, la montée de l'annonce est sautée sans être dite");
         }
 
-        // Le type contact nomme sa lame : le pillard de Meshy, les mains vides, la reçoit (la lame d'essai tant que le Studio
-        // n'a pas livré `arme:lame-du-pillard`) ; le pillard d'essai, qui tient la sienne, n'en reçoit pas ; un type qui ne
-        // nomme pas d'arme n'en reçoit pas. Une arme nommée sans longueur est une faute.
+        // Le type contact nomme sa lame, et le corps que les réglages lui donnent est le pillard de Meshy : les mains vides,
+        // il la reçoit (la lame d'essai tant que le Studio n'a pas livré `arme:lame-du-pillard`) ; le pillard d'essai,
+        // que les réglages ne nomment plus et qui tient la sienne, n'en reçoit pas ; un type qui ne nomme pas d'arme n'en
+        // reçoit pas. Une arme nommée sans longueur est une faute.
         [Test]
         public void LeContactTientLaLameQueSesReglagesNomment()
         {
@@ -1502,8 +1517,9 @@ namespace Larsen.Tests
             Assert.That(piece, Is.SameAs(duStudio != null ? duStudio : AssetDatabase.LoadAssetAtPath<GameObject>(ControleDesModeles.CHEMIN_DE_LA_LAME_D_ESSAI)));
             Assert.That(piece, Is.Not.Null, "ni la lame du Studio ni la lame d'essai ne se chargent");
 
+            Assert.That(reglages.DossierDuType(TYPE_DU_PILLARD), Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne mène pas le pillard de Meshy : l'essai ne prouve rien");
             Assert.That(CorpsDesEnnemisAuBuild.Lire(TYPE_DU_PILLARD, NOM_DU_PILLARD_DE_MESHY).arme, Is.SameAs(piece), "le pillard de Meshy, les mains vides, ne reçoit pas la lame de son type");
-            Assert.That(CorpsDesEnnemisAuBuild.Lire(TYPE_DU_PILLARD, NOM_DU_PILLARD).arme, Is.Null, "le pillard d'essai, qui tient sa lame, en reçoit une autre");
+            Assert.That(CorpsDesEnnemisAuBuild.Lire(TYPE_DU_PILLARD, NOM_DU_PILLARD_D_ESSAI).arme, Is.Null, "le pillard d'essai, qui tient sa lame, en reçoit une autre");
             var sansArme = reglages.ennemis.First(e => e != null && !e.NommeUneArme);
             Assert.That(ControleDesModeles.ArmeAPoserDUnEnnemi(AssetDatabase.LoadAssetAtPath<GameObject>(DOSSIER_DU_PILLARD_DE_MESHY + "/" + NOM_DU_PILLARD_DE_MESHY + ".fbx"), sansArme), Is.Null,
                 "un type qui ne nomme pas d'arme en reçoit une");
@@ -1623,10 +1639,11 @@ namespace Larsen.Tests
             }
         }
 
-        // ---- Les gestes d'un ennemi : les trois corps d'essai ----
+        // ---- Les gestes d'un ennemi : le pillard d'essai, l'archer et le porte-bouclier d'essai ----
+        // Le pillard d'essai n'est plus nommé par les réglages : il sert de source aux copies qui éprouvent le contrôle.
 
-        const string NOM_DU_PILLARD = "pillard-essai";
-        const string DOSSIER_DU_PILLARD = ImportDesModeles.DOSSIER + "/" + NOM_DU_PILLARD;
+        const string NOM_DU_PILLARD_D_ESSAI = "pillard-essai";
+        const string DOSSIER_DU_PILLARD_D_ESSAI = ImportDesModeles.DOSSIER + "/" + NOM_DU_PILLARD_D_ESSAI;
         const string ANNONCE_LIVREE = "annonce : une fois ; coup 1,00";
 
         const string ARCHER = "archer-essai";
@@ -1644,13 +1661,13 @@ namespace Larsen.Tests
             try
             {
                 AssetDatabase.CreateFolder(ImportDesModeles.DOSSIER, nom);
-                Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD + "/" + NOM_DU_PILLARD + ".fbx", dossier + "/" + nom + ".fbx"), Is.True);
+                Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD_D_ESSAI + "/" + NOM_DU_PILLARD_D_ESSAI + ".fbx", dossier + "/" + nom + ".fbx"), Is.True);
                 foreach (var geste in CalageDesGestes.GESTES_D_UN_ENNEMI.Where(g => g != sansGeste))
-                    Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD + "/" + NOM_DU_PILLARD + "@" + geste + ".fbx", dossier + "/" + nom + "@" + geste + ".fbx"), Is.True, geste);
+                    Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD_D_ESSAI + "/" + NOM_DU_PILLARD_D_ESSAI + "@" + geste + ".fbx", dossier + "/" + nom + "@" + geste + ".fbx"), Is.True, geste);
                 if (avecProvenance)
-                    Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE, dossier + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE), Is.True);
+                    Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD_D_ESSAI + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE, dossier + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE), Is.True);
                 string calage = dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
-                Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD + "/" + CalageDesGestes.FICHIER_DE_CALAGE, calage), Is.True);
+                Assert.That(AssetDatabase.CopyAsset(DOSSIER_DU_PILLARD_D_ESSAI + "/" + CalageDesGestes.FICHIER_DE_CALAGE, calage), Is.True);
                 if (ligne != null)
                 {
                     string texte = File.ReadAllText(CheminSurLeDisque(calage));
@@ -1701,9 +1718,9 @@ namespace Larsen.Tests
         public void UneMarcheDEnnemiTronqueeSauteEtEstVue()
         {
             var reglages = ControleDesModeles.Reglages();
-            var clip = ControleDesModeles.AnimationDe(DOSSIER_DU_PILLARD + "/" + NOM_DU_PILLARD + "@marche.fbx");
+            var clip = ControleDesModeles.AnimationDe(DOSSIER_DU_PILLARD_D_ESSAI + "/" + NOM_DU_PILLARD_D_ESSAI + "@marche.fbx");
             Assert.That(clip, Is.Not.Null, "la marche du pillard n'a pas d'animation");
-            var corps = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(DOSSIER_DU_PILLARD + "/" + NOM_DU_PILLARD + ".fbx"));
+            var corps = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(DOSSIER_DU_PILLARD_D_ESSAI + "/" + NOM_DU_PILLARD_D_ESSAI + ".fbx"));
             try
             {
                 var animateur = corps.GetComponent<Animator>();
@@ -1720,25 +1737,38 @@ namespace Larsen.Tests
             }
         }
 
-        [TestCase(NOM_DU_PILLARD)]
+        // Le pillard de Meshy, l'archer et le porte-bouclier d'essai, que les réglages nomment, sont jugés comme des
+        // ennemis, sans qu'on dise leur type, et acceptés.
+        [TestCase(NOM_DU_PILLARD_DE_MESHY)]
         [TestCase(ARCHER)]
         [TestCase(PORTE_BOUCLIER)]
-        public void LesTroisCorpsDEssaiDEnnemiSontAcceptes(string nom)
+        public void LesCorpsNommesDEnnemiSontAcceptes(string nom)
         {
             Assert.That(ControleDesModeles.JeuExige(ControleDesModeles.Reglages(), nom), Is.SameAs(CalageDesGestes.ENNEMI), nom + " n'est pas jugé comme un ennemi");
             var verdict = ControleDesModeles.ControlerLeDossier(ImportDesModeles.DOSSIER + "/" + nom);
             Assert.That(verdict.Ligne, Is.EqualTo(nom + " : accepté"));
         }
 
+        // Le pillard d'essai, que les réglages ne nomment plus, n'est pas jugé comme un ennemi de lui-même ; contrôlé comme
+        // un ennemi pour le type contact, il est accepté.
         [Test]
-        public void LesReglagesNommentLesTroisCorpsDEssaiDEnnemiEtPasLesAutres()
+        public void LePillardDEssaiNonNommeEstAccepteQuandOnLeControleCommeUnEnnemiDuContact()
+        {
+            Assert.That(ControleDesModeles.JeuExige(ControleDesModeles.Reglages(), NOM_DU_PILLARD_D_ESSAI), Is.Null, "les réglages nomment le pillard d'essai : l'essai ne prouve rien");
+            var verdict = ControleDesModeles.ControlerLeDossier(DOSSIER_DU_PILLARD_D_ESSAI, CalageDesGestes.ENNEMI, TYPE_DU_PILLARD);
+            Assert.That(verdict.Ligne, Is.EqualTo(NOM_DU_PILLARD_D_ESSAI + " : accepté"), string.Join("\n", verdict.raisons));
+        }
+
+        [Test]
+        public void LesReglagesNommentLePillardDeMeshyEtLesDeuxCorpsDEssaiEtPasLesAutres()
         {
             var reglages = ControleDesModeles.Reglages();
-            Assert.That(reglages.DossierDuType("contact"), Is.EqualTo(NOM_DU_PILLARD));
+            Assert.That(reglages.DossierDuType("contact"), Is.EqualTo(NOM_DU_PILLARD_DE_MESHY));
             Assert.That(reglages.DossierDuType("tireur"), Is.EqualTo(ARCHER));
             Assert.That(reglages.DossierDuType("lourd"), Is.EqualTo(PORTE_BOUCLIER));
             Assert.That(reglages.DossierDuType("rodeur"), Is.Null);
             Assert.That(reglages.DossierDuType("mortier"), Is.Null);
+            Assert.That(reglages.EstLeDossierDUnEnnemi(NOM_DU_PILLARD_D_ESSAI), Is.False, "les réglages nomment encore le pillard d'essai");
         }
 
         [Test]
@@ -1746,16 +1776,21 @@ namespace Larsen.Tests
         {
             var reglages = ControleDesModeles.Reglages();
             var noms = ControleDesModeles.DossiersDeModeles().Select(d => Path.GetFileName(d)).ToList();
-            Assert.That(noms, Does.Contain(NOM_DU_PILLARD));
+            Assert.That(noms, Does.Contain(NOM_DU_PILLARD_DE_MESHY));
             Assert.That(ControleDesModeles.RefusDesDossiersNommes(reglages, noms), Is.Empty);
-            var sansPillard = noms.Where(n => n != NOM_DU_PILLARD).ToList();
-            Assert.That(ControleDesModeles.RefusDesDossiersNommes(reglages, sansPillard), Is.EqualTo(new[] { NOM_DU_PILLARD + " : refusé, aucun dossier" }));
+            var sansPillard = noms.Where(n => n != NOM_DU_PILLARD_DE_MESHY).ToList();
+            Assert.That(ControleDesModeles.RefusDesDossiersNommes(reglages, sansPillard), Is.EqualTo(new[] { NOM_DU_PILLARD_DE_MESHY + " : refusé, aucun dossier" }));
+            // Le pillard d'essai n'est plus nommé : son absence ne refuse rien.
+            var sansEssai = noms.Where(n => n != NOM_DU_PILLARD_D_ESSAI).ToList();
+            Assert.That(sansEssai.Count, Is.LessThan(noms.Count), "le dossier du pillard d'essai n'est pas là : l'essai ne prouve rien");
+            Assert.That(ControleDesModeles.RefusDesDossiersNommes(reglages, sansEssai), Is.Empty);
         }
 
-        // Chacun des trois corps d'essai d'ennemi entre dans le build entier : son corps, ses sept gestes et son calage. Un
-        // geste qui manque, ou le corps, est vu, et nommé.
+        // Le build emporte entiers le pillard de Meshy, l'archer et le porte-bouclier d'essai : leur corps, leurs sept gestes
+        // et leur calage. Un geste qui manque, ou le corps, est vu, et nommé. Le pillard d'essai, que les réglages ne nomment
+        // plus, n'y entre pas.
         [Test]
-        public void LeBuildEmporteLesTroisCorpsDEssaiDEnnemiEntiers()
+        public void LeBuildEmporteLePillardDeMeshyEtLesDeuxCorpsDEssaiEntiers()
         {
             string nom = ControleDesModeles.NomDuHeros();
             var ennemis = DossiersDesEnnemis();
@@ -1763,7 +1798,10 @@ namespace Larsen.Tests
             string arme = ArmeTenueDuBuild();
             var dependances = DependancesDuBuild();
             Assert.That(FautesDesDependances(dependances, nom, ennemis, veilleuse, arme), Is.Empty);
-            foreach (var dossier in new[] { NOM_DU_PILLARD, ARCHER, PORTE_BOUCLIER })
+            Assert.That(dependances.Where(d => d.StartsWith(DOSSIER_DU_PILLARD_D_ESSAI + "/")), Is.Empty, "le build emporte le pillard d'essai, que les réglages ne nomment plus");
+            var avecLEssai = dependances.Append(CorpsDuHerosAuBuild.CheminDuCorps(NOM_DU_PILLARD_D_ESSAI)).ToList();
+            Assert.That(FautesDesDependances(avecLEssai, nom, ennemis, veilleuse, arme), Has.Count.EqualTo(1).And.Some.Contains(NOM_DU_PILLARD_D_ESSAI), "le pillard d'essai qui entre sans être nommé passe");
+            foreach (var dossier in new[] { NOM_DU_PILLARD_DE_MESHY, ARCHER, PORTE_BOUCLIER })
             {
                 var fichiers = new[] { CorpsDuHerosAuBuild.CheminDuCorps(dossier), CorpsDuHerosAuBuild.CheminDuCalage(dossier) }
                     .Concat(CalageDesGestes.GESTES_D_UN_ENNEMI.Select(g => CorpsDuHerosAuBuild.CheminDuGeste(dossier, g))).ToList();
@@ -1797,14 +1835,14 @@ namespace Larsen.Tests
             var copie = Object.Instantiate(corps);
             try
             {
-                copie.types = corps.types.Select(t => new CorpsDesEnnemis.CorpsDUnType { type = t.type, nom = t.nom, corps = t.corps, calage = t.calage, gestes = t.gestes.ToList() }).ToList();
+                copie.types = corps.types.Select(t => new CorpsDesEnnemis.CorpsDUnType { type = t.type, nom = t.nom, corps = t.corps, calage = t.calage, arme = t.arme, gestes = t.gestes.ToList() }).ToList();
                 var contact = copie.Trouver("contact");
                 Assert.That(contact, Is.Not.Null, "les corps des ennemis n'ont pas de corps pour le contact : l'essai ne prouve rien");
                 contact.gestes = contact.gestes.Where(g => g.geste != "etourdi").ToList();
                 Assert.That(copie.Fautes(), Has.Some.EqualTo("contact : il manque les gestes de l'ennemi : etourdi"), string.Join("\n", copie.Fautes()));
                 Assert.That(CorpsDesEnnemisAuBuild.Ecarts(copie, reglages), Has.Count.EqualTo(1).And.Some.StartsWith("contact : « etourdi »"), string.Join("\n", CorpsDesEnnemisAuBuild.Ecarts(copie, reglages)));
                 Assert.That(CorpsDesEnnemisAuBuild.CodeDeSortie(CorpsDesEnnemisAuBuild.Fautes(copie, reglages)), Is.EqualTo(1), "la commande sort 0 sur un corps fautif");
-                copie.types.Add(new CorpsDesEnnemis.CorpsDUnType { type = "contact", nom = NOM_DU_PILLARD });
+                copie.types.Add(new CorpsDesEnnemis.CorpsDUnType { type = "contact", nom = NOM_DU_PILLARD_DE_MESHY });
                 Assert.That(copie.Fautes(), Has.Some.EqualTo("contact : le type a deux corps"), string.Join("\n", copie.Fautes()));
             }
             finally
@@ -2019,7 +2057,7 @@ namespace Larsen.Tests
                 Assert.That(ControleDesModeles.JeuExige(faux, NOM_DE_LA_VEILLEUSE), Is.Null);
                 faux.veilleuse = NomDuHeros;
                 Assert.That(faux.Fautes(), Has.Some.Contains("est déjà le dossier du héros ou d'un ennemi"), string.Join("\n", faux.Fautes()));
-                faux.veilleuse = NOM_DU_PILLARD;
+                faux.veilleuse = NOM_DU_PILLARD_DE_MESHY;
                 Assert.That(faux.Fautes(), Has.Some.Contains("est déjà le dossier du héros ou d'un ennemi"), string.Join("\n", faux.Fautes()));
             }
             finally
