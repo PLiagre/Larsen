@@ -1296,12 +1296,220 @@ namespace Larsen.Tests
         [TestCase("marche : boucle ; cycle 1,6 m", "marche : boucle", "le calage ne dit pas les mètres que « marche » parcourt en un cycle")]
         [TestCase("chute : une fois", "chute : une fois ; coup 0,1", "« chute » n'a pas de repère, le calage lui donne « coup »")]
         [TestCase("coup-recu : une fois", "", "le calage ne dit rien de « coup-recu »")]
+        [TestCase("annonce : une fois ; coup 0,9", "annonce : une fois ; coup 0,9 ; depuis 0,95", "l'annonce de « annonce » part de 0,95 s : il faut entre 0 et l'instant de son coup (0,9 s)")]
+        [TestCase("annonce : une fois ; coup 0,9", "annonce : une fois ; coup 0,9 ; depuis 0,9", "l'annonce de « annonce » part de 0,9 s : il faut entre 0 et l'instant de son coup (0,9 s)")]
+        [TestCase("annonce : une fois ; coup 0,9", "annonce : une fois ; coup 0,9 ; depuis -0,1", "l'annonce de « annonce » part de -0,1 s : il faut entre 0 et l'instant de son coup (0,9 s)")]
+        [TestCase("marche : boucle ; cycle 1,6 m", "marche : boucle ; cycle 1,6 m ; depuis 0,2", "« marche » n'a pas d'élan à caler, le calage lui donne « depuis »")]
+        [TestCase("chute : une fois", "chute : une fois ; depuis 0,1", "« chute » n'a pas d'élan à caler, le calage lui donne « depuis »")]
         public void UnCalageDEnnemiFauxEstVu(string ligne, string remplacee, string faute)
         {
             string faux = string.Join("\n", CALAGE_D_UN_ENNEMI.Split('\n').Select(l => l == ligne ? remplacee : l));
             Assert.That(faux, Is.Not.EqualTo(CALAGE_D_UN_ENNEMI), "la ligne « " + ligne + " » n'est pas dans le calage : l'essai ne prouve rien");
             var fautes = CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(faux), DUREES_D_UN_ENNEMI, CalageDesGestes.ENNEMI);
             Assert.That(fautes, Is.EqualTo(new[] { faute }), string.Join("\n", fautes));
+        }
+
+        // L'annonce d'un ennemi peut dire d'où elle part : le calage se lit, tient, et rend son départ.
+        [Test]
+        public void LAnnonceDUnEnnemiPeutDireDOuEllePart()
+        {
+            string texte = CALAGE_D_UN_ENNEMI.Replace("annonce : une fois ; coup 0,9", "annonce : une fois ; coup 1,517 ; depuis 0,9");
+            Assert.That(texte, Is.Not.EqualTo(CALAGE_D_UN_ENNEMI), "la ligne de l'annonce n'est pas dans le calage : l'essai ne prouve rien");
+            var calage = CalageDesGestes.LireLeCalage(texte);
+            Assert.That(calage.fautes, Is.Empty, string.Join("\n", calage.fautes));
+            var durees = new Dictionary<string, float>(DUREES_D_UN_ENNEMI) { ["annonce"] = 1.833f };
+            var fautes = CalageDesGestes.FautesDuCalage(calage, durees, CalageDesGestes.ENNEMI);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            var annonce = calage.gestes["annonce"];
+            Assert.That((annonce.repere, annonce.instant, annonce.depart), Is.EqualTo((CalageDesGestes.COUP, true, true)));
+            Assert.That(annonce.debut, Is.EqualTo(1.517f).Within(1e-6));
+            Assert.That(annonce.DepartDeLElan, Is.EqualTo(0.9f).Within(1e-6));
+            // Écrit par la mesure, il se relit pareil.
+            var relu = CalageDesGestes.LireLeCalage(MesureDuCalage.Ligne(annonce)).gestes["annonce"];
+            Assert.That((relu.depart, relu.DepartDeLElan, relu.debut), Is.EqualTo((annonce.depart, annonce.DepartDeLElan, annonce.debut)));
+        }
+
+        // La montée de l'annonce, de son départ à l'instant de son coup, en la durée de l'annonce, ne va jamais au-delà du
+        // plafond : 1,517 s d'animation en un temps à 120 (0,5 s) va à 3,03 fois sa vitesse, et c'est refusé, l'annonce
+        // nommée et sa vitesse dite ; un départ plus tard la ramène sous le plafond, jusqu'au plafond lui-même.
+        [Test]
+        public void LaMonteeDeLAnnonceTientSousSonPlafond()
+        {
+            const float plafond = 2.5f;
+            var sansDepart = CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517");
+            var fautes = CalageDesGestes.FautesDeLAnnonce(sansDepart, 1, 120, plafond);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("« annonce » : l'annonce joue l'animation de 0 s à 1,517 s en 0,5 s"));
+            Assert.That(fautes[0], Does.Contain("à 3,03 fois sa vitesse, au-delà de 2,5 fois"));
+            Assert.That(fautes[0], Does.Contain("un « depuis » plus tard"));
+
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517 ; depuis 0,9"), 1, 120, plafond), Is.Empty);
+            // Au plafond, la montée passe ; un centième plus tôt, elle le dépasse.
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517 ; depuis 0,267"), 1, 120, plafond), Is.Empty);
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517 ; depuis 0,257"), 1, 120, plafond), Has.Count.EqualTo(1));
+            // La même annonce, plus longue ou plus lente, tient sans départ : la durée vient des temps et du tempo.
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(sansDepart, 2, 120, plafond), Is.Empty);
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(sansDepart, 1, 50, plafond), Is.Empty);
+
+            // Un tir part avant la frappe : sa montée est plus courte d'autant.
+            Assert.That(CalageDesGestes.DureeDeLaMontee(2, 120, 0.5f), Is.EqualTo(0.75).Within(1e-9));
+            Assert.That(CalageDesGestes.DureeDeLaMontee(2, 120), Is.EqualTo(1).Within(1e-9));
+            var tir = CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,9");
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(tir, 2, 120, plafond, 0.5f), Has.Count.EqualTo(1), "un tir qui part un demi-temps avant la frappe n'est pas jugé sur sa montée");
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(tir, 2, 120, plafond), Is.Empty);
+
+            // Rien à juger est une faute.
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(null, 1, 120, plafond), Is.EqualTo(new[] { "aucun calage : l'annonce ne se juge pas" }));
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(CalageDesGestes.LireLeCalage(""), 1, 120, plafond), Has.Count.EqualTo(1).And.Some.Contains("ne dit pas l'instant du coup de « annonce »"));
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(sansDepart, 1, 0, plafond), Has.Count.EqualTo(1).And.Some.Contains("n'a ni tempo ni temps d'annonce"));
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(sansDepart, 0, 120, plafond), Has.Count.EqualTo(1).And.Some.Contains("n'a ni tempo ni temps d'annonce"));
+        }
+
+        // Le contrôle juge l'annonce de chaque dossier d'ennemi nommé avec le catalogue livré et le tempo des combats : chaque
+        // dossier livré tient ; le dossier du type contact, calé sans départ sur 1,517 s, est refusé, la faute nommant son
+        // type, l'annonce et sa vitesse ; un type que le catalogue ne connaît pas est dit. Un dossier que les réglages ne
+        // nomment pas se juge pour le type qu'on lui donne, et pour aucun sans lui.
+        [Test]
+        public void LeControleJugeLAnnonceDeChaqueDossierDEnnemi()
+        {
+            var reglages = ControleDesModeles.Reglages();
+            var catalogue = ControleDesModeles.CatalogueDesEnnemisLivre();
+            double tempo = ControleDesModeles.TempoDesCombats();
+            Assert.That(catalogue, Is.Not.Null, "le catalogue des ennemis n'est pas à " + ControleDesModeles.CHEMIN_DU_CATALOGUE_DES_ENNEMIS);
+            Assert.That(tempo, Is.GreaterThan(0), "le tempo des combats ne se lit pas");
+            Assert.That(reglages.vitesseMaximaleDeLAnnonce, Is.GreaterThanOrEqualTo(1));
+
+            var nommes = reglages.ennemis.Where(e => e != null && !string.IsNullOrWhiteSpace(e.dossier)).Select(e => e.dossier).Distinct().ToList();
+            Assert.That(nommes, Is.Not.Empty, "les réglages ne nomment aucun dossier d'ennemi : le contrôle ne prouve rien");
+            foreach (var nom in nommes)
+            {
+                string chemin = Path.Combine(ImportDesModeles.DOSSIER, nom, CalageDesGestes.FICHIER_DE_CALAGE);
+                Assert.That(File.Exists(chemin), Is.True, nom + " n'a pas de calage");
+                var fautes = ControleDesModeles.FautesDeLAnnonceDuDossier(nom, CalageDesGestes.LireLeCalage(File.ReadAllText(chemin)), reglages, catalogue, tempo);
+                Assert.That(fautes, Is.Empty, nom + " :\n" + string.Join("\n", fautes));
+            }
+
+            string contact = reglages.DossierDuType(TYPE_DU_PILLARD);
+            Assert.That(contact, Is.Not.Null, "les réglages ne nomment pas de dossier pour le type contact");
+            var r = catalogue.Trouver(TYPE_DU_PILLARD);
+            double montee = CalageDesGestes.DureeDeLaMontee(r.tempsDAnnonce, tempo, r.avanceDuDepart);
+            Assert.That(1.517 / montee, Is.GreaterThan(reglages.vitesseMaximaleDeLAnnonce), "1,517 s d'annonce tient dans l'annonce du contact : l'essai ne prouve rien");
+            var sansDepart = CalageDesGestes.LireLeCalage("annonce : une fois ; coup 1,517");
+            var refuse = ControleDesModeles.FautesDeLAnnonceDuDossier(contact, sansDepart, reglages, catalogue, tempo);
+            Assert.That(refuse, Has.Count.EqualTo(1), string.Join("\n", refuse));
+            Assert.That(refuse[0], Does.StartWith("contact : « annonce » : l'annonce joue l'animation de 0 s à 1,517 s"));
+            Assert.That(refuse[0], Does.Contain(" fois sa vitesse, au-delà de "));
+
+            // Le pillard de Meshy, que les réglages ne nomment pas encore : jugé pour le type donné, rien sans lui.
+            Assert.That(reglages.EstLeDossierDUnEnnemi(NOM_DU_PILLARD_DE_MESHY), Is.False, "les réglages nomment déjà le pillard de Meshy : cet essai ne prouve plus rien");
+            Assert.That(ControleDesModeles.TypesDuDossier(NOM_DU_PILLARD_DE_MESHY, reglages), Is.Empty);
+            Assert.That(ControleDesModeles.TypesDuDossier(NOM_DU_PILLARD_DE_MESHY, reglages, TYPE_DU_PILLARD), Is.EqualTo(new[] { TYPE_DU_PILLARD }));
+            Assert.That(ControleDesModeles.FautesDeLAnnonceDuDossier(NOM_DU_PILLARD_DE_MESHY, sansDepart, reglages, catalogue, tempo), Is.Empty);
+            var donne = ControleDesModeles.FautesDeLAnnonceDuDossier(NOM_DU_PILLARD_DE_MESHY, sansDepart, reglages, catalogue, tempo, TYPE_DU_PILLARD);
+            Assert.That(donne, Has.Count.EqualTo(1).And.Some.StartsWith("contact : « annonce » : l'annonce joue l'animation de 0 s à 1,517 s"), string.Join("\n", donne));
+
+            var vide = ScriptableObject.CreateInstance<CatalogueDesEnnemis>();
+            try
+            {
+                var inconnu = ControleDesModeles.FautesDeLAnnonceDuDossier(contact, CalageDesGestes.LireLeCalage("annonce : une fois ; coup 0,1"), reglages, vide, tempo);
+                Assert.That(inconnu, Has.Some.StartsWith("contact : le catalogue des ennemis").And.Some.Contains("ne connaît pas ce type"), string.Join("\n", inconnu));
+            }
+            finally
+            {
+                Object.DestroyImmediate(vide);
+            }
+        }
+
+        // ---- Le pillard de Meshy et le départ de son annonce ----
+
+        // Le pillard de Meshy : son nom, son dossier, et le type d'ennemi qu'il portera, celui des ennemis de contact. Les
+        // réglages ne le nomment pas encore : chaque contrôle lui donne son type.
+        const string NOM_DU_PILLARD_DE_MESHY = "pillard";
+        const string DOSSIER_DU_PILLARD_DE_MESHY = ImportDesModeles.DOSSIER + "/" + NOM_DU_PILLARD_DE_MESHY;
+        const string TYPE_DU_PILLARD = "contact";
+
+        static CalageDesGestes.Calage CalageLivreDuPillard()
+        {
+            string chemin = DOSSIER_DU_PILLARD_DE_MESHY + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
+            Assert.That(File.Exists(chemin), Is.True, "le pillard n'a pas de calage à " + chemin);
+            return CalageDesGestes.LireLeCalage(File.ReadAllText(chemin));
+        }
+
+        // La montée de l'annonce du type que porte le pillard, au tempo des combats, lue dans les données livrées.
+        static (ReglagesDeLEnnemi type, double tempo) AnnonceDuPillard()
+        {
+            var catalogue = ControleDesModeles.CatalogueDesEnnemisLivre();
+            Assert.That(catalogue, Is.Not.Null);
+            var r = catalogue.Trouver(TYPE_DU_PILLARD);
+            Assert.That(r, Is.Not.Null, "le catalogue ne connaît pas le type « " + TYPE_DU_PILLARD + " »");
+            double tempo = ControleDesModeles.TempoDesCombats();
+            Assert.That(tempo, Is.GreaterThan(0));
+            return (r, tempo);
+        }
+
+        // Le calage livré du pillard tient sa montée grâce à son départ ; privé de lui, il est refusé au plafond, l'annonce
+        // nommée et sa vitesse dite.
+        [Test]
+        public void LeCalageDuPillardPriveDeSonDepartEstRefuse()
+        {
+            var calage = CalageLivreDuPillard();
+            var plafond = ControleDesModeles.Reglages().vitesseMaximaleDeLAnnonce;
+            var (r, tempo) = AnnonceDuPillard();
+            var annonce = calage.gestes["annonce"];
+            Assert.That(annonce.depart, Is.True, "le calage livré du pillard ne dit pas d'où part son annonce");
+            Assert.That(CalageDesGestes.FautesDeLAnnonce(calage, r.tempsDAnnonce, tempo, plafond, r.avanceDuDepart), Is.Empty);
+            double montee = CalageDesGestes.DureeDeLaMontee(r.tempsDAnnonce, tempo, r.avanceDuDepart);
+            TestContext.Out.WriteLine("le pillard monte de " + annonce.depuis + " s à " + annonce.debut + " s en " + montee + " s, à " + (annonce.debut - annonce.depuis) / montee + " fois sa vitesse");
+
+            annonce.depart = false;
+            annonce.depuis = -1;
+            var fautes = CalageDesGestes.FautesDeLAnnonce(calage, r.tempsDAnnonce, tempo, plafond, r.avanceDuDepart);
+            Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+            Assert.That(fautes[0], Does.StartWith("« annonce » : l'annonce joue l'animation de 0 s à " + CalageDesGestes.Secondes(annonce.debut)));
+            double vitesse = annonce.debut / montee;
+            Assert.That(fautes[0], Does.Contain("à " + vitesse.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + " fois sa vitesse"));
+        }
+
+        // Le pillard de Meshy, contrôlé comme un ennemi pour le type contact, est accepté : ses sept gestes, son calage avec
+        // le départ de son annonce jugé sous son plafond, leur mouvement, l'arme de sa main droite devant le corps au repère
+        // du coup. Sans type donné, sa montée n'est pas jugée, et le verdict le dit.
+        [Test]
+        public void LePillardDeMeshyEstAccepteCommeUnEnnemi()
+        {
+            var verdict = ControleDesModeles.ControlerLeDossier(DOSSIER_DU_PILLARD_DE_MESHY, CalageDesGestes.ENNEMI, TYPE_DU_PILLARD);
+            Assert.That(verdict.raisons, Is.Empty, verdict.Ligne + "\n" + string.Join("\n", verdict.raisons));
+            Assert.That(verdict.notes, Has.None.Contains("aucun type d'ennemi ne porte ce dossier"), string.Join("\n", verdict.notes));
+
+            var sansType = ControleDesModeles.ControlerLeDossier(DOSSIER_DU_PILLARD_DE_MESHY, CalageDesGestes.ENNEMI);
+            Assert.That(sansType.notes, Has.Some.Contains("aucun type d'ennemi ne porte ce dossier"), "sans type, la montée de l'annonce est sautée sans être dite");
+        }
+
+        // La mesure, rejouée sur le corps et l'annonce du pillard, rend le départ écrit dans son calage, à une image près ; et
+        // à ce départ, la pointe de son arme est plus haute qu'au début de l'animation et qu'au repère du coup.
+        [Test]
+        public void LeDepartDeLAnnonceDuPillardEstMesureSurSonCorps()
+        {
+            var calage = CalageLivreDuPillard();
+            var ecrit = calage.gestes["annonce"];
+            Assert.That(ecrit.depart, Is.True, "le calage livré du pillard ne dit pas d'où part son annonce");
+            int ips = ControleDesModeles.Reglages().imagesParSecondeDeLaMesure;
+
+            var mesure = MesureDuCalage.MesurerLeDepartDeLAnnonce(DOSSIER_DU_PILLARD_DE_MESHY, calage, TYPE_DU_PILLARD, out string faute);
+            Assert.That(mesure, Is.Not.Null, faute);
+            Assert.That(mesure.depart, Is.True, "la mesure ne pose pas de départ à l'annonce du pillard");
+            Assert.That(mesure.depuis, Is.EqualTo(ecrit.depuis).Within(1.0 / ips + 1e-3), "le départ mesuré n'est pas celui du calage, à une image près");
+
+            var lecture = MesureDuCalage.LireLeGeste(DOSSIER_DU_PILLARD_DE_MESHY, "annonce", out faute);
+            Assert.That(lecture, Is.Not.Null, faute);
+            float Hauteur(double t) => lecture.pointe[Mathf.Clamp(Mathf.RoundToInt((float)(t * lecture.ips)), 0, lecture.pointe.Count - 1)].y;
+            float auDepart = Hauteur(ecrit.depuis);
+            Assert.That(auDepart, Is.GreaterThan(Hauteur(0)), "au départ, l'arme n'est pas plus haute qu'au début de l'animation");
+            Assert.That(auDepart, Is.GreaterThan(Hauteur(ecrit.debut)), "au départ, l'arme n'est pas plus haute qu'au repère du coup");
+
+            // Une annonce qui tient sous son plafond depuis son début ne reçoit pas de départ.
+            var longue = new CalageDesGestes.CalageDUnGeste { geste = "annonce", repere = CalageDesGestes.COUP, instant = true, debut = ecrit.debut };
+            Assert.That(MesureDuCalage.PoserLeDepartDeLAnnonce(longue, lecture, ecrit.debut, ControleDesModeles.Reglages().vitesseMaximaleDeLAnnonce), Is.False);
+            Assert.That(longue.depart, Is.False);
         }
 
         [Test]

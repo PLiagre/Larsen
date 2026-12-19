@@ -203,6 +203,117 @@ namespace Larsen
             return calage;
         }
 
+        // Pose sur `annonce` (le coup d'un seul instant d'un ennemi, son repère déjà dit) le départ de sa montée d'après la
+        // lecture de son animation : seulement si, jouée de son début en `montee` secondes, elle irait au-delà de
+        // `vitesseMaximale` fois sa vitesse. Le départ est alors, parmi les images d'où elle joue jusqu'au repère sous ce
+        // plafond, celle où la pointe de l'arme de la main droite est la plus haute, la plus tardive à égalité : une pose où
+        // l'arme est déjà levée. Écrit au millième supérieur, il ne recule jamais au-delà de ce que le plafond permet. Rend
+        // vrai si un départ a été posé.
+        public static bool PoserLeDepartDeLAnnonce(CalageDesGestes.CalageDUnGeste annonce, Lecture lecture, double montee, float vitesseMaximale)
+        {
+            if (annonce == null || annonce.repere != CalageDesGestes.COUP || !annonce.instant || lecture == null || double.IsNaN(montee)) return false;
+            double auPlusTot = annonce.debut - vitesseMaximale * Math.Max(0, montee) + MARGE_DE_L_ELAN_S;
+            if (auPlusTot <= MARGE_DE_L_ELAN_S) return false;
+            int dernier = Mathf.RoundToInt(annonce.debut * lecture.ips);
+            int meilleure = -1;
+            for (int k = (int)Math.Ceiling(auPlusTot * lecture.ips - 1e-6); k < dernier && k < lecture.pointe.Count; k++)
+                if (meilleure < 0 || lecture.pointe[k].y >= lecture.pointe[meilleure].y) meilleure = k;
+            double depuis = meilleure >= 0 ? meilleure / (double)lecture.ips : auPlusTot;
+            depuis = Math.Ceiling(depuis * 1000 - 1e-6) / 1000;
+            if (!(depuis < annonce.debut - 1e-4)) return false;
+            annonce.depart = true;
+            annonce.depuis = (float)depuis;
+            return true;
+        }
+
+        // La plus courte montée de l'annonce, en secondes, parmi les types d'ennemi `types` (lus dans le catalogue livré), au
+        // tempo des combats ; NaN, la raison dans `faute`, si aucun type n'est donné, ou qu'un type, le catalogue ou le tempo
+        // manque.
+        public static double MonteeDesTypes(IEnumerable<string> types, out string faute)
+        {
+            faute = null;
+            var liste = (types ?? Enumerable.Empty<string>()).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList();
+            if (liste.Count == 0)
+            {
+                faute = "aucun type d'ennemi ne porte ce dossier (ReglagesDesModeles.ennemis, ou -larsenType <type>) : la durée de son annonce ne se lit pas";
+                return double.NaN;
+            }
+            var catalogue = ControleDesModeles.CatalogueDesEnnemisLivre();
+            double tempo = ControleDesModeles.TempoDesCombats();
+            if (catalogue == null || double.IsNaN(tempo))
+            {
+                faute = "le catalogue des ennemis ou le tempo des combats manquent : la durée de l'annonce ne se lit pas";
+                return double.NaN;
+            }
+            double montee = double.PositiveInfinity;
+            foreach (var type in liste)
+            {
+                var r = catalogue.Trouver(type);
+                if (r == null)
+                {
+                    faute = "le catalogue des ennemis ne connaît pas le type « " + type + " »";
+                    return double.NaN;
+                }
+                montee = Math.Min(montee, CalageDesGestes.DureeDeLaMontee(r.tempsDAnnonce, tempo, r.avanceDuDepart));
+            }
+            return montee;
+        }
+
+        // Les types d'ennemi qui portent le dossier `nom` : `type` s'il est donné, ceux que les réglages des modèles lui
+        // donnent sinon.
+        static List<string> TypesDuDossier(string nom, string type) => ControleDesModeles.TypesDuDossier(nom, ControleDesModeles.Reglages(), type);
+
+        // La lecture du geste `geste` du dossier `dossier` (« Assets/Larsen/Modeles/<nom> ») sur son corps posé à l'origine, à
+        // la cadence de la mesure ; nulle, la raison dans `faute`, si le corps, l'animation ou les réglages manquent.
+        public static Lecture LireLeGeste(string dossier, string geste, out string faute)
+        {
+            faute = null;
+            string nom = Path.GetFileName(dossier.TrimEnd('/'));
+            var modeles = ControleDesModeles.Reglages();
+            var modele = AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
+            var clip = ControleDesModeles.AnimationDe(dossier + "/" + nom + "@" + geste + ".fbx");
+            if (modeles == null || modeles.imagesParSecondeDeLaMesure <= 0) faute = "les réglages des modèles manquent ou sont faux";
+            else if (modele == null) faute = "aucun corps (" + nom + ".fbx)";
+            else if (clip == null) faute = nom + "@" + geste + ".fbx : aucune animation";
+            if (faute != null) return null;
+            var corps = Object.Instantiate(modele);
+            try
+            {
+                corps.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                return Lire(corps, clip, CalageDesGestes.ENNEMI.Boucle(geste), modeles.imagesParSecondeDeLaMesure);
+            }
+            catch (InvalidOperationException e)
+            {
+                faute = e.Message;
+                return null;
+            }
+            finally
+            {
+                Object.DestroyImmediate(corps);
+            }
+        }
+
+        // Le calage de l'annonce du dossier d'ennemi `dossier`, son repère lu dans `calage`, avec le départ que la mesure lui
+        // pose pour les types `type` (nul : ceux des réglages des modèles) ; nul, la raison dans `faute`, si le calage ne dit
+        // pas le coup de l'annonce ou que la lecture ou la durée de l'annonce manquent.
+        public static CalageDesGestes.CalageDUnGeste MesurerLeDepartDeLAnnonce(string dossier, CalageDesGestes.Calage calage, string type, out string faute)
+        {
+            faute = null;
+            string nom = Path.GetFileName(dossier.TrimEnd('/'));
+            if (calage == null || !calage.gestes.TryGetValue(CalageDesGestes.GESTE_A_INSTANT, out var lu) || lu.repere != CalageDesGestes.COUP || !lu.instant)
+            {
+                faute = "le calage ne dit pas l'instant du coup de « " + CalageDesGestes.GESTE_A_INSTANT + " »";
+                return null;
+            }
+            double montee = MonteeDesTypes(TypesDuDossier(nom, type), out faute);
+            if (double.IsNaN(montee)) return null;
+            var lecture = LireLeGeste(dossier, CalageDesGestes.GESTE_A_INSTANT, out faute);
+            if (lecture == null) return null;
+            var annonce = new CalageDesGestes.CalageDUnGeste { geste = lu.geste, boucle = lu.boucle, repere = lu.repere, debut = lu.debut, instant = true };
+            PoserLeDepartDeLAnnonce(annonce, lecture, montee, ControleDesModeles.Reglages().vitesseMaximaleDeLAnnonce);
+            return annonce;
+        }
+
         // Le calage d'un geste du jeu `jeu` d'après sa lecture ; une fin vient au moins une image après son début, et tout
         // repère tient dans l'animation.
         public static CalageDesGestes.CalageDUnGeste MesurerUnGeste(string geste, Lecture lecture, CalageDesGestes.JeuDeGestes jeu, ReglagesDeLaMesure reglages)
@@ -329,10 +440,11 @@ namespace Larsen
 
         // Le calage mesuré du dossier `dossier` (« Assets/Larsen/Modeles/<nom> ») ; nul, la raison dans `faute`, si le dossier
         // ne porte pas tous les gestes d'un héros ou d'un ennemi, ou si son corps, ses animations ou les réglages manquent.
-        // Un héros y mesure aussi chaque geste facultatif présent.
-        public static string MesurerLeDossier(string dossier, out string faute)
+        // Un héros y mesure aussi chaque geste facultatif présent ; un ennemi, le départ de son annonce, pour les types `type`
+        // (nul : ceux que les réglages des modèles donnent au dossier).
+        public static string MesurerLeDossier(string dossier, out string faute, string type = null)
         {
-            var gestes = MesurerLesGestes(dossier, null, out var jeu, out faute);
+            var gestes = MesurerLesGestes(dossier, null, out var jeu, out faute, type);
             return gestes != null ? Texte(jeu, gestes) : null;
         }
 
@@ -346,7 +458,7 @@ namespace Larsen
         // Le calage mesuré des gestes `aMesurer` du dossier `dossier` (nul : chaque geste de son jeu, et pour un héros chaque
         // geste facultatif présent) ; `jeu` est le jeu que le dossier porte. Nul, la raison dans `faute`, si le dossier ne
         // porte pas tous les gestes d'un héros ou d'un ennemi, ou si son corps, ses animations ou les réglages manquent.
-        static Dictionary<string, CalageDesGestes.CalageDUnGeste> MesurerLesGestes(string dossier, IList<string> aMesurer, out CalageDesGestes.JeuDeGestes jeu, out string faute)
+        static Dictionary<string, CalageDesGestes.CalageDUnGeste> MesurerLesGestes(string dossier, IList<string> aMesurer, out CalageDesGestes.JeuDeGestes jeu, out string faute, string type = null)
         {
             faute = null;
             string nom = Path.GetFileName(dossier.TrimEnd('/'));
@@ -407,6 +519,12 @@ namespace Larsen
                         gestes[geste] = MesurerUnGesteFacultatif(geste, lecture, reglages, coup.Value.demiAngle, coup.Value.elan, modeles.vitesseMaximaleDeLElan);
                     }
                     else gestes[geste] = MesurerUnGeste(geste, lecture, jeu, reglages);
+                    // L'annonce d'un ennemi part d'une pose armée quand sa durée la jouerait au-delà de son plafond.
+                    if (jeu == CalageDesGestes.ENNEMI && geste == CalageDesGestes.GESTE_A_INSTANT)
+                    {
+                        double montee = MonteeDesTypes(TypesDuDossier(nom, type), out _);
+                        if (!double.IsNaN(montee)) PoserLeDepartDeLAnnonce(gestes[geste], lecture, montee, modeles.vitesseMaximaleDeLAnnonce);
+                    }
                 }
                 return gestes;
             }
@@ -421,30 +539,34 @@ namespace Larsen
             }
         }
 
-        // Écrit le calage mesuré du dossier s'il n'en a pas, et l'importe. Un calage déjà là n'est jamais réécrit : il reçoit
-        // seulement, en fin de fichier, la ligne mesurée de chaque geste facultatif présent qui n'en a pas ; rejoué, rien ne
-        // s'écrit. Rend ce qui a été fait, en une phrase.
-        public static string EcrireLeCalage(string dossier)
+        // Écrit le calage mesuré du dossier s'il n'en a pas, et l'importe. Un calage déjà là n'est jamais réécrit : celui d'un
+        // héros reçoit seulement, en fin de fichier, la ligne mesurée de chaque geste facultatif présent qui n'en a pas ;
+        // celui d'un ennemi, seulement le départ de son annonce sur sa ligne, s'il lui en faut un et qu'elle n'en dit pas
+        // (`type` : le type d'ennemi qui porte le dossier ; nul : ceux des réglages des modèles). Rejoué, rien ne s'écrit.
+        // Rend ce qui a été fait, en une phrase.
+        public static string EcrireLeCalage(string dossier, string type = null)
         {
             string chemin = dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
-            if (File.Exists(chemin)) return CompleterLeCalage(dossier, chemin);
-            string texte = MesurerLeDossier(dossier, out string faute);
+            if (File.Exists(chemin)) return CompleterLeCalage(dossier, chemin, type);
+            string texte = MesurerLeDossier(dossier, out string faute, type);
             if (texte == null) return "aucun calage mesuré : " + faute;
             File.WriteAllText(chemin, texte, new System.Text.UTF8Encoding(false));
             AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
             return "calage mesuré et écrit (" + CalageDesGestes.FICHIER_DE_CALAGE + ")";
         }
 
-        // Ajoute au calage déjà là `chemin` la ligne mesurée de chaque geste facultatif présent qui n'en a pas, sans toucher à
-        // une ligne déjà là.
-        static string CompleterLeCalage(string dossier, string chemin)
+        // Complète le calage déjà là `chemin` : pour un héros, la ligne mesurée de chaque geste facultatif présent qui n'en a
+        // pas, sans toucher à une ligne déjà là ; pour un ennemi, le départ de son annonce, ajouté à sa seule ligne.
+        static string CompleterLeCalage(string dossier, string chemin, string type)
         {
             const string GARDE = "calage déjà là, gardé";
             string nom = Path.GetFileName(dossier.TrimEnd('/'));
             var fichiers = Directory.Exists(dossier) ? Directory.GetFiles(dossier, "*.fbx").Select(Path.GetFileName).ToList() : new List<string>();
-            if (JeuPorte(nom, fichiers) != CalageDesGestes.HEROS) return GARDE;
+            var porte = JeuPorte(nom, fichiers);
             string texte = File.ReadAllText(chemin);
             var calage = CalageDesGestes.LireLeCalage(texte);
+            if (porte == CalageDesGestes.ENNEMI) return CompleterLAnnonce(dossier, chemin, texte, calage, type);
+            if (porte != CalageDesGestes.HEROS) return GARDE;
             var manquants = FacultatifsPresents(nom, fichiers).Where(g => !calage.gestes.ContainsKey(g)).ToList();
             if (manquants.Count == 0) return GARDE;
             var mesures = MesurerLesGestes(dossier, manquants, out _, out string faute);
@@ -457,13 +579,41 @@ namespace Larsen
             return GARDE + " ; mesuré et ajouté : " + string.Join(", ", manquants);
         }
 
-        // La commande : `-executeMethod Larsen.MesureDuCalage.Mesurer -larsenModele <nom>` écrit le calage mesuré du dossier
-        // `Modeles/<nom>/` s'il n'en a pas, le dit au journal, et sort 0 s'il est là ensuite, 1 sinon.
+        // Ajoute à la ligne de l'annonce du calage d'ennemi déjà là `chemin` (de texte `texte`, lu en `calage`) le départ que
+        // la mesure lui pose, si elle n'en dit pas et qu'il lui en faut un ; toute autre ligne reste telle quelle.
+        static string CompleterLAnnonce(string dossier, string chemin, string texte, CalageDesGestes.Calage calage, string type)
+        {
+            const string GARDE = "calage déjà là, gardé";
+            if (calage.gestes.TryGetValue(CalageDesGestes.GESTE_A_INSTANT, out var lu) && lu.depart) return GARDE;
+            var annonce = MesurerLeDepartDeLAnnonce(dossier, calage, type, out string faute);
+            if (annonce == null) return GARDE + " ; aucun départ mesuré pour « " + CalageDesGestes.GESTE_A_INSTANT + " » : " + faute;
+            if (!annonce.depart) return GARDE + " ; « " + CalageDesGestes.GESTE_A_INSTANT + " » tient sous son plafond sans départ";
+            var lignes = texte.Split('\n');
+            int remplacees = 0;
+            for (int i = 0; i < lignes.Length; i++)
+            {
+                string ligne = lignes[i].TrimEnd('\r').Trim();
+                if (ligne.StartsWith("#") || ligne.IndexOf(':') < 0 || ligne.Substring(0, ligne.IndexOf(':')).Trim() != CalageDesGestes.GESTE_A_INSTANT) continue;
+                lignes[i] = Ligne(annonce) + (lignes[i].EndsWith("\r") ? "\r" : "");
+                remplacees++;
+            }
+            if (remplacees != 1) return GARDE + " ; la ligne de « " + CalageDesGestes.GESTE_A_INSTANT + " » ne se retrouve pas dans le fichier";
+            File.WriteAllText(chemin, string.Join("\n", lignes), new System.Text.UTF8Encoding(false));
+            AssetDatabase.ImportAsset(chemin, ImportAssetOptions.ForceSynchronousImport);
+            return GARDE + " ; départ de « " + CalageDesGestes.GESTE_A_INSTANT + " » mesuré et ajouté : " + Ligne(annonce);
+        }
+
+        // La commande : `-executeMethod Larsen.MesureDuCalage.Mesurer -larsenModele <nom> [-larsenType <type>]` écrit le
+        // calage mesuré du dossier `Modeles/<nom>/` s'il n'en a pas, ou le complète (`EcrireLeCalage`), le dit au journal, et
+        // sort 0 s'il est là ensuite, 1 sinon. `-larsenType` dit le type d'ennemi que le dossier portera, quand les réglages
+        // des modèles ne le nomment pas encore.
         public static void Mesurer()
         {
             var arguments = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(arguments, "-larsenModele");
             string nom = i >= 0 && i + 1 < arguments.Length ? arguments[i + 1] : null;
+            int j = Array.IndexOf(arguments, "-larsenType");
+            string type = j >= 0 && j + 1 < arguments.Length ? arguments[j + 1] : null;
             if (string.IsNullOrWhiteSpace(nom))
             {
                 Debug.LogError("CALAGE : -larsenModele <nom> manque");
@@ -471,7 +621,7 @@ namespace Larsen
                 return;
             }
             string dossier = ImportDesModeles.DOSSIER + "/" + nom;
-            string fait = EcrireLeCalage(dossier);
+            string fait = EcrireLeCalage(dossier, type);
             bool la = File.Exists(dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE);
             if (la) Debug.Log("CALAGE : " + nom + " : " + fait);
             else Debug.LogError("CALAGE : " + nom + " : " + fait);

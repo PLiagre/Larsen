@@ -9,7 +9,7 @@ namespace Larsen
     // est lue pour la mesurer, le nom du dossier de Modeles/ que le héros porte, les fondus du héros sur son squelette
     // avec la marge de leur saut de pose, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
     // part (sa longueur, son plafond, sa prise et son angle sur l'os de la main droite), les fondus des ennemis sur le leur
-    // avec la marge de leur saut de pose, le dossier de Modeles/ que nomme chaque
+    // avec la marge de leur saut de pose et la vitesse maximale de leur annonce, le dossier de Modeles/ que nomme chaque
     // type d'ennemi du catalogue (un type absent de la liste n'en exige pas), et celui que la veilleuse de la halte porte.
     // Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesModeles.asset`.
     [CreateAssetMenu(menuName = "Larsen/Réglages des modèles", fileName = "ReglagesDesModeles")]
@@ -45,6 +45,8 @@ namespace Larsen
         public float margeDuFonduDUnEnnemi;
         [Tooltip("fois : l'élan d'un coup du héros ne joue jamais son animation à plus de cette vitesse ; un élan plus court part plus tard dans l'animation, au moins 1")]
         public float vitesseMaximaleDeLElan;
+        [Tooltip("fois : la montée de l'annonce d'un ennemi, de son départ à l'instant de son coup, ne joue jamais son animation à plus de cette vitesse ; une annonce plus courte part plus tard dans l'animation, au moins 1")]
+        public float vitesseMaximaleDeLAnnonce;
         [Tooltip("mètres : de la main à la pointe, la longueur de l'arme que le héros tient comme une pièce à part, au-dessus de 0 et au plus longueurMaximaleDeLArme")]
         public float longueurDeLArme;
         [Tooltip("mètres : le plafond de longueurDeLArme, au-dessus de 0 ; jamais plus que la portée du premier coup de la suite")]
@@ -79,6 +81,7 @@ namespace Larsen
             if (!(fonduDUnEnnemiVersUneBoucle > 0)) fautes.Add("fonduDUnEnnemiVersUneBoucle : " + fonduDUnEnnemiVersUneBoucle + " s, il faut plus de 0");
             if (!(margeDuFonduDUnEnnemi >= 1)) fautes.Add("margeDuFonduDUnEnnemi : " + margeDuFonduDUnEnnemi + ", il faut au moins 1");
             if (!(vitesseMaximaleDeLElan >= 1)) fautes.Add("vitesseMaximaleDeLElan : " + vitesseMaximaleDeLElan + ", il faut au moins 1");
+            if (!(vitesseMaximaleDeLAnnonce >= 1)) fautes.Add("vitesseMaximaleDeLAnnonce : " + vitesseMaximaleDeLAnnonce + ", il faut au moins 1");
             if (!(longueurMaximaleDeLArme > 0)) fautes.Add("longueurMaximaleDeLArme : " + longueurMaximaleDeLArme + " m, il faut plus de 0");
             if (!(longueurDeLArme > 0)) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, il faut plus de 0");
             else if (longueurDeLArme > longueurMaximaleDeLArme) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, au-delà de longueurMaximaleDeLArme (" + longueurMaximaleDeLArme + " m)");

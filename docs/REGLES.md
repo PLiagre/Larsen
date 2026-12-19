@@ -4150,6 +4150,7 @@ main.
 | fondu d'un ennemi vers un geste | `fonduDUnEnnemiVersUnGeste` | 0,1 s |
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
 | marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,5 fois la référence |
+| vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
 
 - **L'automate mène, l'animation suit** (`AnimationDeLEnnemi`). L'état de
   l'automate, l'horloge du morceau et la distance que son corps a parcourue
@@ -4165,9 +4166,10 @@ main.
   l'étourdissement ; à terre après un coup fort, `projection`, joué jusqu'à
   l'instant où il se relève, debout à la fin ; tombé, `chute`, joué une fois,
   qui tient sa dernière pose.
-- **L'annonce se lit sur l'attaque.** L'animation reste à son début jusqu'au
-  temps du début de l'annonce, puis va de son début à son repère de coup (le
-  seul instant de son calage) jusqu'à l'échantillon du départ du coup : la
+- **L'annonce se lit sur l'attaque.** L'animation reste à son départ (le
+  `depuis` de son calage, ou son début sans lui) jusqu'au temps du début de
+  l'annonce, puis va de ce départ à son repère de coup (le seul instant de son
+  calage), en ligne droite, jusqu'à l'échantillon du départ du coup : la
   frappe, ou, pour l'archer, le départ du tir, `avanceDuDepart` plus tôt. À la
   première image qui a joué cet échantillon, l'animation est à son repère, à
   une image près : l'arme touche, ou la flèche part, quand la zone est pleine.
@@ -4176,6 +4178,20 @@ main.
   repère du pillard et du porte-bouclier est à la fin de leur annonce : ils
   n'ont rien à jouer après la frappe. Celui de l'archer est à 0,75 s : le reste
   (la main qui part au carquois) se joue depuis le départ du tir.
+- **La montée de l'annonce a un plafond.** De son départ à son repère, pendant
+  sa durée (`tempsDAnnonce` temps avant la frappe, moins `avanceDuDepart` d'un
+  temps pour un tir, au tempo le plus rapide des morceaux où l'ennemi se bat),
+  elle ne joue jamais l'animation à plus de `vitesseMaximaleDeLAnnonce` fois sa
+  vitesse. Une annonce trop courte pour son animation part plus tard, d'une
+  pose où l'arme est déjà levée : la mesure du calage écrit ce `depuis` sur la
+  ligne de l'annonce, l'image où la pointe de l'arme est la plus haute parmi
+  celles d'où la montée tient sous le plafond. Le contrôle des modèles juge
+  l'annonce de chaque dossier d'ennemi pour chaque type qui le porte, avec le
+  catalogue des ennemis livré ; un dossier pas encore nommé se juge pour le type
+  qu'on lui donne. Le pillard de Meshy (`Modeles/pillard`, pour le type
+  contact) monte de 1,184 s (l'arme au plus haut) à son coup (1,517 s) en un
+  temps à 120, 0,5 s, à 0,67 fois sa vitesse ; sans son `depuis`, il jouerait
+  1,517 s en 0,5 s, à 3,03 fois sa vitesse, et il est refusé.
 - **La chute tient dans le temps à terre.** Tué, le corps reste à terre jusqu'au
   dernier temps atteint à l'image du coup plus `tempsDuCorpsATerre` (« Les
   ennemis ») : au moins `tempsDuCorpsATerre - 1` temps. La chute, jouée à sa
