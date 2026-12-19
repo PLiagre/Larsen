@@ -348,11 +348,16 @@ namespace Larsen.Tests
             TestContext.WriteLine(type + " : " + string.Join(", ", textes));
         }
 
-        // ------------------------------- cachés, ils ne se fabriquent pas
+        // ------------------------------- cachés, ils ne s'écrivent pas
 
+        // Les chiffres posés depuis que le héros les a préparés.
+        long ChiffresPoses => controle.ChiffresFabriques != null ? controle.ChiffresFabriques.Chiffres.Poses : 0;
+
+        // Les chiffres sont préparés avec le héros, cachés ou non : cachés, un coup porté et un coup reçu n'en posent aucun.
         [Test]
-        public void ChiffresCachesAucunNEstFabrique()
+        public void ChiffresCachesAucunNEstEcrit()
         {
+            controle.PreparerLesChiffres();
             preferences.ChiffresAffiches = false;
             var cible = PoserLaCible(true);
             PoserLHorloge(false);
@@ -361,20 +366,21 @@ namespace Larsen.Tests
             for (int pas = 0; pas < PAS_MAX && controle.CoupsPortes == portes; pas++) controle.Avancer(PasDuCoup);
             Assert.That(controle.CoupsPortes, Is.EqualTo(portes + 1), "le coup ne touche pas : la preuve ne porte sur rien");
             controle.Recevoir(pillard.degatsDuCoup);
-            Assert.That(controle.ChiffresFabriques, Is.Null, "chiffres cachés, un chiffre est fabriqué");
+            Assert.That(ChiffresPoses, Is.Zero, "chiffres cachés, un chiffre est posé");
 
-            // Rouge : affichés, le même coup en fabrique.
+            // Rouge : affichés, le même coup en pose un.
             preferences.ChiffresAffiches = true;
             controle.Recevoir(pillard.degatsDuCoup);
-            Assert.That(controle.ChiffresFabriques, Is.Not.Null, "chiffres affichés, rien n'est fabriqué : la preuve ne sait pas échouer");
+            Assert.That(ChiffresPoses, Is.EqualTo(1), "chiffres affichés, rien n'est posé : la preuve ne sait pas échouer");
         }
 
         // Le réglage se fait par la pause elle-même, pas en écrivant la préférence : la ligne de l'écran du temps cache les
-        // chiffres, puis un coup porté et un coup reçu n'en fabriquent aucun ; rouvrir la ligne les affiche et le même
-        // coup en fabrique.
+        // chiffres, puis un coup porté et un coup reçu n'en posent aucun ; rouvrir la ligne les affiche et le même coup en
+        // pose un.
         [Test]
         public void LaLigneDeLaPauseCacheLesChiffresDuHeros()
         {
+            controle.PreparerLesChiffres();
             var ecran = Garder(new GameObject("Pause d'essai")).AddComponent<EcranDuTemps>();
             ecran.horloge = horloge;
             ecran.heros = controle;
@@ -393,15 +399,15 @@ namespace Larsen.Tests
             for (int pas = 0; pas < PAS_MAX && controle.CoupsPortes == portes; pas++) controle.Avancer(PasDuCoup);
             Assert.That(controle.CoupsPortes, Is.EqualTo(portes + 1), "le coup ne touche pas : la preuve ne porte sur rien");
             controle.Recevoir(pillard.degatsDuCoup);
-            Assert.That(controle.ChiffresFabriques, Is.Null, "chiffres cachés par la pause, un chiffre est fabriqué");
+            Assert.That(ChiffresPoses, Is.Zero, "chiffres cachés par la pause, un chiffre est posé");
 
-            // Rouge : la même ligne les affiche, et le même coup reçu en fabrique.
+            // Rouge : la même ligne les affiche, et le même coup reçu en pose un.
             ecran.Ouvrir();
             ecran.Choisir(LigneDeLEcran.ChiffresDesDegats);
             ecran.Droite();
             ecran.Fermer();
             controle.Recevoir(pillard.degatsDuCoup);
-            Assert.That(controle.ChiffresFabriques, Is.Not.Null, "chiffres affichés par la pause, rien n'est fabriqué : la preuve ne sait pas échouer");
+            Assert.That(ChiffresPoses, Is.EqualTo(1), "chiffres affichés par la pause, rien n'est posé : la preuve ne sait pas échouer");
         }
 
         // Des chiffres vivants s'effacent à la pose qui suit le réglage qui les cache.
@@ -422,14 +428,19 @@ namespace Larsen.Tests
 
         // ------------------------------- la toile
 
+        // La toile est fabriquée avec le héros, avant tout coup : fabriquée au premier chiffre, elle coûtait une image longue
+        // au premier coup porté en combat.
         [Test]
-        public void LaToileEstFabriqueeAuPremierChiffreSousLaPauseSansEntree()
+        public void LaToileEstFabriqueeAvecLeHerosSousLaPauseSansEntree()
         {
-            Assert.That(controle.ChiffresFabriques, Is.Null, "des chiffres sont fabriqués avant le premier coup");
-            controle.Recevoir(pillard.degatsDuCoup);
+            controle.PreparerLesChiffres();
             var chiffres = controle.ChiffresFabriques;
+            Assert.That(chiffres, Is.Not.Null, "le héros ne prépare pas ses chiffres");
             var toile = chiffres.Toile;
-            Assert.That(toile, Is.Not.Null, "le premier chiffre ne fabrique aucune toile");
+            Assert.That(toile, Is.Not.Null, "le héros prépare ses chiffres sans toile");
+            Assert.That(chiffres.Chiffres.Poses, Is.Zero, "un chiffre est posé avant le premier coup");
+            controle.Recevoir(pillard.degatsDuCoup);
+            Assert.That(chiffres.Toile, Is.SameAs(toile), "le premier chiffre fabrique une autre toile");
             controle.Recevoir(pillard.degatsDuCoup);
             Assert.That(chiffres.Toile, Is.SameAs(toile), "un deuxième chiffre fabrique une autre toile");
             Assert.That(controle.GetComponentsInChildren<Canvas>(true), Is.Empty, "la toile est sous le héros");
@@ -451,6 +462,56 @@ namespace Larsen.Tests
             Assert.That(texte.text, Is.EqualTo(chiffres.Chiffres.Vivants[0].texte));
             Assert.That(texte.color, Is.EqualTo(reglages.couleurDuChiffreRecu), "un chiffre neuf n'a pas sa couleur pleine");
             Assert.That(texte.GetComponent<Outline>().effectColor, Is.EqualTo(reglages.couleurDuContourDuChiffre), "le contour n'a pas sa couleur");
+        }
+
+        // Préparés, les `chiffresMaximaux` textes sont là avant tout coup, et les glyphes des chiffres à chaque taille d'un
+        // coup ; écrire autant de chiffres que le maximum, puis un de plus, ne fabrique aucun texte : les mêmes textes les
+        // écrivent.
+        [Test]
+        public void UnChiffreQuiSEcritNeFabriqueAucunTexte()
+        {
+            controle.PreparerLesChiffres();
+            var chiffres = controle.ChiffresFabriques;
+            int maximaux = reglages.chiffresMaximaux;
+            Assert.That(maximaux, Is.GreaterThan(1), "un seul chiffre au plus : la preuve ne porte sur rien");
+            Assert.That(chiffres.Textes, Has.Count.EqualTo(maximaux), "les textes ne sont pas fabriqués d'avance");
+            var prepares = chiffres.Textes.ToList();
+            var police = prepares[0].font;
+            Assert.That(police, Is.Not.Null, "un texte préparé n'a pas de police");
+            var tailles = ChiffresDesDegats.TaillesDesChiffres(reglages);
+            Assert.That(tailles, Is.Not.Empty, "aucune taille de chiffre : la preuve ne porte sur rien");
+            foreach (int taille in tailles)
+                foreach (char c in "0123456789−")
+                    Assert.That(police.GetCharacterInfo(c, out _, taille, FontStyle.Bold), Is.True, "le glyphe « " + c + " » n'est pas préparé à la taille " + taille);
+
+            var vue = Garder(new GameObject("Caméra d'essai", typeof(Camera))).GetComponent<Camera>();
+            vue.transform.position = controle.transform.position + new Vector3(0, 15, -15);
+            vue.transform.LookAt(controle.transform.position);
+            for (int i = 0; i <= maximaux; i++)
+            {
+                Assert.That(chiffres.Recevoir(1), Is.Not.Null, "le chiffre " + (i + 1) + " ne se pose pas");
+                chiffres.Placer(vue, 1600, 900);
+                Assert.That(chiffres.Textes, Is.EqualTo(prepares), "le chiffre " + (i + 1) + " fabrique un texte");
+            }
+            Assert.That(chiffres.Chiffres.Vivants, Has.Count.EqualTo(maximaux), "les chiffres écrits ne remplissent pas les textes : la preuve ne porte sur rien");
+            Assert.That(chiffres.Toile.GetComponentsInChildren<Text>(true), Has.Length.EqualTo(maximaux), "un texte de plus est sous la toile");
+        }
+
+        // Les tailles préparées sont celles que les coups prennent : chaque coup de la suite, le dash, la spéciale, l'ultime
+        // et un coup reçu, sans doublon.
+        [Test]
+        public void LesTaillesDesChiffresSontCellesDesCoups()
+        {
+            var tailles = ChiffresDesDegats.TaillesDesChiffres(reglages);
+            var echelles = reglages.suiteDeLAttaque.Select(c => c.echelleDuChiffre)
+                .Concat(new[] { reglages.coupDeDash.echelleDuChiffre, reglages.echelleDuChiffreDeLaSpeciale, reglages.echelleDuChiffreDeLUltime, 1f });
+            var chiffres = new ChiffresALEcran(reglages);
+            foreach (float echelle in echelles)
+            {
+                int taille = chiffres.Ajouter("cible", Vector3.zero, "15", echelle, reglages.couleurDuChiffre).taille;
+                Assert.That(tailles, Does.Contain(taille), "la taille " + taille + " d'un coup d'échelle " + echelle + " n'est pas préparée");
+            }
+            Assert.That(tailles, Is.Unique);
         }
 
         // Rien ne gêne : le chiffre neuf s'écrit au point projeté de son départ, `hauteurDuChiffre` au-dessus de la tête.

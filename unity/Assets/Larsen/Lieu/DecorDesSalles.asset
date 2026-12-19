@@ -591,9 +591,9 @@ MonoBehaviour:
     epaisseur: 1.2
     matiere: {fileID: 2100000, guid: 22965f4671c44ecfb891692044abe88f, type: 2}
   - cle: decor:muret
-    cote: 2
+    cote: 2.6
     hauteur: 0.6
-    epaisseur: 0.5
+    epaisseur: 0.45
     matiere: {fileID: 2100000, guid: 8a282b0194d6471eb3c6d62ff2e90316, type: 2}
   decorsParSalleAuPlus: 12
   feuxParSalleAuPlus: 3

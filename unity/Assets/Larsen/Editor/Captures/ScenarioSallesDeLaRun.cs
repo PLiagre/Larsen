@@ -87,7 +87,7 @@ namespace Larsen.Captures
             if (copie != null) Object.Destroy(copie.gameObject);
             copie = null;
             foreach (var zone in Object.FindObjectsByType<ZoneDuDanger>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                Object.Destroy(zone.gameObject);
+                if (zone.ennemi == null || !zone.ennemi.EnReserve) Object.Destroy(zone.gameObject);
 
             // La copie de l'objet de la salle de la scène lit le fichier de la série ; la salle de la scène est éteinte, avec
             // son cercle, ses entrées et leurs repères, que la copie refait. Ce que la scène a posé à l'exécution dans la copie

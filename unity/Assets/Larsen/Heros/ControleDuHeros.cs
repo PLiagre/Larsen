@@ -215,6 +215,7 @@ namespace Larsen
             var fautesDesSons = reglages.FautesDesSons();
             if (fautesDesSons.Count > 0)
                 Debug.LogWarning(PHRASE_SONS_NON_REGLES + name + " : " + string.Join(" ; ", fautesDesSons));
+            PreparerLesChiffres();
         }
 
         // Le début de ce que le journal dit d'une ligne de son non réglée : elle reste muette, le héros joue.
@@ -244,7 +245,7 @@ namespace Larsen
         TracesDuCoup traces;
 
         // Les chiffres des dégâts de ses coups portés et reçus, posés à part dans la scène du héros à la première demande :
-        // ils partent avec lui. `ChiffresFabriques` est nul tant qu'aucun chiffre ne s'est écrit.
+        // ils partent avec lui. `ChiffresFabriques` est nul tant que personne ne les a demandés.
         public ChiffresDesDegats Chiffres
         {
             get
@@ -259,6 +260,10 @@ namespace Larsen
         }
         public ChiffresDesDegats ChiffresFabriques => chiffres;
         ChiffresDesDegats chiffres;
+
+        // Fabrique d'avance la toile et les textes de ses chiffres (`ChiffresDesDegats.Preparer`), à son éveil : son premier
+        // coup ne fabrique rien.
+        public void PreparerLesChiffres() => Chiffres.Preparer();
 
         // Les préférences du joueur montrent les chiffres des dégâts ; sans morceau ou sans préférences, ils se montrent.
         public bool ChiffresAffiches

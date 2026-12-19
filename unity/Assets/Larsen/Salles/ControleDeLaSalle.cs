@@ -14,8 +14,13 @@ namespace Larsen
     // (`DeroulementDeLaSalle`), et s'ouvre quand le dernier ennemi tombe.
     //   - En attente, rien n'entre : le joueur lit, essaie ses gestes, et lance la salle en entrant dans le cercle de
     //     départ. La salle s'ouvre alors sur le temps suivant du morceau.
-    //   - En combat, chaque vague entre sur le temps que sa donnée dit : ses ennemis sont fabriqués par le catalogue à
-    //     leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), tournés vers le héros, et éveillés ; ceux
+    //   - Avant le combat, la salle prépare ses ennemis : dès que son fichier est lu, et à chaque remise, le catalogue en
+    //     fabrique d'avance autant de chaque type que ses vagues en font entrer, leur corps à squelette posé et le disque de
+    //     leur marque fait, et ils attendent éteints sous la salle (`CatalogueDesEnnemis.Preparer`). Une vague ne fabrique
+    //     rien : elle prend ses ennemis dans cette réserve.
+    //   - En combat, chaque vague entre sur le temps que sa donnée dit : ses ennemis préparés entrent comme des ennemis
+    //     neufs (`ControleDeLEnnemi.Entrer`) à leur entrée (celle qu'ils nomment, sinon la suivante à tour de rôle), tournés
+    //     vers le héros, et éveillés ; ceux
     //     d'un type qui a une marque sortent de la neige (`ControleDeLEnnemi.SortirDeLaNeige`), qu'ils soient partis par
     //     leurs temps ou par les ennemis restants. Les ennemis d'un type qui va à plusieurs reçoivent la meute de leur type
     //     dans la salle (`MeuteDesEnnemis`, une par type, vidée à la remise) : leurs places autour du héros et leurs
@@ -41,7 +46,7 @@ namespace Larsen
     //   - La run la fait jouer salle après salle, sans recharger la scène : `AvantDOuvrir` lui fait charger sa première
     //     salle quand le héros entre dans le cercle ; `Charger` lui fait lire un autre fichier ; `Lancer` l'ouvre sans
     //     cercle, sur le temps qui suit le dernier lu (`LireLeTemps` le lit à l'image même) ; `OuvrirLaHalte` en fait une
-    //     salle sans ennemi aux portes ouvertes.
+    //     salle sans ennemi aux portes ouvertes, sa réserve vidée.
     //   - Les contraintes de la run (`Contraintes`) : le délai de chaque vague sauf la première est pressé par leur facteur
     //     de délai, calculé par le cœur, et chaque ennemi entre endurci de leur facteur de vie. Sans run, rien ne change.
     // Le temps de la salle se compte en temps du morceau, lus sur l'horloge audio, sans ceux passés combat suspendu (la
@@ -112,6 +117,8 @@ namespace Larsen
         // Vrai quand un ennemi de la salle est tombé depuis son ouverture : seule cette chute fait partir la fin de salle.
         bool unEnnemiEstTombe;
         FinDeSalle fin;
+        // Les ennemis préparés pour les vagues du fichier lu, par type, éteints sous la salle jusqu'à leur entrée.
+        readonly Dictionary<string, List<ControleDeLEnnemi>> reserve = new Dictionary<string, List<ControleDeLEnnemi>>();
 
         public EtatDeLaSalle Etat { get; private set; } = EtatDeLaSalle.Attente;
         // Vrai quand le boss a retiré le cercle de départ : il ne se voit plus et n'ouvre plus la salle, jusqu'à la remise.
@@ -248,6 +255,7 @@ namespace Larsen
                 return false;
             }
             deroulement = new DeroulementDeLaSalle(donnees, contraintes.FacteurDeDelai);
+            RemplirLaReserve();
             return true;
         }
 
@@ -319,9 +327,18 @@ namespace Larsen
             Allumer();
         }
 
-        // Remet la salle à son état de départ : plus aucun ennemi ni zone, aucune vague partie, les portes fermées, le
-        // cercle de départ visible, en attente, hors d'une halte, le ralenti de la fin levé. Son fichier n'est pas relu.
+        // Remet la salle à son état de départ : plus aucun ennemi ni zone en jeu, aucune vague partie, les portes fermées,
+        // le cercle de départ visible, en attente, hors d'une halte, le ralenti de la fin levé, et la réserve remplie pour
+        // ses vagues. Son fichier n'est pas relu.
         public void Remettre()
+        {
+            RemettreLaSalle();
+            RemplirLaReserve();
+        }
+
+        // La remise, sans toucher à la réserve : la salle qui lit un autre fichier la remplit ensuite pour ce qu'elle jouera,
+        // celle qui devient une halte la vide.
+        void RemettreLaSalle()
         {
             Fin.Lever();
             unEnnemiEstTombe = false;
@@ -352,7 +369,7 @@ namespace Larsen
         // la scène. Faux si le cœur le refuse : la salle ne se lance pas.
         public bool Charger(TextAsset fichierDeLaSalle)
         {
-            Remettre();
+            RemettreLaSalle();
             fichier = fichierDeLaSalle;
             lue = false;
             donnees = null;
@@ -413,10 +430,12 @@ namespace Larsen
         }
 
         // Fait de la salle une halte : remise à son départ, sans ennemi ni cercle, nettoyée d'avance, ses `portes` premières
-        // portes ouvertes. La franchir sort de la salle, comme d'une salle nettoyée.
+        // portes ouvertes. Elle ne garde aucun ennemi préparé : la salle chargée après elle remplit la réserve. La franchir
+        // sort de la salle, comme d'une salle nettoyée.
         public void OuvrirLaHalte(int portes)
         {
-            Remettre();
+            RemettreLaSalle();
+            ViderLaReserve();
             EnHalte = true;
             Etat = EtatDeLaSalle.Nettoyee;
             OuvrirLesPortes(portes);
@@ -496,7 +515,15 @@ namespace Larsen
                 var deCote = Vector3.Cross(Vector3.up, versLeHeros.normalized);
                 var auSol = entree.position + deCote * (rang * reglages.ecartALEntree);
 
-                var ennemi = catalogue.Fabriquer(demande.Type, auSol, heros, horloge, versLeHeros, transform);
+                // Un ennemi préparé entre ; sans lui (une réserve vidée par autre chose que ses vagues), le catalogue le fabrique.
+                var ennemi = Prendre(demande.Type);
+                if (ennemi != null)
+                {
+                    ennemi.heros = heros;
+                    ennemi.horloge = horloge;
+                    ennemi.Entrer(auSol, versLeHeros);
+                }
+                else ennemi = catalogue.Fabriquer(demande.Type, auSol, heros, horloge, versLeHeros, transform);
                 if (contraintes.FacteurDeVie != 1m) ennemi.Endurcir(contraintes.FacteurDeVie);
                 ennemi.Meute = MeuteDe(ennemi.reglages);
                 ennemi.SortirDeLaNeige();
@@ -504,6 +531,73 @@ namespace Larsen
                 vivants.Add(ennemi);
             }
             UneVagueEstPartie?.Invoke(depart);
+        }
+
+        // Remplit la réserve d'après le fichier lu : pour chaque type qu'il demande, autant d'ennemis préparés
+        // (`CatalogueDesEnnemis.Preparer`, sous la salle, éteints) que ses vagues en font entrer ; les préparés d'un type de
+        // trop, ou d'un type qu'il ne demande plus, sont retirés. Sans fichier lu, rien ne change.
+        void RemplirLaReserve()
+        {
+            if (donnees == null || catalogue == null) return;
+            var besoins = new Dictionary<string, int>();
+            foreach (var vague in donnees.Vagues)
+                foreach (var demande in vague.Ennemis)
+                    besoins[demande.Type] = (besoins.TryGetValue(demande.Type, out int n) ? n : 0) + 1;
+            foreach (var type in new List<string>(reserve.Keys))
+            {
+                besoins.TryGetValue(type, out int garder);
+                var prepares = reserve[type];
+                prepares.RemoveAll(e => e == null);
+                while (prepares.Count > garder)
+                {
+                    RetirerDeLaReserve(prepares[prepares.Count - 1]);
+                    prepares.RemoveAt(prepares.Count - 1);
+                }
+                if (prepares.Count == 0) reserve.Remove(type);
+            }
+            foreach (var besoin in besoins)
+            {
+                if (!reserve.TryGetValue(besoin.Key, out var prepares)) reserve[besoin.Key] = prepares = new List<ControleDeLEnnemi>();
+                while (prepares.Count < besoin.Value) prepares.Add(catalogue.Preparer(besoin.Key, transform.position, heros, horloge, transform));
+            }
+        }
+
+        // Un ennemi préparé du type `type`, sorti de la réserve ; nul si elle n'en a plus.
+        ControleDeLEnnemi Prendre(string type)
+        {
+            if (!reserve.TryGetValue(type, out var prepares)) return null;
+            while (prepares.Count > 0)
+            {
+                var ennemi = prepares[prepares.Count - 1];
+                prepares.RemoveAt(prepares.Count - 1);
+                if (ennemi != null) return ennemi;
+            }
+            return null;
+        }
+
+        // Retire tous les ennemis préparés de la réserve.
+        void ViderLaReserve()
+        {
+            foreach (var prepares in reserve.Values)
+                foreach (var ennemi in prepares) RetirerDeLaReserve(ennemi);
+            reserve.Clear();
+        }
+
+        static void RetirerDeLaReserve(ControleDeLEnnemi ennemi)
+        {
+            if (ennemi == null) return;
+            if (ennemi.Zone != null) Detruire(ennemi.Zone.gameObject);
+            Detruire(ennemi.gameObject);
+        }
+
+        // Le nombre d'ennemis préparés du type `type` qui attendent dans la réserve.
+        public int EnnemisEnReserve(string type)
+        {
+            if (!reserve.TryGetValue(type, out var prepares)) return 0;
+            int n = 0;
+            foreach (var ennemi in prepares)
+                if (ennemi != null) n++;
+            return n;
         }
 
         // La meute des ennemis du type de `reglagesDuType` dans la salle, posée à son premier ennemi ; nulle pour un type qui

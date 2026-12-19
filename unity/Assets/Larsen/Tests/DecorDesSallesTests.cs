@@ -1173,6 +1173,141 @@ namespace Larsen.Tests
             });
         }
 
+        // L'écart toléré entre la hauteur rendue d'un muret et celle que la donnée donne à son bord.
+        const float ECART_DE_HAUTEUR_DU_MURET_M = 0.05f;
+        // L'écart relatif toléré entre une proportion du gabarit du muret et celle de son modèle.
+        const float ECART_DE_PROPORTION_DU_MURET = 0.05f;
+
+        // Les murets dont le haut rendu, au-dessus du sol `niveauDuSol`, s'écarte de plus de `ECART_DE_HAUTEUR_DU_MURET_M`
+        // de la hauteur que la donnée donne à leur bord (la hauteur du gabarit fois la taille du bord), et les bords sans
+        // muret. Rend aussi le nombre de murets jugés.
+        public static List<string> FautesDeLaHauteurDesMurets(PoseurDuDecor poseur, DecorDesSalles decor, float niveauDuSol, out int juges)
+        {
+            var fautes = new List<string>();
+            juges = 0;
+            var gabarit = decor.GabaritDe(FormesDuDecor.CLE_MURET);
+            var enclos = poseur.EnclosPose;
+            if (gabarit == null || enclos == null)
+            {
+                fautes.Add("aucun enclos posé ou aucun gabarit de muret : la hauteur ne se juge pas");
+                return fautes;
+            }
+            foreach (var bord in DecorDesSalles.BORDS)
+            {
+                float voulue = gabarit.hauteur * DecorDesSalles.TailleDuBord(enclos, bord);
+                var siens = poseur.Murets.Where(m => m.bord == bord).ToList();
+                if (siens.Count == 0) fautes.Add("aucun muret au bord " + bord);
+                foreach (var muret in siens)
+                {
+                    juges++;
+                    if (!HabilleurStudio.Bornes(muret.objet.gameObject, out var bornes))
+                    {
+                        fautes.Add(muret.objet.name + " : il n'a aucun rendu");
+                        continue;
+                    }
+                    float haut = bornes.max.y - niveauDuSol;
+                    if (Mathf.Abs(haut - voulue) > ECART_DE_HAUTEUR_DU_MURET_M)
+                        fautes.Add(muret.objet.name + " (bord " + bord + ") : il monte à " + haut.ToString("0.00") + " m, la donnée lui donne " + voulue.ToString("0.00") + " m");
+                }
+            }
+            return fautes;
+        }
+
+        // Les proportions du gabarit du muret qui s'écartent de plus de `ECART_DE_PROPORTION_DU_MURET` de celles du modèle de
+        // taille `modele` (longueur en x, hauteur, épaisseur en z) : sa longueur et son épaisseur rapportées à sa hauteur.
+        public static List<string> FautesDesProportionsDuMuret(GabaritDUneCle gabarit, Vector3 modele)
+        {
+            var fautes = new List<string>();
+            if (gabarit == null || !(gabarit.hauteur > 0) || !(modele.y > 0))
+            {
+                fautes.Add("aucun gabarit ou aucun modèle de muret mesurable : les proportions ne se jugent pas");
+                return fautes;
+            }
+            void Juger(string quoi, float duGabarit, float duModele)
+            {
+                if (!(Mathf.Abs(duGabarit / duModele - 1) <= ECART_DE_PROPORTION_DU_MURET))
+                    fautes.Add("le gabarit du muret a une " + quoi + " de " + duGabarit.ToString("0.000") + " fois sa hauteur, le modèle " + duModele.ToString("0.000"));
+            }
+            Juger("longueur", gabarit.cote / gabarit.hauteur, modele.x / modele.y);
+            Juger("épaisseur", gabarit.epaisseur / gabarit.hauteur, modele.z / modele.y);
+            return fautes;
+        }
+
+        // La taille des bornes du modèle sous la clé `cle` du catalogue, posé à l'origine ; zéro sans modèle ou sans rendu.
+        static Vector3 TailleDuModele(CatalogueDesAssetsStudio catalogue, string cle)
+        {
+            var modele = catalogue != null ? catalogue.ModeleObjet(cle) : null;
+            if (modele == null) return Vector3.zero;
+            var instance = Object.Instantiate(modele);
+            try
+            {
+                instance.transform.position = Vector3.zero;
+                return HabilleurStudio.Bornes(instance, out var bornes) ? bornes.size : Vector3.zero;
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        // Rouge d'abord : les murets livrés de la salle du départ, avec le vrai catalogue de la scène, montent sur chaque bord
+        // à la hauteur que la donnée donne à ce bord, à `ECART_DE_HAUTEUR_DU_MURET_M` près ; chacun porte le modèle du
+        // catalogue. Le gabarit livré a les proportions du modèle ; un gabarit forgé aux mesures d'avant (2 × 0,5 × 0,6 m)
+        // est vu.
+        [Test]
+        public void LesMuretsDeChaqueBordMontentALaHauteurDeLaDonnee()
+        {
+            DansLaScene(scene =>
+            {
+                var poseur = Unique<PoseurDuDecor>(scene);
+                var decor = poseur.decor;
+                Assert.That(decor, Is.SameAs(DecorDesSallesTests.DecorLivre()), "le poseur de la scène n'a pas le décor livré");
+                var modele = TailleDuModele(poseur.catalogue, FormesDuDecor.CLE_MURET);
+                Assert.That(modele.y, Is.GreaterThan(0), "le catalogue de la scène n'a pas de modèle de muret : l'essai ne prouve rien");
+                Assert.That(poseur.Poser(decor.salleDuDepart), Is.True, "le décor de la salle du départ ne se pose pas");
+                Assert.That(poseur.Murets.All(m => m.objet.Find(HabilleurStudio.NOM_MODELE) != null), Is.True, "un muret ne porte pas le modèle du catalogue : l'essai ne prouve rien");
+                float sol = MarchandDeLaHalte.SolDe(poseur.salle);
+                var hauteur = FautesDeLaHauteurDesMurets(poseur, decor, sol, out int juges);
+                Assert.That(juges, Is.GreaterThan(0), "aucun muret jugé : l'essai ne prouve rien");
+                Assert.That(hauteur, Is.Empty, "les murets ne montent pas à la hauteur de la donnée :\n" + string.Join("\n", hauteur));
+                TestContext.WriteLine("modèle du muret : " + modele.ToString("F3") + " ; haut rendu des murets : "
+                    + string.Join(", ", DecorDesSalles.BORDS.Select(b => b + " " + HautDesMurets(poseur, b, sol).ToString("0.00") + " m (" + poseur.Murets.Count(m => m.bord == b) + " tronçons)")));
+
+                var proportions = FautesDesProportionsDuMuret(decor.GabaritDe(FormesDuDecor.CLE_MURET), modele);
+                Assert.That(proportions, Is.Empty, "le gabarit livré n'a pas les proportions du modèle :\n" + string.Join("\n", proportions));
+                var ancien = new GabaritDUneCle { cle = FormesDuDecor.CLE_MURET, cote = 2, hauteur = 0.6f, epaisseur = 0.5f };
+                Assert.That(FautesDesProportionsDuMuret(ancien, modele), Is.Not.Empty, "un gabarit de 2 × 0,5 × 0,6 m passe pour avoir les proportions du modèle");
+            });
+        }
+
+        // Un muret plus bas que la donnée est vu par le contrôle de la hauteur : les murets livrés posés, la donnée jugée
+        // demande au sud des murets plus hauts de 0,3 m.
+        [Test]
+        public void UnMuretQuiNeMontePasALaHauteurDeLaDonneeEstVu()
+        {
+            var forge = Object.Instantiate(DecorDesSallesTests.DecorLivre());
+            try
+            {
+                DansLaScene(scene =>
+                {
+                    var poseur = Unique<PoseurDuDecor>(scene);
+                    poseur.decor = forge;
+                    Assert.That(poseur.Poser(forge.salleDuDepart), Is.True);
+                    float sol = MarchandDeLaHalte.SolDe(poseur.salle);
+                    Assert.That(FautesDeLaHauteurDesMurets(poseur, forge, sol, out _), Is.Empty, "les murets livrés ne tiennent pas la hauteur : l'essai ne prouve rien");
+                    var enclos = forge.EnclosDe(forge.salleDuDepart);
+                    enclos.tailleSud += 0.3f / forge.GabaritDe(FormesDuDecor.CLE_MURET).hauteur;
+                    var fautes = FautesDeLaHauteurDesMurets(poseur, forge, sol, out _);
+                    Assert.That(fautes, Has.Some.Contains("bord Sud"), "un muret plus bas que la donnée passe :\n" + string.Join("\n", fautes));
+                    Assert.That(fautes, Has.None.Contains("bord Nord"), "un bord à sa hauteur est vu comme faux");
+                });
+            }
+            finally
+            {
+                Object.DestroyImmediate(forge);
+            }
+        }
+
         // Une copie de `source` sans modèle sous la clé `cle` : la clé y garde sa forme simple. Sans source, un catalogue
         // vide. L'appelant détruit la copie.
         public static CatalogueDesAssetsStudio CatalogueSansModele(CatalogueDesAssetsStudio source, string cle)

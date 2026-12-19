@@ -13,6 +13,8 @@ namespace Larsen.Tests
     //     salle peut avoir en vie ensemble, plus le héros. Aucune salle de la run n'a de vague qui ne parte que par
     //     `restants` : la plus chargée met donc tous ses ennemis en vie ensemble, ce que le test dérive des fichiers ;
     //   - une vague qui ne part que par `restants` est bornée par ce nombre ;
+    //   - la plus grande vague de la run se lit dans ses fichiers : la mesure fait entrer ses remplaçants par vagues de
+    //     cette taille ;
     //   - le jugement des durées d'images : un échantillon vide, un seuil de 10 000 images par seconde et une part tenue
     //     sous le seuil échouent ; des images tenues passent ;
     //   - le jugement des gestes que le héros joue pendant la mesure : aucun geste, un seul nom distinct, ou le repos seul
@@ -24,7 +26,11 @@ namespace Larsen.Tests
     //   - la ligne du héros du relevé : le dossier qu'il porte et sa lame (« héros : brandr, lame tenue »), ou son arme ; un
     //     corps qui ne porte pas le dossier nommé, ou dont un nom est vide, n'a pas de ligne et sa faute nomme les deux
     //     dossiers ; le corps et les réglages livrés donnent « héros : brandr, lame tenue » ;
-    //   - la première salle de la run met ses dix pillards en vie ensemble, lus dans son fichier.
+    //   - la première salle de la run met ses dix pillards en vie ensemble, lus dans son fichier ;
+    //   - le jugement des images longues : une image au-delà du seuil sans cause relevée est dite « cause inconnue », une
+    //     image tenue (la borne comprise) n'est pas listée, deux causes d'une même image sont dites toutes les deux, chaque
+    //     événement relevé est une cause, un relevé vide ou un seuil de 0 échoue ; les causes se comptent dans les images
+    //     longues et dans toutes, et la durée des images de chaque cause se lit.
     public class CadenceDesModelesTests
     {
         const int SALLES_DE_LA_RUN = 12;
@@ -65,6 +71,19 @@ namespace Larsen.Tests
             Assert.That(pillards, Is.EqualTo(premiere.NombreDEnnemis), "la première salle de la run ne met pas que des pillards");
             Assert.That(pillards, Is.EqualTo(PILLARDS_DE_LA_PREMIERE_SALLE), "la première salle de la run n'a plus dix pillards");
             Assert.That(MesureDeLaCadence.EnnemisEnVieEnsemble(premiere), Is.EqualTo(pillards));
+        }
+
+        // La mesure fait entrer ses remplaçants par vagues de la plus grande vague de la run, dérivée des fichiers.
+        [Test]
+        public void LaPlusGrandeVagueSeLitDansLesSalles()
+        {
+            var salles = MesureDeLaCadence.SallesDeLaRun();
+            int attendue = salles.SelectMany(s => s.Vagues).Max(v => v.Ennemis.Count);
+            Assert.That(attendue, Is.GreaterThan(1), "aucune vague de plus d'un ennemi dans la run : les vagues de la mesure ne prouvent rien");
+            Assert.That(MesureDeLaCadence.PlusGrandeVague(salles), Is.EqualTo(attendue));
+            var forgee = Salle.Lire("vague apres 2 : contact contact\nvague apres 4 : contact contact contact lourd tireur\n");
+            Assert.That(MesureDeLaCadence.PlusGrandeVague(new[] { forgee }), Is.EqualTo(5));
+            Assert.That(MesureDeLaCadence.PlusGrandeVague(new Salle[0]), Is.EqualTo(-1));
         }
 
         [Test]
@@ -267,6 +286,83 @@ namespace Larsen.Tests
 
             var tenu = Images(99, 1.0 / 90).Concat(Images(1, 1.0 / 30)).ToList();
             Assert.That(MesureDeLaCadence.Juger(tenu, r.imagesParSecondeAuMoins, r.partDesImagesTenues).Tenu, Is.True, "99 images sur 100 ne passent pas");
+        }
+
+        // Une image de la durée `duree` sans aucun événement relevé.
+        static MesureDeLaCadence.ImageMesuree Image(double duree) => new MesureDeLaCadence.ImageMesuree { duree = duree };
+
+        [Test]
+        public void UneImageLongueSansCauseReleveeEstDiteCauseInconnue()
+        {
+            var images = new[] { Image(1.0 / 120), Image(0.03), Image(1.0 / 120) };
+            var jugees = MesureDeLaCadence.JugerLesImagesLongues(images, 60);
+            Assert.That(jugees.fautes, Is.Empty, string.Join("\n", jugees.fautes));
+            Assert.That(jugees.longues, Has.Count.EqualTo(1), "l'image de 30 ms n'est pas dite longue, ou une image tenue l'est");
+            Assert.That(jugees.longues[0].rang, Is.EqualTo(1));
+            Assert.That(jugees.longues[0].causes, Is.EqualTo(new[] { MesureDeLaCadence.CAUSE_INCONNUE }), "une image longue sans cause relevée est passée sous silence");
+        }
+
+        [Test]
+        public void UneImageSousLeSeuilNEstPasListee()
+        {
+            // Une image de 1/60 s tient 60 images par seconde, même chargée d'événements : la borne est comprise.
+            var chargee = Image(1.0 / 60);
+            chargee.chiffresEcrits = 3;
+            chargee.ramassages = 1;
+            var jugees = MesureDeLaCadence.JugerLesImagesLongues(new[] { chargee, Image(0.001) }, 60);
+            Assert.That(jugees.fautes, Is.Empty);
+            Assert.That(jugees.longues, Is.Empty, "une image tenue est dite longue");
+        }
+
+        [Test]
+        public void DeuxCausesDansUneMemeImageSontDitesToutes()
+        {
+            var image = Image(0.025);
+            image.chiffresEcrits = 1;
+            image.ramassages = 1;
+            image.actions = 1;
+            image.action = ActionDuHeros.Attaque;
+            var jugees = MesureDeLaCadence.JugerLesImagesLongues(new[] { image }, 60);
+            Assert.That(jugees.longues, Has.Count.EqualTo(1));
+            Assert.That(jugees.longues[0].causes, Is.EquivalentTo(new[] { MesureDeLaCadence.CAUSE_CHIFFRE_ECRIT, MesureDeLaCadence.CAUSE_RAMASSAGE, MesureDeLaCadence.PREFIXE_CAUSE_ACTION + "attaque" }));
+            Assert.That(jugees.longues[0].causes, Has.None.EqualTo(MesureDeLaCadence.CAUSE_INCONNUE), "une image qui a ses causes est dite inconnue");
+
+            // Chaque événement relevé est une cause.
+            var toutes = new MesureDeLaCadence.ImageMesuree
+            {
+                duree = 0.025, ramassages = 1, ennemisFabriques = 1, corpsPoses = 1, marquesFabriquees = 1, eclatements = 1,
+                textesFabriques = 1, chiffresEcrits = 1, maillagesRefaits = 1, actions = 1, action = ActionDuHeros.Dash,
+            };
+            var causes = MesureDeLaCadence.CausesDe(toutes);
+            Assert.That(causes, Has.Count.EqualTo(9), string.Join(", ", causes));
+            Assert.That(causes, Has.None.EqualTo(MesureDeLaCadence.CAUSE_INCONNUE));
+        }
+
+        [Test]
+        public void UnReleveDImagesVideEchoue()
+        {
+            Assert.That(MesureDeLaCadence.JugerLesImagesLongues(new MesureDeLaCadence.ImageMesuree[0], 60).fautes, Has.Some.Contains("aucune image relevée"));
+            Assert.That(MesureDeLaCadence.JugerLesImagesLongues(null, 60).fautes, Is.Not.Empty, "un relevé absent passe");
+            Assert.That(MesureDeLaCadence.JugerLesImagesLongues(new[] { Image(0.03) }, 0).fautes, Is.Not.Empty, "un seuil de 0 passe");
+        }
+
+        [Test]
+        public void LesCausesSeComptentDansLesLonguesEtDansToutes()
+        {
+            var ecrit = Image(1.0 / 120);
+            ecrit.chiffresEcrits = 1;
+            var longueEcrite = Image(0.03);
+            longueEcrite.chiffresEcrits = 1;
+            var images = new[] { ecrit, ecrit, longueEcrite, Image(0.03), Image(1.0 / 120) };
+            var jugees = MesureDeLaCadence.JugerLesImagesLongues(images, 60);
+            var comptes = MesureDeLaCadence.CompterLesCauses(images, jugees);
+            Assert.That(comptes, Is.EquivalentTo(new[] { (MesureDeLaCadence.CAUSE_CHIFFRE_ECRIT, 1, 3), (MesureDeLaCadence.CAUSE_INCONNUE, 1, 2) }));
+            // La durée par cause : trois images écrites, de 1/120, 1/120 et 30 ms.
+            var durees = MesureDeLaCadence.DureesParCause(images);
+            var ecrites = durees.Single(d => d.cause == MesureDeLaCadence.CAUSE_CHIFFRE_ECRIT);
+            Assert.That(ecrites.images, Is.EqualTo(3));
+            Assert.That(ecrites.plusLongueMs, Is.EqualTo(30).Within(1e-6));
+            Assert.That(ecrites.moyenneMs, Is.EqualTo((1000.0 / 120 * 2 + 30) / 3).Within(1e-6));
         }
 
         [Test]
