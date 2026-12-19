@@ -1,0 +1,15 @@
+{
+  "id": "arme-faux-a-cable",
+  "categorie": "3d",
+  "slot": "arme:faux-a-cable",
+  "classe": "arme",
+  "fournisseur": "meshy",
+  "hauteur_cible_m": 0.55,
+  "budget_triangles": 3500,
+  "resolution_texture": "2k",
+  "effet_joueur": true,
+  "lods": false,
+  "sortie": "unity/Assets/Larsen/Assets/3d/armes/faux-a-cable",
+  "prompt": "Compact chunky dark-fantasy Nordic funerary war scythe with a stout sculptural silhouette, balanced in height, width and depth. Wide heavy curved dark forged-iron blade with a hammered ribbed spine, broad beveled cold-steel edge and chunky forged guard hook, arching boldly across the top. Thick riveted iron socket bound with tight wraps of twisted forged-iron wire and charcoal leather straps onto a short stout charred-ash shaft, planted firmly at an angle into a low chunky chiseled frosted barrow-stone block. No thin pole, no fragile parts. Front-facing, solid, flat grounded base.",
+  "consigne_texture": "Cold northern matte colors only: blue-anthracite forged iron blade and wire, frosted blue-grey steel edge, desaturated charred-ash wood, charcoal leather, slate-grey stone, white frost, dark ink lines. No green, no cyan, no teal, no red, no orange, no ember, no gold, no glow, no runes."
+}
