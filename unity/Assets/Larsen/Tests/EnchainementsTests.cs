@@ -27,7 +27,7 @@ namespace Larsen.Tests
     // nommé ; une liste de passages vide est refusée.
     public class EnchainementsTests
     {
-        enum Sorte { Action, Chute, VersLaCourse, VersLeRepos, FinNaturelle }
+        enum Sorte { Action, Chute, VersLaCourse, VersLeRepos, FinNaturelle, CoupRecu }
 
         sealed class Passage
         {
@@ -170,6 +170,17 @@ namespace Larsen.Tests
                 var (_, duree) = Phase(etat, false, r, durees);
                 passages.Add(new Passage { nom = etat + ", sa fin naturelle", depuis = etat, temps = duree - image, sorte = Sorte.FinNaturelle });
             }
+            // Un coup reçu au milieu de chaque état, au repos et en pleine course, joué jusqu'à la fin de sa durée.
+            foreach (var etat in CinqActionsTests.CE_QUI_PART.Keys.Where(e => e != EtatDuHeros.Libre))
+            {
+                var (_, duree) = Phase(etat, false, r, durees);
+                passages.Add(new Passage { nom = etat + " au milieu, un coup reçu", depuis = etat, temps = duree / 2, sorte = Sorte.CoupRecu });
+            }
+            foreach (bool court in new[] { false, true })
+            {
+                var (_, duree) = Phase(EtatDuHeros.Libre, court, r, durees);
+                passages.Add(new Passage { nom = (court ? "la course" : "le repos") + " au milieu, un coup reçu", depuis = EtatDuHeros.Libre, court = court, temps = duree / 2, sorte = Sorte.CoupRecu });
+            }
             // Le deuxième coup de la suite vers le troisième, pressé dans sa récupération ; le premier vers le deuxième et le
             // dash vers le coup de dash sont les passages du tableau depuis la récupération de l'attaque et depuis le dash.
             for (int rang = 1; rang < AttaqueDuHeros.CoupsDeLaSuite(r) - 1; rang++)
@@ -215,9 +226,15 @@ namespace Larsen.Tests
             }
             Assert.That(banc.Automate.Etat, Is.EqualTo(p.depuis), p.nom + " : le héros n'est pas dans l'état voulu, le passage ne prouve rien");
             string parti = banc.Animation.Geste;
+            var joues = new HashSet<string> { parti };
 
             var poses = new List<Quaternion[]> { banc.Pose() };
-            int images = Mathf.CeilToInt(Mathf.Max(banc.modeles.fonduVersUnGeste, banc.modeles.fonduVersLeRepos) / image) + 2;
+            // Le coup reçu se joue jusqu'à la fin de sa durée ; un autre passage, jusqu'après la fin du plus long fondu livré :
+            // un passage sec se lit sur autant d'images que son fondu.
+            var livres = BancDuHeros.ModelesLivres();
+            float duree = p.sorte == Sorte.CoupRecu ? banc.modeles.dureeDuCoupRecu : Mathf.Max(livres.fonduVersUnGeste, livres.fonduVersLeRepos);
+            int images = Mathf.CeilToInt(duree / image) + 2;
+            bool pese = false;
             for (int i = 0; i < images; i++)
             {
                 ActionDuHeros? pression = null;
@@ -227,12 +244,26 @@ namespace Larsen.Tests
                     else if (p.sorte == Sorte.Chute) banc.Tombe = true;
                     else if (p.sorte == Sorte.VersLaCourse) banc.Stick = Vector2.right;
                     else if (p.sorte == Sorte.VersLeRepos) banc.Stick = Vector2.zero;
+                    else if (p.sorte == Sorte.CoupRecu) banc.CoupsRecus++;
                 }
                 Assert.That(banc.Image(image, pression), Is.True, p.nom + " : " + pression + " est refusée");
+                pese |= banc.Animation.PoidsDuCoupRecu > 0;
+                foreach (var place in banc.Animation.Places) joues.Add(place.geste);
                 poses.Add(banc.Pose());
             }
-            Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p, banc.Automate, banc.Animation.GestesJouables)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
-            float reference = Mathf.Max(refs[parti], refs[banc.Animation.Geste]);
+            float reference;
+            if (p.sorte == Sorte.CoupRecu)
+            {
+                Assert.That(pese, Is.True, p.nom + " : le coup reçu n'a jamais de poids, le passage ne prouve rien");
+                Assert.That(banc.Animation.PoidsDuCoupRecu, Is.EqualTo(0), p.nom + " : le coup reçu pèse encore à la fin de sa durée");
+                joues.Add(AnimationDuHeros.COUP_RECU);
+                reference = joues.Max(g => refs[g]);
+            }
+            else
+            {
+                Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p, banc.Automate, banc.Animation.GestesJouables)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
+                reference = Mathf.Max(refs[parti], refs[banc.Animation.Geste]);
+            }
             return SautDePose.MesurerLePassage(poses, reference, banc.modeles.margeDuFondu);
         }
 
@@ -376,6 +407,7 @@ namespace Larsen.Tests
                 Assert.That(passages.Count(p => p.sorte == Sorte.VersLaCourse), Is.EqualTo(3));
                 Assert.That(passages.Count(p => p.sorte == Sorte.VersLeRepos), Is.EqualTo(3));
                 Assert.That(passages.Count(p => p.sorte == Sorte.FinNaturelle), Is.EqualTo(FINS_NATURELLES.Length));
+                Assert.That(passages.Count(p => p.sorte == Sorte.CoupRecu), Is.EqualTo((etats - 1) + 2), "un coup reçu n'est pas joué dans chaque état, au repos et en course");
                 Assert.That(passages.Select(p => p.nom).Distinct().Count(), Is.EqualTo(passages.Count), "deux passages portent le même nom");
             }
         }
@@ -388,6 +420,9 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "des passages sautent avec les fondus livrés :\n" + string.Join("\n", fautes));
         }
 
+        // Avec des fondus de 0 seconde, des passages du corps livré sont refusés, chacun nommé. Le rapport (le saut sur la
+        // référence) de chaque passage, fondu puis sec, lu sur les mêmes images, est écrit, avec le pire fondu et la
+        // moindre coupe sèche.
         [Test]
         public void UnPassageSecEstVu()
         {
@@ -396,18 +431,27 @@ namespace Larsen.Tests
             {
                 sec.fonduVersUnGeste = 0;
                 sec.fonduVersLeRepos = 0;
+                var fondus = JouerTout(BancDuHeros.ModelesLivres());
                 var releves = JouerTout(sec);
+                Assert.That(releves.Select(r => r.nom), Is.EqualTo(fondus.Select(r => r.nom)), "les passages secs ne sont pas ceux des fondus");
+                var rapports = releves.Select((r, i) => (r.nom, fondu: Rapport(fondus[i].mesure), sec: Rapport(r.mesure))).ToList();
+                foreach (var r in rapports.OrderBy(r => r.sec))
+                    TestContext.Out.WriteLine(r.nom + " : fondu " + r.fondu.ToString("0.###", CultureInfo.InvariantCulture) + ", sec " + r.sec.ToString("0.###", CultureInfo.InvariantCulture));
+                TestContext.Out.WriteLine("pire fondu " + rapports.Max(r => r.fondu).ToString("0.###", CultureInfo.InvariantCulture) + " ; moindre coupe sèche "
+                    + rapports.Min(r => r.sec).ToString("0.###", CultureInfo.InvariantCulture) + " ; marge livrée " + sec.margeDuFondu.ToString(CultureInfo.InvariantCulture));
                 var fautes = Fautes(releves);
-                TestContext.Out.WriteLine(fautes.Count + " passages secs refusés sur " + releves.Count);
-                Assert.That(fautes, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
                 var noms = releves.Select(r => r.nom).ToList();
                 Assert.That(fautes.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", fautes));
+                Assert.That(fautes, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
             }
             finally
             {
                 Object.DestroyImmediate(sec);
             }
         }
+
+        // Le saut d'un passage sur sa référence ; 0 sans référence.
+        static float Rapport(SautDePose.Mesure m) => m.reference > 0 ? m.saut / m.reference : 0;
 
         // Les passages des gestes facultatifs : vers chacun des trois, et depuis chacun, le dash et la parade au milieu de
         // l'élan et du coup ; chacun nommé une fois.
