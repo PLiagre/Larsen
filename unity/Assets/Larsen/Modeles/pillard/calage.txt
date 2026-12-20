@@ -5,7 +5,7 @@
 repos : boucle
 marche : boucle ; cycle 3,98 m
 annonce : une fois ; coup 1,517 ; depuis 1,184
-coup-recu : une fois
+coup-recu : une fois ; portion 0,117 0,866
 projection : une fois
 chute : une fois
 etourdi : boucle

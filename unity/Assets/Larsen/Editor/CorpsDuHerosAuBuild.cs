@@ -150,7 +150,8 @@ namespace Larsen
 
         // Ce que le corps `corps` a de faux face au jeu, avec les réglages des modèles `modeles` : une main droite vide sans
         // pièce à poser, l'élan d'un coup au-delà de son plafond avec les durées du héros (chaque coup sur le geste que le
-        // corps lui fait jouer), une arme tenue plus longue que la portée du premier coup.
+        // corps lui fait jouer), un geste joué d'un seul tenant dont la portion du clip, jouée en sa durée de jeu, va
+        // au-delà de la vitesse maximale d'un geste, une arme tenue plus longue que la portée du premier coup.
         public static List<string> FautesDuJeu(CorpsDuHeros corps, ReglagesDesModeles modeles)
         {
             var fautes = new List<string>();
@@ -163,7 +164,11 @@ namespace Larsen
                 return fautes;
             }
             var calage = corps.Calage;
-            if (calage != null && modeles != null) fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, modeles.vitesseMaximaleDeLElan, corps.GestesJouables()));
+            if (calage != null && modeles != null)
+            {
+                fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, modeles.vitesseMaximaleDeLElan, corps.GestesJouables()));
+                fautes.AddRange(CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, corps.Durees(), CalageDesGestes.DureesDeJeuDuHeros(heros, modeles), modeles.vitesseMaximaleDUnGeste));
+            }
             fautes.AddRange(ControleDesModeles.FautesDeLaLongueurDeLArme(modeles, heros));
             return fautes;
         }

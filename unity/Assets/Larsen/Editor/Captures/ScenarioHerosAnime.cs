@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -8,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // Le héros qui joue ses gestes sur son corps à squelette (groupe « heros-anime » : `-larsenScenario heros-anime`),
-    // quatorze photos dans l'ordre de leur nom (comparaison ordinale : « a-course » passe avant « a0-lame-en-main », et aucun
+    // dix-sept photos dans l'ordre de leur nom (comparaison ordinale : « a-course » passe avant « a0-lame-en-main », et aucun
     // des deux ne compte sur l'autre). Le héros est celui de la scène, avec le corps que son composant de gestes pose
     // sous sa racine ; le scénario le mène par ses vraies commandes (`Commander`, `Recevoir`, la charge de l'ultime, le
     // stick) et ne retient rien du jeu : il pose la scène et attend des images. Chaque photo échoue si le héros ne mène pas
@@ -39,8 +40,17 @@ namespace Larsen.Captures
     //     le corps d'essai (`CorpsDuHerosAuBuild.CorpsDuDossier("heros-essai")`), qui a ses trois gestes facultatifs ; face
     //     au mannequin, à la première image du coup 1, du coup 2, du coup 3 de la suite et du coup de dash, cadré de trois
     //     quarts avec le mannequin. Chacune échoue si le lecteur ne joue pas le geste de ce coup (`attaque`, `attaque-2`,
-    //     `attaque-3`, `coup-de-dash`) : quatre poses qui se distinguent à l'œil. Elles passent les dernières ; tout autre
-    //     scénario rend d'abord au héros son corps livré.
+    //     `attaque-3`, `coup-de-dash`) : quatre poses qui se distinguent à l'œil. Tout autre scénario, les trois qui
+    //     suivent compris, rend d'abord au héros son corps livré.
+    //   - « n-dash-au-milieu » : le héros, sur son corps livré, dashe ; la photo est au milieu du dash (`dureeDuDash` / 2),
+    //     cadrée de trois quarts sur le corps entier. Elle échoue si le lecteur ne joue pas `dash`, ou si l'instant de
+    //     l'animation sort de la portion du calage (le bond) ; le journal dit l'instant et la portion.
+    //   - « o-coup-recu-a-0-1-s » : le héros court, la course tenue, puis reçoit un coup qui ne le tue pas ; la photo est
+    //     0,1 s de jeu après le coup, en pleine course, de trois quarts sur le corps entier. Elle échoue si la couche du coup
+    //     reçu ne pèse pas.
+    //   - « p-coup-recu-a-0-3-s » : le même héros, sans nouveau coup, `dureeDuCoupRecu` (lue dans les réglages des modèles)
+    //     après le coup, de trois quarts sur le corps entier. Elle échoue si la couche du coup reçu pèse encore, ou si le
+    //     lecteur ne joue pas `course` : la course a repris.
     // Le temps du jeu est arrêté dès le premier scénario : le scénario fait avancer l'automate du héros par petits pas, et
     // donne à son corps le même pas, car un corps à squelette ne lit que le pas de jeu qu'on lui donne. Chaque scénario range
     // ce que le précédent a posé (les ennemis fabriqués) et relève le héros à sa place de départ, au repos. Le mannequin ne
@@ -87,6 +97,13 @@ namespace Larsen.Captures
         const string TYPE_DU_PILLARD = "contact";
         const int NOMBRE_DE_PILLARDS = 4;
         const float DISTANCE_DES_PILLARDS_M = 2.2f;
+        const string PREFIXE = "CAPTURE : ";
+        // s : l'écart toléré entre l'instant joué du dash et sa portion ; part de la portion dont l'instant de la photo peut
+        // s'écarter de son milieu (le pas du scénario s'arrête un peu après la moitié du dash).
+        const double ECART_DE_LA_PORTION_S = 1e-4;
+        const double ECART_DU_MILIEU_DE_LA_PORTION = 0.1;
+        // s de jeu : le temps après le coup reçu où se prend la première photo du coup reçu en course.
+        const float INSTANT_DU_COUP_RECU_S = 0.1f;
 
         // Une horloge audio arrêtée là où le scénario la pose.
         sealed class SourceAudioFigee : ISourceAudio
@@ -106,6 +123,9 @@ namespace Larsen.Captures
         const string CORPS_D_ESSAI = "heros-essai";
         static CorpsDuHeros corpsDEssai;
         static CorpsDuHeros corpsLivre;
+        // Les secondes de jeu écoulées depuis le coup reçu de la photo « o » (négatif tant qu'il n'est pas porté) : la photo
+        // « p » reprend le même héros là où elle s'est arrêtée.
+        static float tempsDepuisLeCoupRecu = -1f;
 
         // ----- les scénarios -----
 
@@ -503,6 +523,145 @@ namespace Larsen.Captures
 
         [ScenarioDeCapture(GROUPE, "m-essai-coup-de-dash")]
         static IEnumerator EssaiCoupDeDash(Camera camera) => LeCoupDuCorpsDEssai(camera, 0, true, "le coup de dash");
+
+        // Le héros, sur son corps livré, relevé et au repos, dashe : la photo se prend au milieu du dash. Le lecteur joue
+        // `dash`, à un instant de son animation qui tient dans la portion du calage (le bond), à mi-chemin d'elle ; le
+        // journal dit l'instant et la portion.
+        [ScenarioDeCapture(GROUPE, "n-dash-au-milieu")]
+        static IEnumerator DashAuMilieu(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var droite = VersLaDroite();
+            Repartir(controle, droite);
+            MontrerLeMannequin(false);
+            AttendreLeRepos(controle);
+
+            var automate = controle.Automate;
+            float duree = controle.reglages.dureeDuDash;
+            if (!controle.Commander(ActionDuHeros.Dash)) throw new InvalidOperationException("le dash du héros ne part pas");
+            AvancerJusqua(controle, () => automate.Etat == EtatDuHeros.Dash && automate.TempsDansLEtat >= duree / 2f,
+                () => automate.Etat != EtatDuHeros.Dash, "le milieu du dash", PAS_S);
+
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            Cadrer(camera, controle);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            if (automate.Etat != EtatDuHeros.Dash) throw new InvalidOperationException("le héros a quitté son dash avant la photo : " + automate.Etat);
+            Verifier(camera, controle, AnimationDuHeros.DASH, "le dash");
+            var corps = controle.Gestes.corps;
+            if (!corps.Durees().TryGetValue(AnimationDuHeros.DASH, out float clip))
+                throw new InvalidOperationException("le corps du héros n'a pas d'animation de dash");
+            var (debut, fin) = CalageDesGestes.PortionDe(corps.Calage, AnimationDuHeros.DASH, clip);
+            double instant = controle.Gestes.Animation.Instant;
+            Debug.Log(PREFIXE + "le dash est photographié à " + instant.ToString("0.###", CultureInfo.InvariantCulture) + " s de son animation de "
+                + clip.ToString("0.###", CultureInfo.InvariantCulture) + " s, dans la portion de " + debut.ToString("0.###", CultureInfo.InvariantCulture)
+                + " à " + fin.ToString("0.###", CultureInfo.InvariantCulture) + " s, " + automate.TempsDansLEtat.ToString("0.###", CultureInfo.InvariantCulture)
+                + " s après son départ, pour un dash de " + duree.ToString("0.###", CultureInfo.InvariantCulture) + " s");
+            if (!(fin > debut)) throw new InvalidOperationException("la portion du dash est vide : de " + debut + " s à " + fin + " s");
+            if (instant < debut - ECART_DE_LA_PORTION_S || instant > fin + ECART_DE_LA_PORTION_S)
+                throw new InvalidOperationException("le dash joue l'instant " + instant + " s de son animation, hors de sa portion de " + debut + " s à " + fin + " s");
+            double milieu = (debut + fin) / 2.0;
+            if (Math.Abs(instant - milieu) > (fin - debut) * ECART_DU_MILIEU_DE_LA_PORTION)
+                throw new InvalidOperationException("le dash n'est pas au milieu de sa portion : " + instant + " s pour un milieu à " + milieu + " s");
+        }
+
+        // Le héros court, la course tenue, puis reçoit un coup qui ne le tue pas : la photo se prend 0,1 s de jeu après le
+        // coup, en pleine course. La couche du coup reçu pèse sur le geste ; le héros garde sa course.
+        [ScenarioDeCapture(GROUPE, "o-coup-recu-a-0-1-s")]
+        static IEnumerator CoupRecuADixiemeDeSeconde(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            var droite = VersLaDroite();
+            Repartir(controle, droite);
+            MontrerLeMannequin(false);
+
+            var animation = controle.Gestes.Animation;
+            var stick = new Vector2(droite.x, droite.z);
+            float couru = 0;
+            for (int pas = 0; couru < DUREE_DE_LA_COURSE_S || animation.Geste != AnimationDuHeros.COURSE || animation.EnFondu; pas++)
+            {
+                if (pas >= PAS_MAX)
+                    throw new InvalidOperationException("le héros ne court pas, hors de son fondu, en " + PAS_MAX + " pas : le lecteur joue « " + animation.Geste + " »");
+                PasDeCourse(controle, stick, PAS_S);
+                couru += PAS_S;
+            }
+
+            // L'arrêt sur image du coup reçu retient le temps de l'automate : il est levé, pour que le héros continue de courir
+            // et que le coup reçu se lise sur son temps.
+            int coupsAvant = controle.CoupsRecus;
+            controle.Recevoir(DEGATS_QUI_NE_TUENT_PAS);
+            if (controle.Tombe) throw new InvalidOperationException("le coup reçu a tué le héros : il n'en reste pas de quoi le montrer");
+            if (controle.CoupsRecus != coupsAvant + 1) throw new InvalidOperationException("le héros n'a pas reçu son coup");
+            controle.Arret.Lever();
+            int pasDuCoup = Mathf.RoundToInt(INSTANT_DU_COUP_RECU_S / PAS_S);
+            for (int pas = 0; pas < pasDuCoup; pas++)
+                PasDeCourse(controle, stick, PAS_S);
+            tempsDepuisLeCoupRecu = pasDuCoup * PAS_S;
+
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            Cadrer(camera, controle);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            Debug.Log(PREFIXE + "le coup reçu pèse " + animation.PoidsDuCoupRecu.ToString("0.###", CultureInfo.InvariantCulture) + " à "
+                + tempsDepuisLeCoupRecu.ToString("0.###", CultureInfo.InvariantCulture) + " s du coup, à l'instant "
+                + animation.InstantDuCoupRecu.ToString("0.###", CultureInfo.InvariantCulture) + " s de son animation");
+            if (!(animation.PoidsDuCoupRecu > 0)) throw new InvalidOperationException("le coup reçu ne pèse pas sur le geste du héros, " + tempsDepuisLeCoupRecu + " s après le coup");
+            Verifier(camera, controle, AnimationDuHeros.COURSE, "la course sous le coup reçu");
+        }
+
+        // Le même héros, sans nouveau coup, `dureeDuCoupRecu` secondes de jeu après le coup : la couche du coup reçu est
+        // retombée à 0 et le héros court toujours, sa course reprise. Une image de plus si l'arrondi des pas laisse un reste.
+        [ScenarioDeCapture(GROUPE, "p-coup-recu-a-0-3-s")]
+        static IEnumerator CoupRecuADureeDuCoup(Camera camera)
+        {
+            var controle = Retrouver<ControleDuHeros>();
+            if (controle.CoupsRecus != 1 || tempsDepuisLeCoupRecu < 0)
+                throw new InvalidOperationException("« o-coup-recu-a-0-1-s » n'a pas porté le coup du héros : les scénarios se jouent dans l'ordre de leur nom");
+            var modeles = controle.Gestes.modeles;
+            if (modeles == null) throw new InvalidOperationException("le héros n'a pas les réglages des modèles");
+            float duree = modeles.dureeDuCoupRecu;
+            var droite = VersLaDroite();
+            var stick = new Vector2(droite.x, droite.z);
+            var animation = controle.Gestes.Animation;
+
+            while (tempsDepuisLeCoupRecu < duree - PAS_S / 2f)
+            {
+                PasDeCourse(controle, stick, PAS_S);
+                tempsDepuisLeCoupRecu += PAS_S;
+            }
+            int imagesEnPlus = 0;
+            if (animation.PoidsDuCoupRecu > 0)
+            {
+                PasDeCourse(controle, stick, PAS_D_UNE_IMAGE_S);
+                tempsDepuisLeCoupRecu += PAS_D_UNE_IMAGE_S;
+                imagesEnPlus++;
+            }
+
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+            Cadrer(camera, controle);
+            for (int i = 0; i < IMAGES_DE_POSE; i++)
+                yield return null;
+
+            Debug.Log(PREFIXE + "le coup reçu pèse " + animation.PoidsDuCoupRecu.ToString("0.###", CultureInfo.InvariantCulture) + " à "
+                + tempsDepuisLeCoupRecu.ToString("0.###", CultureInfo.InvariantCulture) + " s du coup (" + duree.ToString("0.###", CultureInfo.InvariantCulture)
+                + " s de coup reçu, " + imagesEnPlus + " image de plus) ; le lecteur joue « " + animation.Geste + " »");
+            if (controle.CoupsRecus != 1) throw new InvalidOperationException("le héros a reçu un autre coup : " + controle.CoupsRecus);
+            if (animation.PoidsDuCoupRecu != 0) throw new InvalidOperationException("le coup reçu pèse encore " + animation.PoidsDuCoupRecu + ", " + tempsDepuisLeCoupRecu + " s après le coup de " + duree + " s");
+            if (animation.Geste != AnimationDuHeros.COURSE) throw new InvalidOperationException("la course n'a pas repris : le lecteur joue « " + animation.Geste + " »");
+            Verifier(camera, controle, AnimationDuHeros.COURSE, "la course reprise après le coup reçu");
+        }
+
+        // Un pas de `dt` secondes, le stick poussé vers `stick` : le héros court.
+        static void PasDeCourse(ControleDuHeros controle, Vector2 stick, float dt)
+        {
+            controle.Automate.Diriger(stick);
+            Pas(controle, dt);
+        }
 
         // Le héros, portant le corps d'essai, face au mannequin, à la première image du coup de rang `rang` de la suite
         // (chaque coup pressé dans la récupération du précédent) ou du coup de dash (`duDash` : l'attaque pressée un pas

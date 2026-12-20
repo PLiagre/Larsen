@@ -10,8 +10,9 @@ namespace Larsen
     // dit pas. Le jeu le lit pour caler les animations du héros sur son automate ; le contrôle des modèles le lit pour
     // refuser un dossier.
     //   - Une ligne « geste : valeur » par geste, « # » ouvre un commentaire. La valeur dit « boucle » ou « une fois », puis,
-    //     séparés par « ; », « cycle <mètres> m », « coup <début> <fin> », « coup <instant> » ou « garde <levée> <relâchée> »,
-    //     en secondes de l'animation, la virgule ou le point pour les décimales.
+    //     séparés par « ; », « cycle <mètres> m », « coup <début> <fin> », « coup <instant> », « garde <levée> <relâchée> »,
+    //     « depuis <instant> » ou « portion <début> <fin> », en secondes de l'animation, la virgule ou le point pour les
+    //     décimales.
     //   - Un jeu de gestes (`JeuDeGestes`) dit ce que le calage doit dire. Le héros (`HEROS`) : ses neuf gestes ; `repos` et
     //     `course` bouclent, et eux seuls ; `course` dit ses mètres par cycle ; `attaque`, `speciale` et `ultime` disent
     //     leur coup par son début et sa fin, `parade` sa garde. Un ennemi (`ENNEMI`) : ses sept gestes ; `repos`, `marche`
@@ -34,6 +35,11 @@ namespace Larsen
     //   - La marche d'un ennemi avance son cycle de la distance que son corps parcourt : jouée à la vitesse d'approche de
     //     son type, elle ne va jamais à plus de `vitesseMaximaleDeLElan` fois la vitesse de son animation, lue au calage
     //     (ses mètres par cycle) et à sa durée (`FautesDeLaMarche`).
+    //   - Un geste joué d'un seul tenant en une durée de jeu, sans repère (le dash et le coup reçu du héros, le coup reçu
+    //     d'un ennemi : `aPortion` du jeu), peut dire la portion de son animation qu'il joue, « portion <début> <fin> » ;
+    //     sans elle, il joue son animation entière (`PortionDe`). Elle tient dans son animation, et sa fin vient après son
+    //     début ; aucun autre geste n'a de portion. `FautesDeLaVitesseDUnGeste` juge cette portion jouée en sa durée de jeu
+    //     (`DureesDeJeuDuHeros`, `DureesDeJeuDUnEnnemi`) : jamais à plus de `vitesseMaximaleDUnGeste` fois sa vitesse.
     // Lire et juger sont des fonctions pures d'un texte, des durées des animations et des réglages : aucune ne lit de
     // fichier.
     public static class CalageDesGestes
@@ -61,6 +67,12 @@ namespace Larsen
         public static readonly string[] GESTES_EN_BOUCLE_D_UN_ENNEMI = { "repos", "marche", "etourdi" };
         public const string GESTE_A_CYCLE_D_UN_ENNEMI = "marche";
         public const string GESTE_A_INSTANT = "annonce";
+        // Les gestes joués d'un seul tenant en une durée de jeu : ceux qui peuvent dire leur portion.
+        public const string DASH = "dash";
+        public const string COUP_RECU = "coup-recu";
+        public static readonly string[] GESTES_A_PORTION_DU_HEROS = { DASH, COUP_RECU };
+        public static readonly string[] GESTES_A_PORTION_D_UN_ENNEMI = { COUP_RECU };
+        public const string PORTION = "portion";
         // Le seul geste de la veilleuse, qui boucle.
         public const string REPOS = "repos";
         public static readonly string[] GESTES_DE_LA_VEILLEUSE = { REPOS };
@@ -76,6 +88,7 @@ namespace Larsen
         static readonly Regex PARTIE_REPERE = new Regex(@"^(coup|garde)\s+(\S+)\s+(\S+)$");
         static readonly Regex PARTIE_INSTANT = new Regex(@"^(coup)\s+(\S+)$");
         static readonly Regex PARTIE_DEPUIS = new Regex(@"^depuis\s+(\S+)$");
+        static readonly Regex PARTIE_PORTION = new Regex(@"^portion\s+(\S+)\s+(\S+)$");
 
         // Ce qu'un calage doit dire des gestes d'un personnage : lesquels, ceux qui bouclent, celui qui a ses mètres par
         // cycle, ceux dont le coup a un début et une fin, celui qui a une garde, ceux dont le coup est un seul instant.
@@ -95,8 +108,11 @@ namespace Larsen
             public bool exclusif;
             // Les gestes que le dossier peut porter en plus : chacun a son coup, par son début et sa fin, comme `attaque`.
             public string[] facultatifs = new string[0];
+            // Les gestes joués d'un seul tenant en une durée de jeu, qui peuvent dire leur portion.
+            public string[] aPortion = new string[0];
 
             public bool Boucle(string geste) => enBoucle.Contains(geste);
+            public bool PeutDireSaPortion(string geste) => aPortion.Contains(geste);
             // Vrai si le geste dit son coup par son début et sa fin, et peut dire d'où part son élan.
             public bool ACoup(string geste) => aCoup.Contains(geste) || facultatifs.Contains(geste);
             public bool EstFacultatif(string geste) => facultatifs.Contains(geste);
@@ -117,6 +133,7 @@ namespace Larsen
             aCoup = GESTES_A_COUP,
             aGarde = GESTE_A_GARDE,
             facultatifs = GESTES_FACULTATIFS_DU_HEROS,
+            aPortion = GESTES_A_PORTION_DU_HEROS,
         };
 
         public static readonly JeuDeGestes ENNEMI = new JeuDeGestes
@@ -127,6 +144,7 @@ namespace Larsen
             enBoucle = GESTES_EN_BOUCLE_D_UN_ENNEMI,
             aCycle = GESTE_A_CYCLE_D_UN_ENNEMI,
             aInstant = new[] { GESTE_A_INSTANT },
+            aPortion = GESTES_A_PORTION_D_UN_ENNEMI,
         };
 
         public static readonly JeuDeGestes VEILLEUSE = new JeuDeGestes
@@ -157,6 +175,10 @@ namespace Larsen
 
             // L'instant d'où l'élan, ou l'annonce, part : `depuis` s'il est dit, 0 sinon.
             public float DepartDeLElan => depart ? depuis : 0;
+            // La portion de l'animation que joue un geste d'un seul tenant, quand le calage la dit (`portion`).
+            public bool portion;
+            public float debutDeLaPortion = -1;
+            public float finDeLaPortion = -1;
         }
 
         // Un calage lu : ses gestes, et les fautes de forme de son texte.
@@ -196,6 +218,7 @@ namespace Larsen
                     var repere = PARTIE_REPERE.Match(partie);
                     var instant = PARTIE_INSTANT.Match(partie);
                     var depuis = PARTIE_DEPUIS.Match(partie);
+                    var portion = PARTIE_PORTION.Match(partie);
                     if (cycle.Success && Nombre(cycle.Groups[1].Value, out float metres))
                         geste.cycle = metres;
                     else if (repere.Success && geste.repere == null && Nombre(repere.Groups[2].Value, out float debut) && Nombre(repere.Groups[3].Value, out float fin))
@@ -214,6 +237,12 @@ namespace Larsen
                     {
                         geste.depart = true;
                         geste.depuis = d;
+                    }
+                    else if (portion.Success && !geste.portion && Nombre(portion.Groups[1].Value, out float pd) && Nombre(portion.Groups[2].Value, out float pf))
+                    {
+                        geste.portion = true;
+                        geste.debutDeLaPortion = pd;
+                        geste.finDeLaPortion = pf;
                     }
                     else
                         calage.fautes.Add("le calage de « " + geste.geste + " » a une partie illisible : « " + partie + " »");
@@ -266,6 +295,9 @@ namespace Larsen
                 fautes.Add("le calage ne dit pas les mètres que « " + nom + " » parcourt en un cycle");
             if (geste.depart && !jeu.PeutDireSonDepart(nom))
                 fautes.Add("« " + nom + " » n'a pas d'élan à caler, le calage lui donne « " + DEPUIS + " »");
+            float duree = 0;
+            bool borne = durees != null && durees.TryGetValue(nom, out duree);
+            fautes.AddRange(FautesDeLaPortion(geste, jeu, nom, borne, duree));
             bool aInstant = jeu.aInstant.Contains(nom);
             string attendu = jeu.ACoup(nom) || aInstant ? COUP : nom == jeu.aGarde ? GARDE : null;
             if (geste.repere != attendu)
@@ -283,8 +315,6 @@ namespace Larsen
                     : (attendu == COUP ? "le coup" : "la garde") + " de « " + nom + " » se dit par son début et sa fin, le calage n'en donne qu'un instant");
                 return fautes;
             }
-            float duree = 0;
-            bool borne = durees != null && durees.TryGetValue(nom, out duree);
             if (aInstant)
             {
                 string quoi = "le coup de « " + nom + " » (" + Secondes(geste.debut) + ")";
@@ -301,6 +331,81 @@ namespace Larsen
                 fautes.Add(quoiEntier + " sort de son animation (0 à " + Secondes(duree) + ")");
             if (geste.depart && attendu == COUP && !(geste.depuis >= -TOLERANCE_DU_REPERE_S && geste.depuis < geste.debut))
                 fautes.Add("l'élan de « " + nom + " » part de " + Secondes(geste.depuis) + " : il faut entre 0 et le début de son coup (" + Secondes(geste.debut) + ")");
+            return fautes;
+        }
+
+        // Ce que la portion du geste `nom` a de faux : un geste qui ne la dit pas n'en a pas ; un geste hors de `aPortion` du
+        // jeu n'en a pas le droit ; sa fin vient après son début, et elle tient dans son animation de `duree` secondes quand
+        // elle est connue (`borne`).
+        static List<string> FautesDeLaPortion(CalageDUnGeste geste, JeuDeGestes jeu, string nom, bool borne, float duree)
+        {
+            var fautes = new List<string>();
+            if (!geste.portion) return fautes;
+            if (!jeu.PeutDireSaPortion(nom))
+            {
+                fautes.Add("« " + nom + " » ne se joue pas d'un seul tenant, le calage lui donne « " + PORTION + " »");
+                return fautes;
+            }
+            string quoi = "la portion de « " + nom + " » (" + Secondes(geste.debutDeLaPortion) + " à " + Secondes(geste.finDeLaPortion) + ")";
+            if (!(geste.finDeLaPortion > geste.debutDeLaPortion)) fautes.Add(quoi + " : la fin ne vient pas après le début");
+            if (borne && (geste.debutDeLaPortion < -TOLERANCE_DU_REPERE_S || geste.finDeLaPortion > duree + TOLERANCE_DU_REPERE_S))
+                fautes.Add(quoi + " sort de son animation (0 à " + Secondes(duree) + ")");
+            else if (!borne && geste.debutDeLaPortion < -TOLERANCE_DU_REPERE_S)
+                fautes.Add(quoi + " commence avant son animation (0 s)");
+            return fautes;
+        }
+
+        // La portion que joue le geste `geste`, d'animation de `duree` secondes, d'après le calage : celle qu'il dit, bornée
+        // à l'animation, ou l'animation entière (de 0 à `duree`) s'il n'en dit pas.
+        public static (double debut, double fin) PortionDe(Calage calage, string geste, double duree)
+        {
+            duree = Math.Max(0, duree);
+            if (calage == null || geste == null || !calage.gestes.TryGetValue(geste, out var g) || !g.portion || !(g.finDeLaPortion > g.debutDeLaPortion))
+                return (0, duree);
+            double debut = Math.Max(0, Math.Min(g.debutDeLaPortion, duree));
+            double fin = Math.Max(debut, Math.Min(g.finDeLaPortion, duree));
+            return (debut, fin);
+        }
+
+        // La durée de jeu de chaque geste d'un seul tenant du héros : le dash en `dureeDuDash`, le coup reçu en
+        // `dureeDuCoupRecu`.
+        public static Dictionary<string, float> DureesDeJeuDuHeros(ReglagesDuHeros r, ReglagesDesModeles modeles)
+        {
+            var durees = new Dictionary<string, float>();
+            if (r != null) durees[DASH] = r.dureeDuDash;
+            if (modeles != null) durees[COUP_RECU] = modeles.dureeDuCoupRecu;
+            return durees;
+        }
+
+        // La durée de jeu du coup reçu d'un ennemi : `dureeDuCoupRecuDUnEnnemi`.
+        public static Dictionary<string, float> DureesDeJeuDUnEnnemi(ReglagesDesModeles modeles)
+        {
+            var durees = new Dictionary<string, float>();
+            if (modeles != null) durees[COUP_RECU] = modeles.dureeDuCoupRecuDUnEnnemi;
+            return durees;
+        }
+
+        // Ce que les gestes d'un seul tenant ont de faux : chaque geste de `dureesDeJeu` dont l'animation est dans `durees`
+        // joue sa portion (`PortionDe` : celle du calage, ou l'animation entière) en sa durée de jeu, jamais à plus de
+        // `vitesseMaximale` fois sa vitesse. Une faute par geste trop vif, qui le nomme et dit ce qu'il joue, en quoi et à
+        // quelle vitesse. Un calage absent, ou aucun geste jugé (aucune durée de jeu, ou aucune animation), sont des fautes :
+        // rien n'y serait jugé.
+        public static List<string> FautesDeLaVitesseDUnGeste(Calage calage, IDictionary<string, float> durees, IDictionary<string, float> dureesDeJeu, float vitesseMaximale)
+        {
+            if (calage == null) return new List<string> { "aucun calage : la vitesse des gestes d'un seul tenant ne se juge pas" };
+            var fautes = new List<string>();
+            int juges = 0;
+            foreach (var paire in dureesDeJeu ?? new Dictionary<string, float>())
+            {
+                if (durees == null || !durees.TryGetValue(paire.Key, out float duree)) continue;
+                juges++;
+                var (debut, fin) = PortionDe(calage, paire.Key, duree);
+                float vitesse = VitesseDeLElan((float)debut, (float)fin, paire.Value);
+                if (!(vitesse <= vitesseMaximale * (1 + TOLERANCE_DE_LA_VITESSE)))
+                    fautes.Add(paire.Key + " : " + Secondes((float)(fin - debut)) + " joués en " + Secondes(paire.Value) + ", " + Fois(vitesse) + " sa vitesse, au-delà de "
+                        + Fois(vitesseMaximale) + " : une « " + PORTION + " » plus courte au calage le ramène sous le plafond");
+            }
+            if (juges == 0) fautes.Add("aucun geste d'un seul tenant n'a de durée de jeu et d'animation : leur vitesse ne se juge pas");
             return fautes;
         }
 

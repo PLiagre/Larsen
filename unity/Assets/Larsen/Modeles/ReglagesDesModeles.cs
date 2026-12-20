@@ -7,9 +7,10 @@ namespace Larsen
 {
     // Les réglages du chemin des modèles : la marge du saut de pose d'une boucle, la cadence à laquelle une animation
     // est lue pour la mesurer, le nom du dossier de Modeles/ que le héros porte, les fondus du héros sur son squelette
-    // avec la marge de leur saut de pose, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
+    // avec la marge de leur saut de pose, ce dont un fondu réduit au moins le saut d'une coupe sèche qui se voit, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
     // part (sa longueur, son plafond, sa prise et son angle sur l'os de la main droite), les fondus des ennemis sur le leur
-    // avec la marge de leur saut de pose et la vitesse maximale de leur annonce, le dossier de Modeles/ que nomme chaque
+    // avec la marge de leur saut de pose et la vitesse maximale de leur annonce, la vitesse maximale d'un geste joué d'un
+    // seul tenant (le dash, le coup reçu) et la durée du coup reçu du héros et d'un ennemi, sous un plafond commun, le dossier de Modeles/ que nomme chaque
     // type d'ennemi du catalogue (un type absent de la liste n'en exige pas), l'arme que ce type tient comme une pièce à
     // part et l'éclaircissement de son corps (une part, sous le plafond commun `partMaximaleDEclaircissement`, et un ton
     // froid, que le contrôle des modèles juge hors de la famille du danger), et celui que la veilleuse de la halte porte.
@@ -55,12 +56,14 @@ namespace Larsen
         public int imagesParSecondeDeLaMesure;
         [Tooltip("le nom du dossier de Modeles/ que le héros porte : ce dossier doit porter les neuf gestes d'un héros et leur calage")]
         public string heros;
-        [Tooltip("secondes de jeu : le fondu d'un geste vers une action (l'attaque, la spéciale, l'ultime, le dash, la parade, le coup reçu, la chute), au-dessus de 0")]
+        [Tooltip("secondes de jeu : le fondu d'un geste vers une action (l'attaque, la spéciale, l'ultime, le dash, la parade, la chute), au-dessus de 0 ; plus court que l'élan le plus court, pour qu'une action se lise hors du fondu")]
         public float fonduVersUnGeste;
-        [Tooltip("secondes de jeu : le fondu d'un geste vers le repos ou la course, au-dessus de 0")]
+        [Tooltip("secondes de jeu : le fondu d'un geste vers le repos ou la course, et la montée et la descente du coup reçu du héros, au-dessus de 0")]
         public float fonduVersLeRepos;
         [Tooltip("fois : pendant un fondu, aucun os ne tourne en une image de plus que cette marge fois le plus grand écart entre deux images voisines des deux animations, au moins 1")]
         public float margeDuFondu;
+        [Tooltip("fois : sur chaque passage où la coupe sèche se voit (au-delà d'une fois la référence), le fondu livré réduit le saut de la coupe sèche d'au moins ce facteur, au-dessus de 1")]
+        public float reductionDuFondu;
         [Tooltip("secondes de jeu : le fondu d'un ennemi vers l'annonce, la projection ou la chute, et la montée de son coup reçu, au-dessus de 0")]
         public float fonduDUnEnnemiVersUnGeste;
         [Tooltip("secondes de jeu : le fondu d'un ennemi vers ses boucles, le repos, la marche ou l'étourdi, et la descente de son coup reçu, au-dessus de 0")]
@@ -71,6 +74,14 @@ namespace Larsen
         public float vitesseMaximaleDeLElan;
         [Tooltip("fois : la montée de l'annonce d'un ennemi, de son départ à l'instant de son coup, ne joue jamais son animation à plus de cette vitesse ; une annonce plus courte part plus tard dans l'animation, au moins 1")]
         public float vitesseMaximaleDeLAnnonce;
+        [Tooltip("fois : un geste joué d'un seul tenant en une durée de jeu (le dash du héros, le coup reçu du héros et d'un ennemi) ne joue jamais sa portion de clip à plus de cette vitesse, au moins 1")]
+        public float vitesseMaximaleDUnGeste;
+        [Tooltip("secondes de jeu : la durée du coup reçu du héros, par-dessus le geste en cours, au-dessus de 0 et au plus dureeMaximaleDuCoupRecu")]
+        public float dureeDuCoupRecu;
+        [Tooltip("secondes du morceau : la durée du coup reçu d'un ennemi, par-dessus le geste en cours, au-dessus de 0 et au plus dureeMaximaleDuCoupRecu")]
+        public float dureeDuCoupRecuDUnEnnemi;
+        [Tooltip("secondes : le plafond commun de dureeDuCoupRecu et dureeDuCoupRecuDUnEnnemi, au-dessus de 0")]
+        public float dureeMaximaleDuCoupRecu;
         [Tooltip("mètres : de la main à la pointe, la longueur de l'arme que le héros tient comme une pièce à part, au-dessus de 0 et au plus longueurMaximaleDeLArme")]
         public float longueurDeLArme;
         [Tooltip("mètres : le plafond de longueurDeLArme, au-dessus de 0 ; jamais plus que la portée du premier coup de la suite")]
@@ -106,11 +117,19 @@ namespace Larsen
             if (!(fonduVersUnGeste > 0)) fautes.Add("fonduVersUnGeste : " + fonduVersUnGeste + " s, il faut plus de 0");
             if (!(fonduVersLeRepos > 0)) fautes.Add("fonduVersLeRepos : " + fonduVersLeRepos + " s, il faut plus de 0");
             if (!(margeDuFondu >= 1)) fautes.Add("margeDuFondu : " + margeDuFondu + ", il faut au moins 1");
+            if (!(reductionDuFondu > 1)) fautes.Add("reductionDuFondu : " + reductionDuFondu + ", il faut plus de 1");
             if (!(fonduDUnEnnemiVersUnGeste > 0)) fautes.Add("fonduDUnEnnemiVersUnGeste : " + fonduDUnEnnemiVersUnGeste + " s, il faut plus de 0");
             if (!(fonduDUnEnnemiVersUneBoucle > 0)) fautes.Add("fonduDUnEnnemiVersUneBoucle : " + fonduDUnEnnemiVersUneBoucle + " s, il faut plus de 0");
             if (!(margeDuFonduDUnEnnemi >= 1)) fautes.Add("margeDuFonduDUnEnnemi : " + margeDuFonduDUnEnnemi + ", il faut au moins 1");
             if (!(vitesseMaximaleDeLElan >= 1)) fautes.Add("vitesseMaximaleDeLElan : " + vitesseMaximaleDeLElan + ", il faut au moins 1");
             if (!(vitesseMaximaleDeLAnnonce >= 1)) fautes.Add("vitesseMaximaleDeLAnnonce : " + vitesseMaximaleDeLAnnonce + ", il faut au moins 1");
+            if (!(vitesseMaximaleDUnGeste >= 1)) fautes.Add("vitesseMaximaleDUnGeste : " + vitesseMaximaleDUnGeste + ", il faut au moins 1");
+            if (!(dureeMaximaleDuCoupRecu > 0)) fautes.Add("dureeMaximaleDuCoupRecu : " + dureeMaximaleDuCoupRecu + " s, il faut plus de 0");
+            if (!(dureeDuCoupRecu > 0)) fautes.Add("dureeDuCoupRecu : " + dureeDuCoupRecu + " s, il faut plus de 0");
+            else if (dureeDuCoupRecu > dureeMaximaleDuCoupRecu) fautes.Add("dureeDuCoupRecu : " + dureeDuCoupRecu + " s, au-delà de dureeMaximaleDuCoupRecu (" + dureeMaximaleDuCoupRecu + " s)");
+            if (!(dureeDuCoupRecuDUnEnnemi > 0)) fautes.Add("dureeDuCoupRecuDUnEnnemi : " + dureeDuCoupRecuDUnEnnemi + " s, il faut plus de 0");
+            else if (dureeDuCoupRecuDUnEnnemi > dureeMaximaleDuCoupRecu)
+                fautes.Add("dureeDuCoupRecuDUnEnnemi : " + dureeDuCoupRecuDUnEnnemi + " s, au-delà de dureeMaximaleDuCoupRecu (" + dureeMaximaleDuCoupRecu + " s)");
             if (!(longueurMaximaleDeLArme > 0)) fautes.Add("longueurMaximaleDeLArme : " + longueurMaximaleDeLArme + " m, il faut plus de 0");
             if (!(longueurDeLArme > 0)) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, il faut plus de 0");
             else if (longueurDeLArme > longueurMaximaleDeLArme) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, au-delà de longueurMaximaleDeLArme (" + longueurMaximaleDeLArme + " m)");

@@ -3320,8 +3320,9 @@ racine ne se déplace pas.
 Un fichier de calage, `calage.txt`, dit ce que le fichier d'une animation ne dit
 pas. Il s'écrit comme `provenance.txt` : une ligne `geste : valeur` par geste,
 `#` ouvre un commentaire. La valeur dit `boucle` ou `une fois`, puis, séparés par
-`;`, `cycle <mètres> m`, `coup <début> <fin>` ou `garde <levée> <relâchée>`, en
-secondes de l'animation, avec la virgule ou le point pour les décimales :
+`;`, `cycle <mètres> m`, `coup <début> <fin>`, `garde <levée> <relâchée>` ou
+`portion <début> <fin>`, en secondes de l'animation, avec la virgule ou le point
+pour les décimales :
 
 - `repos` et `course` bouclent, et eux seuls ;
 - `course` dit les mètres parcourus en un cycle ;
@@ -3332,7 +3333,18 @@ secondes de l'animation, avec la virgule ou le point pour les décimales :
   coup, au lieu de son début (« Le héros sur son squelette »). Sans `depuis`,
   l'élan part de 0. Une animation de bibliothèque arme son geste longtemps (le
   coup de l'attaque de Brandr commence à 0,6 s, quand l'élan du jeu dure
-  0,06 s) : son élan se joue de là où l'arme est déjà armée.
+  0,06 s) : son élan se joue de là où l'arme est déjà armée ;
+- `dash` et `coup-recu`, joués d'un seul tenant en une durée de jeu et sans
+  repère, peuvent dire la portion de leur clip qu'ils jouent, `portion <début>
+  <fin>` ; sur tout autre geste, c'est une faute. Sans portion, le geste joue son
+  clip entier. Le dash joue sa portion en `dureeDuDash`, le coup reçu en
+  `dureeDuCoupRecu` (« Le héros sur son squelette »). Une portion tient dans son
+  animation, et sa fin vient après son début. Joué en sa durée de jeu, un tel
+  geste ne va jamais au-delà de `vitesseMaximaleDUnGeste` (2,5) fois sa vitesse :
+  un clip de 1,833 s joué en 0,14 s irait à 13 fois, et c'est la portion qui le
+  ramène sous le plafond. `attaque-2`, `attaque-3` et `coup-de-dash` (ci-dessous)
+  sont des coups calés sur leurs repères : la règle de l'élan les juge, et ils
+  n'ont pas de portion.
 
 **Les trois gestes facultatifs.** Le dossier d'un héros peut porter, en plus de
 ses neuf gestes exigés, `attaque-2`, `attaque-3` et `coup-de-dash`. Le premier
@@ -3389,6 +3401,14 @@ ce dossier ; il vaut « brandr ». Un autre dossier, comme le témoin, n'a pas
   coup de dash : l'élan joue l'animation de 0 s à 0,08 s en 0,01 s, à 8 fois sa
   vitesse, au-delà de 2,5 fois : un « depuis » plus tard le ramène sous le
   plafond ») ;
+- **une portion mal dite** : sur un geste qui n'en joue pas (« « chute » ne se
+  joue pas d'un seul tenant, le calage lui donne « portion » »), dont la fin ne
+  vient pas après le début, ou qui sort de son animation ;
+- **un geste d'un seul tenant joué trop vite** : le dash, ou le coup reçu, joue sa
+  portion (son clip entier sans elle) en sa durée de jeu à plus de
+  `vitesseMaximaleDUnGeste` fois sa vitesse ; chacun est nommé (« dash : 1,833 s
+  joués en 0,14 s, 13,1 fois sa vitesse, au-delà de 2,5 fois : une « portion »
+  plus courte au calage le ramène sous le plafond ») ;
 - **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
   **une animation est immobile**. Une animation qui ne boucle pas n'a que son
   mouvement à prouver : aucun os ne tourne d'une pose à la suivante, et elle est
@@ -3492,24 +3512,37 @@ lame tenue :
   maximale avec l'élan le plus court du geste : l'attaque à 0,51 s, la lame armée
   derrière lui (le coup de dash y joue 0,09 s d'animation en 0,04 s, 2,25 fois sa
   vitesse) ; la spéciale à 0,967 s, la main au plus loin derrière lui (0,86 fois) ;
-  l'ultime à 0,4 s, le bras qui monte (1,67 fois).
+  l'ultime à 0,4 s, le bras qui monte (1,67 fois) ;
+- **la portion** du dash et du coup reçu est la part du clip que leur durée de
+  jeu permet sous `vitesseMaximaleDUnGeste`. `MesureDuCalage` la mesure : une
+  fenêtre longue de `vitesseMaximaleDUnGeste` fois la durée de jeu, écrite au
+  millième sans dépasser le plafond. Pour le dash, c'est la fenêtre où le bassin
+  parcourt le plus de chemin ; pour le coup reçu, la fenêtre centrée sur l'image
+  où le bassin recule le plus vite. Une animation qui tient entière sous le
+  plafond n'en reçoit pas. Le dash de Brandr joue `portion 0,817 1,166`, soit
+  0,349 s de clip en 0,14 s, 2,49 fois sa vitesse ; avant, ses 1,833 s se
+  jouaient en 0,14 s, 13,1 fois. Son coup reçu joue `portion 0,117 0,866`, soit
+  0,749 s en 0,3 s ; avant, ses 1,633 s se jouaient par-dessus tout geste, avec
+  la secousse que le clip porte en son début.
 
 Le calage livré de Brandr, que ce tableau garde égal à `calage.txt`. Pour la
 parade, « début » et « fin » sont l'instant où la garde est levée et celui où
 elle se relâche ; « depuis » est l'instant d'où part l'élan du coup, « — » quand
-le calage ne dit pas de départ (l'élan part alors de 0).
+le calage ne dit pas de départ (l'élan part alors de 0) ; « portion » est la
+part du clip que joue un geste d'un seul tenant, de son début à sa fin, « — »
+quand le geste joue son clip entier.
 
-| geste | nom | boucle | cycle | début | fin | depuis |
-|---|---|---|---|---|---|---|
-| repos | `repos` | oui | — | — | — | — |
-| course | `course` | oui | 3,559 m | — | — | — |
-| attaque | `attaque` | non | — | 0,6 s | 0,667 s | 0,51 s |
-| spéciale | `speciale` | non | — | 1,183 s | 1,3 s | 0,967 s |
-| ultime | `ultime` | non | — | 0,733 s | 1,083 s | 0,4 s |
-| dash | `dash` | non | — | — | — | — |
-| parade | `parade` | non | — | 0,35 s | 0,683 s | — |
-| coup reçu | `coup-recu` | non | — | — | — | — |
-| chute | `chute` | non | — | — | — | — |
+| geste | nom | boucle | cycle | début | fin | depuis | portion |
+|---|---|---|---|---|---|---|---|
+| repos | `repos` | oui | — | — | — | — | — |
+| course | `course` | oui | 3,559 m | — | — | — | — |
+| attaque | `attaque` | non | — | 0,6 s | 0,667 s | 0,51 s | — |
+| spéciale | `speciale` | non | — | 1,183 s | 1,3 s | 0,967 s | — |
+| ultime | `ultime` | non | — | 0,733 s | 1,083 s | 0,4 s | — |
+| dash | `dash` | non | — | — | — | — | 0,817 à 1,166 s |
+| parade | `parade` | non | — | 0,35 s | 0,683 s | — | — |
+| coup reçu | `coup-recu` | non | — | — | — | — | 0,117 à 0,866 s |
+| chute | `chute` | non | — | — | — | — | — |
 
 **Sa lame.** Brandr tient la lame d'essai (« L'arme tenue ») d'une prise de
 poing : la poignée à 9 cm de l'os de la main le long de l'avant-bras
@@ -3529,14 +3562,24 @@ place : la racine ne se déplace pas, le bassin ne bouge que sur la verticale.
 
 Le calage (`calage.txt`) s'écrit comme celui du héros (« Les gestes d'un
 héros ») : une ligne `geste : valeur` par geste, `boucle` ou `une fois`, puis,
-séparés par `;`, `cycle <mètres> m` ou `coup <instant>`, en secondes de
-l'animation, avec la virgule ou le point pour les décimales :
+séparés par `;`, `cycle <mètres> m`, `coup <instant>` ou `portion <début>
+<fin>`, en secondes de l'animation, avec la virgule ou le point pour les
+décimales :
 
 - `repos`, `marche` et `etourdi` bouclent, et eux seuls ;
 - `marche` dit les mètres parcourus en un cycle ;
 - `annonce` est le seul geste à repère : `coup <instant>`, un seul instant, celui
   où l'arme touche, ou, pour un tir, celui où le tir part. Aucun autre geste n'a
-  de repère.
+  de repère ;
+- `coup-recu`, joué d'un seul tenant en `dureeDuCoupRecuDUnEnnemi`, peut dire la
+  portion de son clip qu'il joue, comme celui du héros (« Les gestes d'un
+  héros ») ; sur tout autre geste, c'est une faute. Sans portion, il joue son clip
+  entier ; avec ou sans elle, il ne va jamais au-delà de `vitesseMaximaleDUnGeste`
+  fois sa vitesse, et le contrôle des modèles, comme celui d'avant build, refuse
+  un calage qui le dépasserait. La mesure du calage la pose, d'une fenêtre centrée
+  sur l'image où le bassin recule le plus vite. Le pillard de Meshy joue
+  `coup-recu : une fois ; portion 0,117 0,866` : 0,749 s de clip en 0,3 s. Les
+  corps d'essai, dont le coup reçu dure 0,3 s, n'ont pas de portion.
 
 Le champ `ennemis` de `unity/Assets/Larsen/Modeles/ReglagesDesModeles.asset`
 nomme, pour chaque type d'ennemi du catalogue, le dossier qui porte son corps :
@@ -3571,6 +3614,9 @@ dépôt » et de « Le squelette », comme celui du héros :
   seul instant, le calage lui donne un début et une fin ») ;
 - **un repère hors de son animation** (« le coup de « annonce » (1,2 s) sort de
   son animation (0 à 1 s) ») ;
+- **une portion mal dite** (sur un geste autre que `coup-recu`, sortie de son
+  animation, ou dont la fin ne vient pas après le début) ou **un coup reçu joué
+  trop vite**, comme pour le héros ;
 - **une boucle saute** au-delà de `margeDuSautDePose` (« Le saut de pose »), ou
   **une animation est immobile**, comme pour le héros ;
 - **l'arme n'est pas devant le corps** (ci-dessous).
@@ -3921,8 +3967,12 @@ main.
 |---|---|---|
 | fondu vers une action | `fonduVersUnGeste` | 0,04 s |
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
-| marge du saut de pose d'un fondu | `margeDuFondu` | 26,5 fois la référence |
+| marge du saut de pose d'un fondu | `margeDuFondu` | 26,25 fois la référence |
+| réduction minimale du saut d'une coupe sèche qui se voit par son fondu, du héros comme d'un ennemi, au-dessus de 1 | `reductionDuFondu` | 1,5 fois |
 | vitesse maximale de l'élan d'un coup, au moins 1 | `vitesseMaximaleDeLElan` | 2,5 fois sa vitesse |
+| vitesse maximale d'un geste joué d'un seul tenant (le dash, le coup reçu), au moins 1 | `vitesseMaximaleDUnGeste` | 2,5 fois sa vitesse |
+| durée du coup reçu du héros, au plus `dureeMaximaleDuCoupRecu` | `dureeDuCoupRecu` | 0,3 s |
+| plafond de la durée du coup reçu, du héros comme d'un ennemi | `dureeMaximaleDuCoupRecu` | 0,5 s |
 | longueur de l'arme tenue, de sa poignée à sa pointe | `longueurDeLArme` | 1 m |
 | plafond de la longueur de l'arme tenue | `longueurMaximaleDeLArme` | 1,3 m |
 | prise de l'arme tenue, en mètres dans le repère de la main droite | `priseDeLArme` | (0 ; 0,09 ; 0) |
@@ -3957,6 +4007,21 @@ corps d'essai tient sa lame dans son propre maillage et ne les lit pas.
   héros »). Sur Brandr, le plus vif est le coup de dash, 2,25 fois la vitesse de
   son animation (de 0,51 à 0,6 s en 0,04 s) ; ses élans partaient de 0, et il
   jouait 0,467 s d'animation en 0,06 s, près de huit fois sa vitesse.
+- **Le plafond d'un geste d'un seul tenant.** Le dash et le coup reçu jouent leur
+  portion (« Les gestes d'un héros » : celle du calage, ou leur clip entier) en
+  leur durée de jeu, `dureeDuDash` et `dureeDuCoupRecu`, jamais à plus de
+  `vitesseMaximaleDUnGeste` fois sa vitesse : le contrôle des modèles refuse un
+  calage qui les jouerait plus vite, et le contrôle d'avant build aussi. Sans ce
+  plafond, un clip de 1,833 s joué en 0,14 s est une saccade, pas un geste.
+  **Ce qui reste hors du plafond** : il ne juge que le dash et le coup reçu. Ces
+  phases de Brandr jouent encore leur clip au-delà de 2,5 fois sa vitesse,
+  et le lot qui suit, « Brandr se remet à sa vitesse », les reprend :
+  - la récupération du coup 1 de la suite : 0,833 s de clip en 0,18 s, 4,6 fois ;
+  - celle du coup 2 et du coup de dash : 4,2 fois ; celle du coup 3 : 2,8 fois ;
+  - la tenue de la garde de la parade : 0,333 s en 0,05 s, 6,7 fois ; sa
+    récupération : 4,6 fois ;
+  - le coup de l'ultime : 0,35 s en 0,12 s, 2,9 fois ; sa récupération : 4,7 fois ;
+  - la récupération de la spéciale : 2,57 fois.
 - **La lame sur la cible.** À la première image du coup de l'attaque et de la
   spéciale, celle où le coup peut toucher, la lame pointe dans la part de disque
   que le coup touche : vue du poignet, la pointe de l'arme fait au sol avec le
@@ -3982,14 +4047,22 @@ corps d'essai tient sa lame dans son propre maillage et ne les lit pas.
     cette image : la course avance son cycle de la distance parcourue, sur les
     mètres par cycle du calage. Stick lâché, ou bloqué, il passe au repos, qui
     boucle en secondes de jeu.
-  - Le dash joue son animation en `dureeDuDash`.
+  - Le dash joue sa portion en `dureeDuDash`.
   - La parade lève sa garde à la vitesse de l'animation, en la durée de la parade
     au plus, joue la portion de garde du calage jusqu'à la fin du blocage, puis
     la relâche en la durée de sa récupération.
-  - Le coup reçu se superpose au geste en cours le temps de son animation, sans
-    changer ce geste : son poids monte en `fonduVersUnGeste` et redescend en
-    `fonduVersLeRepos` jusqu'à sa fin. Un coup reçu pendant un autre repart du
-    poids où l'autre en était.
+  - Le coup reçu se superpose au geste en cours pendant `dureeDuCoupRecu` (0,3 s),
+    sans changer ce geste : il joue sa portion sur cette durée, et son poids
+    monte et redescend en `fonduVersLeRepos`, jusqu'à 0 à la fin de la durée. Une
+    montée plus courte (`fonduVersUnGeste`) laissait passer à pleine force une
+    secousse que son clip porte en son début. Un coup reçu pendant un autre
+    repart du poids où l'autre en était. Il s'efface devant le dash : son poids
+    est réduit de la part du dash dans les places, car mêlée à la roulade,
+    presque à l'opposé, sa pose faisait tourner un os de 115° en une image.
+    Touché en pleine roulade, Brandr finit sa roulade puis accuse le coup en se
+    relevant. Les deux durées de coup reçu, celle du héros et celle d'un ennemi,
+    ont un plafond commun, `dureeMaximaleDuCoupRecu` (0,5 s). Rien de cela ne
+    touche l'automate : le fondu ne retarde aucune action.
   - La chute joue une fois et tient sa dernière pose jusqu'à la relance, qui
     rend le repos sans fondu.
 - **Les fondus.** Passer d'un geste à un autre (un autre geste, ou un nouveau
@@ -4014,15 +4087,24 @@ corps d'essai tient sa lame dans son propre maillage et ne les lit pas.
   plus que `margeDuFondu` fois la référence. La référence est le plus grand
   écart entre deux images voisines des deux animations, lu à
   `imagesParSecondeDeLaMesure`. La marge est réglée sur le corps de Brandr : avec
-  les fondus livrés, le pire passage fait 26,2 fois la référence, le repos vers la
-  parade. Le repos et la parade de Brandr sont presque immobiles (leur plus grand
+  les fondus livrés, le pire passage est « Libre → Parade », à 26,247 fois la
+  référence (28° en une image, sur une référence de 1,07°) ; la marge est
+  26,25. Le repos et la parade de Brandr sont presque immobiles (leur plus grand
   écart d'une image à l'autre est de 0,48° et 1,07°) : le fondu de 0,04 s entre
   ces deux poses éloignées tourne un os de 28° en une image, quand la même coupe,
-  sèche, le tourne de 66°. Ailleurs, le pire passage fondu fait 10,3 fois (l'élan
-  de l'ultime coupé par le dash), et le pire passage sec 12,5 fois : avec Brandr, la
-  marge, rapportée à la vitesse des animations, ne sépare plus un fondu d'une
-  coupe sèche que vers la parade et depuis elle. La marge sur le corps d'essai
-  était de 1,5 (son pire passage fondu, 1,46 fois).
+  sèche, le tourne de 66°. La marge sur le corps d'essai était de 1,5 (son pire
+  passage fondu, 1,46 fois).
+- **Le fondu sépare la coupe sèche, passage par passage.** Une marge unique ne le
+  prouve pas : 46 coupes sèches de Brandr font moins d'une fois la référence, et
+  une marge vaut au moins 1. Chaque passage est joué avec les fondus livrés puis
+  avec des fondus de 0 s, lu sur les mêmes images. Sur chaque passage où la coupe
+  sèche se voit (son saut au-delà d'une fois la référence), le fondu réduit son
+  saut d'au moins `reductionDuFondu` (1,5 fois). Les autres passages sont
+  coïncidants et ne sont pas jugés : la coupe y reste sous la référence, ou le
+  fondu n'y change aucune pose. Le rouge d'abord : la coupe sèche, jugée contre
+  elle-même, fait refuser chaque passage jugé. Brandr a 129 passages jugés sur
+  190, ce qui compte les passages du coup reçu (au milieu de chaque état, au
+  repos, en course).
 - **Le corps.** Le héros porte le dossier que nomme `heros`. L'éditeur en remplit
   `unity/Assets/Larsen/Modeles/CorpsDuHeros.asset` (`CorpsDuHerosAuBuild`) : le
   nom du dossier, son corps, l'animation de chacun des neuf gestes et de chaque
@@ -4104,15 +4186,21 @@ PC :
 - `EnchainementsTests` : chaque passage que le tableau des cinq actions permet,
   le repos et la course l'un vers l'autre, chaque état vers la chute, coupés au
   début, au milieu et à la fin de l'état, et la fin naturelle de chaque geste :
-  le plus grand tour d'un os en une image tient sous la marge du fondu. Avec des
-  fondus de 0 seconde, des passages sont refusés, chacun nommé ; une liste vide
-  échoue. Sur le corps d'essai, le passage vers chacun des trois gestes
-  facultatifs, et depuis chacun le dash et la parade, au milieu de l'élan puis du
-  coup, tiennent sous la marge livrée (le pire, 1,08 fois sa référence). Ses
-  animations sont si vives (une image de `attaque-3` tourne un os de 173°) qu'une
-  coupe sèche n'y dépasse pas une image de l'animation : avec des fondus de 0
-  seconde, le contrôle juge ces passages à la marge de leur pire passage fondu, et
-  en refuse, chacun nommé (3 sur 15, jusqu'à 1,31 fois).
+  le plus grand tour d'un os en une image tient sous la marge du fondu. Une liste
+  vide échoue. `UnPassageSecEstVu` joue chaque passage avec les fondus livrés puis
+  avec des fondus de 0 seconde, sur les mêmes images : chaque passage où la coupe
+  sèche se voit (au-delà d'une fois la référence) voit son saut réduit d'au moins
+  `reductionDuFondu` par le fondu ; les passages coïncidants sont écrits et ne
+  sont pas jugés ; jugée contre elle-même, la coupe sèche fait refuser chaque
+  passage jugé, chacun nommé (`PassagesJuges`, `FautesDeLaReduction`) ; une
+  réduction qui ne juge aucun passage échoue. Sur le corps d'essai, le passage
+  vers chacun des trois gestes facultatifs, et depuis chacun le dash et la parade,
+  au milieu de l'élan puis du coup, tiennent sous la marge livrée (le pire, 1,08
+  fois sa référence). Ses animations sont si vives (une image de `attaque-3`
+  tourne un os de 173°) qu'une coupe sèche n'y dépasse pas une image de
+  l'animation : avec des fondus de 0 seconde, le contrôle juge ces passages à la
+  marge de leur pire passage fondu, et en refuse, chacun nommé (3 sur 15, jusqu'à
+  1,31 fois).
 - `GestesSansEffetTests` : le même combat joué sans gestes et avec le héros à
   squelette (et, dans la salle, les ennemis à squelette), dans une salle du jeu (sans arme et avec les deux armes à genre du
   fichier à genres) et contre le boss, rend les mêmes positions, les mêmes vies,
@@ -4180,7 +4268,7 @@ aucun n'est un geste à l'épée sur place ; le calage mesuré d'un geste facult
 prend la première image où la lame entre dans la part de disque, et le `depuis`
 la pose la plus armée sous le plafond ; une ligne de calage d'un geste facultatif
 sans son animation n'est pas lue ; sur le corps d'essai, le test des passages secs
-juge à la marge du pire passage fondu, pas à la marge livrée.
+des gestes facultatifs juge à la marge du pire passage fondu, pas à la marge livrée.
 
 ### Les ennemis sur leur squelette
 
@@ -4201,6 +4289,7 @@ main.
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
 | marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,61 fois la référence |
 | vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
+| durée du coup reçu d'un ennemi, au plus `dureeMaximaleDuCoupRecu` | `dureeDuCoupRecuDUnEnnemi` | 0,3 s |
 | plafond de la part d'éclaircissement d'un corps, au-dessus de 0 et au plus 1 | `partMaximaleDEclaircissement` | 0,6 |
 
 - **Le corps éclairci.** Chaque type reçoit, dans sa ligne de `ennemis`, un
@@ -4313,9 +4402,15 @@ main.
     (`pillard@chute.fbx`) dure 2,967 s : elle n'est jamais coupée, et le pillard
     éclate bien avant sa fin.
 - **Le coup reçu** (des points de vie qui baissent sans qu'il tombe) est une
-  couche par-dessus le geste en cours, le temps de son animation : son poids
-  monte en `fonduDUnEnnemiVersUnGeste` et redescend en
-  `fonduDUnEnnemiVersUneBoucle`. Il ne change ni l'état ni le geste.
+  couche par-dessus le geste en cours. Il dure `dureeDuCoupRecuDUnEnnemi` (0,3 s du
+  morceau), sur l'horloge audio, et joue sa portion (« Les gestes d'un ennemi »)
+  sur cette durée : son poids monte en `fonduDUnEnnemiVersUnGeste` et redescend
+  en `fonduDUnEnnemiVersUneBoucle`, jusqu'à 0 à sa fin. Pendant l'annonce, il
+  finit au plus tard au départ du coup : à cet échantillon (le disque vert plein),
+  son poids est 0 et la pose est celle de l'annonce, l'arme à son repère de coup,
+  si bien que l'attaque se lit sur le corps. La durée du coup reçu d'un ennemi et
+  celle du héros ont un plafond commun, `dureeMaximaleDuCoupRecu` (0,5 s). Il ne
+  change ni l'état ni le geste, et le fondu ne retarde aucune action.
 - **Les fondus.** Un nouveau geste (un autre geste, ou une nouvelle attaque)
   fige les places en cours à leur instant, et le nouveau monte de 0 à 1 en
   `fonduDUnEnnemiVersUneBoucle` vers une boucle (le repos, la marche,
@@ -4340,9 +4435,20 @@ main.
   pillard de Meshy, joué sur le type contact avec sa course, tient chaque
   passage depuis sa course ; le pire est la projection prise à la fin d'une
   annonce, d'une récupération ou d'un étourdi, qui fait tourner un os de 41,6°
-  en une image pour une référence de 25,88° (1,608 fois) : la marge est passée à
-  1,61, la plus serrée qui tient ces passages. Avec des fondus de 0 seconde, ses
-  passages secs restent refusés.
+  en une image pour une référence de 25,88° (1,608 fois) : la marge
+  `margeDuFonduDUnEnnemi` est 1,61 (le pire fondu du pillard : 1,608), la plus
+  serrée qui tient ces passages. Sur le
+  pillard de Meshy, le fondu sépare la coupe sèche passage par passage, comme pour
+  le héros : chaque passage est joué avec les fondus livrés puis avec des fondus
+  de 0 s, lu sur les mêmes images ; sur chaque passage où la coupe sèche se voit
+  (au-delà d'une fois la référence), le fondu réduit son saut d'au moins
+  `reductionDuFondu` (1,5 fois) ; les autres passages sont coïncidants et ne sont
+  pas jugés. Le pillard a 46 passages jugés sur 47, ceux du coup reçu compris
+  (en approche, en annonce, en récupération, étourdi). Le rouge : la coupe sèche,
+  jugée contre elle-même, fait refuser chaque passage jugé. Une marge unique ne le
+  prouverait pas : une marge vaut au moins 1. L'archer et le porte-bouclier
+  d'essai, absents de la première salle, gardent la preuve d'avant : avec des
+  fondus de 0 seconde, des passages secs sont refusés.
 - **Le corps.** L'éditeur remplit `unity/Assets/Larsen/Modeles/CorpsDesEnnemis.asset`
   (`CorpsDesEnnemisAuBuild`) : pour chaque type que `ennemis` nomme, le nom du
   dossier, son corps, l'animation de chacun des sept gestes, son calage et, pour
@@ -4397,9 +4503,15 @@ main.
   l'étourdi vers la projection et la chute ; à terre vers la chute), coupé au
   début, au milieu et à la fin, et la fin naturelle de l'annonce, de la
   récupération, de l'étourdi et de la projection : le plus grand tour d'un os en
-  une image tient sous la marge du fondu. Avec des fondus de 0 seconde, des
-  passages sont refusés, chacun nommé ; une liste de passages vide échoue. Le
-  contact joue ses passages sur le pillard de Meshy, son corps livré.
+  une image tient sous la marge du fondu. Une liste de passages vide échoue. Le
+  contact joue ses passages sur le pillard de Meshy, son corps livré, avec un coup
+  reçu dans chaque état debout : `UnPassageSecEstVu` y joue chaque passage
+  avec les fondus livrés puis avec des fondus de 0 seconde, sur les mêmes images,
+  et juge la réduction du saut de chaque passage où la coupe sèche se voit (les
+  autres sont écrits comme coïncidants), le rouge d'abord : la coupe sèche, jugée
+  contre elle-même, fait refuser chaque passage jugé, chacun nommé. L'archer et le
+  porte-bouclier d'essai gardent la preuve d'avant : avec des fondus de 0 seconde,
+  des passages sont refusés, chacun nommé.
 - `GestesSansEffetTests` : le même combat dans une salle du jeu, joué sans
   gestes puis avec le héros et les ennemis à squelette, rend les mêmes
   positions, les mêmes vies, les mêmes coups et le même récit ; les squelettes

@@ -26,7 +26,9 @@ namespace Larsen.Tests
     public class EnchainementsDesEnnemisTests
     {
         enum Etat { Approche, Annonce, Recuperation, Etourdi, ATerre }
-        enum Vers { Annonce, Etourdi, Projection, Chute, FinNaturelle }
+        enum Vers { Annonce, Etourdi, Projection, Chute, FinNaturelle, CoupRecu }
+        // Les états où un coup reçu est joué, en leur milieu, jusqu'à la fin de sa durée.
+        static readonly Etat[] COUPS_RECUS = { Etat.Approche, Etat.Annonce, Etat.Recuperation, Etat.Etourdi };
 
         sealed class Passage
         {
@@ -156,6 +158,9 @@ namespace Larsen.Tests
             Assert.That(duPillard, Is.Empty, "le pillard de Meshy :\n" + string.Join("\n", duPillard));
         }
 
+        // Le type joue-t-il ses passages de coup reçu : celui du pillard de Meshy.
+        static bool AvecCoupRecu(ReglagesDeLEnnemi r) => r.type == TYPE_DU_PILLARD_DE_MESHY;
+
         // Le type met-il à terre sur un coup fort : sinon il n'a pas de projection.
         static bool SeCouche(ReglagesDeLEnnemi r) => !r.resteDeboutAuCoupFort;
 
@@ -183,6 +188,9 @@ namespace Larsen.Tests
             if (couche) fins.Add(Etat.ATerre);
             foreach (var depuis in fins)
                 passages.Add(new Passage { nom = depuis + ", sa fin naturelle", depuis = depuis, part = 1, vers = Vers.FinNaturelle });
+            // Le coup reçu se juge sur le corps qui se bat dans la première salle : celui du type contact.
+            foreach (var depuis in AvecCoupRecu(r) ? COUPS_RECUS : new Etat[0])
+                passages.Add(new Passage { nom = depuis + " au milieu, un coup reçu", depuis = depuis, part = 0.5f, vers = Vers.CoupRecu });
             return passages;
         }
 
@@ -305,6 +313,10 @@ namespace Larsen.Tests
                 case Vers.Chute:
                     banc.Automate.Encaisser(banc.Automate.PointsDeVie, banc.horloge, banc.Echantillons);
                     break;
+                case Vers.CoupRecu:
+                    banc.Automate.Encaisser(0.01f, banc.horloge, banc.Echantillons, ForceDuCoup.Coup, Vector2.down);
+                    Assert.That(banc.Automate.PointsDeVie, Is.GreaterThan(0), "l'ennemi tombe au coup : son coup reçu ne joue pas");
+                    break;
             }
         }
 
@@ -317,14 +329,26 @@ namespace Larsen.Tests
             var joues = new HashSet<string> { banc.Animation.Geste };
             var poses = new List<Quaternion[]> { banc.Pose() };
             Declencher(banc, p.vers);
-            int images = Mathf.CeilToInt(Mathf.Max(banc.modeles.fonduDUnEnnemiVersUnGeste, banc.modeles.fonduDUnEnnemiVersUneBoucle) / image) + 3;
+            // Jusqu'après la fin du plus long fondu livré : un passage sec se lit sur autant d'images que son fondu.
+            // Un coup reçu se joue jusqu'à la fin de sa durée.
+            var livres = BancDuHeros.ModelesLivres();
+            float duree = p.vers == Vers.CoupRecu ? banc.modeles.dureeDuCoupRecuDUnEnnemi : Mathf.Max(livres.fonduDUnEnnemiVersUnGeste, livres.fonduDUnEnnemiVersUneBoucle);
+            int images = Mathf.CeilToInt(duree / image) + 3;
+            bool pese = false;
             for (int i = 0; i < images; i++)
             {
                 banc.Image(image);
-                joues.Add(banc.Animation.Geste);
+                pese |= banc.Animation.PoidsDuCoupRecu > 0;
+                foreach (var place in banc.Animation.Places) joues.Add(place.geste);
                 poses.Add(banc.Pose());
             }
-            Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
+            if (p.vers == Vers.CoupRecu)
+            {
+                Assert.That(pese, Is.True, p.nom + " : le coup reçu n'a jamais de poids, le passage ne prouve rien");
+                Assert.That(banc.Animation.PoidsDuCoupRecu, Is.EqualTo(0), p.nom + " : le coup reçu pèse encore à la fin de sa durée");
+                joues.Add(AnimationDeLEnnemi.COUP_RECU);
+            }
+            else Assert.That(banc.Animation.Geste, Is.EqualTo(Arrivee(p)), p.nom + " : le passage n'arrive pas au geste voulu, il ne prouve rien");
             float reference = joues.Max(g => references[banc.corps.nom][g]);
             return SautDePose.MesurerLePassage(poses, reference, banc.modeles.margeDuFonduDUnEnnemi);
         }
@@ -368,6 +392,7 @@ namespace Larsen.Tests
                 Assert.That(passages.Count(p => p.vers == Vers.Projection), Is.EqualTo(couche ? 4 * coupes : 0));
                 Assert.That(passages.Count(p => p.vers == Vers.Chute), Is.EqualTo((couche ? 5 : 4) * coupes));
                 Assert.That(passages.Count(p => p.vers == Vers.FinNaturelle), Is.EqualTo(couche ? 4 : 3));
+                Assert.That(passages.Count(p => p.vers == Vers.CoupRecu), Is.EqualTo(AvecCoupRecu(r) ? COUPS_RECUS.Length : 0), "un coup reçu n'est pas joué dans chaque état debout");
                 Assert.That(passages.Select(p => p.nom).Distinct().Count(), Is.EqualTo(passages.Count), "deux passages portent le même nom");
             }
             finally
@@ -392,12 +417,29 @@ namespace Larsen.Tests
             {
                 sec.fonduDUnEnnemiVersUnGeste = 0;
                 sec.fonduDUnEnnemiVersUneBoucle = 0;
+                var livres = BancDuHeros.ModelesLivres();
+                var fondus = JouerTout(type, livres);
                 var releves = JouerTout(type, sec);
-                var fautes = Fautes(releves);
-                TestContext.Out.WriteLine(fautes.Count + " passages secs refusés sur " + releves.Count);
-                Assert.That(fautes, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
                 var noms = releves.Select(r => r.nom).ToList();
-                Assert.That(fautes.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", fautes));
+                if (type != TYPE_DU_PILLARD_DE_MESHY)
+                {
+                    // Un corps qui ne se bat pas dans la première salle : des passages secs sont refusés, chacun nommé.
+                    var secs = Fautes(releves);
+                    Assert.That(secs, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
+                    Assert.That(secs.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", secs));
+                    return;
+                }
+                // Le pillard de Meshy : sur chaque passage où la coupe sèche se voit, le fondu livré la réduit d'au moins
+                // `reductionDuFondu` ; le rouge d'abord : jugée contre elle-même, chaque coupe sèche jugée est refusée, chacune
+                // nommée.
+                var juges = EnchainementsTests.PassagesJuges(fondus, releves, out var coincidants);
+                TestContext.Out.WriteLine("coïncidants :\n" + string.Join("\n", coincidants));
+                Assert.That(juges, Is.Not.Empty, "aucune coupe sèche ne se voit : la réduction ne prouve rien");
+                var fautes = EnchainementsTests.FautesDeLaReduction(fondus, releves, livres.reductionDuFondu, juges);
+                Assert.That(fautes, Is.Empty, "des fondus ne réduisent pas assez la coupe sèche :\n" + string.Join("\n", fautes));
+                var rouges = EnchainementsTests.FautesDeLaReduction(releves, releves, livres.reductionDuFondu, juges);
+                Assert.That(rouges, Has.Count.EqualTo(juges.Count), "une coupe sèche jugée contre elle-même passe :\n" + string.Join("\n", rouges));
+                Assert.That(rouges.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", rouges));
             }
             finally
             {

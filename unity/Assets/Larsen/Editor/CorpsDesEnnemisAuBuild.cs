@@ -94,14 +94,25 @@ namespace Larsen
             a != null && b != null && a.type == b.type && a.nom == b.nom && a.corps == b.corps && a.calage == b.calage && a.arme == b.arme
             && a.gestes != null && a.gestes.Select(g => (g.geste, g.animation)).SequenceEqual(b.gestes.Select(g => (g.geste, g.animation)));
 
-        // Ce qui empêche les corps de jouer : les réglages absents, les écarts de l'asset aux dossiers, ses fautes, puis
-        // celles des réglages des modèles (leurs chiffres et les tons d'éclaircissement, `ControleDesModeles.FautesDesReglages`) ;
-        // vide s'ils sont bons.
+        // Ce qui empêche les corps de jouer : les réglages absents, les écarts de l'asset aux dossiers, ses fautes, la
+        // vitesse de chaque geste joué d'un seul tenant (sa portion du clip, jouée en sa durée de jeu, ne va pas au-delà de
+        // `vitesseMaximaleDUnGeste`), puis celles des réglages des modèles (leurs chiffres et les tons d'éclaircissement,
+        // `ControleDesModeles.FautesDesReglages`) ; vide s'ils sont bons.
         public static List<string> Fautes(CorpsDesEnnemis corps, ReglagesDesModeles reglages)
         {
             if (reglages == null) return new List<string> { "aucun réglage des modèles (" + ControleDesModeles.CHEMIN_DES_REGLAGES + ")" };
             var fautes = Ecarts(corps, reglages);
-            if (corps != null) fautes.AddRange(corps.Fautes());
+            if (corps != null)
+            {
+                fautes.AddRange(corps.Fautes());
+                var dureesDeJeu = CalageDesGestes.DureesDeJeuDUnEnnemi(reglages);
+                foreach (var t in corps.types ?? new List<CorpsDesEnnemis.CorpsDUnType>())
+                {
+                    if (t == null || t.Calage == null) continue;
+                    fautes.AddRange(CalageDesGestes.FautesDeLaVitesseDUnGeste(t.Calage, t.Durees(), dureesDeJeu, reglages.vitesseMaximaleDUnGeste)
+                        .Select(f => t.type + " : " + f));
+                }
+            }
             fautes.AddRange(ControleDesModeles.FautesDesReglages(reglages).Select(f => "réglages des modèles : " + f));
             return fautes;
         }

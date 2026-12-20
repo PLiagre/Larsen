@@ -39,6 +39,9 @@ namespace Larsen
     //   - pour un ennemi, si sa marche, jouée à la vitesse d'approche de chaque type qui porte le dossier (ou de celui qu'on
     //     lui donne), va à plus de `vitesseMaximaleDeLElan` fois la vitesse de son animation, lue à ses mètres par cycle
     //     et à sa durée (`FautesDeLaMarcheDuDossier`) ;
+    //   - pour le héros, si son dash ou son coup reçu, pour un ennemi, si son coup reçu, joue sa portion (« portion » du
+    //     calage, ou l'animation entière) en sa durée de jeu (`dureeDuDash`, `dureeDuCoupRecu`, `dureeDuCoupRecuDUnEnnemi`)
+    //     à plus de `vitesseMaximaleDUnGeste` fois sa vitesse (`CalageDesGestes.FautesDeLaVitesseDUnGeste`) ;
     //   - pour le héros, si le plafond de la longueur de l'arme tenue dépasse la portée du premier coup de la suite ;
     //   - pour le héros, si un geste facultatif qu'il porte (`attaque-2`, `attaque-3`, `coup-de-dash`) est fautif : sa ligne
     //     de calage, son mouvement, l'élan de son coup, l'arme devant le corps et la lame dans la part de disque de son coup
@@ -535,6 +538,13 @@ namespace Larsen
             // L'élan de chaque coup, joué de son départ au début du coup avec les durées du héros, tient sous son plafond.
             if (heros != null && calage != null && reglages != null && reglages.Fautes().Count == 0)
                 fautes.AddRange(CalageDesGestes.FautesDeLElan(calage, heros, reglages.vitesseMaximaleDeLElan));
+            // Chaque geste joué d'un seul tenant (le dash et le coup reçu du héros, le coup reçu d'un ennemi) joue sa portion
+            // en sa durée de jeu sous son plafond.
+            if (calage != null && reglages != null && reglages.Fautes().Count == 0 && (heros != null || jeu == CalageDesGestes.ENNEMI))
+            {
+                var dureesDeJeu = jeu == CalageDesGestes.HEROS ? CalageDesGestes.DureesDeJeuDuHeros(heros, reglages) : CalageDesGestes.DureesDeJeuDUnEnnemi(reglages);
+                fautes.AddRange(CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, durees, dureesDeJeu, reglages.vitesseMaximaleDUnGeste));
+            }
             // Un héros qui ne tient rien dans sa main droite reçoit la pièce que le jeu lui pose, et se juge avec elle ; un
             // ennemi de même, la pièce que les réglages nomment pour le type qui porte le dossier, tenue comme ils le disent.
             GameObject arme = null;
