@@ -27,23 +27,30 @@ MonoBehaviour:
   longueurMaximaleDeLArme: 1.3
   priseDeLArme: {x: 0, y: 0.09, z: 0}
   angleDeLArme: {x: -3.15, y: -35.3, z: -5.73}
+  partMaximaleDEclaircissement: 0.6
   ennemis:
   - type: contact
-    dossier: pillard-essai
+    dossier: pillard
     arme: arme:lame-du-pillard
     longueurDeLArme: 0.6
     priseDeLArme: {x: 0, y: 0.09, z: 0}
     angleDeLArme: {x: -90, y: 0, z: 0}
+    partDEclaircissement: 0.4
+    tonDEclaircissement: {r: 0.86, g: 0.84, b: 0.78, a: 1}
   - type: tireur
     dossier: archer-essai
     arme:
     longueurDeLArme: 0
     priseDeLArme: {x: 0, y: 0, z: 0}
     angleDeLArme: {x: 0, y: 0, z: 0}
+    partDEclaircissement: 0
+    tonDEclaircissement: {r: 0.7, g: 0.75, b: 0.82, a: 1}
   - type: lourd
     dossier: porte-bouclier-essai
     arme:
     longueurDeLArme: 0
     priseDeLArme: {x: 0, y: 0, z: 0}
     angleDeLArme: {x: 0, y: 0, z: 0}
+    partDEclaircissement: 0
+    tonDEclaircissement: {r: 0.7, g: 0.75, b: 0.82, a: 1}
   veilleuse: veilleuse-essai

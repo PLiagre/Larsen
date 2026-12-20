@@ -8,7 +8,8 @@ namespace Larsen
     // joué.
     //   - Avec un corps à squelette pour son type (`corps`, et les réglages des modèles `modeles`), tous deux sans faute,
     //     l'automate mène et l'animation suit (`AnimationDeLEnnemi`) : au premier passage, le corps s'instancie sous la
-    //     racine, sans collision, ramené à la hauteur du CharacterController, les pieds au bas du corps qui touche ; les
+    //     racine, sans collision, ramené à la hauteur du CharacterController, les pieds au bas du corps qui touche, éclairci
+    //     comme les réglages des modèles le disent pour son type (`EclaircissementDuCorps`, la pièce tenue exceptée) ; les
     //     formes simples et le modèle du Studio se cachent. À chaque image, l'animation reçoit l'automate, l'horloge du
     //     morceau, et le déplacement horizontal de la racine ; le lecteur (`LecteurDuSquelette`) pose le squelette, et
     //     l'habit ne se pose plus. Un corps fautif est dit au journal, une fois, et l'habit garde ses poses. Un type sans
@@ -262,9 +263,13 @@ namespace Larsen
             t.localRotation = Quaternion.identity;
             t.localScale = Vector3.one * facteur;
             t.localPosition = pieds - Vector3.up * (bas * facteur);
+            // Les rendus du corps, hors de ce que porte sa main droite, reçoivent l'éclaircissement de son type (sa part et son
+            // ton, par un bloc de propriétés) : une arme du modèle ou la pièce posée garde son ton, et l'éclair du coup reçu se
+            // peint par-dessus.
+            var duType = modeles != null ? modeles.DuType(e.reglages.type) : null;
+            if (duType != null) EclaircissementDuCorps.Poser(corpsPose, duType.partDEclaircissement, duType.tonDEclaircissement, EclaircissementDuCorps.RendusDuCorps(corpsPose));
             // Un corps qui ne tient rien reçoit la pièce de son type dans la main droite, à la taille du corps déjà ramené :
             // elle suit la main, ne touche rien, et se cache ou reçoit l'éclair du coup reçu comme les autres rendus.
-            var duType = modeles != null ? modeles.DuType(e.reglages.type) : null;
             if (corpsDuType.arme != null && duType != null) ArmeTenue.Tenir(corpsPose, corpsDuType.arme, duType.Tenue);
             // Les bornes des rendus suivent la pose : un corps couché ou projeté n'est pas retranché de l'image sur les bornes
             // de sa pose de liaison.

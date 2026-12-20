@@ -19,8 +19,12 @@ namespace Larsen.Tests
     //     sous le seuil échouent ; des images tenues passent ;
     //   - le jugement des gestes que le héros joue pendant la mesure : aucun geste, un seul nom distinct, ou le repos seul
     //     échouent ; le nombre exigé de noms distincts passe.
-    //   - les ennemis de la mesure sont des types du catalogue livré qui ont un corps à squelette, et leurs gestes se jugent
+    //   - les types qui ont un corps à squelette sont ceux du catalogue livré, et les gestes des ennemis se jugent
     //     comme ceux du héros : la marche seule échoue, la marche et l'annonce passent ;
+    //   - les ennemis de la mesure sont ceux que fait entrer la salle dont le décor est posé : les types de la première salle,
+    //     lus dans son fichier et le catalogue livrés, sont dix pillards (contact) ; une salle forgée rend ses types dans
+    //     l'ordre du fichier, sans ceux qui n'ont pas de corps à squelette ; une salle sans aucun de ces types est refusée,
+    //     une salle qui en a un ne l'est pas ; la ligne du relevé dit les types fabriqués, leur dossier et la salle ;
     //   - le jugement des éclats : un relevé sans éclat émis, ou sans éclatement, échoue en nommant ce qui manque ; un
     //     relevé qui a les deux passe ;
     //   - la ligne du héros du relevé : le dossier qu'il porte et sa lame (« héros : brandr, lame tenue »), ou son arme ; un
@@ -374,6 +378,66 @@ namespace Larsen.Tests
             Assert.That(types, Is.EqualTo(catalogue.corpsDesEnnemis.types.Select(t => t.type)), "la mesure ne fabrique pas les types qui ont un corps à squelette");
             Assert.That(types, Is.Not.Empty, "aucun type à squelette : la mesure ne prouverait rien");
             Assert.That(MesureDeLaCadence.TypesASquelette(null), Is.Empty);
+        }
+
+        static CatalogueDesEnnemis CatalogueLivre()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(MesureDeLaCadence.CATALOGUE_LIVRE);
+            Assert.That(catalogue, Is.Not.Null, "le catalogue des ennemis n'est pas à " + MesureDeLaCadence.CATALOGUE_LIVRE);
+            return catalogue;
+        }
+
+        [Test]
+        public void LesTypesDeLaPremiereSalleSontDixPillards()
+        {
+            string fichier = Path.Combine(MesureDeLaCadence.DOSSIER_DES_SALLES, PREMIERE_SALLE);
+            Assert.That(File.Exists(fichier), Is.True, "la première salle de la run n'est pas à " + fichier);
+            var premiere = Salle.LireFichier(fichier);
+            var types = MesureDeLaCadence.TypesDeLaSalle(premiere, CatalogueLivre());
+            Assert.That(premiere.NombreDEnnemis, Is.EqualTo(PILLARDS_DE_LA_PREMIERE_SALLE), "la première salle de la run n'a plus dix ennemis");
+            Assert.That(types, Is.EqualTo(Enumerable.Repeat(TYPE_DU_PILLARD, premiere.NombreDEnnemis)),
+                "la mesure ne fabrique pas un pillard par ennemi de la première salle");
+            Assert.That(MesureDeLaCadence.FauteDesTypesDeLaSalle("serie-1-salle-1", types), Is.Null);
+        }
+
+        [Test]
+        public void UneSalleForgeeRendSesTypesDansLOrdreDuFichier()
+        {
+            var catalogue = CatalogueLivre();
+            var deuxVagues = Salle.Lire("vague apres 2 : contact contact\nvague apres 4 : lourd contact\n");
+            Assert.That(MesureDeLaCadence.TypesDeLaSalle(deuxVagues, catalogue), Is.EqualTo(new[] { "contact", "contact", "lourd", "contact" }));
+            var uneVague = Salle.Lire("vague apres 2 : lourd contact lourd\n");
+            Assert.That(MesureDeLaCadence.TypesDeLaSalle(uneVague, catalogue), Is.EqualTo(new[] { "lourd", "contact", "lourd" }));
+            // Un type sans corps à squelette ne se fabrique pas : il disparaît, les autres gardent leur ordre.
+            Assert.That(MesureDeLaCadence.TypesASquelette(catalogue), Does.Not.Contain("rodeur"), "le rodeur a maintenant un corps à squelette : le contrôle ne prouve plus rien");
+            var avecUnRodeur = Salle.Lire("vague apres 2 : contact rodeur lourd\n");
+            Assert.That(MesureDeLaCadence.TypesDeLaSalle(avecUnRodeur, catalogue), Is.EqualTo(new[] { "contact", "lourd" }));
+        }
+
+        [Test]
+        public void UneSalleSansTypeASqueletteEstRefusee()
+        {
+            var catalogue = CatalogueLivre();
+            Assert.That(MesureDeLaCadence.TypesASquelette(catalogue), Does.Not.Contain("rodeur"), "le rodeur a maintenant un corps à squelette : le contrôle ne prouve plus rien");
+            var sansSquelette = Salle.Lire("vague apres 2 : rodeur rodeur\n");
+            var types = MesureDeLaCadence.TypesDeLaSalle(sansSquelette, catalogue);
+            Assert.That(types, Is.Empty);
+            Assert.That(MesureDeLaCadence.FauteDesTypesDeLaSalle("forgee", types),
+                Is.EqualTo("la salle « forgee » ne fait entrer aucun type à corps à squelette : la mesure ne prouve rien"));
+            Assert.That(MesureDeLaCadence.FauteDesTypesDeLaSalle("forgee", null), Is.Not.Null);
+            Assert.That(MesureDeLaCadence.FauteDesTypesDeLaSalle("forgee", new[] { "contact" }), Is.Null);
+            Assert.That(MesureDeLaCadence.TypesDeLaSalle(null, catalogue), Is.Empty);
+        }
+
+        [Test]
+        public void LeReleveDitLesEnnemisFabriquesLeurDossierEtLeurSalle()
+        {
+            var dossiers = new Dictionary<string, string> { { "contact", "pillard" }, { "lourd", "porte-bouclier" } };
+            Assert.That(MesureDeLaCadence.LigneDesEnnemisFabriques(Enumerable.Repeat("contact", 10), dossiers, "serie-1-salle-1"),
+                Is.EqualTo("ennemis fabriqués : 10 × contact (pillard), d'après serie-1-salle-1"));
+            Assert.That(MesureDeLaCadence.LigneDesEnnemisFabriques(new[] { "lourd", "contact", "lourd" }, dossiers, "x"),
+                Is.EqualTo("ennemis fabriqués : 2 × lourd (porte-bouclier), 1 × contact (pillard), d'après x"));
+            Assert.That(MesureDeLaCadence.LigneDesEnnemisFabriques(new[] { "inconnu" }, dossiers, "x"), Does.Contain("inconnu (sans corps)"));
         }
 
         [Test]

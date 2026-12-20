@@ -24,7 +24,9 @@ namespace Larsen
     //     salle peut avoir en vie ensemble, plus le héros (`CorpsDeLaRun`).
     //   - La première scène du build s'ouvre et entre en Play. La synchronisation verticale et le plafond d'images sont
     //     coupés. Un corps de moins que le compte est un ennemi du jeu, fabriqué par le catalogue des ennemis de la salle,
-    //     des types qui mènent un corps à squelette, chacun à son tour : il est posé sur un arc autour du héros, du côté où
+    //     chacun à son tour des types que fait entrer la salle dont le décor est posé (`TypesDeLaSalle`, lus dans son fichier
+    //     de `DOSSIER_DES_SALLES`, un par ennemi, ceux qui mènent un corps à squelette : la première salle ne fait entrer que
+    //     des pillards, le type contact) ; une salle sans un tel type fait échouer la mesure (`FauteDesTypesDeLaSalle`) : il est posé sur un arc autour du héros, du côté où
     //     la caméra du jeu voit le sol le plus loin, dans son champ, sur son vrai corps, que son vrai lecteur pose à
     //     chaque image (`GestesDeLEnnemi`), avec sa zone au sol ; sa place suit le héros. Le dernier corps est le héros de
     //     la scène, sur son propre squelette, qu'il mène lui-même. La caméra du jeu rend à chaque image dans une cible de
@@ -81,7 +83,8 @@ namespace Larsen
     //     relevé est réservé à l'avance et la mesure n'alloue rien à chaque image. Chaque image au-delà de
     //     1 / `imagesParSecondeAuMoins` est dite avec ses causes, ou « cause inconnue » (`JugerLesImagesLongues`) ; un relevé
     //     vide est une faute.
-    // Le relevé dit le nombre de corps, le héros (son dossier et sa lame), le décor posé (ses décors, ses feux, ses murets et le nom de sa salle), les flocons vivants au
+    // Le relevé dit le nombre de corps, les ennemis fabriqués (leur nombre par type, le dossier que porte chaque type et la
+    // salle dont ils viennent : `LigneDesEnnemisFabriques`), le corps de chaque type, le héros (son dossier et sa lame), le décor posé (ses décors, ses feux, ses murets et le nom de sa salle), les flocons vivants au
     // début et à la fin, la durée, les images, la part tenue, les gestes que le héros et les ennemis ont joués, les éclats
     // émis, vivants au plus et éclatés, les chiffres écrits et montrés au plus, les images longues comptées par cause (dans
     // les longues et dans toutes), la durée des images de chaque cause, les dix images les plus longues (au-delà du seuil
@@ -107,6 +110,8 @@ namespace Larsen
         const string TYPE_DU_CONTACT = "contact";
         // Le corps que porte chaque type pendant la mesure, pour le relevé.
         static List<string> corpsDesTypes = new List<string>();
+        // Le dossier de Modeles/ que porte chaque type, pour le relevé des ennemis fabriqués.
+        static Dictionary<string, string> dossiersDesTypes = new Dictionary<string, string>();
         const string Corps = "Larsen.Cadence.Corps";
         const string Ennemis = "Larsen.Cadence.Ennemis";
         const string Vague = "Larsen.Cadence.Vague";
@@ -390,7 +395,7 @@ namespace Larsen
         public static string LigneDuHeros(string nomme, string porte, bool lameTenue) =>
             FauteDuHeros(nomme, porte) != null ? null : "héros : " + porte + ", " + (lameTenue ? "lame tenue" : "son arme");
 
-        // Les types que la mesure fabrique, chacun à son tour : ceux du catalogue qui ont un corps à squelette.
+        // Les types du catalogue qui ont un corps à squelette : ceux que la mesure peut fabriquer.
         public static List<string> TypesASquelette(CatalogueDesEnnemis catalogue)
         {
             var types = new List<string>();
@@ -399,6 +404,34 @@ namespace Larsen
                 if (t != null && catalogue.Trouver(t.type) != null && !types.Contains(t.type)) types.Add(t.type);
             return types;
         }
+
+        // Les types que la salle fait entrer, un par ennemi, dans l'ordre de ses vagues puis de chaque vague, répétitions
+        // comprises, limités à ceux du catalogue qui ont un corps à squelette : un type sans corps à squelette ne se pose pas.
+        public static List<string> TypesDeLaSalle(Salle salle, CatalogueDesEnnemis catalogue)
+        {
+            var types = new List<string>();
+            if (salle == null) return types;
+            var aSquelette = TypesASquelette(catalogue);
+            foreach (var vague in salle.Vagues)
+                foreach (var ennemi in vague.Ennemis)
+                    if (aSquelette.Contains(ennemi.Type)) types.Add(ennemi.Type);
+            return types;
+        }
+
+        // Le refus de la mesure quand la salle du décor ne fait entrer aucun type à corps à squelette ; nul sinon.
+        public static string FauteDesTypesDeLaSalle(string nomDeLaSalle, IList<string> types) =>
+            types != null && types.Count > 0
+                ? null
+                : "la salle « " + nomDeLaSalle + " » ne fait entrer aucun type à corps à squelette : la mesure ne prouve rien";
+
+        // La ligne du relevé qui dit les ennemis fabriqués : leur nombre par type, dans l'ordre où les types entrent, et le
+        // dossier de Modeles/ que porte chaque type (`dossiers`, type -> dossier ; « sans corps » pour un type absent), d'après
+        // la salle dont le décor est posé.
+        public static string LigneDesEnnemisFabriques(IEnumerable<string> types, IDictionary<string, string> dossiers, string nomDeLaSalle) =>
+            "ennemis fabriqués : "
+            + string.Join(", ", types.GroupBy(t => t).Select(g =>
+                g.Count() + " × " + g.Key + " (" + (dossiers != null && dossiers.TryGetValue(g.Key, out var dossier) ? dossier : "sans corps") + ")"))
+            + ", d'après " + nomDeLaSalle;
 
         // La salle du décor la plus chargée, en un seul parcours, par comparaison lexicographique : celle qui a un enclos
         // passe devant toutes les autres, puis le plus de places, puis le plus de feux, puis la première dans l'ordre de la
@@ -924,8 +957,10 @@ namespace Larsen
 
         // Pose `nombre` ennemis sur un arc autour du héros, du côté où la caméra regarde (les coups du héros les
         // repoussent loin de lui : vers le fond de l'image, qui en montre le plus), fabriqués par le catalogue de la salle
-        // (le catalogue livré sans salle), des types qui mènent un corps à squelette, chacun à son tour. Ils ne visent
-        // personne : la mesure mène leur automate, et aucun de leurs coups n'est résolu.
+        // (le catalogue livré sans salle), chacun à son tour des types que fait entrer la salle dont le décor est posé (son
+        // fichier dans `DOSSIER_DES_SALLES`), ceux qui mènent un corps à squelette : l'ennemi `i` est du type `i` modulo le
+        // nombre de types. Une salle sans un tel type fait échouer la mesure. Ils ne visent personne : la mesure mène leur
+        // automate, et aucun de leurs coups n'est résolu.
         static void PoserLesEnnemis(int nombre)
         {
             var catalogue = salle != null && salle.catalogue != null ? salle.catalogue : AssetDatabase.LoadAssetAtPath<CatalogueDesEnnemis>(CATALOGUE_LIVRE);
@@ -933,8 +968,12 @@ namespace Larsen
             string contact = SessionState.GetString(CorpsDuContact, "");
             if (!string.IsNullOrEmpty(contact)) catalogue = AvecLeCorpsDuContact(catalogue, contact);
             corpsDesTypes = (catalogue.corpsDesEnnemis?.types ?? new List<CorpsDesEnnemis.CorpsDUnType>()).Where(t => t != null).Select(t => t.type + " = " + t.nom).ToList();
-            var types = TypesASquelette(catalogue);
-            if (types.Count == 0) throw new InvalidOperationException("le catalogue des ennemis n'a aucun type à corps à squelette : la mesure ne prouve rien");
+            dossiersDesTypes = (catalogue.corpsDesEnnemis?.types ?? new List<CorpsDesEnnemis.CorpsDUnType>()).Where(t => t != null)
+                .GroupBy(t => t.type).ToDictionary(g => g.Key, g => g.First().nom);
+            var fichierDeLaSalle = Path.Combine(DOSSIER_DES_SALLES, salleDuDecor + ".txt");
+            var types = TypesDeLaSalle(Salle.LireFichier(fichierDeLaSalle), catalogue);
+            string fauteDesTypes = FauteDesTypesDeLaSalle(salleDuDecor, types);
+            if (fauteDesTypes != null) throw new InvalidOperationException(fauteDesTypes);
             enAttente = new bool[nombre];
             tailleDeLaVague = Math.Max(1, SessionState.GetInt(Vague, 1));
             var centre = heros.transform.position;
@@ -1377,6 +1416,7 @@ namespace Larsen
             {
                 "corps : " + (ennemisPoses.Count + 1) + " corps à contours, " + ennemisPoses.Count + " ennemis sur leurs corps à squelette (" + string.Join(", ", parType) + ") et le héros sur son squelette (" + ennemis + " ennemis en vie ensemble au plus dans une salle de la run, et le héros)",
                 ligneDuHeros,
+                LigneDesEnnemisFabriques(ennemisPoses.Select(e => e.reglages.type), dossiersDesTypes, salleDuDecor),
                 "corps des ennemis : " + string.Join(", ", corpsDesTypes),
                 "décor : " + decorsPoses + " décors, " + feuxPoses + " feux et " + muretsPoses + " murets posés, ceux de la salle « " + salleDuDecor + " », la plus chargée",
                 "neige : " + floconsAuDebut + " flocons vivants au début, " + floconsALaFin + " à la fin",

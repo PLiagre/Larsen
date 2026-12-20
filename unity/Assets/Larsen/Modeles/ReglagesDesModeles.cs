@@ -10,8 +10,9 @@ namespace Larsen
     // avec la marge de leur saut de pose, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
     // part (sa longueur, son plafond, sa prise et son angle sur l'os de la main droite), les fondus des ennemis sur le leur
     // avec la marge de leur saut de pose et la vitesse maximale de leur annonce, le dossier de Modeles/ que nomme chaque
-    // type d'ennemi du catalogue (un type absent de la liste n'en exige pas) et l'arme que ce type tient comme une pièce à
-    // part, et celui que la veilleuse de la halte porte.
+    // type d'ennemi du catalogue (un type absent de la liste n'en exige pas), l'arme que ce type tient comme une pièce à
+    // part et l'éclaircissement de son corps (une part, sous le plafond commun `partMaximaleDEclaircissement`, et un ton
+    // froid, que le contrôle des modèles juge hors de la famille du danger), et celui que la veilleuse de la halte porte.
     // Aucun n'a de valeur dans le code : ils vivent dans `ReglagesDesModeles.asset`.
     [CreateAssetMenu(menuName = "Larsen/Réglages des modèles", fileName = "ReglagesDesModeles")]
     public sealed class ReglagesDesModeles : ScriptableObject
@@ -19,7 +20,8 @@ namespace Larsen
         // Un type d'ennemi du catalogue, le dossier de Modeles/ qui porte son corps et ses gestes, et l'arme que ce type tient
         // comme une pièce à part quand son corps ne tient rien dans sa main droite : la clé de cette pièce au catalogue du
         // Studio (la lame d'essai tant qu'elle n'y est pas), sa longueur, sa prise et son angle sur l'os de la main droite.
-        // Sans clé, le type ne reçoit aucune pièce.
+        // Sans clé, le type ne reçoit aucune pièce. Son corps posé est éclairci : son ton est tiré vers `tonDEclaircissement`
+        // pour la part `partDEclaircissement` (`EclaircissementDuCorps`), 0 pour un corps qui se lit tel qu'il est livré.
         [Serializable]
         public sealed class DossierDUnType
         {
@@ -35,6 +37,10 @@ namespace Larsen
             public Vector3 priseDeLArme;
             [Tooltip("degrés : la rotation de l'arme tenue dans le repère de l'os de la main droite (angles d'Euler), sa lame suivant son axe avant")]
             public Vector3 angleDeLArme;
+            [Tooltip("part du ton du corps tirée vers tonDEclaircissement, de 0 (le ton livré) à partMaximaleDEclaircissement")]
+            public float partDEclaircissement;
+            [Tooltip("le ton froid (un os pâle, un gris bleuté) vers lequel le corps est éclairci ; jamais de la famille du danger")]
+            public Color tonDEclaircissement = Color.white;
 
             // Vrai si ce type nomme une arme à tenir.
             public bool NommeUneArme => !string.IsNullOrWhiteSpace(arme);
@@ -73,6 +79,8 @@ namespace Larsen
         public Vector3 priseDeLArme;
         [Tooltip("degrés : la rotation de l'arme tenue dans le repère de l'os de la main droite (angles d'Euler), sa lame suivant son axe avant")]
         public Vector3 angleDeLArme;
+        [Tooltip("le plafond de la part d'éclaircissement du corps de chaque type d'ennemi, au-dessus de 0 et au plus 1")]
+        public float partMaximaleDEclaircissement;
         [Tooltip("pour chaque type d'ennemi qui a un corps à squelette, le dossier de Modeles/ qui le porte ; un type absent n'en exige pas")]
         public List<DossierDUnType> ennemis = new List<DossierDUnType>();
         [Tooltip("le nom du dossier de Modeles/ que la veilleuse de la halte porte : ce dossier doit porter son repos, et lui seul, et son calage")]
@@ -108,12 +116,18 @@ namespace Larsen
             else if (longueurDeLArme > longueurMaximaleDeLArme) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, au-delà de longueurMaximaleDeLArme (" + longueurMaximaleDeLArme + " m)");
             if (!EstFini(priseDeLArme)) fautes.Add("priseDeLArme : " + priseDeLArme + ", il faut une place finie");
             if (!EstFini(angleDeLArme)) fautes.Add("angleDeLArme : " + angleDeLArme + ", il faut des angles finis");
+            if (!(partMaximaleDEclaircissement > 0 && partMaximaleDEclaircissement <= 1))
+                fautes.Add("partMaximaleDEclaircissement : " + partMaximaleDEclaircissement + ", il faut plus de 0 et au plus 1");
             var types = new HashSet<string>();
             foreach (var e in ennemis ?? new List<DossierDUnType>())
             {
                 if (e == null || string.IsNullOrWhiteSpace(e.type)) fautes.Add("ennemis : un dossier sans type d'ennemi");
                 else if (!types.Add(e.type)) fautes.Add("ennemis : le type « " + e.type + " » est nommé deux fois");
                 if (e != null && string.IsNullOrWhiteSpace(e.dossier)) fautes.Add("ennemis : le type « " + e.type + " » ne nomme pas de dossier de Modeles/");
+                if (e != null && !(e.partDEclaircissement >= 0))
+                    fautes.Add("ennemis : le type « " + e.type + " » : partDEclaircissement : " + e.partDEclaircissement + ", il faut au moins 0");
+                else if (e != null && e.partDEclaircissement > partMaximaleDEclaircissement)
+                    fautes.Add("ennemis : le type « " + e.type + " » : partDEclaircissement : " + e.partDEclaircissement + ", au-delà de partMaximaleDEclaircissement (" + partMaximaleDEclaircissement + ")");
                 if (e == null || !e.NommeUneArme) continue;
                 if (!(e.longueurDeLArme > 0)) fautes.Add("ennemis : le type « " + e.type + " » : longueurDeLArme : " + e.longueurDeLArme + " m, il faut plus de 0");
                 if (!EstFini(e.priseDeLArme)) fautes.Add("ennemis : le type « " + e.type + " » : priseDeLArme : " + e.priseDeLArme + ", il faut une place finie");

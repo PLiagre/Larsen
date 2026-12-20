@@ -46,6 +46,7 @@ namespace Larsen.Tests
             AmbianceDesOrguesTests.CHEMIN,
             RenduAContoursTests.CHEMIN_DES_REGLAGES,
             NeigeQuiTombeTests.CHEMIN_DES_REGLAGES,
+            AnimationDuModeleTests.CHEMIN_DES_REGLAGES,
         };
 
         // Vrai quand `couleur` se lit comme `danger` : la famille est celle de la mesure sur l'image
@@ -129,7 +130,8 @@ namespace Larsen.Tests
 
         // Les champs publics de type `Color`, ou tableau de `Color` (une couleur par rareté), d'un asset de réglage, lus par
         // réflexion : un champ ajouté plus tard entre tout seul. Un champ d'une classe sérialisable du jeu (une ambiance) est
-        // lu de même, ses couleurs nommées « <champ> <couleur> ».
+        // lu de même, ses couleurs nommées « <champ> <couleur> », et une liste de ces classes (les types des réglages des
+        // modèles et leur ton d'éclaircissement) case par case, « <champ>[<rang>] <couleur> ».
         public static IEnumerable<(string ou, Color couleur)> CouleursDuReglage(string chemin)
         {
             var reglage = AssetDatabase.LoadMainAssetAtPath(chemin);
@@ -148,11 +150,18 @@ namespace Larsen.Tests
                     var tableau = (Color[])valeur ?? new Color[0];
                     for (int i = 0; i < tableau.Length; i++) yield return (ou + " " + champ.Name + "[" + i + "]", tableau[i]);
                 }
-                else if (valeur != null && champ.FieldType.IsClass && champ.FieldType.IsSerializable && champ.FieldType.Namespace == typeof(ReglagesDeLAmbiance).Namespace
-                         && !typeof(Object).IsAssignableFrom(champ.FieldType))
+                else if (valeur != null && ClasseDuJeu(champ.FieldType))
                     foreach (var c in CouleursDesChamps(ou + " " + champ.Name, valeur)) yield return c;
+                else if (valeur is System.Collections.IList liste && champ.FieldType.IsGenericType && ClasseDuJeu(champ.FieldType.GetGenericArguments()[0]))
+                    for (int i = 0; i < liste.Count; i++)
+                        if (liste[i] != null)
+                            foreach (var c in CouleursDesChamps(ou + " " + champ.Name + "[" + i + "]", liste[i])) yield return c;
             }
         }
+
+        // Une classe sérialisable du jeu qui n'est pas un objet d'Unity : ses champs se lisent comme ceux du réglage.
+        static bool ClasseDuJeu(Type type) =>
+            type.IsClass && type.IsSerializable && type.Namespace == typeof(ReglagesDeLAmbiance).Namespace && !typeof(Object).IsAssignableFrom(type);
 
         static IEnumerable<(string ou, Color couleur)> CouleursDeLaScene(Scene scene, Material danger)
         {
@@ -1053,6 +1062,27 @@ namespace Larsen.Tests
 
             var duDanger = lues.Select(l => (l.ou, couleur: UneCouleurDeLaFamille())).ToList();
             Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "une barre de la couleur du danger n'est pas vue");
+        }
+
+        // Le ton d'éclaircissement du corps de chaque type d'ennemi, rangé dans la liste `ennemis` des réglages des modèles,
+        // est lu case par case et entre dans le parcours de l'écran ; aucun ne se lit comme le danger, et un ton du danger
+        // serait vu.
+        [Test]
+        public void LesTonsDEclaircissementDesCorpsSontLusEtNeSontPasDeLaFamilleDuDanger()
+        {
+            string chemin = AnimationDuModeleTests.CHEMIN_DES_REGLAGES;
+            var reglages = AssetDatabase.LoadAssetAtPath<ReglagesDesModeles>(chemin);
+            Assert.That(reglages, Is.Not.Null, "les réglages des modèles ne sont pas à " + chemin);
+            var lues = CouleursDuReglage(chemin).ToList();
+            var attendues = Enumerable.Range(0, reglages.ennemis.Count).Select(i => chemin + " ennemis[" + i + "] tonDEclaircissement").ToList();
+            Assert.That(attendues, Is.Not.Empty, "les réglages des modèles n'ont aucun type : le contrôle ne prouve rien");
+            Assert.That(lues.Select(l => l.ou), Is.EquivalentTo(attendues), "les couleurs lues ne sont pas les tons d'éclaircissement des types");
+            Assert.That(CouleursDeLEcran().Select(c => c.ou), Is.SupersetOf(attendues), "le parcours de l'écran ne lit pas les tons d'éclaircissement");
+            var fautes = Fautes(lues, CouleurDuDanger());
+            Assert.That(fautes, Is.Empty, "un ton d'éclaircissement se lit comme le danger :\n" + string.Join("\n", fautes));
+
+            var duDanger = lues.Select(l => (l.ou, couleur: UneCouleurDeLaFamille())).ToList();
+            Assert.That(Fautes(duDanger, CouleurDuDanger()), Has.Count.EqualTo(lues.Count), "un ton de la couleur du danger n'est pas vu");
         }
 
         // Les couleurs des trois ambiances (lumière, éclairage ambiant, lueur du décor) et les teintes des quatre sections du

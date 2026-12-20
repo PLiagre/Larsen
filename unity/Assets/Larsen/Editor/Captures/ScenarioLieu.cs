@@ -11,10 +11,13 @@ namespace Larsen.Captures
 {
     // Le lieu, salle par salle (groupe « lieu » : `-larsenScenario lieu`), quatorze photos dans l'ordre de leur nom ; ce que
     // l'une laisse dans la scène, la suivante le reprend. Chaque photo montre, de trois quarts, la moitié nord-est du sol et le
-    // décor posé au-delà, le héros et un ennemi de chaque type que la run fait entrer, chacun à mi-annonce avec sa zone
+    // décor posé au-delà, le héros et un ennemi de chaque type que la salle fait entrer (la run entière à la halte et au
+    // boss), chacun à mi-annonce avec sa zone
     // (`CiblesDuLieu`), au sommet du battement : l'horloge est pile sur le premier temps d'une mesure, neige et feux compris.
     //   - « a-serie-1-salle-1 » à « l-serie-3-salle-4 » : la run part du cercle, puis la salle charge (`Charger`) chacun des
-    //     douze fichiers de la run ; le héros se tient hors du cercle, la salle attend et aucune vague n'entre.
+    //     douze fichiers de la run ; le héros se tient hors du cercle, la salle attend et aucune vague n'entre. Chaque salle
+    //     pose un ennemi de chaque type que son fichier fait entrer (la première, un pillard seul) ; dans la première, aucun
+    //     ennemi posé ne porte un corps d'essai, et le pillard porte le corps de Meshy que les réglages des modèles nomment.
     //   - « m-halte » : la relance clôt la run, qui repart du cercle et est menée jusqu'à sa halte, salles nettoyées et portes
     //     prises : l'étal, son feu et la veilleuse sont là. Aucun combat ne s'y joue : les ennemis et leurs zones se posent à
     //     l'écart de l'étal, de son feu et de la veilleuse, qui se tiennent sur le sol.
@@ -119,6 +122,29 @@ namespace Larsen.Captures
             if (!s.horloge.Commence) throw new InvalidOperationException("le morceau n'a pas commencé");
 
             foreach (var image in SalleDeLaRun(camera, nom)) yield return null;
+            ExigerLePillardDeMeshy(s);
+        }
+
+        // Dans la première salle, aucun ennemi posé ne porte un corps d'essai : chaque pillard (le type contact) porte le corps
+        // que les réglages des modèles nomment pour lui, celui de Meshy, et il en faut au moins un.
+        static void ExigerLePillardDeMeshy(ScenarioAmbiance.Scene s)
+        {
+            const string CONTACT = "contact";
+            const string ESSAI = "-essai";
+            var modeles = s.salle.catalogue != null ? s.salle.catalogue.modeles : null;
+            string nomme = modeles != null ? modeles.DossierDuType(CONTACT) : null;
+            if (string.IsNullOrEmpty(nomme) || nomme.EndsWith(ESSAI, StringComparison.Ordinal))
+                throw new InvalidOperationException("les réglages des modèles donnent au contact le dossier « " + nomme + " », pas le pillard de Meshy");
+            if (!cibles.Ennemis.Any(e => e != null && e.reglages.type == CONTACT)) throw new InvalidOperationException("aucun pillard n'est posé dans la première salle");
+            foreach (var ennemi in cibles.Ennemis.Where(e => e != null))
+            {
+                var gestes = ennemi.GetComponent<GestesDeLEnnemi>();
+                string porte = gestes != null && gestes.CorpsDuType != null && gestes.CorpsPose != null ? gestes.CorpsDuType.nom : null;
+                if (porte == null || porte.EndsWith(ESSAI, StringComparison.Ordinal))
+                    throw new InvalidOperationException("« " + ennemi.reglages.type + " », posé dans la première salle, porte « " + (porte ?? "aucun corps") + " », un corps d'essai ou aucun");
+                if (ennemi.reglages.type == CONTACT && porte != nomme)
+                    throw new InvalidOperationException("le pillard posé porte « " + porte + " », pas le corps de Meshy « " + nomme + " »");
+            }
         }
 
         // La run partie du cercle (une fois), la salle charge le fichier `nom` de la run, le héros hors du cercle : elle
@@ -287,7 +313,12 @@ namespace Larsen.Captures
                     if (objet != null && objet.activeInHierarchy && HabilleurStudio.Bornes(objet, out var bornes))
                         lieuDesCibles.autresCorps.Add(new CiblesDuLieu.Rond { c = new Vector2(bornes.center.x, bornes.center.z), r = Mathf.Max(bornes.extents.x, bornes.extents.z) });
             double maintenant = Math.Floor(ScenarioAmbiance.Instant(s) / duree);
-            cibles = CiblesDuLieu.Poser(lieuDesCibles, PLACE_DU_HEROS, CiblesDuLieu.TypesDeLaRun(s.salle.catalogue), true, 0, maintenant + DECISION_APRES);
+            // Une salle de la run pose les types que son fichier fait entrer ; la halte et le boss, ceux de la run.
+            string fichierDeLaSalle = MesureDeLaCadence.DOSSIER_DES_SALLES + "/" + decor + ".txt";
+            var types = lieu == AmbianceDeLArene.Lieu.Salle && File.Exists(fichierDeLaSalle)
+                ? CiblesDuLieu.TypesDeLaSalle(s.salle.catalogue, Salle.LireFichier(fichierDeLaSalle))
+                : CiblesDuLieu.TypesDeLaRun(s.salle.catalogue);
+            cibles = CiblesDuLieu.Poser(lieuDesCibles, PLACE_DU_HEROS, types, true, 0, maintenant + DECISION_APRES);
 
             // Le premier temps d'une mesure, après le fondu : la forme du battement y vaut 1, accent compris.
             int parMesure = BattementDeLAmbiance.TempsParMesure(s.horloge);

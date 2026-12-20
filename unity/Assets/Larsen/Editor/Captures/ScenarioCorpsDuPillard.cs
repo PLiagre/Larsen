@@ -9,22 +9,24 @@ using Object = UnityEngine.Object;
 
 namespace Larsen.Captures
 {
-    // Le corps du pillard du dossier « pillard » de Modeles/ à chaque geste de sa vie (groupe « corps-du-pillard » :
-    // `-larsenScenario corps-du-pillard`), six photos dans l'ordre de leur nom, vues sous l'angle de la caméra du jeu, le
-    // pillard à droite du panneau des commandes, le héros dans l'image. Le type `contact` y porte ce corps par une copie en
-    // mémoire du catalogue livré : aucun asset n'est écrit, et la photo ne dit rien du corps que le jeu livre.
+    // Le corps du pillard de Meshy (dossier « pillard » de Modeles/), que le type `contact` porte dans le catalogue livré, à
+    // chaque geste de sa vie (groupe « corps-du-pillard » : `-larsenScenario corps-du-pillard`), six photos dans l'ordre de
+    // leur nom, vues sous l'angle de la caméra du jeu, le pillard à droite du panneau des commandes, le héros dans l'image.
+    // Le corps est celui que le jeu livre, éclairci comme les réglages des modèles le disent pour le contact.
     //   - « a-court » : le pillard, posé hors de portée du héros, marche vers lui quelques pas de jeu : son corps joue
     //     `marche`, à une vitesse sous le plafond de l'élan, que le scénario écrit au journal.
     //   - « b-mi-annonce » : l'horloge est à mi-chemin entre le début de l'annonce et le départ du coup : le corps joue
     //     `annonce` au milieu de sa montée, de son « depuis » à son repère ; la zone se voit, et rien n'est parti.
     //   - « c-frappe » : l'horloge est à l'instant du départ du coup : le corps joue `annonce` à son repère, à une image près.
-    //   - « d-touche » : un coup, qui ne l'abat pas, touche le pillard en annonce : la couche du coup reçu pèse sur son corps.
+    //   - « d-touche » : un coup, qui ne l'abat pas, touche le pillard en annonce : la couche du coup reçu pèse sur son corps,
+    //     et l'éclair blanc du coup reçu se peint par-dessus son éclaircissement, qui reste en place sous lui.
     //   - « e-renverse » : un coup fort le met à terre : son corps joue `projection`, à l'instant de son temps à terre où
     //     son bassin est le plus bas, avant qu'il se relève ; le journal dit cette hauteur et celle du bassin debout.
     //   - « f-debut-de-chute » : un coup l'abat : son corps joue le début de `chute`, avant la fin de sa glissade, donc avant
     //     qu'il éclate.
-    // Chaque photo exige que le corps posé soit celui du dossier « pillard », qu'il mène son squelette, que son corps et la
-    // lame de sa main droite se voient, et qu'il joue le geste attendu. Le temps du jeu est arrêté, l'horloge audio figée là où le scénario la pose :
+    // Chaque photo exige que le type contact du catalogue livré porte le dossier « pillard », que le corps posé soit le sien,
+    // qu'il mène son squelette, que les rendus de son corps portent la part et le ton d'éclaircissement livrés (la lame
+    // jamais), que son corps et la lame de sa main droite se voient, et qu'il joue le geste attendu. Le temps du jeu est arrêté, l'horloge audio figée là où le scénario la pose :
     // un déplacement se fait à la main, par pas de jeu, sans que le morceau avance.
     static class ScenarioCorpsDuPillard
     {
@@ -51,34 +53,16 @@ namespace Larsen.Captures
         const double PART_DU_TEMPS_A_TERRE = 0.25;
         const double PART_MAXIMALE_DU_DEBUT = 0.5;
 
-        // Le catalogue livré dont le type `contact` porte le corps du dossier « pillard », copié en mémoire.
-        static CatalogueDesEnnemis catalogueDuPillard;
-
-        // Une copie en mémoire du catalogue livré dont le type `contact` porte le corps du dossier « pillard », lu comme
-        // l'éditeur le lit pour le build : rien ne s'enregistre.
-        static CatalogueDesEnnemis CatalogueAvecLeCorpsDuPillard()
-        {
-            if (catalogueDuPillard != null) return catalogueDuPillard;
-            var livre = E.Catalogue();
-            E.Exiger(livre.corpsDesEnnemis != null, "le catalogue livré n'a pas de corps des ennemis");
-            var corps = Object.Instantiate(livre.corpsDesEnnemis);
-            var lu = CorpsDesEnnemisAuBuild.Lire(PILLARD, DOSSIER_DU_CORPS);
-            var fautes = lu.Fautes();
-            E.Exiger(fautes.Count == 0, "le corps « " + DOSSIER_DU_CORPS + " » ne joue pas : " + string.Join(" ; ", fautes));
-            int i = corps.types.FindIndex(t => t != null && t.type == PILLARD);
-            E.Exiger(i >= 0, "les corps des ennemis n'ont pas de type « " + PILLARD + " » à remplacer");
-            corps.types[i] = lu;
-            var copie = Object.Instantiate(livre);
-            copie.corpsDesEnnemis = corps;
-            catalogueDuPillard = copie;
-            return copie;
-        }
-
-        // Range la photo d'avant, fige le temps, et remplace le catalogue de la scène par la copie au corps du pillard.
+        // Range la photo d'avant et fige le temps, avec le catalogue livré : son type contact doit porter le corps du dossier
+        // « pillard », et ses réglages des modèles l'éclaircir.
         static A.Scene Commencer()
         {
             var s = A.Commencer();
-            s.catalogue = CatalogueAvecLeCorpsDuPillard();
+            E.Exiger(s.catalogue.corpsDesEnnemis != null && s.catalogue.corpsDesEnnemis.Trouver(PILLARD) != null
+                && s.catalogue.corpsDesEnnemis.Trouver(PILLARD).nom == DOSSIER_DU_CORPS,
+                "le catalogue livré ne donne pas le corps du dossier « " + DOSSIER_DU_CORPS + " » au type « " + PILLARD + " »");
+            var duType = s.catalogue.modeles != null ? s.catalogue.modeles.DuType(PILLARD) : null;
+            E.Exiger(duType != null && duType.partDEclaircissement > 0, "les réglages des modèles livrés n'éclaircissent pas le pillard");
             return s;
         }
 
@@ -98,7 +82,27 @@ namespace Larsen.Captures
             E.Exiger(gestes.CorpsPose != null && gestes.CorpsPose.GetComponentsInChildren<Renderer>().Any(r => r.enabled), "le corps du pillard ne se voit pas");
             var lame = ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestes.CorpsPose));
             E.Exiger(lame != null && lame.GetComponentsInChildren<Renderer>().Any(r => r.enabled), "le pillard ne tient pas sa lame dans sa main droite, ou elle ne se voit pas");
+
+            // L'éclaircissement livré : chaque rendu du corps porte sa part et son ton, la lame jamais.
+            var duType = gestes.modeles.DuType(PILLARD);
+            var rendusDeLaLame = lame.GetComponentsInChildren<Renderer>(true);
+            var rendusDuCorps = RendusDuCorps(gestes, rendusDeLaLame);
+            E.Exiger(rendusDuCorps.Length > 0, "le corps du pillard n'a aucun rendu");
+            var tonLivre = QualitySettings.activeColorSpace == ColorSpace.Linear ? duType.tonDEclaircissement.linear : duType.tonDEclaircissement;
+            foreach (var rendu in rendusDuCorps)
+            {
+                float part = EclairDuCoup.LireLEclaircissement(rendu, null, out var ton);
+                E.Exiger(Mathf.Abs(part - duType.partDEclaircissement) < 1e-5f, "le rendu « " + rendu.name + " » du pillard est éclairci à " + part + " au lieu de " + duType.partDEclaircissement);
+                E.Exiger(Mathf.Abs(ton.x - tonLivre.r) < 1e-3f && Mathf.Abs(ton.y - tonLivre.g) < 1e-3f && Mathf.Abs(ton.z - tonLivre.b) < 1e-3f,
+                    "le rendu « " + rendu.name + " » du pillard n'est pas éclairci vers le ton livré " + duType.tonDEclaircissement);
+            }
+            foreach (var rendu in rendusDeLaLame)
+                E.Exiger(EclairDuCoup.LireLEclaircissement(rendu, null, out _) == 0, "la lame « " + rendu.name + " » du pillard est éclaircie");
         }
+
+        // Les rendus du corps posé, sans ceux de la pièce que sa main tient.
+        static Renderer[] RendusDuCorps(GestesDeLEnnemi gestes, Renderer[] rendusDeLaLame) =>
+            gestes.CorpsPose.GetComponentsInChildren<Renderer>(true).Except(rendusDeLaLame).ToArray();
 
         [ScenarioDeCapture(GROUPE, "a-court")]
         static IEnumerator Court(Camera camera)
@@ -212,16 +216,17 @@ namespace Larsen.Captures
             double duree = A.GestesDe(ennemi).CorpsDuType.Durees()[AnimationDeLEnnemi.COUP_RECU];
             double avance = Math.Min(duree, (ennemi.Automate.Attaque.InstantDeLaFrappe - maintenant) / 2.0) * A.MILIEU;
             s.temps.Aller(A.TempsDeLInstant(s, maintenant + avance));
-            // L'éclair blanc du coup vit en temps de l'image, que la capture arrête : il s'éteint à la main pour que le corps
-            // se voie.
-            int pas = Mathf.CeilToInt(ennemi.reglages.dureeDeLEclair / E.PAS_DU_JEU_S) + 1;
-            for (int i = 0; i < pas; i++)
-                ennemi.Avancer(E.PAS_DU_JEU_S);
+            // L'éclair blanc du coup vit en temps de l'image, que la capture arrête : il reste posé pour la photo, par-dessus
+            // l'éclaircissement du corps.
             var pasDeLaPhoto = A.Photographier(camera, s, ennemi, A.ZoneDe(ennemi));
             while (pasDeLaPhoto.MoveNext()) yield return pasDeLaPhoto.Current;
 
             ExigerLeCorpsDuPillard(ennemi);
             A.ExigerLeGeste(ennemi, EtatDeLEnnemi.Annonce, AnimationDeLEnnemi.ANNONCE, nom);
+            E.Exiger(ennemi.Eclaire, "l'éclair du coup reçu de " + nom + " s'est éteint avant la photo");
+            var gestesTouches = A.GestesDe(ennemi);
+            foreach (var rendu in RendusDuCorps(gestesTouches, ArmeTenue.PieceDe(ArmeTenue.MainDroite(gestesTouches.CorpsPose)).GetComponentsInChildren<Renderer>(true)))
+                E.Exiger(EclairDuCoup.Porte(rendu), "le rendu « " + rendu.name + " » de " + nom + " touché ne porte pas l'éclair par-dessus son éclaircissement");
             animation = A.GestesDe(ennemi).Animation;
             E.Exiger(animation.PoidsDuCoupRecu > 0, "la couche du coup reçu ne pèse pas sur le corps de " + nom);
             E.Exiger(animation.InstantDuCoupRecu > 0 && animation.InstantDuCoupRecu < duree, "le coup reçu de " + nom + " n'est pas en cours : " + animation.InstantDuCoupRecu + " s pour " + duree + " s");

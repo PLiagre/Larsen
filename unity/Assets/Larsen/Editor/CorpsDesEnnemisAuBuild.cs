@@ -14,7 +14,8 @@ namespace Larsen
     // (`ControleDesModeles.ArmeAPoserDUnEnnemi`). L'asset n'est jamais écrit à la main, et il n'est réécrit que s'il diffère de ce que les
     // dossiers donnent.
     //   - Avant chaque build : un corps d'ennemi fautif (un geste ou un calage qui manque, un calage faux, un corps sans
-    //     squelette humanoïde) fait échouer le build, avec ses fautes.
+    //     squelette humanoïde), ou des réglages des modèles fautifs (une part d'éclaircissement hors de ses bornes, un ton
+    //     d'éclaircissement de la famille du danger), fait échouer le build, avec ses fautes.
     //   - Après chaque import, suppression ou déplacement sous Modeles/, à l'image suivante de l'éditeur, hors du jeu.
     //   - Par le menu « Larsen/Remplir les corps des ennemis », ou sans écran :
     //     Unity -batchmode -projectPath unity -executeMethod Larsen.CorpsDesEnnemisAuBuild.Commande -logFile <journal>
@@ -93,13 +94,15 @@ namespace Larsen
             a != null && b != null && a.type == b.type && a.nom == b.nom && a.corps == b.corps && a.calage == b.calage && a.arme == b.arme
             && a.gestes != null && a.gestes.Select(g => (g.geste, g.animation)).SequenceEqual(b.gestes.Select(g => (g.geste, g.animation)));
 
-        // Ce qui empêche les corps de jouer : les réglages sans dossier, les écarts de l'asset aux dossiers, puis ses
-        // fautes ; vide s'ils sont bons.
+        // Ce qui empêche les corps de jouer : les réglages absents, les écarts de l'asset aux dossiers, ses fautes, puis
+        // celles des réglages des modèles (leurs chiffres et les tons d'éclaircissement, `ControleDesModeles.FautesDesReglages`) ;
+        // vide s'ils sont bons.
         public static List<string> Fautes(CorpsDesEnnemis corps, ReglagesDesModeles reglages)
         {
             if (reglages == null) return new List<string> { "aucun réglage des modèles (" + ControleDesModeles.CHEMIN_DES_REGLAGES + ")" };
             var fautes = Ecarts(corps, reglages);
             if (corps != null) fautes.AddRange(corps.Fautes());
+            fautes.AddRange(ControleDesModeles.FautesDesReglages(reglages).Select(f => "réglages des modèles : " + f));
             return fautes;
         }
 

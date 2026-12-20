@@ -111,6 +111,39 @@ namespace Larsen.Tests
             Assert.That(Fautes(mesure), Is.Empty, string.Join("\n", Fautes(mesure)));
         }
 
+        // Un corps se juge contre le minimum des corps et contre sa zone : sur l'image forgée, le corps clair tient sous la zone
+        // verte. Forgés, un corps sous le minimum, un corps qui se voit autant ou mieux que sa zone, un corps ou une zone non
+        // mesurés sont vus, chacun par sa faute.
+        [Test]
+        public void UnCorpsSeJugeContreLeMinimumEtContreSaZone()
+        {
+            var forgee = Mesurer(ImageForgee());
+            Assert.That(LisibiliteDuLieu.FautesDuCorpsSousSaZone(forgee, "héros", "contact", 2), Is.Empty, string.Join("\n", LisibiliteDuLieu.FautesDuCorpsSousSaZone(forgee, "héros", "contact", 2)));
+
+            MesureDUnDecor Forger(double corps, double zone) => new MesureDUnDecor
+            {
+                decor = "salle forgée",
+                cibles = new List<MesureDUneCible>
+                {
+                    new MesureDUneCible { nom = "contact", genre = GenreDeCible.Corps, contraste = corps },
+                    new MesureDUneCible { nom = "de contact", genre = GenreDeCible.Zone, contraste = zone },
+                },
+            };
+            List<string> Juger(MesureDUnDecor m) => LisibiliteDuLieu.FautesDuCorpsSousSaZone(m, "contact", "de contact", 2);
+
+            Assert.That(Juger(Forger(2.5, 4)), Is.Empty);
+            Assert.That(Juger(Forger(2, 4)), Is.Empty, "un corps au minimum est refusé");
+            var sombre = Juger(Forger(1.2, 4));
+            Assert.That(sombre, Has.Count.EqualTo(1).And.Some.Contains("« contact » a un contraste de 1.20 sur le sol, sous 2.00"), string.Join("\n", sombre));
+            var autant = Juger(Forger(4, 4));
+            Assert.That(autant, Has.Count.EqualTo(1).And.Some.Contains("pas sous celui de sa zone"), string.Join("\n", autant));
+            Assert.That(Juger(Forger(4.5, 4)), Has.Count.EqualTo(1).And.Some.Contains("pas sous celui de sa zone"));
+            Assert.That(Juger(Forger(-1, 4)), Has.Count.EqualTo(1).And.Some.Contains("le corps « contact » n'est pas mesuré"));
+            Assert.That(Juger(Forger(2.5, -1)), Has.Count.EqualTo(1).And.Some.Contains("la zone « de contact » n'est pas mesurée"));
+            Assert.That(LisibiliteDuLieu.FautesDuCorpsSousSaZone(Forger(2.5, 4), "archer", "de contact", 2), Has.Some.Contains("le corps « archer » n'est pas mesuré"));
+            Assert.That(LisibiliteDuLieu.FautesDuCorpsSousSaZone(null, "contact", "de contact", 2), Has.Count.EqualTo(1));
+        }
+
         // Une zone sans pixel dans l'image n'a ni pixel ni contraste, et sa faute le dit ; un corps sans sol autour de lui
         // n'a pas de contraste non plus.
         [Test]
@@ -324,6 +357,7 @@ namespace Larsen.Tests
                 readonly GestesDuHeros gestes;
                 readonly HorlogeDuMorceau horloge;
                 readonly ControleDeLaSalle salle;
+                readonly CatalogueDesEnnemis catalogueDAvant;
                 public readonly Camera camera;
                 readonly Vector3 ecart;
                 public readonly Bounds sol;
@@ -363,6 +397,7 @@ namespace Larsen.Tests
                     {
                         Preparer(out poseur, out ambiance, out neige, out heros, out gestes, out horloge, out salle, out camera, out ecart, out hauteurDuHeros,
                             out rendusDuSol, out sol, out types);
+                        catalogueDAvant = salle.catalogue;
                         var racineDuChamp = scene.GetRootGameObjects().FirstOrDefault(o => o.name == NOM_DU_CHAMP);
                         Assert.That(racineDuChamp, Is.Not.Null, "la scène n'a pas de « " + NOM_DU_CHAMP + " »");
                         rendusDuChamp = racineDuChamp.GetComponentsInChildren<Renderer>(true);
@@ -423,6 +458,13 @@ namespace Larsen.Tests
 
                 double DureeDUnTemps => 60.0 / horloge.Horloge.Carte.Tempo;
 
+                // Le catalogue des ennemis dont la salle de la scène fabrique les cibles ; le livré est rendu à la fermeture.
+                public CatalogueDesEnnemis Catalogue
+                {
+                    get => salle.catalogue;
+                    set => salle.catalogue = value;
+                }
+
                 void PoserLeTemps(double temps) => source.TempsDsp = horloge.Depart + temps * DureeDUnTemps;
 
                 // Les places du héros : le centre du sol, puis ses quatre coins.
@@ -480,11 +522,15 @@ namespace Larsen.Tests
                 // Pose le décor `decor`, fige l'ambiance au plafond du battement et mesure ce que voit la caméra. Quand le
                 // contraste est jugé (au centre), les murets d'un enclos sont du décor qui ne doit recouvrir aucune cible, et
                 // son sol doit tenir `contrasteDuSol` sur le champ.
-                public MesureDUnDecor Mesurer(string decor, Lieu lieu, int section, string place, bool contrasteJuge, IList<CibleALire> cibles)
+                public MesureDUnDecor Mesurer(string decor, Lieu lieu, int section, string place, bool contrasteJuge, IList<CibleALire> cibles) =>
+                    Mesurer(decor, lieu, section, place, contrasteJuge, cibles, ambiance.reglages.amplitudeMaximale);
+
+                // La même mesure, l'ambiance figée au battement `battement` : 0 au creux, `amplitudeMaximale` au sommet.
+                public MesureDUnDecor Mesurer(string decor, Lieu lieu, int section, string place, bool contrasteJuge, IList<CibleALire> cibles, float battement)
                 {
                     if (poseur.SalleEnCours != decor || poseur.Racine == null)
                         Assert.That(poseur.Poser(decor), Is.True, "le décor de « " + decor + " » ne se pose pas");
-                    ambiance.Figer(lieu, section, ambiance.reglages.amplitudeMaximale);
+                    ambiance.Figer(lieu, section, battement);
                     var rendusDuDecor = RendusDuDecor(contrasteJuge);
                     var mesure = LisibiliteDuLieu.Mesurer(decor, place, camera, rendusDuSol, rendusDuDecor, cibles, danger, rendusDuChamp);
                     mesure.contrasteJuge = contrasteJuge;
@@ -533,6 +579,7 @@ namespace Larsen.Tests
 
                 void Fermer()
                 {
+                    if (salle != null && catalogueDAvant != null) salle.catalogue = catalogueDAvant;
                     foreach (var objet in eteintes) Allumer(objet, true);
                     if (activeDAvant.IsValid() && activeDAvant.isLoaded) SceneManager.SetActiveScene(activeDAvant);
                     EditorSceneManager.CloseScene(scene, true);
@@ -610,6 +657,78 @@ namespace Larsen.Tests
                     var forge = banc.Mesurer(depart, Lieu.Salle, -1, place, true, cibles);
                     var fautes = Fautes(new[] { forge }, banc.ambiance.reglages, new[] { depart });
                     Assert.That(fautes, Has.Some.Contains("écart de clarté de"), "un sol de la clarté du champ passe :\n" + string.Join("\n", fautes) + "\n" + LisibiliteDuLieu.Ligne(forge));
+                }
+            }
+
+            const string CONTACT = "contact";
+
+            // Le pillard, au centre de la salle du départ, mesuré au creux et au sommet du battement, décor et feux posés, avec
+            // les cibles de la run : une mesure par battement.
+            static List<(string battement, MesureDUnDecor mesure)> MesurerLePillard(Banc banc)
+            {
+                string depart = banc.poseur.decor.salleDuDepart;
+                var (place, ou) = banc.Places()[0];
+                Assert.That(place, Is.EqualTo(CENTRE));
+                Assert.That(banc.types.Select(t => t.type), Does.Contain(CONTACT), "la run ne fait pas entrer de pillard : le test ne prouve rien");
+                var cibles = banc.PoserLesCibles(ou, banc.types, true);
+                var mesures = new List<(string, MesureDUnDecor)>();
+                foreach (var (battement, valeur) in new[] { ("au creux", 0f), ("au sommet", banc.ambiance.reglages.amplitudeMaximale) })
+                    mesures.Add((battement, banc.Mesurer(depart, Lieu.Salle, -1, place + ", " + battement, true, cibles, valeur)));
+                return mesures;
+            }
+
+            static string LigneDuPillard(MesureDUnDecor m, string battement)
+            {
+                var corps = m.cibles.FirstOrDefault(c => c.nom == CONTACT && c.genre == GenreDeCible.Corps);
+                var zone = m.cibles.FirstOrDefault(c => c.nom == "de " + CONTACT && c.genre == GenreDeCible.Zone);
+                return battement + " : pillard " + (corps != null ? corps.contraste.ToString("0.00") + " (luminance " + corps.luminance.ToString("0.000") + " sur " + corps.luminanceDuSol.ToString("0.000") + ")" : "absent")
+                    + ", sa zone " + (zone != null ? zone.contraste.ToString("0.00") : "absente");
+            }
+
+            // Rouge d'abord : au centre de la salle du départ, au creux comme au sommet du battement, le pillard de Meshy,
+            // éclairci comme les réglages des modèles le livrent, a avec le sol au moins `contrasteMinimalDesCorps`, et reste
+            // sous le contraste de sa zone, qui se voit mieux que lui. Le même pillard, monté par une copie en mémoire du
+            // catalogue dont les réglages des modèles mettent la part du contact à 0, sur sa texture livrée, est vu sous le
+            // minimum, au creux comme au sommet. Le journal du test dit les contrastes du corps et de sa zone.
+            [Test]
+            public void LePillardEclairciSeDetacheDeLaNeigeSansPasserDevantSaZone()
+            {
+                using (var banc = new Banc())
+                {
+                    float minimum = banc.ambiance.reglages.contrasteMinimalDesCorps;
+                    var livre = banc.Catalogue;
+                    Assert.That(livre.modeles, Is.Not.Null, "le catalogue de la salle n'a pas les réglages des modèles");
+                    var duContact = livre.modeles.DuType(CONTACT);
+                    Assert.That(duContact, Is.Not.Null, "les réglages des modèles ne disent rien du contact");
+                    Assert.That(duContact.dossier, Is.EqualTo(GestesDesEnnemisTests.NOM_DU_PILLARD_DE_MESHY), "le contact ne porte pas le pillard de Meshy : le test ne prouve rien");
+                    Assert.That(duContact.partDEclaircissement, Is.GreaterThan(0), "le pillard livré n'est pas éclairci");
+
+                    var eclairci = MesurerLePillard(banc);
+                    TestContext.WriteLine("part livrée " + duContact.partDEclaircissement + ", ton " + duContact.tonDEclaircissement);
+                    foreach (var (battement, m) in eclairci) TestContext.WriteLine(LigneDuPillard(m, battement));
+                    var fautes = eclairci.SelectMany(e => LisibiliteDuLieu.FautesDuCorpsSousSaZone(e.mesure, CONTACT, "de " + CONTACT, minimum)).ToList();
+                    Assert.That(fautes, Is.Empty, "le pillard livré ne se lit pas sur la neige :\n" + string.Join("\n", fautes));
+
+                    var modeles = Object.Instantiate(livre.modeles);
+                    var catalogue = Object.Instantiate(livre);
+                    try
+                    {
+                        modeles.DuType(CONTACT).partDEclaircissement = 0;
+                        catalogue.modeles = modeles;
+                        banc.Catalogue = catalogue;
+                        var sombre = MesurerLePillard(banc);
+                        TestContext.WriteLine("part 0, la texture livrée seule :");
+                        foreach (var (battement, m) in sombre) TestContext.WriteLine(LigneDuPillard(m, battement));
+                        foreach (var (battement, m) in sombre)
+                            Assert.That(LisibiliteDuLieu.FautesDuCorpsSousSaZone(m, CONTACT, "de " + CONTACT, minimum), Has.Some.Contains("« " + CONTACT + " » a un contraste de").And.Some.Contains("sur le sol, sous"),
+                                "le pillard sans éclaircissement passe " + battement + " : le contrôle ne prouve rien");
+                    }
+                    finally
+                    {
+                        banc.Catalogue = livre;
+                        Object.DestroyImmediate(catalogue);
+                        Object.DestroyImmediate(modeles);
+                    }
                 }
             }
 
