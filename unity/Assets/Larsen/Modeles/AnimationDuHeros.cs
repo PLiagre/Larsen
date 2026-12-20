@@ -17,15 +17,16 @@ namespace Larsen
     //     durées. Chaque coup de la suite et le coup de dash jouent leur geste quand le corps le porte et que son calage dit
     //     son coup (`CalageDesGestes.GesteDuCoup` : `attaque-2`, `attaque-3`, `coup-de-dash`), calé sur ses propres
     //     repères ; sinon `attaque`. Le rang et le coup de dash se lisent sur l'attaque figée à la pression. Le dash joue
-    //     son animation en `dureeDuDash`. La parade lève sa garde au rythme de l'animation, bornée par
+    //     sa portion (`CalageDesGestes.PortionDe` : celle du calage, ou son animation entière) en `dureeDuDash`. La parade lève sa garde au rythme de l'animation, bornée par
     //     la durée de la parade, joue la portion de garde jusqu'à la fin du blocage, puis la relâche en la durée de sa
     //     récupération.
     //   - Libre, le héros court si le stick pousse et qu'il a parcouru une distance à cette image, et la course avance de
     //     cette distance sur les mètres par cycle du calage ; stick lâché, ou bloqué, il est au repos, qui boucle en
     //     secondes de jeu. Une image sans pas de jeu (un arrêt sur image) garde le geste.
-    //   - La chute joue une fois et tient sa dernière pose. Le coup reçu est une couche par-dessus, le temps de son
-    //     animation : son poids monte en `fonduVersUnGeste` et redescend en `fonduVersLeRepos` jusqu'à sa fin ; il ne
-    //     change pas le geste en cours. Un coup reçu pendant un autre reprend du poids où l'autre en était, l'ancienne
+    //   - La chute joue une fois et tient sa dernière pose. Le coup reçu est une couche par-dessus, pendant
+    //     `dureeDuCoupRecu` secondes de jeu : il joue sa portion (celle du calage, ou son animation entière) en cette
+    //     durée ; son poids monte en `fonduVersUnGeste` et redescend en `fonduVersLeRepos` jusqu'à 0 à la fin de la durée ;
+    //     il ne change pas le geste en cours. Un coup reçu pendant un autre reprend du poids où l'autre en était, l'ancienne
     //     pose figée s'effaçant pendant la montée.
     //   - Les fondus. Un nouveau geste (un autre geste, ou un nouveau coup) fige les places en cours à leur instant, et le
     //     nouveau monte de 0 à 1 : en `fonduVersUnGeste` vers une action, en `fonduVersLeRepos` vers le repos ou la course.
@@ -112,7 +113,7 @@ namespace Larsen
         // La couche du coup reçu : son poids (0 quand il ne joue pas), l'instant de son animation, l'instant figé de celui
         // qu'il remplace et la part de ce dernier dans la couche.
         public float PoidsDuCoupRecu { get; private set; }
-        public double InstantDuCoupRecu => ageDuCoupRecu < 0 ? 0 : Math.Min(ageDuCoupRecu, Duree(COUP_RECU));
+        public double InstantDuCoupRecu => ageDuCoupRecu < 0 ? 0 : InstantDansLaPortion(calage, COUP_RECU, Duree(COUP_RECU), ageDuCoupRecu, modeles.dureeDuCoupRecu);
         public double InstantDuCoupRecuRemplace => ancienCoupRecu < 0 ? 0 : ancienCoupRecu;
         public float PartDuCoupRecuRemplace { get; private set; }
 
@@ -134,7 +135,7 @@ namespace Larsen
             else if (ageDuCoupRecu >= 0)
             {
                 ageDuCoupRecu += dt;
-                if (ageDuCoupRecu >= Duree(COUP_RECU)) ageDuCoupRecu = ancienCoupRecu = -1;
+                if (ageDuCoupRecu >= modeles.dureeDuCoupRecu) ageDuCoupRecu = ancienCoupRecu = -1;
             }
             coupsRecusVus = coupsRecus;
 
@@ -270,7 +271,7 @@ namespace Larsen
                 case EtatDuHeros.ElanDeLUltime: return JouerLElan(temps, r.dureeDeLElanDeLUltime, depuis, debut, vitesseMaximaleDeLElan);
                 case EtatDuHeros.CoupDeLUltime: return debut + Part(temps, r.dureeDuCoupDeLUltime) * (fin - debut);
                 case EtatDuHeros.RecuperationDeLUltime: return fin + Part(temps, r.dureeDeLaRecuperationDeLUltime) * (duree - fin);
-                case EtatDuHeros.Dash: return Part(temps, r.dureeDuDash) * duree;
+                case EtatDuHeros.Dash: return InstantDansLaPortion(calage, g, duree, temps, r.dureeDuDash);
                 case EtatDuHeros.Parade:
                     // La garde se lève à la vitesse de l'animation, en la durée de la parade au plus, puis la portion de
                     // garde dure le reste du blocage.
@@ -297,6 +298,14 @@ namespace Larsen
         {
             double depart = DepartJoue(elan, depuis, debut, vitesseMaximale);
             return depart + Part(temps, elan) * (debut - depart);
+        }
+
+        // L'instant de l'animation `geste` (de `duree` secondes) d'un geste d'un seul tenant joué depuis `temps` secondes en
+        // `dureeDeJeu` : sa portion (`CalageDesGestes.PortionDe`), du début à la fin, au prorata.
+        public static double InstantDansLaPortion(CalageDesGestes.Calage calage, string geste, double duree, double temps, double dureeDeJeu)
+        {
+            var (debut, fin) = CalageDesGestes.PortionDe(calage, geste, duree);
+            return debut + Part(temps, dureeDeJeu) * (fin - debut);
         }
 
         // La part écoulée de `duree` après `temps` secondes, de 0 à 1 ; 1 pour une durée nulle.
@@ -357,7 +366,7 @@ namespace Larsen
                 return;
             }
             float montee = Montee(ageDuCoupRecu, modeles.fonduVersUnGeste);
-            float descente = Montee(Duree(COUP_RECU) - ageDuCoupRecu, modeles.fonduVersLeRepos);
+            float descente = Montee(modeles.dureeDuCoupRecu - ageDuCoupRecu, modeles.fonduVersLeRepos);
             PoidsDuCoupRecu = Mathf.Clamp01(Mathf.Min(poidsDeDepartDuCoupRecu + montee, descente));
             PartDuCoupRecuRemplace = ancienCoupRecu >= 0 ? 1 - Mathf.Clamp01(montee) : 0;
         }

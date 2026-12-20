@@ -709,7 +709,7 @@ namespace Larsen.Tests
                 foreach (var banc in new[] { touche, temoin }) banc.Image(IMAGE, ActionDuHeros.Parade);
                 touche.CoupsRecus = 1;
                 bool vu = false;
-                double dureeDuCoupRecu = touche.corps.Durees()[AnimationDuHeros.COUP_RECU];
+                double dureeDuCoupRecu = touche.modeles.dureeDuCoupRecu;
                 for (int i = 0; i < Mathf.CeilToInt((float)dureeDuCoupRecu * 60) + 2; i++)
                 {
                     touche.Image(IMAGE);
@@ -719,7 +719,80 @@ namespace Larsen.Tests
                     MemesPlaces(Copie(temoin.Animation), Copie(touche.Animation), "à l'image " + i + " du coup reçu");
                 }
                 Assert.That(vu, Is.True, "le coup reçu n'a jamais de poids : le test ne prouve rien");
-                Assert.That(touche.Animation.PoidsDuCoupRecu, Is.EqualTo(0), "le coup reçu ne finit pas avec son animation");
+                Assert.That(touche.Animation.PoidsDuCoupRecu, Is.EqualTo(0), "le coup reçu ne finit pas à sa durée");
+            }
+        }
+
+        // À 30, 60 et 144 images par seconde, le coup reçu du héros livré, touché en pleine course, pèse puis retombe à 0 au
+        // plus tard `dureeDuCoupRecu` après le coup, à une image près ; il joue sa portion sans jamais aller au-delà de
+        // `vitesseMaximaleDUnGeste` fois sa vitesse. Le clip entier ne tiendrait pas dans cette durée sous le plafond.
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(144)]
+        public void LeCoupRecuFinitASaDureeSousSaVitesseATouteCadence(int ips)
+        {
+            float image = 1f / ips;
+            using (var banc = new BancDuHeros(false))
+            {
+                float duree = banc.modeles.dureeDuCoupRecu;
+                float plafond = banc.modeles.vitesseMaximaleDUnGeste;
+                Assert.That(banc.corps.Durees()[AnimationDuHeros.COUP_RECU] / duree, Is.GreaterThan(plafond), "le clip entier du coup reçu tient sous le plafond : l'essai ne prouve rien");
+                banc.Stick = Vector2.right;
+                for (int i = 0; i < ips / 2; i++) banc.Image(image);
+                Assert.That(banc.Animation.Geste, Is.EqualTo(AnimationDuHeros.COURSE), "le héros ne court pas : le coup n'est pas reçu en pleine course");
+                banc.CoupsRecus = 1;
+                double depuis = 0, fin = -1, avant = double.NaN;
+                bool pese = false;
+                for (int i = 0; i < 3 * ips && fin < 0; i++)
+                {
+                    banc.Image(image);
+                    depuis += image;
+                    var a = banc.Animation;
+                    if (a.PoidsDuCoupRecu > 0)
+                    {
+                        pese = true;
+                        if (!double.IsNaN(avant))
+                            Assert.That((a.InstantDuCoupRecu - avant) / image, Is.LessThanOrEqualTo(plafond * 1.001), "le coup reçu va au-delà de son plafond à " + depuis + " s");
+                        avant = a.InstantDuCoupRecu;
+                    }
+                    else if (pese) fin = depuis;
+                }
+                Assert.That(pese, Is.True, "le coup reçu n'a jamais de poids : le test ne prouve rien");
+                Assert.That(fin, Is.GreaterThan(0), "le coup reçu ne retombe jamais");
+                Assert.That(fin, Is.LessThanOrEqualTo(duree + image + 1e-6), "le coup reçu pèse encore " + fin + " s après le coup, au-delà de " + duree + " s");
+                Assert.That(banc.Animation.Geste, Is.EqualTo(AnimationDuHeros.COURSE), "le coup reçu a changé le geste en cours");
+            }
+        }
+
+        // À 30, 60 et 144 images par seconde, le dash du héros livré joue sa portion sans jamais aller au-delà de
+        // `vitesseMaximaleDUnGeste` fois sa vitesse ; son clip entier, joué en `dureeDuDash`, irait au-delà.
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(144)]
+        public void LeDashNeVaJamaisAuDelaDeSaVitesseMaximale(int ips)
+        {
+            float image = 1f / ips;
+            using (var banc = new BancDuHeros(false))
+            {
+                float plafond = banc.modeles.vitesseMaximaleDUnGeste;
+                double clip = banc.corps.Durees()[AnimationDuHeros.DASH];
+                Assert.That(clip / banc.reglages.dureeDuDash, Is.GreaterThan(plafond), "le clip entier du dash tient sous le plafond : l'essai ne prouve rien");
+                Assert.That(banc.Image(image, ActionDuHeros.Dash), Is.True, "le dash ne part pas");
+                Assert.That(banc.Animation.Geste, Is.EqualTo(AnimationDuHeros.DASH), "le dash ne joue pas son geste à l'image de la pression");
+                double avant = banc.Animation.Instant, premier = avant;
+                int vues = 0;
+                for (int i = 0; i < 3 * ips && banc.Automate.Etat == EtatDuHeros.Dash; i++)
+                {
+                    banc.Image(image);
+                    if (banc.Animation.Geste != AnimationDuHeros.DASH) break;
+                    Assert.That((banc.Animation.Instant - avant) / image, Is.LessThanOrEqualTo(plafond * 1.001), "le dash va au-delà de son plafond");
+                    avant = banc.Animation.Instant;
+                    vues++;
+                }
+                Assert.That(vues, Is.GreaterThan(0), "le dash n'a duré aucune image : le test ne prouve rien");
+                var (debut, fin) = CalageDesGestes.PortionDe(banc.corps.Calage, AnimationDuHeros.DASH, clip);
+                Assert.That(premier, Is.GreaterThanOrEqualTo(debut - 1e-6).And.LessThanOrEqualTo(fin + 1e-6), "le dash ne joue pas sa portion");
+                Assert.That(avant, Is.LessThanOrEqualTo(fin + 1e-6), "le dash sort de sa portion");
             }
         }
 

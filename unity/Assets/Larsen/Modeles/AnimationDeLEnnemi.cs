@@ -22,10 +22,12 @@ namespace Larsen
     //     droite, jusqu'à l'échantillon du départ du coup, qui est celui de la frappe sauf pour un tir. Après ce départ, le
     //     reste de l'animation se joue en `tempsDeDetente` temps du morceau, puis tient sa dernière pose jusqu'à la fin de
     //     la récupération. Le contrôle des modèles borne la vitesse de cette montée (`CalageDesGestes.FautesDeLAnnonce`).
-    //   - Le coup reçu (ses points de vie qui baissent sans qu'il tombe) est une couche par-dessus, le temps de son
-    //     animation : son poids monte en `fonduDUnEnnemiVersUnGeste` et redescend en `fonduDUnEnnemiVersUneBoucle`
-    //     jusqu'à sa fin ; il ne change pas le geste en cours. Un coup reçu pendant un autre reprend du poids où l'autre
-    //     en était.
+    //   - Le coup reçu (ses points de vie qui baissent sans qu'il tombe) est une couche par-dessus, pendant
+    //     `dureeDuCoupRecuDUnEnnemi` secondes du morceau : il joue sa portion (celle du calage, ou son animation entière) en
+    //     cette durée ; son poids monte en `fonduDUnEnnemiVersUnGeste` et redescend en `fonduDUnEnnemiVersUneBoucle`
+    //     jusqu'à 0 à sa fin ; il ne change pas le geste en cours. Pendant l'annonce, il finit au plus tard au départ du
+    //     coup de l'attaque en cours : à cet échantillon, son poids est 0 et la pose est celle de l'annonce, l'arme à son
+    //     repère de coup. Un coup reçu pendant un autre reprend du poids où l'autre en était.
     //   - Les fondus. Un nouveau geste (un autre geste, ou une nouvelle attaque) fige les places en cours à leur instant, et
     //     le nouveau monte de 0 à 1 : en `fonduDUnEnnemiVersUneBoucle` vers une boucle (le repos, la marche, l'étourdi), en
     //     `fonduDUnEnnemiVersUnGeste` vers tout autre geste. Le fondu commence à l'image du changement d'état, son âge
@@ -71,6 +73,8 @@ namespace Larsen
         double ageDuCoupRecu = -1;
         double ancienCoupRecu = -1;
         float poidsDeDepartDuCoupRecu;
+        // L'âge auquel le coup reçu en cours finit : sa durée, ou moins pendant une annonce, au départ de son coup.
+        double finDuCoupRecu;
 
         // `tempsDeDetente` : les temps du morceau en lesquels le reste de l'annonce se joue après le départ du coup.
         public AnimationDeLEnnemi(ReglagesDesModeles modeles, CalageDesGestes.Calage calage, IReadOnlyDictionary<string, float> durees, float tempsDeDetente)
@@ -89,7 +93,7 @@ namespace Larsen
         public double Instant => instant;
         public bool EnFondu => figees.Count > 0;
         public float PoidsDuCoupRecu { get; private set; }
-        public double InstantDuCoupRecu => ageDuCoupRecu < 0 ? 0 : Math.Min(ageDuCoupRecu, Duree(COUP_RECU));
+        public double InstantDuCoupRecu => ageDuCoupRecu < 0 ? 0 : AnimationDuHeros.InstantDansLaPortion(calage, COUP_RECU, Duree(COUP_RECU), ageDuCoupRecu, modeles.dureeDuCoupRecuDUnEnnemi);
         public double InstantDuCoupRecuRemplace => ancienCoupRecu < 0 ? 0 : ancienCoupRecu;
         public float PartDuCoupRecuRemplace { get; private set; }
         // L'instant du repère de coup de l'annonce, en secondes de son animation ; 0 si le calage ne le dit pas.
@@ -115,12 +119,16 @@ namespace Larsen
             }
 
             if (automate.PointsDeVie < vieVue && etat != EtatDeLEnnemi.Tombe) DemarrerLeCoupRecu(dt);
-            else if (ageDuCoupRecu >= 0)
-            {
-                ageDuCoupRecu += dt;
-                if (ageDuCoupRecu >= Duree(COUP_RECU)) ageDuCoupRecu = ancienCoupRecu = -1;
-            }
+            else if (ageDuCoupRecu >= 0) ageDuCoupRecu += dt;
             vieVue = automate.PointsDeVie;
+            if (ageDuCoupRecu >= 0)
+            {
+                // Pendant l'annonce, le coup reçu finit au plus tard au départ du coup : l'attaque se lit sur le corps. La fin
+                // ne fait que reculer, jusqu'au prochain coup reçu.
+                if (etat == EtatDeLEnnemi.Annonce && !double.IsNaN(maintenant))
+                    finDuCoupRecu = Math.Min(finDuCoupRecu, ageDuCoupRecu + Math.Max(0, automate.Attaque.InstantDuDepart - maintenant));
+                if (ageDuCoupRecu >= finDuCoupRecu) ageDuCoupRecu = ancienCoupRecu = -1;
+            }
 
             string nouveau = GesteDeLEtat(etat);
             bool nouvelleAttaque = nouveau == ANNONCE && automate.Attaque.Frappe != frappeVue;
@@ -270,6 +278,7 @@ namespace Larsen
                 poidsDeDepartDuCoupRecu = 0;
             }
             ageDuCoupRecu = dt;
+            finDuCoupRecu = modeles.dureeDuCoupRecuDUnEnnemi;
         }
 
         // Le poids d'un fondu de `duree` après `age` secondes, de 0 à 1 ; 1 pour un fondu nul.
@@ -290,7 +299,7 @@ namespace Larsen
                 return;
             }
             float montee = Montee(ageDuCoupRecu, modeles.fonduDUnEnnemiVersUnGeste);
-            float descente = Montee(Duree(COUP_RECU) - ageDuCoupRecu, modeles.fonduDUnEnnemiVersUneBoucle);
+            float descente = Montee(finDuCoupRecu - ageDuCoupRecu, modeles.fonduDUnEnnemiVersUneBoucle);
             PoidsDuCoupRecu = Mathf.Clamp01(Mathf.Min(poidsDeDepartDuCoupRecu + montee, descente));
             PartDuCoupRecuRemplace = ancienCoupRecu >= 0 ? 1 - Mathf.Clamp01(montee) : 0;
         }

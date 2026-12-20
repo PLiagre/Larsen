@@ -603,6 +603,101 @@ namespace Larsen.Tests
             }
         }
 
+        // À 30, 60 et 144 images par seconde, le coup reçu du pillard de Meshy, touché en approche, pèse puis retombe à 0 au
+        // plus tard `dureeDuCoupRecuDUnEnnemi` secondes du morceau après le coup, à une image près ; son clip entier ne
+        // tiendrait pas dans cette durée sous `vitesseMaximaleDUnGeste`.
+        [Test]
+        public void LeCoupRecuDuPillardDeMeshyFinitASaDuree([ValueSource(nameof(CADENCES))] int cadence)
+        {
+            float image = 1f / cadence;
+            using (var banc = new BancDeLEnnemi(TYPE_DU_PILLARD_DE_MESHY, false))
+            {
+                Assert.That(banc.corps.nom, Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne porte pas le pillard de Meshy : le test ne prouve rien");
+                float duree = banc.modeles.dureeDuCoupRecuDUnEnnemi;
+                Assert.That(banc.corps.Durees()[AnimationDeLEnnemi.COUP_RECU] / duree, Is.GreaterThan(banc.modeles.vitesseMaximaleDUnGeste),
+                    "le clip entier du coup reçu tient sous le plafond : l'essai ne prouve rien");
+                for (int i = 0; i < cadence / 2; i++) banc.Image(image);
+                Assert.That(banc.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Approche), "le pillard n'est pas en approche");
+                double coup = banc.Instant;
+                banc.Automate.Encaisser(0.01f, banc.horloge, banc.Echantillons, ForceDuCoup.Coup, Vector2.down);
+                Assert.That(banc.Automate.PointsDeVie, Is.GreaterThan(0), "le pillard tombe au coup : son coup reçu ne joue pas");
+                double fin = -1;
+                bool pese = false;
+                for (int i = 0; i < 3 * cadence && fin < 0; i++)
+                {
+                    banc.Image(image);
+                    if (banc.Animation.PoidsDuCoupRecu > 0) pese = true;
+                    else if (pese) fin = banc.Instant - coup;
+                }
+                Assert.That(pese, Is.True, "le coup reçu n'a jamais de poids : le test ne prouve rien");
+                Assert.That(fin, Is.GreaterThan(0), "le coup reçu ne retombe jamais");
+                Assert.That(fin, Is.LessThanOrEqualTo(duree + image + 1e-6), "le coup reçu pèse encore " + fin + " s après le coup, au-delà de " + duree + " s");
+            }
+        }
+
+        // Un pillard de Meshy frappé pendant la montée de son annonce, moins de `dureeDuCoupRecuDUnEnnemi` avant le départ de
+        // son coup : son coup reçu se voit sur son corps, puis, à la première image qui a joué l'échantillon du départ (son
+        // disque plein), il ne pèse plus, et le corps a la pose exacte d'un pillard témoin que rien n'a touché, l'annonce à
+        // son repère de coup à une image près, là où le contrôle des modèles juge son arme devant le corps. Sa durée seule
+        // le laisserait encore peser : c'est le départ du coup qui le finit.
+        [Test]
+        public void LePillardFrappePendantSonAnnonceMontreSonCoupAuDepart([ValueSource(nameof(CADENCES))] int cadence)
+        {
+            float image = 1f / cadence;
+            using (var touche = new BancDeLEnnemi(TYPE_DU_PILLARD_DE_MESHY, true))
+            using (var temoin = new BancDeLEnnemi(TYPE_DU_PILLARD_DE_MESHY, true))
+            {
+                Assert.That(touche.corps.nom, Is.EqualTo(NOM_DU_PILLARD_DE_MESHY), "le contact ne porte pas le pillard de Meshy : le test ne prouve rien");
+                float duree = touche.modeles.dureeDuCoupRecuDUnEnnemi;
+                foreach (var b in new[] { touche, temoin }) b.AmenerLeHeros();
+                for (int i = 0; i < SECONDES_MAX * cadence && touche.Automate.Etat != EtatDeLEnnemi.Annonce; i++)
+                {
+                    touche.Image(image);
+                    temoin.Image(image);
+                }
+                Assert.That(touche.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "le pillard n'annonce jamais son coup");
+                Assert.That(temoin.Automate.Etat, Is.EqualTo(EtatDeLEnnemi.Annonce), "le témoin n'annonce pas le même coup");
+                var attaque = touche.Automate.Attaque;
+                Assert.That(temoin.Automate.Attaque.Frappe, Is.EqualTo(attaque.Frappe), "le témoin n'annonce pas le même coup");
+                double depart = attaque.InstantDuDepart;
+                double visee = depart - duree / 2;
+                Assert.That(visee, Is.GreaterThan(touche.Instant), "la montée est trop courte pour y frapper le pillard : l'essai ne prouve rien");
+                while (touche.Instant + image < visee)
+                {
+                    touche.Image(image);
+                    temoin.Image(image);
+                }
+                touche.Automate.Encaisser(0.01f, touche.horloge, touche.Echantillons, ForceDuCoup.Coup, Vector2.down);
+                Assert.That(touche.Automate.PointsDeVie, Is.GreaterThan(0), "le pillard tombe au coup : son coup reçu ne joue pas");
+                double coup = touche.Instant;
+                // Sans la fin au départ, son poids au départ serait celui de sa descente, `duree - (depart - coup)` sur le fondu
+                // vers une boucle : au-dessus de 0.
+                Assert.That(depart - coup, Is.LessThan(duree - image),
+                    "sa durée seule finirait le coup reçu avant le départ : l'essai ne prouve rien");
+
+                bool vu = false;
+                for (int i = 0; i < 3 * cadence && touche.Instant < depart; i++)
+                {
+                    touche.Image(image);
+                    temoin.Image(image);
+                    Assert.That(touche.Automate.Etat, Is.EqualTo(temoin.Automate.Etat), "le coup reçu change l'état de l'automate");
+                    if (touche.Instant < depart && touche.Animation.PoidsDuCoupRecu > 0 && SautDePose.Ecart(touche.Pose(), temoin.Pose()) > 1f) vu = true;
+                }
+                Assert.That(vu, Is.True, "le coup reçu ne se voit jamais sur le corps avant le départ : le test ne prouve rien");
+                Assert.That(touche.Instant, Is.GreaterThanOrEqualTo(depart), "l'échantillon du départ n'est pas joué");
+                Assert.That(touche.Animation.PoidsDuCoupRecu, Is.EqualTo(0), "le coup reçu pèse encore au départ du coup : la lame levée ne se lit pas");
+                Assert.That(touche.Animation.Geste, Is.EqualTo(AnimationDeLEnnemi.ANNONCE));
+                float ecart = SautDePose.Ecart(touche.Pose(), temoin.Pose());
+                Assert.That(ecart, Is.LessThan(0.01f), "au départ du coup, le pillard frappé n'a pas la pose du témoin : un os s'en écarte de " + ecart + "°");
+                double repere = touche.Animation.RepereDeLAnnonce;
+                double detente = PoseDuCorps.DureeDesTemps(touche.horloge.Carte, attaque.Frappe, touche.tempsDeDetente);
+                double uneImageApres = AnimationDeLEnnemi.InstantDeLAnnonce(attaque, depart + image, touche.Animation.DepartDeLAnnonce, repere,
+                    touche.corps.Durees()[AnimationDeLEnnemi.ANNONCE], detente);
+                Assert.That(touche.Animation.Instant, Is.GreaterThanOrEqualTo(repere - 1e-6).And.LessThanOrEqualTo(uneImageApres + 1e-6),
+                    "au départ du coup, l'annonce n'est pas à son repère à une image près");
+            }
+        }
+
         // Chaque type à squelette, monté par le catalogue livré, pose sur son corps l'éclaircissement que les réglages des
         // modèles donnent à son type, sur les rendus de son corps. Le pillard de Meshy, porté par le type contact avec des
         // réglages dont la part du contact est forcée au plafond, éclaircit chaque rendu de son corps de cette part et de ce
