@@ -229,10 +229,11 @@ namespace Larsen.Tests
             var joues = new HashSet<string> { parti };
 
             var poses = new List<Quaternion[]> { banc.Pose() };
-            // Le coup reçu se joue jusqu'à la fin de sa durée ; un autre passage, jusqu'après la fin du plus long fondu livré :
-            // un passage sec se lit sur autant d'images que son fondu.
+            // Le coup reçu se joue jusqu'à la fin de sa durée ; un autre passage, jusqu'après la fin du fondu livré qui le
+            // mène (vers le repos ou la course, ou vers un geste) : un passage sec se lit sur autant d'images que son fondu.
             var livres = BancDuHeros.ModelesLivres();
-            float duree = p.sorte == Sorte.CoupRecu ? banc.modeles.dureeDuCoupRecu : Mathf.Max(livres.fonduVersUnGeste, livres.fonduVersLeRepos);
+            bool versLeRepos = p.sorte == Sorte.VersLaCourse || p.sorte == Sorte.VersLeRepos || p.sorte == Sorte.FinNaturelle;
+            float duree = p.sorte == Sorte.CoupRecu ? banc.modeles.dureeDuCoupRecu : versLeRepos ? livres.fonduVersLeRepos : livres.fonduVersUnGeste;
             int images = Mathf.CeilToInt(duree / image) + 2;
             bool pese = false;
             for (int i = 0; i < images; i++)
@@ -420,29 +421,32 @@ namespace Larsen.Tests
             Assert.That(fautes, Is.Empty, "des passages sautent avec les fondus livrés :\n" + string.Join("\n", fautes));
         }
 
-        // Avec des fondus de 0 seconde, des passages du corps livré sont refusés, chacun nommé. Le rapport (le saut sur la
-        // référence) de chaque passage, fondu puis sec, lu sur les mêmes images, est écrit, avec le pire fondu et la
-        // moindre coupe sèche.
+        // Le fondu sépare la coupe sèche, passage par passage. Chaque passage du corps livré est joué avec ses fondus livrés
+        // puis avec des fondus de 0 seconde, lu sur les mêmes images. Sur chaque passage où la coupe sèche se voit (son saut
+        // au-delà d'une fois la référence), le fondu réduit son saut d'au moins `reductionDuFondu` ; les autres, où les deux
+        // poses coïncident à l'échelle du geste ou que le fondu ne change pas, sont écrits comme coïncidants
+        // (`PassagesJuges`). Le rapport de chaque passage, fondu puis sec, est écrit. Le rouge d'abord : la coupe sèche,
+        // jugée contre elle-même, ne se réduit pas, et chaque passage jugé est refusé, chacun nommé.
         [Test]
         public void UnPassageSecEstVu()
         {
-            var sec = Object.Instantiate(BancDuHeros.ModelesLivres());
+            var livres = BancDuHeros.ModelesLivres();
+            var sec = Object.Instantiate(livres);
             try
             {
                 sec.fonduVersUnGeste = 0;
                 sec.fonduVersLeRepos = 0;
-                var fondus = JouerTout(BancDuHeros.ModelesLivres());
-                var releves = JouerTout(sec);
-                Assert.That(releves.Select(r => r.nom), Is.EqualTo(fondus.Select(r => r.nom)), "les passages secs ne sont pas ceux des fondus");
-                var rapports = releves.Select((r, i) => (r.nom, fondu: Rapport(fondus[i].mesure), sec: Rapport(r.mesure))).ToList();
-                foreach (var r in rapports.OrderBy(r => r.sec))
-                    TestContext.Out.WriteLine(r.nom + " : fondu " + r.fondu.ToString("0.###", CultureInfo.InvariantCulture) + ", sec " + r.sec.ToString("0.###", CultureInfo.InvariantCulture));
-                TestContext.Out.WriteLine("pire fondu " + rapports.Max(r => r.fondu).ToString("0.###", CultureInfo.InvariantCulture) + " ; moindre coupe sèche "
-                    + rapports.Min(r => r.sec).ToString("0.###", CultureInfo.InvariantCulture) + " ; marge livrée " + sec.margeDuFondu.ToString(CultureInfo.InvariantCulture));
-                var fautes = Fautes(releves);
-                var noms = releves.Select(r => r.nom).ToList();
-                Assert.That(fautes.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", fautes));
-                Assert.That(fautes, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
+                var fondus = JouerTout(livres);
+                var secs = JouerTout(sec);
+                var juges = PassagesJuges(fondus, secs, out var coincidants);
+                TestContext.Out.WriteLine("coïncidants :\n" + string.Join("\n", coincidants));
+                Assert.That(juges, Is.Not.Empty, "aucune coupe sèche ne se voit : la réduction ne prouve rien");
+                var fautes = FautesDeLaReduction(fondus, secs, livres.reductionDuFondu, juges);
+                Assert.That(fautes, Is.Empty, "des fondus ne réduisent pas assez la coupe sèche :\n" + string.Join("\n", fautes));
+                var rouges = FautesDeLaReduction(secs, secs, livres.reductionDuFondu, juges);
+                Assert.That(rouges, Has.Count.EqualTo(juges.Count), "une coupe sèche jugée contre elle-même passe :\n" + string.Join("\n", rouges));
+                var noms = secs.Select(r => r.nom).ToList();
+                Assert.That(rouges.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", rouges));
             }
             finally
             {
@@ -452,6 +456,54 @@ namespace Larsen.Tests
 
         // Le saut d'un passage sur sa référence ; 0 sans référence.
         static float Rapport(SautDePose.Mesure m) => m.reference > 0 ? m.saut / m.reference : 0;
+
+        // L'arrondi des flottants dans le rapport d'une coupe sèche à sa référence : pas un réglage.
+        const float ARRONDI_DU_RAPPORT = 1e-3f;
+
+        // Les passages jugés parmi `fondus` et `secs` (les mêmes passages, lus sur les mêmes images) : ceux où la coupe sèche
+        // se voit, au-delà d'une fois sa référence, à l'arrondi près. Ne sont pas jugés, et vont dans `coincidants`, les
+        // passages où elle ne se voit pas, et ceux où le fondu ne change aucune pose (aucun geste ne change : le saut lu avec
+        // et sans fondu est le même, au bit près).
+        internal static List<string> PassagesJuges(IList<(string nom, SautDePose.Mesure mesure)> fondus, IList<(string nom, SautDePose.Mesure mesure)> secs,
+            out List<string> coincidants)
+        {
+            Assert.That(secs.Select(r => r.nom), Is.EqualTo(fondus.Select(r => r.nom)), "les passages secs ne sont pas ceux des fondus");
+            var juges = new List<string>();
+            coincidants = new List<string>();
+            for (int i = 0; i < secs.Count; i++)
+            {
+                var f = fondus[i].mesure;
+                var s = secs[i].mesure;
+                bool sansFondu = s.saut == f.saut && s.reference == f.reference;
+                if (sansFondu || !(Rapport(s) > 1 + ARRONDI_DU_RAPPORT)) coincidants.Add(secs[i].nom);
+                else juges.Add(secs[i].nom);
+            }
+            return juges;
+        }
+
+        // Ce que les fondus `fondus` ont de faux contre les coupes sèches `secs` des mêmes passages, lus sur les mêmes
+        // images : une faute par passage de `aJuger` que le fondu ne réduit pas d'au moins `reduction`, qui le nomme. Le
+        // rapport de chaque passage, fondu puis sec, est écrit.
+        internal static List<string> FautesDeLaReduction(IList<(string nom, SautDePose.Mesure mesure)> fondus, IList<(string nom, SautDePose.Mesure mesure)> secs,
+            float reduction, ICollection<string> aJuger)
+        {
+            Assert.That(secs.Select(r => r.nom), Is.EqualTo(fondus.Select(r => r.nom)), "les passages secs ne sont pas ceux des fondus");
+            var fautes = new List<string>();
+            string Nombre(float x) => x.ToString("0.###", CultureInfo.InvariantCulture);
+            for (int i = 0; i < secs.Count; i++)
+            {
+                var f = fondus[i].mesure;
+                var s = secs[i].mesure;
+                bool juge = aJuger.Contains(secs[i].nom);
+                TestContext.Out.WriteLine(secs[i].nom + " : fondu " + Nombre(Rapport(f)) + ", sec " + Nombre(Rapport(s)) + (juge ? "" : ", non jugé"));
+                if (!juge) continue;
+                if (!(s.saut >= reduction * f.saut))
+                    fautes.Add(secs[i].nom + " : la coupe sèche tourne un os de " + Nombre(s.saut) + "° en une image, le fondu de " + Nombre(f.saut) + "° : il ne la réduit que de "
+                        + Nombre(f.saut > 0 ? s.saut / f.saut : 0) + " fois, moins de " + Nombre(reduction));
+            }
+            TestContext.Out.WriteLine(aJuger.Count + " passages jugés sur " + secs.Count + " ; pire fondu " + Nombre(fondus.Max(r => Rapport(r.mesure))));
+            return fautes;
+        }
 
         // Les passages des gestes facultatifs : vers chacun des trois, et depuis chacun, le dash et la parade au milieu de
         // l'élan et du coup ; chacun nommé une fois.

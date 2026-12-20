@@ -417,19 +417,29 @@ namespace Larsen.Tests
             {
                 sec.fonduDUnEnnemiVersUnGeste = 0;
                 sec.fonduDUnEnnemiVersUneBoucle = 0;
-                var fondus = JouerTout(type, BancDuHeros.ModelesLivres());
+                var livres = BancDuHeros.ModelesLivres();
+                var fondus = JouerTout(type, livres);
                 var releves = JouerTout(type, sec);
-                // Le rapport (le saut sur la référence) de chaque passage, fondu puis sec, lu sur les mêmes images.
-                Assert.That(releves.Select(r => r.nom), Is.EqualTo(fondus.Select(r => r.nom)), "les passages secs ne sont pas ceux des fondus");
-                float Rapport(SautDePose.Mesure m) => m.reference > 0 ? m.saut / m.reference : 0;
-                var rapports = releves.Select((r, i) => (r.nom, fondu: Rapport(fondus[i].mesure), sec: Rapport(r.mesure))).ToList();
-                foreach (var r in rapports.OrderBy(r => r.sec))
-                    TestContext.Out.WriteLine(r.nom + " : fondu " + r.fondu.ToString("0.###", CultureInfo.InvariantCulture) + ", sec " + r.sec.ToString("0.###", CultureInfo.InvariantCulture));
-                var fautes = Fautes(releves);
-                TestContext.Out.WriteLine(fautes.Count + " passages secs refusés sur " + releves.Count);
-                Assert.That(fautes, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
                 var noms = releves.Select(r => r.nom).ToList();
-                Assert.That(fautes.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", fautes));
+                if (type != TYPE_DU_PILLARD_DE_MESHY)
+                {
+                    // Un corps qui ne se bat pas dans la première salle : des passages secs sont refusés, chacun nommé.
+                    var secs = Fautes(releves);
+                    Assert.That(secs, Is.Not.Empty, "aucun passage sec n'est refusé : la marge du fondu ne sépare pas un fondu d'une coupure sèche");
+                    Assert.That(secs.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", secs));
+                    return;
+                }
+                // Le pillard de Meshy : sur chaque passage où la coupe sèche se voit, le fondu livré la réduit d'au moins
+                // `reductionDuFondu` ; le rouge d'abord : jugée contre elle-même, chaque coupe sèche jugée est refusée, chacune
+                // nommée.
+                var juges = EnchainementsTests.PassagesJuges(fondus, releves, out var coincidants);
+                TestContext.Out.WriteLine("coïncidants :\n" + string.Join("\n", coincidants));
+                Assert.That(juges, Is.Not.Empty, "aucune coupe sèche ne se voit : la réduction ne prouve rien");
+                var fautes = EnchainementsTests.FautesDeLaReduction(fondus, releves, livres.reductionDuFondu, juges);
+                Assert.That(fautes, Is.Empty, "des fondus ne réduisent pas assez la coupe sèche :\n" + string.Join("\n", fautes));
+                var rouges = EnchainementsTests.FautesDeLaReduction(releves, releves, livres.reductionDuFondu, juges);
+                Assert.That(rouges, Has.Count.EqualTo(juges.Count), "une coupe sèche jugée contre elle-même passe :\n" + string.Join("\n", rouges));
+                Assert.That(rouges.All(f => noms.Any(n => f.StartsWith(n + " : "))), Is.True, "une faute ne nomme pas son passage :\n" + string.Join("\n", rouges));
             }
             finally
             {

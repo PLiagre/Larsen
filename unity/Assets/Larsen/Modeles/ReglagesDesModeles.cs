@@ -7,7 +7,7 @@ namespace Larsen
 {
     // Les réglages du chemin des modèles : la marge du saut de pose d'une boucle, la cadence à laquelle une animation
     // est lue pour la mesurer, le nom du dossier de Modeles/ que le héros porte, les fondus du héros sur son squelette
-    // avec la marge de leur saut de pose, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
+    // avec la marge de leur saut de pose, ce dont un fondu réduit au moins le saut d'une coupe sèche qui se voit, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
     // part (sa longueur, son plafond, sa prise et son angle sur l'os de la main droite), les fondus des ennemis sur le leur
     // avec la marge de leur saut de pose et la vitesse maximale de leur annonce, la vitesse maximale d'un geste joué d'un
     // seul tenant (le dash, le coup reçu) et la durée du coup reçu du héros et d'un ennemi, sous un plafond commun, le dossier de Modeles/ que nomme chaque
@@ -56,12 +56,14 @@ namespace Larsen
         public int imagesParSecondeDeLaMesure;
         [Tooltip("le nom du dossier de Modeles/ que le héros porte : ce dossier doit porter les neuf gestes d'un héros et leur calage")]
         public string heros;
-        [Tooltip("secondes de jeu : le fondu d'un geste vers une action (l'attaque, la spéciale, l'ultime, le dash, la parade, le coup reçu, la chute), au-dessus de 0")]
+        [Tooltip("secondes de jeu : le fondu d'un geste vers une action (l'attaque, la spéciale, l'ultime, le dash, la parade, la chute), au-dessus de 0 ; plus court que l'élan le plus court, pour qu'une action se lise hors du fondu")]
         public float fonduVersUnGeste;
-        [Tooltip("secondes de jeu : le fondu d'un geste vers le repos ou la course, au-dessus de 0")]
+        [Tooltip("secondes de jeu : le fondu d'un geste vers le repos ou la course, et la montée et la descente du coup reçu du héros, au-dessus de 0")]
         public float fonduVersLeRepos;
         [Tooltip("fois : pendant un fondu, aucun os ne tourne en une image de plus que cette marge fois le plus grand écart entre deux images voisines des deux animations, au moins 1")]
         public float margeDuFondu;
+        [Tooltip("fois : sur chaque passage où la coupe sèche se voit (au-delà d'une fois la référence), le fondu livré réduit le saut de la coupe sèche d'au moins ce facteur, au-dessus de 1")]
+        public float reductionDuFondu;
         [Tooltip("secondes de jeu : le fondu d'un ennemi vers l'annonce, la projection ou la chute, et la montée de son coup reçu, au-dessus de 0")]
         public float fonduDUnEnnemiVersUnGeste;
         [Tooltip("secondes de jeu : le fondu d'un ennemi vers ses boucles, le repos, la marche ou l'étourdi, et la descente de son coup reçu, au-dessus de 0")]
@@ -115,6 +117,7 @@ namespace Larsen
             if (!(fonduVersUnGeste > 0)) fautes.Add("fonduVersUnGeste : " + fonduVersUnGeste + " s, il faut plus de 0");
             if (!(fonduVersLeRepos > 0)) fautes.Add("fonduVersLeRepos : " + fonduVersLeRepos + " s, il faut plus de 0");
             if (!(margeDuFondu >= 1)) fautes.Add("margeDuFondu : " + margeDuFondu + ", il faut au moins 1");
+            if (!(reductionDuFondu > 1)) fautes.Add("reductionDuFondu : " + reductionDuFondu + ", il faut plus de 1");
             if (!(fonduDUnEnnemiVersUnGeste > 0)) fautes.Add("fonduDUnEnnemiVersUnGeste : " + fonduDUnEnnemiVersUnGeste + " s, il faut plus de 0");
             if (!(fonduDUnEnnemiVersUneBoucle > 0)) fautes.Add("fonduDUnEnnemiVersUneBoucle : " + fonduDUnEnnemiVersUneBoucle + " s, il faut plus de 0");
             if (!(margeDuFonduDUnEnnemi >= 1)) fautes.Add("margeDuFonduDUnEnnemi : " + margeDuFonduDUnEnnemi + ", il faut au moins 1");

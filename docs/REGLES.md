@@ -3921,7 +3921,8 @@ main.
 |---|---|---|
 | fondu vers une action | `fonduVersUnGeste` | 0,04 s |
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
-| marge du saut de pose d'un fondu | `margeDuFondu` | 26,5 fois la référence |
+| marge du saut de pose d'un fondu | `margeDuFondu` | 26,25 fois la référence |
+| réduction minimale du saut d'une coupe sèche qui se voit par son fondu, du héros comme d'un ennemi, au-dessus de 1 | `reductionDuFondu` | 1,5 fois |
 | vitesse maximale de l'élan d'un coup, au moins 1 | `vitesseMaximaleDeLElan` | 2,5 fois sa vitesse |
 | vitesse maximale d'un geste joué d'un seul tenant (le dash, le coup reçu), au moins 1 | `vitesseMaximaleDUnGeste` | 2,5 fois sa vitesse |
 | durée du coup reçu du héros, au plus `dureeMaximaleDuCoupRecu` | `dureeDuCoupRecu` | 0,3 s |

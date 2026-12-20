@@ -488,7 +488,7 @@ namespace Larsen.Tests
             Assert.That(ReglesDuHerosTests.Tableau(squelette), Is.Not.Empty, "aucune ligne de tableau dans « Le héros sur son squelette » : le contrôle ne prouve rien");
             Assert.That(ReglesDuHerosTests.Tableau(ennemis), Is.Not.Empty, "aucune ligne de tableau dans « Les ennemis sur leur squelette » : le contrôle ne prouve rien");
             var champs = ChampsChiffres(ReglagesLivres());
-            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle", "margeDuFonduDUnEnnemi",
+            Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "reductionDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle", "margeDuFonduDUnEnnemi",
                 "vitesseMaximaleDeLElan", "vitesseMaximaleDeLAnnonce", "vitesseMaximaleDUnGeste", "dureeDuCoupRecu", "dureeDuCoupRecuDUnEnnemi", "dureeMaximaleDuCoupRecu", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme", "partMaximaleDEclaircissement" }));
             var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, ennemis), champs);
             Assert.That(fautes, Is.Empty, "les tableaux de docs/REGLES.md disent autre chose que l'asset :\n" + string.Join("\n", fautes));
@@ -690,7 +690,8 @@ namespace Larsen.Tests
             }
         }
 
-        // Un fondu nul ou négatif, une marge du fondu sous 1 sont dits, chacun par son champ.
+        // Un fondu nul ou négatif, une marge du fondu sous 1, une réduction du fondu de 1 ou moins sont dits, chacun par son
+        // champ.
         [Test]
         public void UnFonduNulOuUneMargeDuFonduSousUnSontDits()
         {
@@ -704,8 +705,10 @@ namespace Larsen.Tests
                 faux.fonduDUnEnnemiVersUnGeste = 0;
                 faux.fonduDUnEnnemiVersUneBoucle = -0.1f;
                 faux.margeDuFonduDUnEnnemi = 0.9f;
+                faux.reductionDuFondu = 1;
                 var fautes = faux.Fautes();
-                Assert.That(fautes, Has.Count.EqualTo(6), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Count.EqualTo(7), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("reductionDuFondu :"));
                 Assert.That(fautes, Has.Some.StartsWith("margeDuFonduDUnEnnemi :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduDUnEnnemiVersUnGeste :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduDUnEnnemiVersUneBoucle :"));

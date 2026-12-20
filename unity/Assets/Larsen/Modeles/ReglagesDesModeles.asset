@@ -17,7 +17,8 @@ MonoBehaviour:
   heros: brandr
   fonduVersUnGeste: 0.04
   fonduVersLeRepos: 0.1
-  margeDuFondu: 26.5
+  margeDuFondu: 26.25
+  reductionDuFondu: 1.5
   fonduDUnEnnemiVersUnGeste: 0.1
   fonduDUnEnnemiVersUneBoucle: 0.25
   margeDuFonduDUnEnnemi: 1.61

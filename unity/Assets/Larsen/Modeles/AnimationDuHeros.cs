@@ -25,8 +25,9 @@ namespace Larsen
     //     secondes de jeu. Une image sans pas de jeu (un arrêt sur image) garde le geste.
     //   - La chute joue une fois et tient sa dernière pose. Le coup reçu est une couche par-dessus, pendant
     //     `dureeDuCoupRecu` secondes de jeu : il joue sa portion (celle du calage, ou son animation entière) en cette
-    //     durée ; son poids monte en `fonduVersUnGeste` et redescend en `fonduVersLeRepos` jusqu'à 0 à la fin de la durée ;
-    //     il ne change pas le geste en cours. Un coup reçu pendant un autre reprend du poids où l'autre en était, l'ancienne
+    //     durée ; son poids monte et redescend en `fonduVersLeRepos`, jusqu'à 0 à la fin de la durée ;
+    //     il s'efface devant le dash, son poids réduit de la part du dash dans les places ; il ne change pas le geste en
+    //     cours. Un coup reçu pendant un autre reprend du poids où l'autre en était, l'ancienne
     //     pose figée s'effaçant pendant la montée.
     //   - Les fondus. Un nouveau geste (un autre geste, ou un nouveau coup) fige les places en cours à leur instant, et le
     //     nouveau monte de 0 à 1 : en `fonduVersUnGeste` vers une action, en `fonduVersLeRepos` vers le repos ou la course.
@@ -365,9 +366,14 @@ namespace Larsen
                 PartDuCoupRecuRemplace = 0;
                 return;
             }
-            float montee = Montee(ageDuCoupRecu, modeles.fonduVersUnGeste);
+            // La couche monte et redescend en `fonduVersLeRepos` : plus courte, la montée laisserait passer à plein la
+            // secousse que le clip du coup reçu porte en son début.
+            float montee = Montee(ageDuCoupRecu, modeles.fonduVersLeRepos);
             float descente = Montee(modeles.dureeDuCoupRecu - ageDuCoupRecu, modeles.fonduVersLeRepos);
-            PoidsDuCoupRecu = Mathf.Clamp01(Mathf.Min(poidsDeDepartDuCoupRecu + montee, descente));
+            // Le coup reçu s'efface devant le dash : son poids est réduit de la part du dash dans les places. Mêlée à la
+            // roulade, presque à l'opposé, sa pose ferait tourner un os d'un coup.
+            float partDuDash = places.Where(p => p.geste == DASH).Sum(p => p.poids);
+            PoidsDuCoupRecu = Mathf.Clamp01(Mathf.Min(poidsDeDepartDuCoupRecu + montee, descente)) * Mathf.Clamp01(1 - partDuDash);
             PartDuCoupRecuRemplace = ancienCoupRecu >= 0 ? 1 - Mathf.Clamp01(montee) : 0;
         }
     }
