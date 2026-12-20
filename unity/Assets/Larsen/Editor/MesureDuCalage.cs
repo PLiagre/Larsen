@@ -29,6 +29,10 @@ namespace Larsen
     //     de disque du coup qu'il joue, et finit avec la fenêtre ; son élan part de la pose la plus armée (la lame la plus
     //     loin du regard), la plus tardive à égalité, parmi celles d'où l'élan joue l'animation sous
     //     `vitesseMaximaleDeLElan` fois sa vitesse.
+    //   - Un geste joué d'un seul tenant (le dash et le coup reçu du héros, le coup reçu d'un ennemi) reçoit la portion de son
+    //     animation que sa durée de jeu permet sous `vitesseMaximaleDUnGeste` : le dash, la fenêtre où le bassin parcourt
+    //     le plus de chemin ; le coup reçu, la fenêtre centrée sur l'image où le bassin recule le plus vite. Une animation
+    //     qui tient entière sous le plafond n'en reçoit pas.
     //   - Un calage déjà là n'est jamais réécrit : il reçoit seulement, en fin de fichier, la ligne mesurée de chaque geste
     //     facultatif présent qui n'en a pas.
     // Un repère tient toujours dans son animation, et une fin vient au moins une image après son début. Les mesures sont des
@@ -201,6 +205,88 @@ namespace Larsen
                 calage.depuis = (float)depuis;
             }
             return calage;
+        }
+
+        // Le nombre d'intervalles entre images, lus à `ips` images par seconde, d'une portion de clip jouée en `dureeDeJeu`
+        // secondes à `vitesseMaximale` fois sa vitesse au plus ; 0 sans durée, sans plafond ou sans cadence.
+        public static int ImagesDeLaPortion(double dureeDeJeu, float vitesseMaximale, int ips)
+        {
+            if (!(dureeDeJeu > 0) || !(vitesseMaximale > 0) || ips <= 0) return 0;
+            return Math.Max(0, (int)Math.Floor(vitesseMaximale * dureeDeJeu * ips + 1e-4));
+        }
+
+        // La première image de la fenêtre de `images` intervalles où le bassin parcourt le plus de chemin, la plus tôt à
+        // égalité ; -1 si la suite n'est pas plus longue que la fenêtre.
+        public static int FenetreLaPlusVive(IList<Vector3> bassin, int images)
+        {
+            int n = bassin?.Count ?? 0;
+            if (images <= 0 || n - 1 <= images) return -1;
+            var pas = new float[n];
+            for (int i = 1; i < n; i++) pas[i] = (bassin[i] - bassin[i - 1]).magnitude;
+            float chemin = 0;
+            for (int i = 1; i <= images; i++) chemin += pas[i];
+            int meilleure = 0;
+            float plus = chemin;
+            for (int k = 1; k + images < n; k++)
+            {
+                chemin += pas[k + images] - pas[k];
+                if (chemin > plus + 1e-6f)
+                {
+                    plus = chemin;
+                    meilleure = k;
+                }
+            }
+            return meilleure;
+        }
+
+        // La première image de la fenêtre de `images` intervalles centrée sur l'image où le bassin recule le plus vite (contre
+        // le regard `avant`, au sol), bornée à la suite ; sur l'image où il va le plus vite s'il ne recule jamais. -1 si la
+        // suite n'est pas plus longue que la fenêtre.
+        public static int FenetreDuRecul(IList<Vector3> bassin, Vector3 avant, int images)
+        {
+            int n = bassin?.Count ?? 0;
+            if (images <= 0 || n - 1 <= images) return -1;
+            var arriere = new Vector3(-avant.x, 0, -avant.z);
+            arriere = arriere.sqrMagnitude > 0 ? arriere.normalized : Vector3.back;
+            var recul = new List<float> { 0 };
+            var vitesse = new List<float> { 0 };
+            for (int i = 1; i < n; i++)
+            {
+                var d = bassin[i] - bassin[i - 1];
+                recul.Add(Math.Max(0, Vector3.Dot(d, arriere)));
+                vitesse.Add(d.magnitude);
+            }
+            int pic = Pic(recul);
+            if (pic < 0) pic = Pic(vitesse);
+            if (pic < 0) pic = 0;
+            return Math.Max(0, Math.Min(n - 1 - images, pic - images / 2));
+        }
+
+        // Pose sur `geste` la portion de `images` intervalles qui commence à l'image `debut` de la lecture, écrite au
+        // millième : le début au millième supérieur, la fin au millième inférieur et dans l'animation, de sorte qu'elle ne
+        // dure jamais plus que la fenêtre lue.
+        public static void PoserLaPortion(CalageDesGestes.CalageDUnGeste geste, Lecture lecture, int debut, int images)
+        {
+            double d = Math.Ceiling(debut / (double)lecture.ips * 1000 - 1e-6) / 1000;
+            double f = Math.Floor(Math.Min((debut + images) / (double)lecture.ips, lecture.duree) * 1000 + 1e-6) / 1000;
+            geste.portion = true;
+            geste.debutDeLaPortion = (float)d;
+            geste.finDeLaPortion = (float)Math.Max(f, d + 1e-3);
+        }
+
+        // Pose sur le geste d'un seul tenant `geste` la portion que la mesure lit dans son animation, jouée en `dureeDeJeu`
+        // secondes à `vitesseMaximale` fois sa vitesse au plus : le dash, la plus vive (`FenetreLaPlusVive`) ; le coup reçu,
+        // celle de son recul (`FenetreDuRecul`). Une animation qui tient entière sous le plafond n'en reçoit pas : elle se
+        // joue entière. Rend vrai si une portion a été posée.
+        public static bool MesurerLaPortion(CalageDesGestes.CalageDUnGeste geste, Lecture lecture, double dureeDeJeu, float vitesseMaximale)
+        {
+            if (geste == null || lecture == null) return false;
+            int images = ImagesDeLaPortion(dureeDeJeu, vitesseMaximale, lecture.ips);
+            if (images <= 0 || lecture.duree <= vitesseMaximale * dureeDeJeu * (1 + 1e-4)) return false;
+            int debut = geste.geste == CalageDesGestes.COUP_RECU ? FenetreDuRecul(lecture.bassin, lecture.avant, images) : FenetreLaPlusVive(lecture.bassin, images);
+            if (debut < 0) return false;
+            PoserLaPortion(geste, lecture, debut, images);
+            return true;
         }
 
         // Pose sur `annonce` (le coup d'un seul instant d'un ennemi, son repère déjà dit) le départ de sa montée d'après la
@@ -494,11 +580,13 @@ namespace Larsen
             }
             var heros = AssetDatabase.LoadAssetAtPath<ReglagesDuHeros>(ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS);
             var porte = jeu;
-            if (heros == null && liste.Any(g => porte.EstFacultatif(g)))
+            if (heros == null && liste.Any(g => porte.EstFacultatif(g) || (porte == CalageDesGestes.HEROS && g == CalageDesGestes.DASH)))
             {
-                faute = "les réglages du héros (" + ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS + ") manquent : le coup des gestes facultatifs ne se lit pas";
+                faute = "les réglages du héros (" + ControleDesModeles.CHEMIN_DES_REGLAGES_DU_HEROS + ") manquent : le coup des gestes facultatifs et la durée du dash ne se lisent pas";
                 return null;
             }
+            // La durée de jeu de chaque geste d'un seul tenant : sa portion se mesure sous `vitesseMaximaleDUnGeste`.
+            var dureesDeJeu = jeu == CalageDesGestes.HEROS ? CalageDesGestes.DureesDeJeuDuHeros(heros, modeles) : CalageDesGestes.DureesDeJeuDUnEnnemi(modeles);
             var modele = AssetDatabase.LoadAssetAtPath<GameObject>(dossier + "/" + nom + ".fbx");
             if (modele == null)
             {
@@ -534,6 +622,8 @@ namespace Larsen
                         gestes[geste] = MesurerUnGesteFacultatif(geste, lecture, reglages, coup.Value.demiAngle, coup.Value.elan, modeles.vitesseMaximaleDeLElan);
                     }
                     else gestes[geste] = MesurerUnGeste(geste, lecture, jeu, reglages);
+                    if (jeu.PeutDireSaPortion(geste) && dureesDeJeu.TryGetValue(geste, out float dureeDeJeu))
+                        MesurerLaPortion(gestes[geste], lecture, dureeDeJeu, modeles.vitesseMaximaleDUnGeste);
                     // L'annonce d'un ennemi part d'une pose armée quand sa durée la jouerait au-delà de son plafond.
                     if (jeu == CalageDesGestes.ENNEMI && geste == CalageDesGestes.GESTE_A_INSTANT)
                     {

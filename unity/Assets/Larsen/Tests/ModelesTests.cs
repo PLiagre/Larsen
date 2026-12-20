@@ -896,6 +896,84 @@ namespace Larsen.Tests
             Assert.That(CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, vif, deJeu, plafond), Has.Count.EqualTo(1).And.Some.StartsWith("coup-recu : "));
         }
 
+        // La fenêtre d'une portion se mesure sur des suites fabriquées : le dash prend celle où le bassin parcourt le plus de
+        // chemin, le coup reçu celle centrée sur son recul le plus vif, bornée à la suite ; écrite au millième, elle ne dure
+        // jamais plus que ce que le plafond permet ; une animation qui tient entière sous le plafond n'en reçoit pas.
+        [Test]
+        public void LaPortionSeMesureSurLaFenetreVoulue()
+        {
+            const int IPS = 60;
+            Assert.That(MesureDuCalage.ImagesDeLaPortion(0.14, 2.5f, IPS), Is.EqualTo(21));
+            Assert.That(MesureDuCalage.ImagesDeLaPortion(0, 2.5f, IPS), Is.EqualTo(0));
+
+            // Un bassin immobile qui bondit de 1 m par image entre les images 40 et 50.
+            var bond = Enumerable.Range(0, 101).Select(i => new Vector3(0, 0, Mathf.Clamp(i - 40, 0, 10))).ToList();
+            Assert.That(MesureDuCalage.FenetreLaPlusVive(bond, 10), Is.EqualTo(40));
+            Assert.That(MesureDuCalage.FenetreLaPlusVive(bond, 100), Is.EqualTo(-1), "une fenêtre aussi longue que la suite est mesurée");
+
+            // Un bassin qui recule (contre le regard +z) le plus vite à l'image 30, puis avance plus vite encore : le recul
+            // compte, pas la vitesse.
+            var pas = Enumerable.Range(0, 101).Select(i => i == 30 ? -0.5f : i == 70 ? 2f : i < 30 ? -0.01f : 0f).ToList();
+            var recul = new List<Vector3> { Vector3.zero };
+            for (int i = 1; i <= 100; i++) recul.Add(recul[i - 1] + new Vector3(0, 0, pas[i]));
+            Assert.That(MesureDuCalage.FenetreDuRecul(recul, Vector3.forward, 20), Is.EqualTo(20), "la fenêtre n'est pas centrée sur le recul");
+            Assert.That(MesureDuCalage.FenetreDuRecul(recul, Vector3.forward, 80), Is.EqualTo(0), "la fenêtre n'est pas bornée au début de la suite");
+            Assert.That(MesureDuCalage.FenetreDuRecul(recul.AsEnumerable().Reverse().ToList(), Vector3.back, 80), Is.EqualTo(20), "la fenêtre n'est pas bornée à la fin de la suite");
+            // Sans recul, sur l'image la plus vive.
+            Assert.That(MesureDuCalage.FenetreDuRecul(bond, Vector3.back * -1, 10), Is.EqualTo(36));
+
+            // Écrite au millième, dans le plafond : 21 images à 60 par seconde, jouées en 0,14 s.
+            var lecture = new MesureDuCalage.Lecture { duree = 100f / IPS, ips = IPS, bassin = bond };
+            var dash = new CalageDesGestes.CalageDUnGeste { geste = "dash" };
+            Assert.That(MesureDuCalage.MesurerLaPortion(dash, lecture, 0.14, 2.5f), Is.True);
+            Assert.That(dash.portion, Is.True);
+            Assert.That(dash.finDeLaPortion - dash.debutDeLaPortion, Is.LessThanOrEqualTo(2.5f * 0.14f + 1e-6f));
+            Assert.That(dash.debutDeLaPortion, Is.LessThanOrEqualTo(40f / IPS + 1e-3f), "la portion du dash manque le début du bond");
+            Assert.That(dash.finDeLaPortion, Is.GreaterThanOrEqualTo(50f / IPS - 1e-3f), "la portion du dash manque la fin du bond");
+            Assert.That(CalageDesGestes.FautesDeLaVitesseDUnGeste(new CalageDesGestes.Calage { gestes = { ["dash"] = dash } },
+                new Dictionary<string, float> { ["dash"] = lecture.duree }, new Dictionary<string, float> { ["dash"] = 0.14f }, 2.5f), Is.Empty);
+
+            // Tenue entière sous le plafond : aucune portion.
+            var court = new CalageDesGestes.CalageDUnGeste { geste = "dash" };
+            Assert.That(MesureDuCalage.MesurerLaPortion(court, lecture, 1, 2.5f), Is.False);
+            Assert.That(court.portion, Is.False);
+        }
+
+        // Le contrôle juge la vitesse des gestes d'un seul tenant : une copie de Brandr dont le calage a perdu la portion du
+        // dash est refusée, et chaque raison nomme le dash.
+        [Test]
+        public void UneCopieDuHerosSansLaPortionDuDashEstRefuseeEtLeDashEstNomme()
+        {
+            string nom = "brandr-sans-portion";
+            string dossier = ImportDesModeles.DOSSIER + "/" + nom;
+            string texte = TexteDuCalageDuHeros();
+            Assert.That(CalageDesGestes.LireLeCalage(texte).gestes["dash"].portion, Is.True, "le calage livré du héros ne dit pas la portion du dash : l'essai ne prouve rien");
+            Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " existe déjà : un essai précédent l'a laissé");
+            try
+            {
+                AssetDatabase.CreateFolder(ImportDesModeles.DOSSIER, nom);
+                Assert.That(AssetDatabase.CopyAsset(CorpsDuHeros, dossier + "/" + nom + ".fbx"), Is.True);
+                foreach (var geste in CalageDesGestes.GESTES_DU_HEROS)
+                    Assert.That(AssetDatabase.CopyAsset(GesteDuHeros(geste), dossier + "/" + nom + "@" + geste + ".fbx"), Is.True, geste);
+                Assert.That(AssetDatabase.CopyAsset(DossierDuHeros + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE, dossier + "/" + ControleDesModeles.FICHIER_DE_PROVENANCE), Is.True);
+                string sans = string.Join("\n", texte.Split('\n').Select(l => l.TrimStart().StartsWith("dash :")
+                    ? System.Text.RegularExpressions.Regex.Replace(l.TrimEnd('\r'), @"\s*;\s*portion\s+\S+\s+\S+", "") : l.TrimEnd('\r')));
+                Assert.That(sans, Is.Not.EqualTo(texte.Replace("\r", "")), "la portion du dash n'a pas été retirée : l'essai ne prouve rien");
+                string calage = dossier + "/" + CalageDesGestes.FICHIER_DE_CALAGE;
+                File.WriteAllText(CheminSurLeDisque(calage), sans);
+                AssetDatabase.ImportAsset(calage);
+                var verdict = ControleDesModeles.ControlerLeDossier(dossier, CalageDesGestes.HEROS);
+                TestContext.Out.WriteLine(verdict.Ligne + "\n" + string.Join("\n", verdict.raisons));
+                Assert.That(verdict.Accepte, Is.False, "un héros dont le dash joue son clip entier en 0,14 s passe : " + verdict.Ligne);
+                Assert.That(verdict.raisons, Has.All.StartsWith("dash : "), string.Join("\n", verdict.raisons));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(dossier);
+                Assert.That(AssetDatabase.IsValidFolder(dossier), Is.False, dossier + " n'a pas été supprimé");
+            }
+        }
+
         // ---- L'arme au repère du coup ----
 
         // Les animations livrées du corps d'essai, par geste.
