@@ -9,7 +9,8 @@ namespace Larsen
     // est lue pour la mesurer, le nom du dossier de Modeles/ que le héros porte, les fondus du héros sur son squelette
     // avec la marge de leur saut de pose, la vitesse maximale de l'élan de ses coups, l'arme qu'il tient comme une pièce à
     // part (sa longueur, son plafond, sa prise et son angle sur l'os de la main droite), les fondus des ennemis sur le leur
-    // avec la marge de leur saut de pose et la vitesse maximale de leur annonce, le dossier de Modeles/ que nomme chaque
+    // avec la marge de leur saut de pose et la vitesse maximale de leur annonce, la vitesse maximale d'un geste joué d'un
+    // seul tenant (le dash, le coup reçu) et la durée du coup reçu du héros et d'un ennemi, sous un plafond commun, le dossier de Modeles/ que nomme chaque
     // type d'ennemi du catalogue (un type absent de la liste n'en exige pas), l'arme que ce type tient comme une pièce à
     // part et l'éclaircissement de son corps (une part, sous le plafond commun `partMaximaleDEclaircissement`, et un ton
     // froid, que le contrôle des modèles juge hors de la famille du danger), et celui que la veilleuse de la halte porte.
@@ -71,6 +72,14 @@ namespace Larsen
         public float vitesseMaximaleDeLElan;
         [Tooltip("fois : la montée de l'annonce d'un ennemi, de son départ à l'instant de son coup, ne joue jamais son animation à plus de cette vitesse ; une annonce plus courte part plus tard dans l'animation, au moins 1")]
         public float vitesseMaximaleDeLAnnonce;
+        [Tooltip("fois : un geste joué d'un seul tenant en une durée de jeu (le dash du héros, le coup reçu du héros et d'un ennemi) ne joue jamais sa portion de clip à plus de cette vitesse, au moins 1")]
+        public float vitesseMaximaleDUnGeste;
+        [Tooltip("secondes de jeu : la durée du coup reçu du héros, par-dessus le geste en cours, au-dessus de 0 et au plus dureeMaximaleDuCoupRecu")]
+        public float dureeDuCoupRecu;
+        [Tooltip("secondes du morceau : la durée du coup reçu d'un ennemi, par-dessus le geste en cours, au-dessus de 0 et au plus dureeMaximaleDuCoupRecu")]
+        public float dureeDuCoupRecuDUnEnnemi;
+        [Tooltip("secondes : le plafond commun de dureeDuCoupRecu et dureeDuCoupRecuDUnEnnemi, au-dessus de 0")]
+        public float dureeMaximaleDuCoupRecu;
         [Tooltip("mètres : de la main à la pointe, la longueur de l'arme que le héros tient comme une pièce à part, au-dessus de 0 et au plus longueurMaximaleDeLArme")]
         public float longueurDeLArme;
         [Tooltip("mètres : le plafond de longueurDeLArme, au-dessus de 0 ; jamais plus que la portée du premier coup de la suite")]
@@ -111,6 +120,13 @@ namespace Larsen
             if (!(margeDuFonduDUnEnnemi >= 1)) fautes.Add("margeDuFonduDUnEnnemi : " + margeDuFonduDUnEnnemi + ", il faut au moins 1");
             if (!(vitesseMaximaleDeLElan >= 1)) fautes.Add("vitesseMaximaleDeLElan : " + vitesseMaximaleDeLElan + ", il faut au moins 1");
             if (!(vitesseMaximaleDeLAnnonce >= 1)) fautes.Add("vitesseMaximaleDeLAnnonce : " + vitesseMaximaleDeLAnnonce + ", il faut au moins 1");
+            if (!(vitesseMaximaleDUnGeste >= 1)) fautes.Add("vitesseMaximaleDUnGeste : " + vitesseMaximaleDUnGeste + ", il faut au moins 1");
+            if (!(dureeMaximaleDuCoupRecu > 0)) fautes.Add("dureeMaximaleDuCoupRecu : " + dureeMaximaleDuCoupRecu + " s, il faut plus de 0");
+            if (!(dureeDuCoupRecu > 0)) fautes.Add("dureeDuCoupRecu : " + dureeDuCoupRecu + " s, il faut plus de 0");
+            else if (dureeDuCoupRecu > dureeMaximaleDuCoupRecu) fautes.Add("dureeDuCoupRecu : " + dureeDuCoupRecu + " s, au-delà de dureeMaximaleDuCoupRecu (" + dureeMaximaleDuCoupRecu + " s)");
+            if (!(dureeDuCoupRecuDUnEnnemi > 0)) fautes.Add("dureeDuCoupRecuDUnEnnemi : " + dureeDuCoupRecuDUnEnnemi + " s, il faut plus de 0");
+            else if (dureeDuCoupRecuDUnEnnemi > dureeMaximaleDuCoupRecu)
+                fautes.Add("dureeDuCoupRecuDUnEnnemi : " + dureeDuCoupRecuDUnEnnemi + " s, au-delà de dureeMaximaleDuCoupRecu (" + dureeMaximaleDuCoupRecu + " s)");
             if (!(longueurMaximaleDeLArme > 0)) fautes.Add("longueurMaximaleDeLArme : " + longueurMaximaleDeLArme + " m, il faut plus de 0");
             if (!(longueurDeLArme > 0)) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, il faut plus de 0");
             else if (longueurDeLArme > longueurMaximaleDeLArme) fautes.Add("longueurDeLArme : " + longueurDeLArme + " m, au-delà de longueurMaximaleDeLArme (" + longueurMaximaleDeLArme + " m)");

@@ -489,7 +489,7 @@ namespace Larsen.Tests
             Assert.That(ReglesDuHerosTests.Tableau(ennemis), Is.Not.Empty, "aucune ligne de tableau dans « Les ennemis sur leur squelette » : le contrôle ne prouve rien");
             var champs = ChampsChiffres(ReglagesLivres());
             Assert.That(champs.Select(c => c.champ), Is.EquivalentTo(new[] { "margeDuSautDePose", "imagesParSecondeDeLaMesure", "fonduVersUnGeste", "fonduVersLeRepos", "margeDuFondu", "fonduDUnEnnemiVersUnGeste", "fonduDUnEnnemiVersUneBoucle", "margeDuFonduDUnEnnemi",
-                "vitesseMaximaleDeLElan", "vitesseMaximaleDeLAnnonce", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme", "partMaximaleDEclaircissement" }));
+                "vitesseMaximaleDeLElan", "vitesseMaximaleDeLAnnonce", "vitesseMaximaleDUnGeste", "dureeDuCoupRecu", "dureeDuCoupRecuDUnEnnemi", "dureeMaximaleDuCoupRecu", "longueurDeLArme", "longueurMaximaleDeLArme", "priseDeLArme", "angleDeLArme", "partMaximaleDEclaircissement" }));
             var fautes = ReglesDeLAmbianceTests.Fautes(TableauxDesReglages(saut, squelette, ennemis), champs);
             Assert.That(fautes, Is.Empty, "les tableaux de docs/REGLES.md disent autre chose que l'asset :\n" + string.Join("\n", fautes));
 
@@ -712,6 +712,44 @@ namespace Larsen.Tests
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersUnGeste :"));
                 Assert.That(fautes, Has.Some.StartsWith("fonduVersLeRepos :"));
                 Assert.That(fautes, Has.Some.StartsWith("margeDuFondu :"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(faux);
+            }
+        }
+
+        // Une vitesse maximale d'un geste d'un seul tenant sous 1, une durée du coup reçu nulle ou au-delà de son plafond, et
+        // un plafond nul sont dits, chacun par son champ.
+        [Test]
+        public void UneVitesseDUnGesteSousUnOuUnCoupRecuHorsDeSaDureeSontDits()
+        {
+            var faux = Object.Instantiate(ReglagesLivres());
+            try
+            {
+                Assert.That(faux.Fautes(), Is.Empty, string.Join("\n", faux.Fautes()));
+                Assert.That(faux.dureeDuCoupRecu, Is.LessThanOrEqualTo(faux.dureeMaximaleDuCoupRecu));
+                Assert.That(faux.dureeDuCoupRecuDUnEnnemi, Is.LessThanOrEqualTo(faux.dureeMaximaleDuCoupRecu));
+                faux.vitesseMaximaleDUnGeste = 0.9f;
+                faux.dureeDuCoupRecu = faux.dureeMaximaleDuCoupRecu + 0.1f;
+                faux.dureeDuCoupRecuDUnEnnemi = 0;
+                var fautes = faux.Fautes();
+                Assert.That(fautes, Has.Count.EqualTo(3), string.Join("\n", fautes));
+                Assert.That(fautes, Has.Some.StartsWith("vitesseMaximaleDUnGeste :"));
+                Assert.That(fautes, Has.Some.StartsWith("dureeDuCoupRecu :").And.Some.Contains("au-delà de dureeMaximaleDuCoupRecu"));
+                Assert.That(fautes, Has.Some.StartsWith("dureeDuCoupRecuDUnEnnemi :"));
+
+                faux.vitesseMaximaleDUnGeste = 1;
+                faux.dureeDuCoupRecu = 0.1f;
+                faux.dureeDuCoupRecuDUnEnnemi = faux.dureeMaximaleDuCoupRecu + 0.1f;
+                fautes = faux.Fautes();
+                Assert.That(fautes, Has.Count.EqualTo(1), string.Join("\n", fautes));
+                Assert.That(fautes[0], Does.StartWith("dureeDuCoupRecuDUnEnnemi :").And.Contains("au-delà de dureeMaximaleDuCoupRecu"));
+
+                faux.dureeDuCoupRecuDUnEnnemi = 0.1f;
+                faux.dureeMaximaleDuCoupRecu = 0;
+                fautes = faux.Fautes();
+                Assert.That(fautes, Has.Some.StartsWith("dureeMaximaleDuCoupRecu :"), string.Join("\n", fautes));
             }
             finally
             {

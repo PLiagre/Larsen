@@ -616,6 +616,11 @@ namespace Larsen.Tests
         [TestCase("dash : une fois", "dash : une fois ; vite", "le calage de « dash » a une partie illisible : « vite »")]
         [TestCase("dash : une fois", "dash : une fois\ndash : une fois", "le calage dit deux fois « dash »")]
         [TestCase("dash : une fois", "dash : une fois ; depuis 0,02", "« dash » n'a pas d'élan à caler, le calage lui donne « depuis »")]
+        [TestCase("dash : une fois", "dash : une fois ; portion 0,2 0,1", "la portion de « dash » (0,2 s à 0,1 s) : la fin ne vient pas après le début")]
+        [TestCase("coup-recu : une fois", "coup-recu : une fois ; portion -0,1 0,1", "la portion de « coup-recu » (-0,1 s à 0,1 s) sort de son animation (0 à 0,2 s)")]
+        [TestCase("dash : une fois", "dash : une fois ; portion 0 0,1 ; portion 0 0,2", "le calage de « dash » a une partie illisible : « portion 0 0,2 »")]
+        [TestCase("chute : une fois", "chute : une fois ; portion 0 0,1", "« chute » ne se joue pas d'un seul tenant, le calage lui donne « portion »")]
+        [TestCase("attaque : une fois ; coup 0,08 0,18", "attaque : une fois ; coup 0,08 0,18 ; portion 0 0,3", "« attaque » ne se joue pas d'un seul tenant, le calage lui donne « portion »")]
         [TestCase("parade : une fois ; garde 0,06 0,40", "parade : une fois ; garde 0,06 0,40 ; depuis 0,02", "« parade » n'a pas d'élan à caler, le calage lui donne « depuis »")]
         [TestCase("attaque : une fois ; coup 0,08 0,18", "attaque : une fois ; coup 0,08 0,18 ; depuis 0,1", "l'élan de « attaque » part de 0,1 s : il faut entre 0 et le début de son coup (0,08 s)")]
         [TestCase("attaque : une fois ; coup 0,08 0,18", "attaque : une fois ; coup 0,08 0,18 ; depuis -0,1", "l'élan de « attaque » part de -0,1 s : il faut entre 0 et le début de son coup (0,08 s)")]
@@ -792,6 +797,103 @@ namespace Larsen.Tests
             Assert.That(fautes, Has.Count.EqualTo(1).And.Some.Contains(CalageDesGestes.FICHIER_DE_CALAGE));
             var vide = CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(""), DureesDEssai());
             Assert.That(vide, Has.Count.EqualTo(CalageDesGestes.GESTES_DU_HEROS.Length), "un calage vide ne nomme pas chaque geste :\n" + string.Join("\n", vide));
+        }
+
+        // ---- Les gestes joués d'un seul tenant ----
+
+        // Une portion dite au dash se lit, tient, s'écrit comme elle a été lue et borne ce que le geste joue ; sans elle, le
+        // geste joue son animation entière. Le coup reçu d'un ennemi peut dire la sienne, son annonce non.
+        [Test]
+        public void UnePortionSeLitTientEtSEcrit()
+        {
+            string texte = TexteDuCalage();
+            const string LIGNE = "dash : une fois";
+            Assert.That(texte.Split('\n').Select(l => l.TrimEnd('\r')), Does.Contain(LIGNE), "le calage livré n'a pas la ligne du dash : l'essai ne prouve rien");
+            var durees = DureesDEssai();
+            var sans = CalageDesGestes.LireLeCalage(texte);
+            Assert.That(sans.gestes["dash"].portion, Is.False, "un geste qui ne dit pas de portion en a une");
+            Assert.That(CalageDesGestes.PortionDe(sans, "dash", durees["dash"]), Is.EqualTo((0d, (double)durees["dash"])), "sans portion, le dash ne joue pas son animation entière");
+
+            string avec = string.Join("\n", texte.Split('\n').Select(l => l.TrimEnd('\r') == LIGNE ? LIGNE + " ; portion 0,05 0,15" : l));
+            var calage = CalageDesGestes.LireLeCalage(avec);
+            var dash = calage.gestes["dash"];
+            Assert.That((dash.portion, dash.debutDeLaPortion, dash.finDeLaPortion), Is.EqualTo((true, 0.05f, 0.15f)));
+            var fautes = CalageDesGestes.FautesDuCalage(calage, durees);
+            Assert.That(fautes, Is.Empty, string.Join("\n", fautes));
+            var (debut, fin) = CalageDesGestes.PortionDe(calage, "dash", durees["dash"]);
+            Assert.That(debut, Is.EqualTo(0.05).Within(1e-6));
+            Assert.That(fin, Is.EqualTo(0.15).Within(1e-6));
+            Assert.That(CalageDesGestes.PortionDe(calage, "dash", 0.1).fin, Is.EqualTo(0.1).Within(1e-6), "une portion n'est pas bornée à son animation");
+            string ecrit = MesureDuCalage.Texte(CalageDesGestes.HEROS, calage.gestes);
+            Assert.That(ecrit.Split('\n'), Does.Contain(LIGNE + " ; portion 0,05 0,15"), ecrit);
+            Assert.That(CalageDesGestes.LireLeCalage(ecrit).gestes["dash"].finDeLaPortion, Is.EqualTo(0.15f), "la portion écrite ne se relit pas");
+
+            string ennemi = CALAGE_D_UN_ENNEMI.Replace("coup-recu : une fois", "coup-recu : une fois ; portion 0,05 0,15");
+            Assert.That(ennemi, Is.Not.EqualTo(CALAGE_D_UN_ENNEMI), "le calage d'un ennemi n'a pas changé : l'essai ne prouve rien");
+            Assert.That(CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(ennemi), DUREES_D_UN_ENNEMI, CalageDesGestes.ENNEMI), Is.Empty, "le coup reçu d'un ennemi ne peut pas dire sa portion");
+            string annonce = CALAGE_D_UN_ENNEMI.Replace("annonce : une fois ; coup 0,9", "annonce : une fois ; coup 0,9 ; portion 0 0,5");
+            Assert.That(CalageDesGestes.FautesDuCalage(CalageDesGestes.LireLeCalage(annonce), DUREES_D_UN_ENNEMI, CalageDesGestes.ENNEMI),
+                Is.EqualTo(new[] { "« annonce » ne se joue pas d'un seul tenant, le calage lui donne « portion »" }));
+        }
+
+        // Le calage du héros nommé privé de ses portions : le dash joue tout son clip en `dureeDuDash` et le coup reçu tout le
+        // sien en `dureeDuCoupRecu`, au-delà de `vitesseMaximaleDUnGeste`, et chacun est refusé, nommé, sa vitesse dite. Une
+        // portion de la longueur que le plafond permet ramène chacun dessous. Les durées viennent des clips et des réglages.
+        [Test]
+        public void UnGesteDuHerosNommeJoueEntierEnSaDureeDeJeuEstTropVif()
+        {
+            var r = ReglagesDuHerosLivres();
+            var modeles = ControleDesModeles.Reglages();
+            float plafond = modeles.vitesseMaximaleDUnGeste;
+            var durees = ClipsDuHeros().Where(p => p.Value != null).ToDictionary(p => p.Key, p => p.Value.length);
+            var dureesDeJeu = CalageDesGestes.DureesDeJeuDuHeros(r, modeles);
+            Assert.That(dureesDeJeu.Keys, Is.EquivalentTo(new[] { "dash", "coup-recu" }));
+            Assert.That(durees.ContainsKey("dash") && durees.ContainsKey("coup-recu"), Is.True, "le héros nommé n'a pas l'animation du dash ou du coup reçu");
+
+            string sans = string.Join("\n", TexteDuCalageDuHeros().Split('\n').Select(l => System.Text.RegularExpressions.Regex.Replace(l.TrimEnd('\r'), @"\s*;\s*portion\s+\S+\s+\S+", "")));
+            var calage = CalageDesGestes.LireLeCalage(sans);
+            Assert.That(calage.gestes.Values.Any(g => g.portion), Is.False, "une « portion » reste : l'essai ne prouve rien");
+            var fautes = CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, durees, dureesDeJeu, plafond);
+            TestContext.Out.WriteLine(string.Join("\n", fautes));
+            foreach (var paire in dureesDeJeu)
+            {
+                float vitesse = durees[paire.Key] / paire.Value;
+                Assert.That(vitesse, Is.GreaterThan(plafond), "« " + paire.Key + " » entier tient sous le plafond : l'essai ne prouve rien");
+                string attendu = paire.Key + " : " + CalageDesGestes.Secondes(durees[paire.Key]) + " joués en " + CalageDesGestes.Secondes(paire.Value) + ", "
+                    + vitesse.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + " fois sa vitesse";
+                Assert.That(fautes, Has.Some.StartsWith(attendu), string.Join("\n", fautes));
+            }
+            Assert.That(fautes, Has.Count.EqualTo(dureesDeJeu.Count), string.Join("\n", fautes));
+
+            // Chaque geste reçoit la plus longue portion que le plafond permet, au millième inférieur : plus rien n'est refusé.
+            foreach (var paire in dureesDeJeu)
+            {
+                var g = calage.gestes[paire.Key];
+                g.portion = true;
+                g.debutDeLaPortion = 0;
+                g.finDeLaPortion = Mathf.Min(durees[paire.Key], Mathf.Floor(plafond * paire.Value * 1000 - 1e-3f) / 1000);
+            }
+            var avec = CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, durees, dureesDeJeu, plafond);
+            Assert.That(avec, Is.Empty, string.Join("\n", avec));
+            Assert.That(CalageDesGestes.FautesDuCalage(calage, durees), Is.Empty, "une portion sous le plafond fait refuser le calage");
+        }
+
+        // Rien à juger est une faute : un calage absent, aucune animation, aucune durée de jeu. Le coup reçu d'un ennemi se
+        // juge sur `dureeDuCoupRecuDUnEnnemi`.
+        [Test]
+        public void UneVitesseDUnGesteSansRienAJugerEchoue()
+        {
+            var modeles = ControleDesModeles.Reglages();
+            float plafond = modeles.vitesseMaximaleDUnGeste;
+            var calage = CalageDesGestes.LireLeCalage(CALAGE_D_UN_ENNEMI);
+            var deJeu = CalageDesGestes.DureesDeJeuDUnEnnemi(modeles);
+            Assert.That(deJeu, Is.EqualTo(new Dictionary<string, float> { ["coup-recu"] = modeles.dureeDuCoupRecuDUnEnnemi }));
+            Assert.That(CalageDesGestes.FautesDeLaVitesseDUnGeste(null, DUREES_D_UN_ENNEMI, deJeu, plafond), Has.Count.EqualTo(1));
+            Assert.That(CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, new Dictionary<string, float>(), deJeu, plafond), Has.Count.EqualTo(1).And.Some.Contains("aucun geste"));
+            Assert.That(CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, DUREES_D_UN_ENNEMI, new Dictionary<string, float>(), plafond), Has.Count.EqualTo(1).And.Some.Contains("aucun geste"));
+            Assert.That(CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, DUREES_D_UN_ENNEMI, deJeu, plafond), Is.Empty, "un coup reçu sous le plafond est refusé");
+            var vif = new Dictionary<string, float>(DUREES_D_UN_ENNEMI) { ["coup-recu"] = plafond * deJeu["coup-recu"] * 1.1f };
+            Assert.That(CalageDesGestes.FautesDeLaVitesseDUnGeste(calage, vif, deJeu, plafond), Has.Count.EqualTo(1).And.Some.StartsWith("coup-recu : "));
         }
 
         // ---- L'arme au repère du coup ----

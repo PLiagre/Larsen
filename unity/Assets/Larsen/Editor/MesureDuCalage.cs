@@ -389,6 +389,7 @@ namespace Larsen
             if (g.repere != null)
                 parties.Add(g.instant ? g.repere + " " + Nombre(g.debut) : g.repere + " " + Nombre(g.debut) + " " + Nombre(g.fin));
             if (g.depart) parties.Add(CalageDesGestes.DEPUIS + " " + Nombre(g.depuis));
+            if (g.portion) parties.Add(CalageDesGestes.PORTION + " " + Nombre(g.debutDeLaPortion) + " " + Nombre(g.finDeLaPortion));
             return nom + " : " + string.Join(" ; ", parties);
         }
 
@@ -401,7 +402,8 @@ namespace Larsen
                 "# Le calage des gestes : une ligne « geste : valeur » par geste ; « # » ouvre un commentaire.",
                 "# « boucle » ou « une fois » ; puis, séparés par « ; », « cycle <m> m » (les mètres parcourus en un cycle),",
                 "# « coup <début> <fin> », « coup <instant> » ou « garde <levée> <relâchée> », en secondes de l'animation ;",
-                "# un coup par son début et sa fin peut dire d'où part son élan, « depuis <instant> ».",
+                "# un coup par son début et sa fin peut dire d'où part son élan, « depuis <instant> » ;",
+                "# un geste joué d'un seul tenant (le dash, le coup reçu) peut dire la portion qu'il joue, « portion <début> <fin> ».",
                 MARQUE,
             };
             foreach (var nom in jeu.gestes.Concat(jeu.facultatifs))

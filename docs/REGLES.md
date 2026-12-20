@@ -3923,6 +3923,9 @@ main.
 | fondu vers le repos ou la course | `fonduVersLeRepos` | 0,1 s |
 | marge du saut de pose d'un fondu | `margeDuFondu` | 26,5 fois la référence |
 | vitesse maximale de l'élan d'un coup, au moins 1 | `vitesseMaximaleDeLElan` | 2,5 fois sa vitesse |
+| vitesse maximale d'un geste joué d'un seul tenant (le dash, le coup reçu), au moins 1 | `vitesseMaximaleDUnGeste` | 2,5 fois sa vitesse |
+| durée du coup reçu du héros, au plus `dureeMaximaleDuCoupRecu` | `dureeDuCoupRecu` | 0,3 s |
+| plafond de la durée du coup reçu, du héros comme d'un ennemi | `dureeMaximaleDuCoupRecu` | 0,5 s |
 | longueur de l'arme tenue, de sa poignée à sa pointe | `longueurDeLArme` | 1 m |
 | plafond de la longueur de l'arme tenue | `longueurMaximaleDeLArme` | 1,3 m |
 | prise de l'arme tenue, en mètres dans le repère de la main droite | `priseDeLArme` | (0 ; 0,09 ; 0) |
@@ -4201,6 +4204,7 @@ main.
 | fondu d'un ennemi vers une boucle | `fonduDUnEnnemiVersUneBoucle` | 0,25 s |
 | marge du saut de pose d'un fondu d'ennemi | `margeDuFonduDUnEnnemi` | 1,61 fois la référence |
 | vitesse maximale de la montée de l'annonce, au moins 1 | `vitesseMaximaleDeLAnnonce` | 2,5 fois sa vitesse |
+| durée du coup reçu d'un ennemi, au plus `dureeMaximaleDuCoupRecu` | `dureeDuCoupRecuDUnEnnemi` | 0,3 s |
 | plafond de la part d'éclaircissement d'un corps, au-dessus de 0 et au plus 1 | `partMaximaleDEclaircissement` | 0,6 |
 
 - **Le corps éclairci.** Chaque type reçoit, dans sa ligne de `ennemis`, un
