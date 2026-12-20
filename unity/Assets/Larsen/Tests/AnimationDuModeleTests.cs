@@ -29,8 +29,8 @@ namespace Larsen.Tests
     //   - pour chaque coup, la pose au début du coup n'est pas celle du début de l'animation ;
     //   - chaque geste se joue comme il est écrit : la chute finit au sol, le tour de la spéciale fait un tour entier.
     // Le tableau « Les gestes d'un héros » de docs/REGLES.md, lui, est égal au calage du héros que les réglages nomment :
-    // colonne « depuis » (l'instant d'où part l'élan) comprise ; une case changée ou une ligne retirée
-    // est vue, nommée.
+    // colonnes « depuis » (l'instant d'où part l'élan) et « portion » (la part du clip que joue un geste d'un seul tenant)
+    // comprises ; une case changée ou une ligne retirée est vue, nommée.
     public class AnimationDuModeleTests
     {
         public const string CHEMIN_DES_REGLAGES = "Assets/Larsen/Modeles/ReglagesDesModeles.asset";
@@ -829,6 +829,41 @@ namespace Larsen.Tests
             else if (!EgalAuNombreEnTete(texte, valeur)) fautes.Add(geste + " : la colonne « " + colonne + " » dit « " + texte + " », le calage dit " + calage);
         }
 
+        // La case « portion » : « — » veut dire que le calage ne dit pas de portion ; sinon « <début> à <fin> s », les deux
+        // instants égaux à ceux du calage à 1e-4 près. `texte` nul veut dire que la ligne n'a pas cette colonne.
+        static readonly Regex PORTION_DU_TABLEAU = new Regex(@"^([0-9]+(?:[,.][0-9]+)?) à ([0-9]+(?:[,.][0-9]+)?) s$");
+
+        static void FauteDeLaPortion(List<string> fautes, string geste, string texte, CalageDesGestes.CalageDUnGeste g)
+        {
+            string calage = g.portion
+                ? g.debutDeLaPortion.ToString(CultureInfo.InvariantCulture) + " à " + g.finDeLaPortion.ToString(CultureInfo.InvariantCulture)
+                : "rien";
+            if (texte == null)
+            {
+                fautes.Add(geste + " : la colonne « portion » manque");
+                return;
+            }
+            if (texte == VIDE_DU_TABLEAU)
+            {
+                if (g.portion) fautes.Add(geste + " : la colonne « portion » est vide, le calage dit " + calage);
+                return;
+            }
+            if (!g.portion)
+            {
+                fautes.Add(geste + " : la colonne « portion » dit « " + texte + " », le calage ne dit rien");
+                return;
+            }
+            var m = PORTION_DU_TABLEAU.Match(texte);
+            if (!m.Success)
+            {
+                fautes.Add(geste + " : la colonne « portion » dit « " + texte + " », ce n'est pas « <début> à <fin> s »");
+                return;
+            }
+            float Lu(int i) => float.Parse(m.Groups[i].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
+            if (Math.Abs(Lu(1) - g.debutDeLaPortion) > 1e-4f || Math.Abs(Lu(2) - g.finDeLaPortion) > 1e-4f)
+                fautes.Add(geste + " : la colonne « portion » dit « " + texte + " », le calage dit " + calage);
+        }
+
         // Chaque écart entre le tableau de la sous-section « Les gestes d'un héros » et le calage lu : une faute par écart,
         // commençant par le geste. Un tableau sans aucune ligne est une faute : il ne prouverait rien.
         public static List<string> FautesDuTableauDuCalage(string sousSection, CalageDesGestes.Calage calage)
@@ -840,6 +875,7 @@ namespace Larsen.Tests
             var debuts = ReglesDuHerosTests.Tableau(sousSection, 4);
             var fins = ReglesDuHerosTests.Tableau(sousSection, 5);
             var departs = ReglesDuHerosTests.Tableau(sousSection, 6);
+            var portions = ReglesDuHerosTests.Tableau(sousSection, 7);
             string Lire(Dictionary<string, string> colonne, string geste) => colonne.TryGetValue(geste, out var texte) ? texte : null;
 
             var fautes = new List<string>();
@@ -859,6 +895,7 @@ namespace Larsen.Tests
                 FauteDeLaColonne(fautes, nom, "début", Lire(debuts, nom), g.repere != null, g.debut);
                 FauteDeLaColonne(fautes, nom, "fin", Lire(fins, nom), g.repere != null, g.fin);
                 FauteDeLaColonne(fautes, nom, "depuis", Lire(departs, nom), g.depart, g.depuis);
+                FauteDeLaPortion(fautes, nom, Lire(portions, nom), g);
             }
             foreach (var nom in boucles.Keys)
                 if (!calage.gestes.ContainsKey(nom))
@@ -868,6 +905,20 @@ namespace Larsen.Tests
 
         // Un instant écrit comme le tableau le fait : en secondes, la virgule pour les décimales (« 0,08 s »).
         static string Secondes(float s) => s.ToString("0.0###", CultureInfo.InvariantCulture).Replace('.', ',') + " s";
+
+        // Le tableau `texte`, la case de rang `colonne` (0 pour la première) de la ligne du geste `nom` remplacée par `valeur`.
+        static string AvecLaCase(string texte, string nom, int colonne, string valeur) =>
+            string.Join("\n", texte.Split('\n').Select(l =>
+            {
+                if (!(l.StartsWith("|") && l.Contains("`" + nom + "`"))) return l;
+                var cases = l.TrimEnd().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+                cases[colonne] = valeur;
+                return "| " + string.Join(" | ", cases) + " |";
+            }));
+
+        // Un instant ou une portion écrits comme le tableau le fait : « 0,817 à 1,166 s ».
+        static string PortionEcrite(float debut, float fin) =>
+            debut.ToString("0.0###", CultureInfo.InvariantCulture).Replace('.', ',') + " à " + fin.ToString("0.0###", CultureInfo.InvariantCulture).Replace('.', ',') + " s";
 
         [Test]
         public void LeTableauDuCalageEstEgalAuFichier()
@@ -882,7 +933,7 @@ namespace Larsen.Tests
             // livré, sa fin seule changée.
             var attaque = calage.gestes["attaque"];
             string ligneFausse = "| attaque | `attaque` | non | — | " + Secondes(attaque.debut) + " | " + Secondes(attaque.fin + 0.1f) + " | "
-                + (attaque.depart ? Secondes(attaque.depuis) : VIDE_DU_TABLEAU) + " |";
+                + (attaque.depart ? Secondes(attaque.depuis) : VIDE_DU_TABLEAU) + " | " + VIDE_DU_TABLEAU + " |";
             string autre = string.Join("\n", texte.Split('\n').Select(l => l.StartsWith("|") && l.Contains("`attaque`") ? ligneFausse : l));
             Assert.That(autre, Is.Not.EqualTo(texte), "le texte n'a pas changé : l'essai ne prouve rien");
             var fautesAutre = FautesDuTableauDuCalage(autre, calage);
@@ -892,12 +943,30 @@ namespace Larsen.Tests
             // Une case « depuis » remplie alors que le calage ne dit pas de départ (le dash n'a pas d'élan à caler) : une seule
             // faute, qui nomme le geste.
             Assert.That(calage.gestes["dash"].depart, Is.False, "le calage livré dit un départ pour le dash : l'essai ne prouve rien");
-            string avecUnDepart = string.Join("\n", texte.Split('\n').Select(l =>
-                l.StartsWith("|") && l.Contains("`dash`") ? l.TrimEnd().TrimEnd('|').Substring(0, l.TrimEnd().TrimEnd('|').LastIndexOf('|') + 1) + " 0,02 s |" : l));
+            string avecUnDepart = AvecLaCase(texte, "dash", 6, "0,02 s");
             Assert.That(avecUnDepart, Is.Not.EqualTo(texte), "le texte n'a pas changé : l'essai ne prouve rien");
             var fautesDepart = FautesDuTableauDuCalage(avecUnDepart, calage);
             Assert.That(fautesDepart, Has.Count.EqualTo(1), string.Join("\n", fautesDepart));
             Assert.That(fautesDepart[0], Does.StartWith("dash :").And.Contains("depuis"));
+
+            // Une case « portion » changée : le dash joue une portion au calage. Une fin changée, une case vidée, et une
+            // portion écrite sur un geste qui n'en dit pas (la chute) sont chacune une seule faute, qui nomme le geste.
+            var dash = calage.gestes["dash"];
+            Assert.That(dash.portion, Is.True, "le calage livré ne dit pas de portion pour le dash : l'essai ne prouve rien");
+            Assert.That(calage.gestes["chute"].portion, Is.False, "le calage livré dit une portion pour la chute : l'essai ne prouve rien");
+            foreach (var (geste, valeur) in new[]
+            {
+                ("dash", PortionEcrite(dash.debutDeLaPortion, dash.finDeLaPortion + 0.1f)),
+                ("dash", VIDE_DU_TABLEAU),
+                ("chute", PortionEcrite(0.1f, 0.5f)),
+            })
+            {
+                string autrePortion = AvecLaCase(texte, geste, 7, valeur);
+                Assert.That(autrePortion, Is.Not.EqualTo(texte), "le texte n'a pas changé : l'essai ne prouve rien");
+                var fautesPortion = FautesDuTableauDuCalage(autrePortion, calage);
+                Assert.That(fautesPortion, Has.Count.EqualTo(1), string.Join("\n", fautesPortion));
+                Assert.That(fautesPortion[0], Does.StartWith(geste + " :").And.Contains("portion"));
+            }
 
             // Une ligne retirée : une seule faute, qui nomme le geste.
             string sans = string.Join("\n", texte.Split('\n').Where(l => !(l.StartsWith("|") && l.Contains("`parade`"))));

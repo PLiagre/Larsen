@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 namespace Larsen.Captures
 {
     // Le corps du pillard de Meshy (dossier « pillard » de Modeles/), que le type `contact` porte dans le catalogue livré, à
-    // chaque geste de sa vie (groupe « corps-du-pillard » : `-larsenScenario corps-du-pillard`), six photos dans l'ordre de
+    // chaque geste de sa vie (groupe « corps-du-pillard » : `-larsenScenario corps-du-pillard`), sept photos dans l'ordre de
     // leur nom, vues sous l'angle de la caméra du jeu, le pillard à droite du panneau des commandes, le héros dans l'image.
     // Le corps est celui que le jeu livre, éclairci comme les réglages des modèles le disent pour le contact.
     //   - « a-court » : le pillard, posé hors de portée du héros, marche vers lui quelques pas de jeu : son corps joue
@@ -18,8 +18,13 @@ namespace Larsen.Captures
     //   - « b-mi-annonce » : l'horloge est à mi-chemin entre le début de l'annonce et le départ du coup : le corps joue
     //     `annonce` au milieu de sa montée, de son « depuis » à son repère ; la zone se voit, et rien n'est parti.
     //   - « c-frappe » : l'horloge est à l'instant du départ du coup : le corps joue `annonce` à son repère, à une image près.
-    //   - « d-touche » : un coup, qui ne l'abat pas, touche le pillard en annonce : la couche du coup reçu pèse sur son corps,
-    //     et l'éclair blanc du coup reçu se peint par-dessus son éclaircissement, qui reste en place sous lui.
+    //   - « c0-touche-pendant-l-annonce » : un coup, qui ne l'abat pas, touche le pillard dans la montée de son annonce,
+    //     `AVANT_LE_DEPART_S` avant le départ du coup : à lui seul, le coup reçu durerait encore au départ, mais il finit au
+    //     plus tard à cet échantillon. À l'échantillon du départ, le poids du coup reçu est 0, le corps joue `annonce` à son
+    //     repère, ses points de vie ont baissé, et sa lame levée et sa zone pleine se voient (l'éclair blanc est passé).
+    //   - « d-touche » : un coup, qui ne l'abat pas, touche le pillard en annonce, avant le départ du coup : la couche du coup
+    //     reçu pèse sur son corps, et l'éclair blanc du coup reçu se peint par-dessus son éclaircissement, qui reste en place
+    //     sous lui.
     //   - « e-renverse » : un coup fort le met à terre : son corps joue `projection`, à l'instant de son temps à terre où
     //     son bassin est le plus bas, avant qu'il se relève ; le journal dit cette hauteur et celle du bassin debout.
     //   - « f-debut-de-chute » : un coup l'abat : son corps joue le début de `chute`, avant la fin de sa glissade, donc avant
@@ -52,6 +57,8 @@ namespace Larsen.Captures
         const int ECHANTILLONS_DU_TEMPS_A_TERRE = 20;
         const double PART_DU_TEMPS_A_TERRE = 0.25;
         const double PART_MAXIMALE_DU_DEBUT = 0.5;
+        // s : le coup qui touche le pillard en pleine annonce le touche aussi longtemps avant le départ du coup.
+        const double AVANT_LE_DEPART_S = 0.15;
 
         // Range la photo d'avant et fige le temps, avec le catalogue livré : son type contact doit porter le corps du dossier
         // « pillard », et ses réglages des modèles l'éclaircir.
@@ -188,6 +195,67 @@ namespace Larsen.Captures
             var animation = A.GestesDe(ennemi).Animation;
             E.Exiger(Math.Abs(animation.Instant - animation.RepereDeLAnnonce) <= IMAGE_S,
                 nom + " n'est pas au repère de son annonce au départ du coup : " + animation.Instant + " s pour un repère à " + animation.RepereDeLAnnonce + " s");
+            A.VerifierLaPhoto(camera, s, ennemi, A.ZoneDe(ennemi));
+        }
+
+        // Un coup touche le pillard pendant la montée de son annonce, `AVANT_LE_DEPART_S` avant le départ du coup (au milieu
+        // de la montée si elle est plus courte) : à lui seul le coup reçu durerait encore au départ, mais il finit au plus
+        // tard à cet échantillon. La photo est à l'échantillon du départ.
+        [ScenarioDeCapture(GROUPE, "c0-touche-pendant-l-annonce")]
+        static IEnumerator ToucheAvantLeDepart(Camera camera)
+        {
+            const string nom = "le pillard";
+            var s = Commencer();
+            var ennemi = PoserLePillard(s, camera);
+            var pasDeLAnnonce = A.Annoncer(s, ennemi, nom);
+            while (pasDeLAnnonce.MoveNext()) yield return pasDeLAnnonce.Current;
+            var attaque = ennemi.Automate.Attaque;
+            var gestes = A.GestesDe(ennemi);
+            double depart = attaque.InstantDuDepart;
+            double montee = depart - attaque.InstantDuDebut;
+            E.Exiger(montee > 0, nom + " n'a pas de montée à son annonce");
+            double avant = Math.Min(AVANT_LE_DEPART_S, montee / 2.0);
+            double duree = gestes.modeles.dureeDuCoupRecuDUnEnnemi;
+            E.Exiger(avant < duree, "le coup reçu de " + nom + " finirait seul avant le départ : " + avant + " s avant lui pour " + duree + " s de coup reçu");
+            var animation = gestes.Animation;
+
+            // Le coup touche en pleine montée, qui ne l'abat pas : il reste en annonce.
+            s.temps.Aller(A.TempsDeLInstant(s, depart - avant));
+            yield return null;
+            E.Exiger(ennemi.Automate.Etat == EtatDeLEnnemi.Annonce, nom + " n'annonce plus son coup : " + ennemi.Automate.Etat);
+            E.Exiger(animation.PoidsDuCoupRecu == 0, nom + " porte déjà un coup reçu avant d'être touché");
+            var vies = ennemi.Automate.PointsDeVie;
+            var vers = E.Horizontal(ennemi.transform.position - s.controle.transform.position).normalized;
+            ennemi.Encaisser(s.controle.reglages, E.DEGATS_D_UN_COUP, null, ForceDuCoup.Coup, new Vector2(vers.x, vers.z));
+            E.Exiger(ennemi.Automate.PointsDeVie < vies, "le coup n'a pas retiré de points de vie à " + nom);
+            E.Exiger(ennemi.Automate.PointsDeVie > 0 && ennemi.Automate.Etat == EtatDeLEnnemi.Annonce, "le coup a changé l'état de " + nom + " : " + ennemi.Automate.Etat);
+            yield return null;
+            // La moitié du chemin jusqu'au départ : le coup reçu pèse.
+            s.temps.Aller(A.TempsDeLInstant(s, depart - avant / 2.0));
+            yield return null;
+            E.Exiger(animation.PoidsDuCoupRecu > 0, "le coup reçu de " + nom + " ne pèse pas avant le départ du coup");
+
+            // À l'échantillon du départ, le coup reçu est fini : le poids est 0, et le corps joue l'annonce à son repère. L'éclair
+            // blanc vit en temps de l'image, que la capture arrête : il passe pour que la lame se voie.
+            s.temps.Aller(attaque.Frappe - ennemi.reglages.avanceDuDepart);
+            ennemi.Avancer(ennemi.reglages.dureeDeLEclair);
+            var pasDeLaPhoto = A.Photographier(camera, s, ennemi, A.ZoneDe(ennemi));
+            while (pasDeLaPhoto.MoveNext()) yield return pasDeLaPhoto.Current;
+
+            ExigerLeCorpsDuPillard(ennemi);
+            A.ExigerLeGeste(ennemi, EtatDeLEnnemi.Annonce, AnimationDeLEnnemi.ANNONCE, nom);
+            animation = A.GestesDe(ennemi).Animation;
+            Debug.Log(PREFIXE + "le pillard touché " + avant.ToString("0.###", CultureInfo.InvariantCulture) + " s avant le départ du coup ("
+                + duree.ToString("0.###", CultureInfo.InvariantCulture) + " s de coup reçu) a un coup reçu de poids "
+                + animation.PoidsDuCoupRecu.ToString("0.#######", CultureInfo.InvariantCulture) + " au départ, son annonce à "
+                + animation.Instant.ToString("0.###", CultureInfo.InvariantCulture) + " s pour un repère à "
+                + animation.RepereDeLAnnonce.ToString("0.###", CultureInfo.InvariantCulture) + " s");
+            E.Exiger(animation.PoidsDuCoupRecu == 0, "le coup reçu de " + nom + " pèse encore " + animation.PoidsDuCoupRecu + " au départ du coup");
+            E.Exiger(Math.Abs(animation.Instant - animation.RepereDeLAnnonce) <= IMAGE_S,
+                nom + " n'est pas au repère de son annonce au départ du coup : " + animation.Instant + " s pour un repère à " + animation.RepereDeLAnnonce + " s");
+            E.Exiger(ennemi.Automate.PointsDeVie < vies, "les points de vie de " + nom + " n'ont pas baissé au coup");
+            E.Exiger(!ennemi.Eclaire, "l'éclair du coup reçu de " + nom + " recouvre encore sa lame");
+            E.Exiger(ennemi.Zone != null && ennemi.Zone.Visible, "la zone de " + nom + " ne se voit pas");
             A.VerifierLaPhoto(camera, s, ennemi, A.ZoneDe(ennemi));
         }
 

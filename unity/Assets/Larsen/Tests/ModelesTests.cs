@@ -1447,6 +1447,46 @@ namespace Larsen.Tests
             }
         }
 
+        // Le texte d'un calage dont la ligne du geste `geste` a perdu sa portion ; `portionPresente` dit si elle y était.
+        static string CalageSansLaPortionDe(string texte, string geste, out bool portionPresente)
+        {
+            var lignes = texte.Split('\n');
+            portionPresente = false;
+            for (int i = 0; i < lignes.Length; i++)
+            {
+                if (!lignes[i].StartsWith(geste + " :")) continue;
+                var sans = System.Text.RegularExpressions.Regex.Replace(lignes[i], @"\s*;\s*portion\s+\S+\s+\S+", "");
+                portionPresente = sans != lignes[i];
+                lignes[i] = sans;
+            }
+            return string.Join("\n", lignes);
+        }
+
+        // Le dash du héros sans sa portion joue le clip entier en sa durée de jeu, plus vite que la vitesse maximale d'un
+        // geste : le contrôle d'avant le build le dit, le corps livré n'a aucune faute.
+        [Test]
+        public void UnDashSansPortionEstUneFauteDuCorpsDuHeros()
+        {
+            var livre = BancDuHeros.CorpsLivre();
+            Assert.That(CorpsDuHerosAuBuild.FautesDuJeu(livre, ControleDesModeles.Reglages()), Is.Empty, string.Join("\n", CorpsDuHerosAuBuild.FautesDuJeu(livre, ControleDesModeles.Reglages())));
+            var copie = Object.Instantiate(livre);
+            TextAsset calage = null;
+            try
+            {
+                string texte = CalageSansLaPortionDe(livre.calage.text, "dash", out bool portionPresente);
+                Assert.That(portionPresente, Is.True, "le calage livré n'a pas de portion au dash : l'essai ne prouve rien");
+                calage = new TextAsset(texte);
+                copie.calage = calage;
+                var fautes = CorpsDuHerosAuBuild.FautesDuJeu(copie, ControleDesModeles.Reglages());
+                Assert.That(fautes, Has.Some.StartsWith("dash : "), string.Join("\n", fautes));
+            }
+            finally
+            {
+                Object.DestroyImmediate(copie);
+                if (calage != null) Object.DestroyImmediate(calage);
+            }
+        }
+
         // ---- Les gestes d'un ennemi ----
 
         const string CALAGE_D_UN_ENNEMI = "repos : boucle\nmarche : boucle ; cycle 1,6 m\nannonce : une fois ; coup 0,9\ncoup-recu : une fois\nprojection : une fois\nchute : une fois\netourdi : boucle\n";
@@ -2030,6 +2070,36 @@ namespace Larsen.Tests
                 Object.DestroyImmediate(copie);
             }
             Assert.That(CorpsDesEnnemisAuBuild.Fautes(corps, null), Has.Count.EqualTo(1));
+        }
+
+        // Le coup reçu du pillard sans sa portion joue le clip entier en sa durée de jeu, plus vite que la vitesse maximale d'un
+        // geste : les fautes des corps des ennemis le disent, en nommant le type ; les corps livrés n'en ont aucune.
+        [Test]
+        public void UnCoupRecuSansPortionEstUneFauteDUnCorpsDEnnemi()
+        {
+            var corps = AssetDatabase.LoadAssetAtPath<CorpsDesEnnemis>(CorpsDesEnnemisAuBuild.CHEMIN);
+            Assert.That(corps, Is.Not.Null, CorpsDesEnnemisAuBuild.CHEMIN + " ne se charge pas");
+            var reglages = ControleDesModeles.Reglages();
+            Assert.That(CorpsDesEnnemisAuBuild.Fautes(corps, reglages), Is.Empty, string.Join("\n", CorpsDesEnnemisAuBuild.Fautes(corps, reglages)));
+            var copie = Object.Instantiate(corps);
+            TextAsset calage = null;
+            try
+            {
+                copie.types = corps.types.Select(t => new CorpsDesEnnemis.CorpsDUnType { type = t.type, nom = t.nom, corps = t.corps, calage = t.calage, arme = t.arme, gestes = t.gestes.ToList() }).ToList();
+                var contact = copie.Trouver("contact");
+                Assert.That(contact, Is.Not.Null, "les corps des ennemis n'ont pas de corps pour le contact : l'essai ne prouve rien");
+                string texte = CalageSansLaPortionDe(contact.calage.text, "coup-recu", out bool portionPresente);
+                Assert.That(portionPresente, Is.True, "le calage livré du contact n'a pas de portion au coup reçu : l'essai ne prouve rien");
+                calage = new TextAsset(texte);
+                contact.calage = calage;
+                var fautes = CorpsDesEnnemisAuBuild.Fautes(copie, reglages);
+                Assert.That(fautes, Has.Some.StartsWith("contact : coup-recu : "), string.Join("\n", fautes));
+            }
+            finally
+            {
+                Object.DestroyImmediate(copie);
+                if (calage != null) Object.DestroyImmediate(calage);
+            }
         }
 
         // Des réglages des modèles dont un type a un ton d'éclaircissement de la famille du danger, ou une part au-dessus de son
