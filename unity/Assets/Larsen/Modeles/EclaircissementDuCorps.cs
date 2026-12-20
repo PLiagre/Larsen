@@ -35,6 +35,16 @@ namespace Larsen
             return e;
         }
 
+        // Les rendus que l'éclaircissement d'un corps posé prend : tous ceux du corps, sauf ceux que porte l'os de sa main
+        // droite (la pièce posée à part, ou une arme que le modèle accroche déjà à sa main) : ce que la main tient garde son
+        // ton.
+        public static Renderer[] RendusDuCorps(GameObject corps)
+        {
+            if (corps == null) return new Renderer[0];
+            var main = ArmeTenue.MainDroite(corps);
+            return corps.GetComponentsInChildren<Renderer>(true).Where(r => main == null || !r.transform.IsChildOf(main)).ToArray();
+        }
+
         // Pose la part et le ton sur chaque rendu, en gardant l'éclair en cours.
         public void Appliquer()
         {

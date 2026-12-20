@@ -80,6 +80,17 @@ namespace Larsen
                 .OrderByDescending(r => r.formeDeLaZone == FormeDeLaZone.Couloir ? float.MaxValue : r.rayonDeLaZone).ToArray();
         }
 
+        // Les types d'ennemis que la salle `salle` fait entrer, trouvés au catalogue, dans l'ordre de `TypesDeLaRun` ; une salle
+        // qui ne fait entrer aucun ennemi est une erreur.
+        public static ReglagesDeLEnnemi[] TypesDeLaSalle(CatalogueDesEnnemis catalogue, Salle salle)
+        {
+            if (salle == null) throw new InvalidOperationException("aucune salle : ses types ne se trouvent pas");
+            var noms = new HashSet<string>(salle.Vagues.SelectMany(v => v.Ennemis).Select(e => e.Type));
+            var types = TypesDeLaRun(catalogue).Where(r => noms.Contains(r.type)).ToArray();
+            if (types.Length == 0) throw new InvalidOperationException("la salle ne fait entrer aucun ennemi de la run : la mesure ne prouve rien");
+            return types;
+        }
+
         // Pose le héros en `ou` et un ennemi de chacun de `types` autour de lui, à mi-annonce. Une place introuvable est une
         // erreur qui dit, par raison, les places refusées.
         public static CiblesDuLieu Poser(Lieu lieu, Vector2 ou, IEnumerable<ReglagesDeLEnnemi> types, bool zonesLoinDuHeros, float debord, double tempsDeLaDecision)

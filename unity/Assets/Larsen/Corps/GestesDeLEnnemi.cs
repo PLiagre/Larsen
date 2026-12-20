@@ -263,10 +263,11 @@ namespace Larsen
             t.localRotation = Quaternion.identity;
             t.localScale = Vector3.one * facteur;
             t.localPosition = pieds - Vector3.up * (bas * facteur);
-            // Les rendus du corps, avant qu'il tienne sa pièce, reçoivent l'éclaircissement de son type (sa part et son ton,
-            // par un bloc de propriétés) : la pièce garde son ton, et l'éclair du coup reçu se peint par-dessus.
+            // Les rendus du corps, hors de ce que porte sa main droite, reçoivent l'éclaircissement de son type (sa part et son
+            // ton, par un bloc de propriétés) : une arme du modèle ou la pièce posée garde son ton, et l'éclair du coup reçu se
+            // peint par-dessus.
             var duType = modeles != null ? modeles.DuType(e.reglages.type) : null;
-            if (duType != null) EclaircissementDuCorps.Poser(corpsPose, duType.partDEclaircissement, duType.tonDEclaircissement, corpsPose.GetComponentsInChildren<Renderer>(true));
+            if (duType != null) EclaircissementDuCorps.Poser(corpsPose, duType.partDEclaircissement, duType.tonDEclaircissement, EclaircissementDuCorps.RendusDuCorps(corpsPose));
             // Un corps qui ne tient rien reçoit la pièce de son type dans la main droite, à la taille du corps déjà ramené :
             // elle suit la main, ne touche rien, et se cache ou reçoit l'éclair du coup reçu comme les autres rendus.
             if (corpsDuType.arme != null && duType != null) ArmeTenue.Tenir(corpsPose, corpsDuType.arme, duType.Tenue);

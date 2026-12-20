@@ -4437,8 +4437,9 @@ posé par-dessus son éclaircissement), « e-renverse » et « f-debut-de-chute 
 Chaque photo échoue si le contact ne porte pas le dossier `pillard`, si un rendu
 de son corps n'a pas la part et le ton d'éclaircissement livrés, si la lame en a
 un, ou si « d-touche » n'a pas l'éclair sur chaque rendu de son corps. La photo
-« a-serie-1-salle-1 » du groupe « lieu » échoue si un pillard posé ne porte pas
-le corps de Meshy que les réglages nomment.
+« a-serie-1-salle-1 » du groupe « lieu », où la première salle ne pose que ce
+qu'elle fait entrer, un pillard, échoue si un ennemi posé porte un corps d'essai
+ou si le pillard ne porte pas le corps de Meshy que les réglages nomment.
 
 **Ce que le propriétaire essaie manette en main**, dans le build figé : entrer
 dans la première salle et laisser chaque type approcher et frapper, puis parer
@@ -7093,12 +7094,16 @@ sans le son », règle 7). Les zones du danger restent ce qui se voit le mieux.
   leur squelette », « Le corps éclairci ») : son ton est tiré pour une part de
   0,4 vers un os pâle (0,86 ; 0,84 ; 0,78). Il tient alors 4,00 au creux et 3,16
   au sommet, sa zone 7,79 et 6,20 : la zone reste ce qui se voit le mieux. La
-  part livrée est la plus petite, par pas de 0,05, qui tient le minimum dans
-  chaque décor du lieu, au centre (« La mesure sur l'image ») : 0,15 suffisait à
-  la première salle (2,02 au sommet), dont le sol d'enclos est sombre, mais pas à
-  la neige plus claire des autres salles, de la halte et du boss, où le pillard
-  ne tenait que 1,32 à 1,66 ; à 0,4, le plus faible est 2,07, au boss sous sa
-  première teinte, et 0,38 n'y laissait que 2,01. Le jour où le Studio livre une
+  part se cherche par pas de 0,05, et la part livrée est la plus petite de ces
+  pas qui tient le minimum dans chaque décor du lieu, au centre (« La mesure sur
+  l'image ») : 0,15 suffisait à la première salle (2,02 au sommet), dont le sol
+  d'enclos est sombre, mais pas à la neige plus claire des autres salles, de la
+  halte et du boss, où le pillard ne tenait que 1,32 à 1,66. Le pas de 0,35
+  échoue (déjà à 0,36, le pillard ne tient que 1,95 au boss sous sa première
+  teinte) ; celui de 0,4 tient, le plus faible à 2,07, au même endroit. Une
+  sonde plus fine donne 2,01 à 0,38 : ce n'est qu'une indication, trop près du
+  minimum pour une mesure qui varie de quelques centièmes d'un passage à
+  l'autre, et la recherche s'en tient au pas de 0,05. Le jour où le Studio livre une
   texture claire du pillard, la part repasse à 0 dans la donnée, et la même
   mesure juge la texture.
 
@@ -7154,10 +7159,13 @@ battement, neige et feux compris.
   départ, sur le sol sombre de son enclos), 2,12 dans les autres salles et 2,61 à la
   halte. Aucun pixel de décor sur une cible, aucun pixel de la famille hors des zones.
 - **La capture du lieu** mesure de la même façon chacune de ses quatorze photos, sous la
-  vraie ambiance du jeu au premier temps d'une mesure : les zones y vont de 4,82 (les
-  salles) à 6,60 (la salle du départ), les corps de 2,40 (le pillard, à la halte) à 3,94
-  (le héros, dans la salle du départ) ; dans les autres salles, le plus faible est le
-  héros, à 2,86. Ces chiffres bougent de quelques centièmes d'un passage à l'autre.
+  vraie ambiance du jeu au premier temps d'une mesure. Chaque salle de la run y pose un
+  ennemi de chaque type que son fichier fait entrer (la première, un pillard seul : aucun
+  corps d'essai), la halte et le boss un de chaque type de la run. Les zones y vont de
+  4,70 (une salle) à 6,64 (la salle du départ), les corps de 2,40 (le pillard, à la halte)
+  à 3,26 (le pillard, dans la salle du départ) ; ailleurs, le plus faible est le pillard
+  (2,48 à 2,87) ou le héros (2,86 à 2,88). Ces chiffres bougent de quelques centièmes d'un
+  passage à l'autre.
 - La mesure dans l'éditeur éteint les autres scènes ouvertes : celle du lanceur des
   tests porte sa propre lumière, qui n'est pas celle du jeu.
 
@@ -7401,12 +7409,14 @@ lieux en scène »).
   menée jusqu'à sa halte, l'étal, son feu et la veilleuse là) et `n-boss` (le boss
   engagé, ses zones visibles lues comme des zones du danger). Chacune montre de trois
   quarts la moitié nord-est du sol et le décor au-delà, le héros et un ennemi de chaque
-  type à mi-annonce avec sa zone, au premier temps d'une mesure, le fondu fini. Chacune
+  type que la salle fait entrer (de chaque type de la run à la halte et au boss) à
+  mi-annonce avec sa zone, au premier temps d'une mesure, le fondu fini. Chacune
   mesure sa vue (« La mesure sur l'image ») et échoue sur la moindre faute ; elle
   échoue aussi si le décor ou l'ambiance n'est pas celle du lieu, ou si le battement
   n'est pas au sommet. `a-serie-1-salle-1` échoue aussi si ses murets ne sont pas
   posés, si un bord reste allumé, si son sol n'a pas la matière de l'enclos, ou si
-  l'écart de clarté de son sol sur le champ est sous `contrasteDuSol` ; une autre
+  l'écart de clarté de son sol sur le champ est sous `contrasteDuSol`, si un ennemi
+  posé porte un corps d'essai, ou si son pillard ne porte pas le corps de Meshy ; une autre
   photo, si des murets y sont posés. La ligne de chaque photo dit l'écart de clarté
   du sol sur le champ. Chacune écrit sa ligne dans `lieu--lisibilite.txt`, dans le
   dossier des captures : le décor, la zone et le corps au plus faible contraste, leur

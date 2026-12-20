@@ -667,6 +667,34 @@ namespace Larsen.Tests
                 Assert.That(rendu.HasPropertyBlock(), Is.False, "l'éclair éteint, la lame « " + rendu.name + " » garde un bloc");
         }
 
+        // Ce que la main droite d'un corps porte n'est jamais éclairci : une arme que le modèle accrocherait déjà à l'os de sa
+        // main (forgée ici, un cube sous la main du pillard de Meshy) est écartée des rendus du corps, qui gardent tout le
+        // reste ; un corps sans main droite les garde tous.
+        [Test]
+        public void CeQueLaMainDroiteTientNEstPasEclairci()
+        {
+            var modele = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(ImportDesModeles.DOSSIER + "/" + NOM_DU_PILLARD_DE_MESHY + "/" + NOM_DU_PILLARD_DE_MESHY + ".fbx");
+            Assert.That(modele, Is.Not.Null, "le pillard de Meshy ne se charge pas");
+            var corps = Object.Instantiate(modele);
+            aDetruire.Add(corps);
+            var main = ArmeTenue.MainDroite(corps);
+            Assert.That(main, Is.Not.Null, "le pillard n'a pas de main droite : l'essai ne prouve rien");
+            var arme = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            arme.transform.SetParent(main, false);
+            var renduDeLArme = arme.GetComponent<Renderer>();
+            Assert.That(corps.GetComponentsInChildren<Renderer>(true), Has.Member(renduDeLArme), "l'arme forgée n'est pas un rendu du corps : l'essai ne prouve rien");
+
+            var rendus = EclaircissementDuCorps.RendusDuCorps(corps);
+            Assert.That(rendus, Has.No.Member(renduDeLArme), "l'arme que la main droite tient est éclaircie");
+            Assert.That(rendus, Is.EquivalentTo(corps.GetComponentsInChildren<Renderer>(true).Where(r => r != renduDeLArme)), "un rendu du corps n'est pas éclairci");
+            Assert.That(rendus, Is.Not.Empty);
+
+            var sansMain = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            aDetruire.Add(sansMain);
+            Assert.That(EclaircissementDuCorps.RendusDuCorps(sansMain), Is.EqualTo(new[] { sansMain.GetComponent<Renderer>() }));
+            Assert.That(EclaircissementDuCorps.RendusDuCorps(null), Is.Empty);
+        }
+
         // Les fautes de la chute des corps à squelette : tué, un ennemi reste à terre jusqu'au dernier temps atteint à
         // l'image du coup plus `tempsDuCorpsATerre` ; le coup peut tomber à la fin d'un temps, et son corps reste alors
         // `tempsDuCorpsATerre - 1` temps. Sa chute (l'animation `chute`, jouée à sa vitesse) doit y tenir en entier, au tempo
